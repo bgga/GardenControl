@@ -123,7 +123,8 @@ void MqttBridge::on_message(const std::string& topic, const std::string& payload
         ++stats_.rejected_retained;
         return;
     }
-    if (payload.size() > 256) {
+    if (payload.empty() || payload.size() > 256) {
+        // Empty payloads are how retained messages get cleared; they must never trigger an action.
         ++stats_.rejected_invalid;
         return;
     }

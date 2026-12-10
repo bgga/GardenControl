@@ -110,6 +110,12 @@ TEST("mqtt: retained, duplicate, reconnect-window and stale commands are rejecte
     CHECK_EQ(m.cmd("zone/1/start", "PRESS"), std::string("already_active"));
     CHECK_EQ(m.cmd("zone/99/start", "PRESS"), std::string("not_found"));
     CHECK_EQ(m.cmd("zone/1/open_relay", "1"), std::string("unknown_command"));
+    // Empty payload (clearing a retained message) never acts, even for STOP-less topics.
+    m.r.post("/api/v1/zones/1/stop");
+    uint32_t before = m.b.stats().commands;
+    m.b.on_message(m.base + "/cmd/zone/2/start", "", false, false, m.r.clock.mono_ms());
+    CHECK_EQ(m.b.stats().commands, before);
+    CHECK(!(m.r.local.physical() & 2u));
     CHECK_EQ(m.cmd("relay/1/on", "1"), std::string("unknown_command"));
 }
 

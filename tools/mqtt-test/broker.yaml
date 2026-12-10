@@ -1,0 +1,10 @@
+# Isolated MQTT test broker for the simulator ONLY (never the production/HA broker).
+# Loopback only, anonymous, no persistence. Started by scripts/mqtt-test-broker.sh.
+---
+listeners:
+  default:
+    type: tcp
+    bind: 127.0.0.1:18883
+plugins:
+  amqtt.plugins.authentication.AnonymousAuthPlugin:
+    allow_anonymous: true

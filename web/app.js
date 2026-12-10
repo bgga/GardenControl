@@ -1,0 +1,687 @@
+'use strict';
+// GardenControl web UI. Plain DOM, no external dependencies. All dynamic text goes through
+// textContent (never innerHTML) to prevent XSS. Token lives in sessionStorage (no cookies => no CSRF).
+(function () {
+  const I18N = window.GC_I18N || { pl: {} };
+  const S = {
+    token: sessionStorage.getItem('gc_token') || '',
+    lang: localStorage.getItem('gc_lang') || 'pl',
+    info: null, status: null, statusAt: 0, tab: 'dash', online: true,
+    cfg: null, cfgRev: 0, inventory: null, secrets: null, edit: null, dirty: false,
+    events: [], lastSeq: 0, updaters: [], timer: null, histTimer: null, zoneDur: {},
+  };
+
+  // ---------------------------------------------------------------- helpers
+  function t(key, vars) {
+    let s = (I18N[S.lang] && I18N[S.lang][key]) || (I18N.pl && I18N.pl[key]) || key;
+    if (vars) for (const k of Object.keys(vars)) s = s.replace('{' + k + '}', String(vars[k]));
+    return s;
+  }
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    if (attrs) {
+      for (const k of Object.keys(attrs)) {
+        const v = attrs[k];
+        if (v === null || v === undefined || v === false) continue;
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+        else if (k === 'value') el.value = v;
+        else if (k === 'checked') el.checked = !!v;
+        else el.setAttribute(k, v === true ? '' : String(v));
+      }
+    }
+    for (const kid of kids.flat()) {
+      if (kid === null || kid === undefined || kid === false) continue;
+      el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  }
+  const $ = (id) => document.getElementById(id);
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
+  function reqId() {
+    const b = new Uint8Array(12);
+    crypto.getRandomValues(b);  // works in insecure (plain HTTP LAN) contexts, unlike randomUUID
+    return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.round(sec));
+    const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = sec % 60;
+    const p = (n) => String(n).padStart(2, '0');
+    return hh ? hh + ':' + p(mm) + ':' + p(ss) : mm + ':' + p(ss);
+  }
+  function tzName() { return (S.status && S.status.time && S.status.time.tz) || undefined; }
+  function fmtTime(utc) {
+    if (!utc) return '—';
+    const d = new Date(utc * 1000);
+    try {
+      return new Intl.DateTimeFormat(S.lang === 'en' ? 'en-GB' : 'pl-PL', {
+        timeZone: tzName(), weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+      }).format(d);
+    } catch (e) { return d.toLocaleString(); }
+  }
+  let toastTimer = null;
+  function toast(msg, bad) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.className = 'toast' + (bad ? ' bad' : '');
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, bad ? 6000 : 3500);
+  }
+  function errText(res) {
+    const code = (res.data && res.data.error) || (res.status === 0 ? 'network' : 'internal');
+    return t('err.' + code);
+  }
+
+  async function api(method, path, body) {
+    const opts = { method, headers: {}, cache: 'no-store' };
+    if (S.token) opts.headers.Authorization = 'Bearer ' + S.token;
+    if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    let res;
+    try { res = await fetch('/api/v1/' + path, opts); } catch (e) { return { ok: false, status: 0, data: { error: 'network' } }; }
+    let data = {};
+    try { data = await res.json(); } catch (e) { data = {}; }
+    if (res.status === 401 && !path.startsWith('auth/')) { setToken(''); render(); }
+    return { ok: res.ok, status: res.status, data, retryAfter: res.headers.get('Retry-After') };
+  }
+  function setToken(tok) {
+    S.token = tok;
+    if (tok) sessionStorage.setItem('gc_token', tok); else sessionStorage.removeItem('gc_token');
+  }
+
+  // ---------------------------------------------------------------- header / polling
+  function header() {
+    const info = S.info, st = S.status;
+    document.documentElement.lang = S.lang;
+    const sim = $('sim-banner');
+    sim.hidden = !(info && info.device && info.device.simulated);
+    if (!sim.hidden) { clear(sim).append(h('span', { text: t('sim.banner') })); }
+    const hw = $('hw-badge');
+    const hws = info && info.device && info.device.hw_status;
+    hw.hidden = !hws;
+    if (hws) hw.textContent = t('hw.' + hws);
+    const mb = $('mode-badge');
+    mb.hidden = !st;
+    if (st) {
+      mb.textContent = t('mode.' + st.mode);
+      mb.className = 'badge ' + (st.mode === 'fault' ? 'bad' : st.mode === 'disarmed' ? 'warn' : 'ok');
+    }
+    $('stop-all').hidden = !S.token;
+    $('stop-all').textContent = t('stop');
+    $('conn').hidden = S.online || !S.token;
+    $('conn').textContent = t('conn.lost');
+  }
+
+  async function poll() {
+    if (!S.token || document.hidden) return;
+    const r = await api('GET', 'status');
+    if (r.ok) {
+      S.online = true;
+      S.status = r.data;
+      S.statusAt = Date.now();
+      if (S.cfg && r.data.revision !== S.cfgRev && !S.dirty) await loadConfig();
+      for (const u of S.updaters) u();
+    } else if (r.status === 0 || r.status >= 500) {
+      S.online = false;
+    }
+    header();
+  }
+  function startPolling() {
+    clearInterval(S.timer);
+    S.timer = setInterval(poll, 1000);
+    poll();
+  }
+  async function loadConfig() {
+    const r = await api('GET', 'config');
+    if (!r.ok) return false;
+    S.cfg = r.data.config;
+    S.cfgRev = r.data.revision;
+    S.inventory = r.data.inventory;
+    S.secrets = r.data.secrets;
+    S.limits = r.data.hard_limits;
+    return true;
+  }
+
+  // ---------------------------------------------------------------- auth views
+  function viewLogin(main) {
+    const info = S.info || {};
+    if (!info.password_set) {
+      const code = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'characters', maxlength: 16 });
+      const p1 = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 64 });
+      const p2 = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 64 });
+      const msg = h('p', { class: 'muted' });
+      const form = h('form', { class: 'card login', onsubmit: async (e) => {
+        e.preventDefault();
+        if (p1.value !== p2.value) { msg.textContent = t('setup.mismatch'); return; }
+        const r = await api('POST', 'auth/setup', { code: code.value, password: p1.value });
+        if (r.ok) { setToken(r.data.token); await boot(); } else { msg.textContent = errText(r); }
+      } },
+      h('h2', { text: t('setup.title') }), h('p', { class: 'muted small', text: t('setup.help') }),
+      info.setup_active ? null : h('p', { class: 'errors', text: t('setup.closed') }),
+      h('label', { class: 'f' }, t('setup.code'), code), h('label', { class: 'f' }, t('login.password'), p1),
+      h('label', { class: 'f' }, t('setup.password2'), p2),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit', text: t('setup.submit') })), msg);
+      main.append(form);
+      return;
+    }
+    const pw = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 256 });
+    const msg = h('p', { class: 'muted' });
+    main.append(h('form', { class: 'card login', onsubmit: async (e) => {
+      e.preventDefault();
+      const r = await api('POST', 'auth/login', { password: pw.value });
+      pw.value = '';
+      if (r.ok) { setToken(r.data.token); await boot(); }
+      else if (r.status === 429) msg.textContent = t('login.retry', { s: r.retryAfter || '?' });
+      else msg.textContent = errText(r);
+    } }, h('h2', { text: t('login.title') }), h('label', { class: 'f' }, t('login.password'), pw),
+    h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit', text: t('login.submit') })), msg));
+    pw.focus();
+  }
+
+  // ---------------------------------------------------------------- commands
+  async function cmd(method, path, body, okMsg) {
+    const r = await api(method, path, body);
+    if (r.ok) { if (okMsg) toast(okMsg); }
+    else toast(errText(r), true);
+    poll();
+    return r;
+  }
+  async function stopAll() {
+    const r = await api('POST', 'stop');
+    if (r.ok) toast(t('stop.done', { ms: r.data.latency_ms }));
+    else toast(errText(r), true);
+    poll();
+  }
+
+  // ---------------------------------------------------------------- dashboard
+  function remainingNow() {
+    const st = S.status;
+    if (!st || !st.current) return 0;
+    const el = (Date.now() - S.statusAt) / 1000;
+    return st.phase === 'watering' ? Math.max(0, st.current.remaining_s - el) : st.current.remaining_s;
+  }
+  function viewDash(main) {
+    const grid = h('div', { class: 'grid' });
+    // State card
+    const stBody = h('div');
+    const stateCard = h('section', { class: 'card' }, h('h2', { text: t('dash.state') }), stBody);
+    const upState = () => {
+      const st = S.status;
+      clear(stBody);
+      if (!st) return;
+      if (st.mode === 'disarmed') stBody.append(h('p', { class: 'muted', text: t('dash.disarmed_info') }));
+      if (st.mode === 'fault') stBody.append(h('p', { class: 'errors', text: t('dash.fault_info') }));
+      if (st.current) {
+        const z = st.current;
+        const rem = remainingNow();
+        const pct = z.duration_s ? Math.min(100, 100 * (1 - rem / z.duration_s)) : 0;
+        const bar = h('div');
+        bar.style.width = pct.toFixed(1) + '%';
+        stBody.append(h('div', { class: 'row between' }, h('strong', { text: z.zone_name || ('#' + z.zone_id) }),
+          h('span', { class: 'muted', text: t('phase.' + st.phase) })),
+        h('div', { class: 'big', text: fmtDur(rem) }), h('div', { class: 'progress' }, bar),
+        h('div', { class: 'row' }, h('button', { class: 'btn', text: t('zone.stop'), onclick: () =>
+          cmd('POST', 'zones/' + z.zone_id + '/stop', {}) })));
+      } else {
+        stBody.append(h('p', { text: t('dash.idle') }));
+      }
+      if (st.queue && st.queue.length) {
+        stBody.append(h('h3', { text: t('dash.queue') }), h('ol', null, st.queue.map((q) =>
+          h('li', { text: (q.zone_name || '#' + q.zone_id) + ' — ' + fmtDur(q.duration_s) }))));
+      }
+      const dl = h('dl', { class: 'kv' });
+      dl.append(h('dt', { text: t('dash.time') }), h('dd', { text: st.time.valid ? fmtTime(st.time.utc) : t('dash.time_invalid') }));
+      if (st.rain && st.rain.configured) dl.append(h('dt', { text: t('dash.rain') }), h('dd', { text: st.rain.active ? t('dash.rain_on') : t('dash.rain_off') }));
+      stBody.append(dl);
+    };
+    // Mode card
+    const modeBody = h('div', { class: 'row' });
+    const modeCard = h('section', { class: 'card' }, h('h2', { text: t('dash.mode') }), modeBody);
+    const upMode = () => {
+      clear(modeBody);
+      const m = S.status ? S.status.mode : '';
+      const btn = (mode, label) => h('button', { class: 'btn' + (m === mode ? ' sel' : ''), text: t(label), onclick: async () => {
+        if (mode === 'auto' && !confirm(t('arm.confirm_auto'))) return;
+        await cmd('POST', 'arm', { mode });
+      } });
+      modeBody.append(btn('manual', 'arm.manual'), btn('auto', 'arm.auto'), btn('service', 'arm.service'),
+        h('button', { class: 'btn danger' + (m === 'disarmed' ? ' sel' : ''), text: t('arm.disarm'), onclick: () => cmd('POST', 'disarm', {}) }));
+    };
+    // Alarms
+    const alBody = h('div');
+    const alCard = h('section', { class: 'card' }, h('h2', { text: t('dash.alarms') }), alBody);
+    const upAlarms = () => {
+      clear(alBody);
+      const al = (S.status && S.status.alarms) || [];
+      if (!al.length) { alBody.append(h('p', { class: 'muted', text: t('alarm.none') })); return; }
+      const ul = h('ul', { class: 'list' });
+      for (const a of al) {
+        ul.append(h('li', { class: 'alarm ' + a.severity },
+          h('div', { class: 'row between' }, h('strong', { text: t('alarm.' + a.code) }),
+            h('span', { class: 'badge', text: t('sev.' + a.severity) })),
+          h('div', { class: 'small muted', text: [a.detail, a.active ? t('alarm.active') : '', a.acked ? t('alarm.acked') : '',
+            a.count > 1 ? '×' + a.count : '', a.raised_utc ? fmtTime(a.raised_utc) : ''].filter(Boolean).join(' · ') }),
+          a.acked ? null : h('button', { class: 'btn', text: t('alarm.ack'), onclick: () => cmd('POST', 'alarms/' + a.id + '/ack', {}) })));
+      }
+      alBody.append(ul, h('div', { class: 'row' }, h('button', { class: 'btn', text: t('alarm.ack_all'), onclick: () => cmd('POST', 'alarms/ack_all', {}) })));
+    };
+    // Next runs
+    const nrBody = h('div');
+    const nrCard = h('section', { class: 'card' }, h('h2', { text: t('dash.next') }), nrBody);
+    const upNext = () => {
+      clear(nrBody);
+      const st = S.status;
+      if (!st || !S.cfg) return;
+      const ul = h('ul', { class: 'list' });
+      for (const n of st.next_runs) {
+        const p = S.cfg.programs.find((x) => x.id === n.program_id);
+        ul.append(h('li', { class: 'row between' }, h('span', { text: p ? p.name : '#' + n.program_id }), h('span', { text: fmtTime(n.utc) })));
+      }
+      if (!st.next_runs.length) ul.append(h('li', { class: 'muted', text: t('dash.none') }));
+      nrBody.append(ul);
+    };
+    // Outputs / inputs
+    const ioBody = h('div');
+    const ioCard = h('section', { class: 'card' }, h('h2', { text: t('dash.outputs') }), ioBody);
+    const upIo = () => {
+      clear(ioBody);
+      const st = S.status;
+      if (!st) return;
+      const outs = h('div', { class: 'outs' });
+      for (const o of st.outputs) {
+        const zone = o.zone_id && S.cfg ? S.cfg.zones.find((z) => z.id === o.zone_id) : null;
+        outs.append(h('div', { class: 'out ' + o.state, title: o.confirmation },
+          h('div', { text: o.ref }), h('strong', { text: t('out.' + o.state) }),
+          h('div', { class: 'small', text: zone ? zone.name : t('role.' + o.role) })));
+      }
+      ioBody.append(outs, h('h3', { text: t('dash.inputs') }));
+      const ins = h('div', { class: 'outs' });
+      for (const i of st.inputs) {
+        ins.append(h('div', { class: 'out' + (i.valid && i.active ? ' on' : '') },
+          h('div', { text: i.name || ('DI' + i.channel) }),
+          h('strong', { text: !i.valid ? t('in.invalid') : i.active ? t('in.active') : t('in.inactive') }),
+          h('div', { class: 'small', text: t('fn.' + i.function) })));
+      }
+      ioBody.append(ins);
+    };
+    grid.append(stateCard, modeCard, alCard, nrCard, ioCard);
+    main.append(grid);
+    S.updaters.push(upState, upMode, upAlarms, upNext, upIo);
+    let lastSec = -1;
+    const tick = setInterval(() => {
+      if (S.tab !== 'dash') { clearInterval(tick); return; }
+      const sec = Math.floor(remainingNow());
+      if (sec !== lastSec) { lastSec = sec; upState(); }
+    }, 250);
+  }
+
+  // ---------------------------------------------------------------- zones / programs
+  function viewZones(main) {
+    if (!S.cfg) { main.append(h('p', { text: t('cfg.loading') })); return; }
+    if (!S.cfg.zones.length) { main.append(h('p', { class: 'muted', text: t('zone.none') })); return; }
+    const grid = h('div', { class: 'grid' });
+    for (const z of S.cfg.zones) {
+      const badge = h('span', { class: 'badge' });
+      const rem = h('span', { class: 'big' });
+      const def = (S.zoneDur[z.id] || z.default_s) / 60;
+      const dur = h('input', { type: 'number', min: 0.1, max: z.max_s / 60, step: 'any', value: String(+def.toFixed(2)),
+        oninput: () => { S.zoneDur[z.id] = Math.round(parseFloat(dur.value) * 60); } });
+      grid.append(h('section', { class: 'card' },
+        h('div', { class: 'row between' }, h('h2', { text: z.name }), badge),
+        z.description ? h('p', { class: 'muted small', text: z.description }) : null,
+        rem,
+        h('div', { class: 'row' }, h('label', { class: 'cb' }, dur, t('zone.minutes')),
+          h('span', { class: 'muted small', text: t('zone.max') + ' ' + fmtDur(z.max_s) })),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn primary', text: t('zone.start'), disabled: !z.enabled, onclick: () => {
+            const s = Math.round(parseFloat(dur.value) * 60);
+            cmd('POST', 'zones/' + z.id + '/start', { duration_s: s, request_id: reqId() });
+          } }),
+          h('button', { class: 'btn', text: t('zone.stop'), onclick: () => cmd('POST', 'zones/' + z.id + '/stop', {}) }))));
+      const up = () => {
+        const st = S.status;
+        const active = st && st.current && st.current.zone_id === z.id;
+        const queued = st && st.queue && st.queue.some((q) => q.zone_id === z.id);
+        badge.textContent = !z.enabled ? t('zone.disabled') : active ? (st.phase === 'watering' ? t('zone.active') : t('zone.pending'))
+          : queued ? t('zone.queued') : t('out.off');
+        badge.className = 'badge' + (active ? ' ok' : queued ? ' info' : '');
+        rem.textContent = active ? fmtDur(remainingNow()) : '';
+      };
+      S.updaters.push(up);
+      up();
+    }
+    main.append(grid);
+  }
+
+  function viewPrograms(main) {
+    if (!S.cfg) { main.append(h('p', { text: t('cfg.loading') })); return; }
+    if (!S.cfg.programs.length) { main.append(h('p', { class: 'muted', text: t('prog.none') })); return; }
+    const days = t('days').split(',');
+    const grid = h('div', { class: 'grid' });
+    for (const p of S.cfg.programs) {
+      const badge = h('span', { class: 'badge' });
+      const next = h('span');
+      const total = p.steps.reduce((a, s) => a + s.duration_s, 0);
+      grid.append(h('section', { class: 'card' },
+        h('div', { class: 'row between' }, h('h2', { text: p.name }), badge),
+        h('p', { class: 'small', text: p.weekdays.map((d) => days[d - 1]).join(' ') + ' · ' + p.start_times.join(', ') }),
+        h('p', { class: 'small muted', text: p.steps.length + ' ' + t('prog.steps') + ' · ' + t('prog.total') + ' ' + fmtDur(total) }),
+        h('p', { class: 'small' }, t('prog.next') + ': ', next),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn primary', text: t('prog.start'), onclick: () => cmd('POST', 'programs/' + p.id + '/start', { request_id: reqId() }) }),
+          h('button', { class: 'btn', text: t('prog.stop'), onclick: () => cmd('POST', 'programs/' + p.id + '/stop', {}) }))));
+      const up = () => {
+        const st = S.status;
+        const running = st && ((st.current && st.current.program_id === p.id) || st.queue.some((q) => q.program_id === p.id));
+        badge.textContent = !p.enabled ? t('prog.disabled') : running ? t('prog.running') : '';
+        badge.className = 'badge' + (running ? ' ok' : '');
+        const n = st && st.next_runs.find((x) => x.program_id === p.id);
+        next.textContent = n && n.utc ? fmtTime(n.utc) : '—';
+      };
+      S.updaters.push(up);
+      up();
+    }
+    main.append(grid);
+  }
+
+  // ---------------------------------------------------------------- history
+  function viewHistory(main) {
+    const tbody = h('tbody');
+    const note = h('p', { class: 'muted small' });
+    const draw = () => {
+      clear(tbody);
+      const zname = (id) => { const z = S.cfg && S.cfg.zones.find((x) => x.id === id); return z ? z.name : '#' + id; };
+      const pname = (id) => { const p = S.cfg && S.cfg.programs.find((x) => x.id === id); return p ? p.name : '#' + id; };
+      for (const e of S.events.slice().reverse()) {
+        const what = [e.zone_id ? zname(e.zone_id) : '', e.program_id ? pname(e.program_id) : '',
+          e.type.startsWith('alarm') ? t('alarm.' + e.code) : e.code, e.detail, e.value ? String(e.value) : ''].filter(Boolean).join(' · ');
+        tbody.append(h('tr', null, h('td', { text: e.utc ? fmtTime(e.utc) : '+' + Math.round(e.mono_ms / 1000) + ' s' }),
+          h('td', { text: t('ev.' + e.type) }), h('td', { text: t('origin.' + e.origin) }), h('td', { text: what })));
+      }
+    };
+    const load = async () => {
+      const r = await api('GET', 'history?since=' + S.lastSeq + '&limit=200');
+      if (!r.ok) return;
+      for (const e of r.data.events) { S.events.push(e); S.lastSeq = Math.max(S.lastSeq, e.seq); }
+      if (S.events.length > 500) S.events.splice(0, S.events.length - 500);
+      if (S.events.length && S.events[0].seq > 1) note.textContent = t('hist.more');
+      draw();
+      if (r.data.events.length === 200) load();
+    };
+    main.append(h('section', { class: 'card' }, note, h('table', null, h('thead', null, h('tr', null,
+      h('th', { text: t('hist.time') }), h('th', { text: t('hist.event') }), h('th', { text: t('hist.origin') }),
+      h('th', { text: t('hist.detail') }))), tbody)));
+    draw();
+    load();
+    clearInterval(S.histTimer);
+    S.histTimer = setInterval(() => { if (S.tab === 'history') load(); else clearInterval(S.histTimer); }, 3000);
+  }
+
+  // ---------------------------------------------------------------- configuration editor
+  function outputOptions(sel) {
+    const opts = [h('option', { value: '', text: t('cfg.none_output') })];
+    for (const d of (S.inventory && S.inventory.outputs) || []) {
+      for (let ch = 1; ch <= d.channels; ch++) {
+        const v = d.id + ':' + ch;
+        opts.push(h('option', { value: v, text: v + (d.simulated ? ' (sim)' : ''), selected: sel === v }));
+      }
+    }
+    return opts;
+  }
+  const refStr = (r) => (r ? r.driver + ':' + r.channel : '');
+  const strRef = (s) => { if (!s) return null; const i = s.lastIndexOf(':'); return { driver: s.slice(0, i), channel: parseInt(s.slice(i + 1), 10) }; };
+
+  function bindText(obj, key, attrs) {
+    return h('input', Object.assign({ type: 'text', value: obj[key] == null ? '' : obj[key], oninput: (e) => { obj[key] = e.target.value; markDirty(); } }, attrs || {}));
+  }
+  function bindNum(obj, key, attrs) {
+    return h('input', Object.assign({ type: 'number', value: String(obj[key]), oninput: (e) => { obj[key] = e.target.value === '' ? null : Number(e.target.value); markDirty(); } }, attrs || {}));
+  }
+  function bindBool(obj, key, label) {
+    return h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: !!obj[key], onchange: (e) => { obj[key] = e.target.checked; markDirty(); } }), label);
+  }
+  function bindSelect(obj, key, options) {
+    return h('select', { onchange: (e) => { obj[key] = e.target.value; markDirty(); } },
+      options.map(([v, l]) => h('option', { value: v, text: l, selected: obj[key] === v })));
+  }
+  const F = (label, input) => h('label', { class: 'f' }, label, input);
+  let dirtyEl = null;
+  function markDirty() { S.dirty = true; if (dirtyEl) dirtyEl.hidden = false; }
+
+  function viewConfig(main) {
+    if (!S.cfg) { main.append(h('p', { text: t('cfg.loading') })); return; }
+    if (!S.edit) { S.edit = JSON.parse(JSON.stringify(S.cfg)); S.dirty = false; }
+    const c = S.edit;
+    const errBox = h('div');
+    dirtyEl = h('span', { class: 'badge warn', text: t('cfg.unsaved'), hidden: !S.dirty });
+    const rerender = () => render();
+
+    const save = async () => {
+      clear(errBox);
+      const r = await api('PUT', 'config', { expected_revision: S.cfgRev, config: c });
+      if (r.ok) {
+        toast(r.data.persisted ? t('cfg.saved', { rev: r.data.revision }) : t('cfg.not_persisted'), !r.data.persisted);
+        await loadConfig();
+        S.edit = null; S.dirty = false;
+        render();
+      } else if (r.data && r.data.fields) {
+        errBox.append(h('div', { class: 'errors' }, h('strong', { text: t('cfg.errors') }),
+          h('ul', null, r.data.fields.map((f) => h('li', { text: f.path + ': ' + t('fe.' + f.code) })))));
+        errBox.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        toast(errText(r), true);
+      }
+    };
+    const toolbar = h('div', { class: 'row' },
+      h('button', { class: 'btn primary', text: t('cfg.save'), onclick: save }),
+      h('button', { class: 'btn', text: t('cfg.discard'), onclick: () => { S.edit = null; S.dirty = false; render(); } }),
+      h('button', { class: 'btn', text: t('cfg.export'), onclick: () => {
+        const blob = new Blob([JSON.stringify(S.cfg, null, 2)], { type: 'application/json' });
+        const a = h('a', { href: URL.createObjectURL(blob), download: 'gardencontrol-config-r' + S.cfgRev + '.json' });
+        document.body.append(a); a.click(); a.remove();
+      } }),
+      h('label', { class: 'btn' }, t('cfg.import'), h('input', { type: 'file', accept: 'application/json', hidden: true, onchange: async (e) => {
+        const f = e.target.files[0];
+        if (!f || f.size > 24576) { toast(t('err.payload_too_large'), true); return; }
+        try { S.edit = JSON.parse(await f.text()); S.dirty = true; render(); } catch (err) { toast(t('err.bad_json'), true); }
+      } })),
+      h('button', { class: 'btn danger', text: t('cfg.reset'), onclick: async () => {
+        const v = prompt(t('cfg.reset_prompt'));
+        if (v !== 'RESET') return;
+        const r = await cmd('POST', 'config/reset', { confirm: 'RESET', expected_revision: S.cfgRev });
+        if (r.ok) { await loadConfig(); S.edit = null; render(); }
+      } }), dirtyEl);
+
+    const days = t('days').split(',');
+    const general = h('section', { class: 'card' }, h('h2', { text: t('cfg.general') }), h('div', { class: 'fields' },
+      F(t('cfg.device_name'), bindText(c, 'device_name', { maxlength: 32 })),
+      F(t('cfg.language'), bindSelect(c, 'language', [['pl', 'Polski'], ['en', 'English']])),
+      F(t('cfg.adjust'), bindNum(c, 'adjust_pct', { min: 0, max: 200 }))));
+    const presets = [['', '—'], ['Europe/Warsaw|CET-1CEST,M3.5.0,M10.5.0/3', 'Europe/Warsaw'],
+      ['Europe/Berlin|CET-1CEST,M3.5.0,M10.5.0/3', 'Europe/Berlin'], ['Europe/London|GMT0BST,M3.5.0/1,M10.5.0', 'Europe/London'],
+      ['UTC|UTC0', 'UTC']];
+    const time = h('section', { class: 'card' }, h('h2', { text: t('cfg.time') }), h('div', { class: 'fields' },
+      F(t('cfg.tz_preset'), h('select', { onchange: (e) => { if (!e.target.value) return; const [n, p] = e.target.value.split('|');
+        c.time.tz_name = n; c.time.tz_posix = p; markDirty(); rerender(); } }, presets.map(([v, l]) => h('option', { value: v, text: l })))),
+      F(t('cfg.tz_name'), bindText(c.time, 'tz_name', { maxlength: 48 })),
+      F(t('cfg.tz_posix'), bindText(c.time, 'tz_posix', { maxlength: 64 })),
+      bindBool(c.time, 'sntp_enabled', t('cfg.sntp')),
+      F(t('cfg.sntp_server'), bindText(c.time, 'sntp_server', { maxlength: 64 }))));
+    const L = S.limits || {};
+    const limits = h('section', { class: 'card' }, h('h2', { text: t('cfg.limits') }), h('div', { class: 'fields' },
+      F(t('cfg.zone_max'), bindNum(c.limits, 'zone_max_s', { min: 1, max: L.hard_zone_max_s })),
+      F(t('cfg.cycle_max'), bindNum(c.limits, 'cycle_max_s', { min: 1, max: L.hard_cycle_max_s })),
+      F(t('cfg.gap'), bindNum(c.limits, 'gap_s', { min: 0, max: L.hard_gap_max_s })),
+      F(t('cfg.service_max'), bindNum(c.limits, 'service_max_s', { min: 1, max: L.hard_service_max_s }))));
+    const master = h('section', { class: 'card' }, h('h2', { text: t('cfg.master') }), h('div', { class: 'fields' },
+      bindBool(c.master, 'enabled', t('cfg.enabled')),
+      F(t('cfg.output'), h('select', { onchange: (e) => { c.master.output = strRef(e.target.value); markDirty(); } }, outputOptions(refStr(c.master.output)))),
+      F(t('cfg.lead'), bindNum(c.master, 'lead_s', { min: 0, max: 30 })),
+      F(t('cfg.lag'), bindNum(c.master, 'lag_s', { min: 0, max: 30 }))));
+
+    const zones = h('section', { class: 'card' }, h('h2', { text: t('cfg.zones') }));
+    c.zones.forEach((z, i) => {
+      zones.append(h('div', { class: 'sub' }, h('div', { class: 'row between' }, h('strong', { text: '#' + z.id }),
+        h('button', { class: 'btn danger', text: t('cfg.remove'), onclick: () => { c.zones.splice(i, 1); markDirty(); rerender(); } })),
+      h('div', { class: 'fields' },
+        F(t('cfg.name'), bindText(z, 'name', { maxlength: 32 })),
+        F(t('cfg.description'), bindText(z, 'description', { maxlength: 96 })),
+        F(t('cfg.type'), bindSelect(z, 'type', [['sprinkler', t('type.sprinkler')], ['drip', t('type.drip')], ['other', t('type.other')]])),
+        F(t('cfg.output'), h('select', { onchange: (e) => { z.output = strRef(e.target.value); markDirty(); } }, outputOptions(refStr(z.output)))),
+        F(t('cfg.default_s'), bindNum(z, 'default_s', { min: 1 })),
+        F(t('cfg.max_s'), bindNum(z, 'max_s', { min: 1 })),
+        bindBool(z, 'enabled', t('cfg.enabled')))));
+    });
+    zones.append(h('button', { class: 'btn', text: t('cfg.add_zone'), onclick: () => {
+      const id = c.zones.reduce((m, z) => Math.max(m, z.id), 0) + 1;
+      c.zones.push({ id, name: (S.lang === 'en' ? 'Zone ' : 'Sekcja ') + id, description: '', type: 'sprinkler', output: null,
+        enabled: true, default_s: 600, max_s: Math.min(1800, c.limits.zone_max_s) });
+      markDirty(); rerender();
+    } }));
+
+    const programs = h('section', { class: 'card' }, h('h2', { text: t('cfg.programs') }));
+    c.programs.forEach((p, i) => {
+      const steps = h('div');
+      p.steps.forEach((s, si) => {
+        steps.append(h('div', { class: 'row' },
+          h('select', { onchange: (e) => { s.zone_id = parseInt(e.target.value, 10); markDirty(); } },
+            c.zones.map((z) => h('option', { value: z.id, text: z.name, selected: z.id === s.zone_id }))),
+          bindNum(s, 'duration_s', { min: 1 }), h('span', { class: 'muted small', text: 's' }),
+          h('button', { class: 'btn', text: '↑', disabled: si === 0, onclick: () => { p.steps.splice(si - 1, 0, p.steps.splice(si, 1)[0]); markDirty(); rerender(); } }),
+          h('button', { class: 'btn danger', text: '×', onclick: () => { p.steps.splice(si, 1); markDirty(); rerender(); } })));
+      });
+      const wd = h('div', { class: 'row' }, days.map((d, di) => h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: p.weekdays.includes(di + 1),
+        onchange: (e) => { const set = new Set(p.weekdays); if (e.target.checked) set.add(di + 1); else set.delete(di + 1);
+          p.weekdays = Array.from(set).sort(); markDirty(); } }), d)));
+      const times = h('input', { type: 'text', value: p.start_times.join(', '), oninput: (e) => {
+        p.start_times = e.target.value.split(/[,;\s]+/).filter(Boolean); markDirty(); } });
+      programs.append(h('div', { class: 'sub' }, h('div', { class: 'row between' }, h('strong', { text: '#' + p.id }),
+        h('button', { class: 'btn danger', text: t('cfg.remove'), onclick: () => { c.programs.splice(i, 1); markDirty(); rerender(); } })),
+      h('div', { class: 'fields' }, F(t('cfg.name'), bindText(p, 'name', { maxlength: 32 })), bindBool(p, 'enabled', t('cfg.enabled')),
+        F(t('cfg.start_times'), times)),
+      h('h3', { text: t('cfg.weekdays') }), wd, h('h3', { text: t('cfg.steps') }), steps,
+      h('button', { class: 'btn', text: t('cfg.add_step'), disabled: !c.zones.length, onclick: () => {
+        p.steps.push({ zone_id: c.zones[0].id, duration_s: 600 }); markDirty(); rerender(); } })));
+    });
+    programs.append(h('button', { class: 'btn', text: t('cfg.add_program'), onclick: () => {
+      const id = c.programs.reduce((m, p) => Math.max(m, p.id), 0) + 1;
+      c.programs.push({ id, name: 'Program ' + id, enabled: false, steps: [], weekdays: [1, 2, 3, 4, 5, 6, 7], start_times: ['06:00'] });
+      markDirty(); rerender();
+    } }));
+
+    const inputs = h('section', { class: 'card' }, h('h2', { text: t('cfg.inputs') }));
+    for (const inp of c.inputs) {
+      inputs.append(h('div', { class: 'sub' }, h('strong', { text: 'DI' + inp.channel }), h('div', { class: 'fields' },
+        F(t('cfg.name'), bindText(inp, 'name', { maxlength: 32 })),
+        F(t('cfg.function'), bindSelect(inp, 'function', [['none', t('fn.none')], ['rain', t('fn.rain')]])),
+        F(t('cfg.debounce'), bindNum(inp, 'debounce_ms', { min: 0, max: 5000 })),
+        bindBool(inp, 'invert', t('cfg.invert')), bindBool(inp, 'enabled', t('cfg.enabled')))));
+    }
+
+    const net = h('section', { class: 'card' }, h('h2', { text: t('cfg.network') }), h('p', { class: 'muted small', text: t('cfg.network_note') }),
+      h('div', { class: 'fields' }, F(t('cfg.hostname'), bindText(c.network, 'hostname', { maxlength: 32 })), bindBool(c.network, 'dhcp', t('cfg.dhcp')),
+        F(t('cfg.ip'), bindText(c.network, 'ip')), F(t('cfg.netmask'), bindText(c.network, 'netmask')),
+        F(t('cfg.gateway'), bindText(c.network, 'gateway')), F(t('cfg.dns'), bindText(c.network, 'dns'))));
+    const mqPw = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 128 });
+    const mqtt = h('section', { class: 'card' }, h('h2', { text: t('cfg.mqtt') }), h('div', { class: 'fields' },
+      bindBool(c.mqtt, 'enabled', t('cfg.enabled')), F(t('cfg.host'), bindText(c.mqtt, 'host', { maxlength: 64 })),
+      F(t('cfg.port'), bindNum(c.mqtt, 'port', { min: 1, max: 65535 })), F(t('cfg.username'), bindText(c.mqtt, 'username', { maxlength: 64 })),
+      F(t('cfg.client_id'), bindText(c.mqtt, 'client_id', { maxlength: 64 })), F(t('cfg.base_topic'), bindText(c.mqtt, 'base_topic', { maxlength: 64 })),
+      bindBool(c.mqtt, 'discovery', t('cfg.discovery')), F(t('cfg.discovery_prefix'), bindText(c.mqtt, 'discovery_prefix', { maxlength: 64 })),
+      bindBool(c.mqtt, 'allow_arm', t('cfg.allow_arm'))),
+    h('div', { class: 'row' }, F(t('cfg.mqtt_password') + ' (' + (S.secrets && S.secrets.mqtt_password_set ? t('cfg.mqtt_password_set') : t('cfg.mqtt_password_unset')) + ')', mqPw),
+      h('button', { class: 'btn', text: t('cfg.set_password'), onclick: async () => {
+        const r = await cmd('POST', 'secrets/mqtt', { password: mqPw.value }, t('cfg.saved', { rev: S.cfgRev }));
+        mqPw.value = '';
+        if (r.ok) { await loadConfig(); }
+      } })));
+
+    main.append(h('div', { class: 'card' }, toolbar, errBox), h('div', { class: 'grid' }, general, time, limits, master), zones, programs, inputs,
+      h('div', { class: 'grid' }, net, mqtt));
+  }
+
+  // ---------------------------------------------------------------- system
+  function viewSystem(main) {
+    const pre = h('pre');
+    const load = async () => { const r = await api('GET', 'diagnostics'); pre.textContent = JSON.stringify(r.data, null, 2); };
+    const cur = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 256 });
+    const nw = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 64 });
+    const langSel = h('select', { onchange: (e) => { S.lang = e.target.value; localStorage.setItem('gc_lang', S.lang); render(); } },
+      [['pl', 'Polski'], ['en', 'English']].map(([v, l]) => h('option', { value: v, text: l, selected: S.lang === v })));
+    main.append(h('div', { class: 'grid' },
+      h('section', { class: 'card' }, h('h2', { text: t('sys.lang') }), langSel),
+      h('section', { class: 'card' }, h('h2', { text: t('sys.password') }),
+        F(t('sys.current'), cur), F(t('sys.new'), nw),
+        h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.change'), onclick: async () => {
+          const r = await api('POST', 'auth/password', { current: cur.value, new: nw.value });
+          cur.value = ''; nw.value = '';
+          if (r.ok) { setToken(r.data.token); toast(t('sys.changed')); } else toast(errText(r), true);
+        } }), h('button', { class: 'btn', text: t('logout'), onclick: async () => { await api('POST', 'auth/logout', {}); setToken(''); render(); } })))),
+    S.info && S.info.device.simulated ? simPanel() : null,
+    h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: t('sys.diag') }),
+      h('button', { class: 'btn', text: t('sys.refresh'), onclick: load })), pre));
+    load();
+  }
+
+  // Simulator-only controls (rendered only when the device reports simulated=true).
+  function simPanel() {
+    const box = h('section', { class: 'card' }, h('h2', { text: t('sys.sim') }));
+    const out = h('pre');
+    const call = async (path, body) => { const r = await api('POST', 'sim/' + path, body); out.textContent = JSON.stringify(r.data, null, 2); poll(); };
+    const ch = h('input', { type: 'number', min: 1, max: 32, value: '1' });
+    const di = h('input', { type: 'number', min: 1, max: 16, value: '1' });
+    const hours = h('input', { type: 'number', step: 'any', value: '1' });
+    box.append(h('div', { class: 'row' }, 'DI', di,
+      h('button', { class: 'btn', text: 'DI on', onclick: () => call('input', { channel: +di.value, active: true }) }),
+      h('button', { class: 'btn', text: 'DI off', onclick: () => call('input', { channel: +di.value, active: false }) })),
+    h('div', { class: 'row' }, 'OUT', ch,
+      h('button', { class: 'btn', text: 'fail writes', onclick: () => call('fault', { channel: +ch.value, fault: 'write' }) }),
+      h('button', { class: 'btn', text: 'stuck on', onclick: () => call('fault', { channel: +ch.value, fault: 'stick' }) }),
+      h('button', { class: 'btn', text: 'clear faults', onclick: () => call('fault', { fault: 'clear' }) })),
+    h('div', { class: 'row' }, 'h', hours,
+      h('button', { class: 'btn', text: 'time +', onclick: () => call('time', { advance_s: Math.round(+hours.value * 3600) }) }),
+      h('button', { class: 'btn', text: 'time invalid', onclick: () => call('time', { valid: false }) }),
+      h('button', { class: 'btn', text: 'time valid', onclick: () => call('time', { valid: true }) }),
+      h('button', { class: 'btn', text: 'reboot', onclick: () => call('reboot', {}) })), out);
+    return box;
+  }
+
+  // ---------------------------------------------------------------- shell
+  const TABS = ['dash', 'zones', 'programs', 'history', 'config', 'system'];
+  function render() {
+    S.updaters = [];
+    header();
+    const main = clear($('view'));
+    const nav = $('tabs');
+    if (!S.token) { nav.hidden = true; viewLogin(main); return; }
+    nav.hidden = false;
+    clear(nav);
+    for (const tab of TABS) {
+      nav.append(h('button', { class: S.tab === tab ? 'active' : '', text: t('tab.' + tab), onclick: () => {
+        if (S.tab === 'config' && tab !== 'config' && S.dirty && !confirm(t('cfg.unsaved') + '?')) return;
+        S.tab = tab; location.hash = tab; render();
+      } }));
+    }
+    ({ dash: viewDash, zones: viewZones, programs: viewPrograms, history: viewHistory, config: viewConfig, system: viewSystem }[S.tab] || viewDash)(main);
+    for (const u of S.updaters) u();
+  }
+
+  async function boot() {
+    const r = await api('GET', 'info');
+    S.info = r.ok ? r.data : null;
+    if (S.info && !localStorage.getItem('gc_lang') && S.info.language) S.lang = S.info.language;
+    if (S.token) {
+      await loadConfig();
+      startPolling();
+    }
+    render();
+  }
+
+  $('stop-all').addEventListener('click', stopAll);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  const hash = location.hash.replace('#', '');
+  if (TABS.includes(hash)) S.tab = hash;
+  boot();
+})();

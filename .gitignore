@@ -18,3 +18,5 @@ node_modules/
 .venv/
 sim-data/
 *.gz.tmp
+.playwright-mcp/
+.venv-mqtt/

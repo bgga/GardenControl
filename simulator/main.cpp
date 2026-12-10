@@ -1,0 +1,404 @@
+// GardenControl SIMULATOR: the real portable core + API + web UI on a Linux host, with simulated
+// outputs/inputs/time. Binds to 127.0.0.1 by default and never talks to hardware.
+#include <signal.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <memory>
+#include <mutex>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "gc/api.hpp"
+#include "gc/auth.hpp"
+#include "gc/engine.hpp"
+#include "gc/fake_hal.hpp"
+#include "gc/mqtt_bridge.hpp"
+#include "gc/storage.hpp"
+#include "http_server.hpp"
+#include "mqtt_client.hpp"
+
+#ifndef GC_VERSION
+#define GC_VERSION "0.0.0"
+#endif
+#ifndef GC_WEB_DIR
+#define GC_WEB_DIR "web"
+#endif
+
+namespace {
+
+std::atomic<bool> g_running{true};
+void on_signal(int) { g_running = false; }
+
+// One file per key, written atomically (tmp + fsync + rename).
+class FileKv : public gc::IKvStore {
+public:
+    explicit FileKv(std::string dir) : dir_(std::move(dir)) { mkdir(dir_.c_str(), 0700); }
+    bool get(const std::string& key, std::string& out) override {
+        std::lock_guard<std::mutex> lk(mu_);
+        std::ifstream in(path(key), std::ios::binary);
+        if (!in) return false;
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        out = ss.str();
+        return true;
+    }
+    bool set(const std::string& key, const std::string& data) override {
+        std::lock_guard<std::mutex> lk(mu_);
+        std::string tmp = path(key) + ".tmp";
+        FILE* f = fopen(tmp.c_str(), "wb");
+        if (!f) return false;
+        bool ok = fwrite(data.data(), 1, data.size(), f) == data.size() && fflush(f) == 0 && fsync(fileno(f)) == 0;
+        fclose(f);
+        chmod(tmp.c_str(), 0600);
+        return ok && rename(tmp.c_str(), path(key).c_str()) == 0;
+    }
+    bool erase(const std::string& key) override {
+        std::lock_guard<std::mutex> lk(mu_);
+        unlink(path(key).c_str());
+        return true;
+    }
+
+private:
+    std::string path(const std::string& key) const {
+        std::string safe;
+        for (char c : key) safe.push_back((isalnum(static_cast<unsigned char>(c)) || c == '_') ? c : '_');
+        return dir_ + "/" + safe;
+    }
+    std::string dir_;
+    std::mutex mu_;
+};
+
+bool is_loopback(const std::string& host) {
+    return host == "127.0.0.1" || host == "localhost" || host == "::1" || host.compare(0, 4, "127.") == 0;
+}
+
+void usage() {
+    printf(
+        "GardenControl SIMULATOR %s\n"
+        "  --port N           HTTP port (default 18080)\n"
+        "  --bind ADDR        bind address (default 127.0.0.1)\n"
+        "  --allow-remote     required to bind to a non-loopback address (exposes the simulator on the LAN)\n"
+        "  --outputs N        simulated outputs 8-32 (default 8; >8 adds driver 'ext')\n"
+        "  --inputs N         simulated inputs 1-16 (default 8)\n"
+        "  --data DIR         persistent state directory (default ./sim-data)\n"
+        "  --web DIR          web UI directory (default %s)\n"
+        "MQTT: configured in the UI; the simulator only connects to loopback brokers.\n",
+        GC_VERSION, GC_WEB_DIR);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    sim::HttpServerConfig hc;
+    hc.web_dir = GC_WEB_DIR;
+    int n_out = 8, n_in = 8;
+    bool allow_remote = false;
+    std::string data_dir = "sim-data";
+    for (int i = 1; i < argc; ++i) {
+        std::string a = argv[i];
+        auto next = [&]() -> const char* {
+            if (i + 1 >= argc) {
+                usage();
+                exit(2);
+            }
+            return argv[++i];
+        };
+        if (a == "--port") hc.port = static_cast<uint16_t>(atoi(next()));
+        else if (a == "--bind") hc.bind = next();
+        else if (a == "--allow-remote") allow_remote = true;
+        else if (a == "--outputs") n_out = atoi(next());
+        else if (a == "--inputs") n_in = atoi(next());
+        else if (a == "--data") data_dir = next();
+        else if (a == "--web") hc.web_dir = next();
+        else {
+            usage();
+            return a == "--help" || a == "-h" ? 0 : 2;
+        }
+    }
+    if (n_out < 8 || n_out > 32 || n_in < 1 || n_in > 16) {
+        fprintf(stderr, "outputs must be 8-32, inputs 1-16\n");
+        return 2;
+    }
+    if (!is_loopback(hc.bind) && !allow_remote) {
+        fprintf(stderr, "refusing to bind %s without --allow-remote\n", hc.bind.c_str());
+        return 2;
+    }
+    signal(SIGINT, on_signal);
+    signal(SIGTERM, on_signal);
+    signal(SIGPIPE, SIG_IGN);
+
+    printf("==============================================================\n");
+    printf(" GardenControl SIMULATOR %s - NOT CONNECTED TO ANY HARDWARE\n", GC_VERSION);
+    printf("==============================================================\n");
+
+    FileKv kv(data_dir);
+    gc::HostClock clock;
+    gc::FakeOutputDriver local("local", 8, true);
+    std::unique_ptr<gc::FakeOutputDriver> ext;
+    std::vector<gc::IOutputDriver*> drivers{&local};
+    if (n_out > 8) {
+        ext.reset(new gc::FakeOutputDriver("ext", static_cast<uint8_t>(n_out - 8), true));
+        drivers.push_back(ext.get());
+    }
+    gc::FakeInputDriver di(static_cast<uint8_t>(n_in));
+    gc::SafeOutputs outs(drivers);
+    gc::EventLog log(512);
+    gc::Engine engine(clock, outs, &di, log, static_cast<uint8_t>(n_in));
+    gc::ConfigStore store(kv);
+    gc::Inventory inv = engine.controller().inventory();
+
+    std::mutex engine_mu;  // held by the engine loop; taken by "reboot"
+    auto boot_engine = [&](const char* reason) {
+        gc::BootInfo bi;
+        bi.reset_reason = reason;
+        std::string payload;
+        uint32_t rev = 0;
+        gc::ConfigPtr cfg;
+        gc::ConfigStore::Load l = store.load(payload, rev);
+        if (l == gc::ConfigStore::Load::Ok || l == gc::ConfigStore::Load::Recovered) {
+            auto c = std::make_shared<gc::Config>();
+            gc::Errors errs;
+            if (gc::config_from_text(payload, *c, errs) && gc::validate_config(*c, inv, errs)) {
+                c->revision = rev;
+                cfg = c;
+                bi.config_loaded = true;
+            } else {
+                bi.config_corrupt = true;
+            }
+        } else if (l == gc::ConfigStore::Load::Corrupt) {
+            bi.config_corrupt = true;
+        }
+        if (!cfg) {
+            auto d = std::make_shared<gc::Config>(gc::default_config(inv));
+            d->mqtt.base_topic = "gardencontrol-sim";  // own namespace, never the real device's
+            d->mqtt.host = "127.0.0.1";
+            d->mqtt.port = 18883;
+            cfg = d;
+        }
+        std::string fired;
+        if (kv.get("sched_fired", fired)) engine.controller().scheduler().import_fired(fired);
+        engine.boot(cfg, bi);
+    };
+    boot_engine("poweron");
+    engine.set_schedule_persist([&kv](const std::string& s) { kv.set("sched_fired", s); });
+
+    gc::HostRandom rng;
+    gc::Auth auth(kv, rng);
+    auth.init(clock.mono_ms());
+    if (!auth.has_password()) {
+        printf("\n  SETUP CODE: %s   (valid 30 minutes; open the UI and set the admin password)\n\n",
+               auth.setup_code().c_str());
+    }
+
+    gc::DeviceInfo info;
+    info.device_id = "gc-sim01";
+    info.fw_version = GC_VERSION;
+    info.build = __DATE__ " " __TIME__;
+    info.board = "simulator";
+    info.simulated = true;
+    info.hw_status = "SIMULATOR";
+
+    // MQTT (optional, loopback only)
+    std::mutex mqtt_mu;
+    std::unique_ptr<sim::MqttClient> mqtt;
+    std::unique_ptr<gc::MqttBridge> bridge;
+    std::atomic<bool> mqtt_run{false};
+    std::thread mqtt_th;
+    std::string mqtt_state = "disabled";
+    auto stop_mqtt = [&]() {
+        mqtt_run = false;
+        if (mqtt_th.joinable()) mqtt_th.join();
+        mqtt.reset();
+        bridge.reset();
+    };
+    auto start_mqtt = [&](const gc::MqttCfg& mc) {
+        std::lock_guard<std::mutex> lk(mqtt_mu);
+        stop_mqtt();
+        if (!mc.enabled) {
+            mqtt_state = "disabled";
+            return;
+        }
+        if (!is_loopback(mc.host)) {
+            mqtt_state = "refused_non_loopback_broker";
+            fprintf(stderr, "MQTT: refusing non-loopback broker '%s' (simulator safety rule)\n", mc.host.c_str());
+            return;
+        }
+        sim::MqttOptions o;
+        o.host = mc.host;
+        o.port = mc.port;
+        o.client_id = mc.client_id.empty() ? info.device_id : mc.client_id;
+        o.username = mc.username;
+        kv.get("mqtt_pw", o.password);
+        o.will_topic = mc.base_topic + "/" + info.device_id + "/availability";  // LWT, same as bridge
+        mqtt.reset(new sim::MqttClient(o));
+        bridge.reset(new gc::MqttBridge(engine, info, *mqtt));
+        bridge->configure(mc);
+        sim::MqttClient* c = mqtt.get();
+        gc::MqttBridge* b = bridge.get();
+        c->on_connect = [&clock, b] { b->on_connected(clock.mono_ms()); };
+        c->on_disconnect = [b] { b->on_disconnected(); };
+        c->on_message = [&clock, b](const std::string& t, const std::string& p, bool r, bool d) {
+            b->on_message(t, p, r, d, clock.mono_ms());
+        };
+        c->on_tick = [&clock, b] { b->poll(clock.mono_ms()); };
+        mqtt_state = "enabled";
+        mqtt_run = true;
+        mqtt_th = std::thread([c, &mqtt_run] { c->run(mqtt_run); });
+    };
+
+    gc::ApiHooks hooks;
+    hooks.persist_config = [&store](const std::string& p, uint32_t rev) { return store.save(p, rev); };
+    std::atomic<bool> mqtt_restart{false};
+    hooks.config_applied = [&mqtt_restart](const gc::Config& before, const gc::Config& after) {
+        const gc::MqttCfg &a = before.mqtt, &b = after.mqtt;
+        if (a.enabled != b.enabled || a.host != b.host || a.port != b.port || a.username != b.username ||
+            a.client_id != b.client_id || a.base_topic != b.base_topic || a.discovery != b.discovery ||
+            a.discovery_prefix != b.discovery_prefix || a.allow_arm != b.allow_arm)
+            mqtt_restart = true;
+    };
+    hooks.set_mqtt_password = [&kv, &mqtt_restart](const std::string& pw) {
+        bool ok = pw.empty() ? kv.erase("mqtt_pw") : kv.set("mqtt_pw", pw);
+        mqtt_restart = true;
+        return ok;
+    };
+    hooks.mqtt_password_set = [&kv] {
+        std::string s;
+        return kv.get("mqtt_pw", s) && !s.empty();
+    };
+    hooks.diagnostics = [&](cJSON* o) {
+        cJSON* s = cJSON_AddObjectToObject(o, "simulator");
+        gc::jadd_int(s, "outputs", n_out);
+        gc::jadd_int(s, "inputs", n_in);
+        gc::jadd_int(s, "time_offset_s", clock.offset_s());
+        gc::jadd_int(s, "physical_local", local.physical());
+        if (ext) gc::jadd_int(s, "physical_ext", ext->physical());
+        gc::jadd_int(s, "max_simultaneous_local", local.max_simultaneous());
+        cJSON* m = cJSON_AddObjectToObject(o, "mqtt");
+        std::lock_guard<std::mutex> lk(mqtt_mu);
+        gc::jadd_str(m, "state", mqtt_state);
+        if (bridge) {
+            gc::MqttStats st = bridge->stats();
+            gc::jadd_bool(m, "connected", st.connected);
+            gc::jadd_int(m, "connects", st.connects);
+            gc::jadd_int(m, "rx", st.rx);
+            gc::jadd_int(m, "commands", st.commands);
+            gc::jadd_int(m, "rejected_retained", st.rejected_retained);
+            gc::jadd_int(m, "rejected_dup", st.rejected_dup);
+            gc::jadd_int(m, "rejected_window", st.rejected_window);
+            gc::jadd_int(m, "rejected_stale", st.rejected_stale);
+            gc::jadd_int(m, "rejected_invalid", st.rejected_invalid);
+            gc::jadd_str(m, "last_error", mqtt ? mqtt->last_error() : std::string());
+        }
+    };
+    hooks.sim = [&](const gc::HttpRequest& r, const std::string& sub) -> gc::HttpResponse {
+        if (r.method != "POST") return gc::ApiRouter::error(405, "method_not_allowed");
+        gc::Json body = gc::Json::parse(r.body.empty() ? std::string("{}") : r.body);
+        if (!body || !cJSON_IsObject(body.get())) return gc::ApiRouter::error(400, "bad_json");
+        gc::Errors errs;
+        gc::Json out = gc::Json::object();
+        if (sub == "input") {
+            int64_t ch = 0;
+            bool active = false;
+            if (!gc::jget_int(body.get(), "channel", 1, n_in, ch, errs, "", true) ||
+                !gc::jget_bool(body.get(), "active", active, errs, "", true))
+                return gc::ApiRouter::error(400, "bad_request");
+            di.set(static_cast<uint8_t>(ch), active);
+        } else if (sub == "fault") {
+            std::string f;
+            int64_t ch = 0;
+            if (!gc::jget_str(body.get(), "fault", 16, f, errs, "", true)) return gc::ApiRouter::error(400, "bad_request");
+            if (f == "clear") {
+                for (gc::FakeOutputDriver* d : {&local, ext.get()}) {
+                    if (!d) continue;
+                    d->fail_writes(false);
+                    d->fail_reads(false);
+                    for (uint8_t c = 1; c <= d->channel_count(); ++c) {
+                        d->stick_on(c, false);
+                        d->corrupt_register(c, false);
+                    }
+                }
+                di.fail(false);
+            } else if (f == "inputs") {
+                di.fail(true);
+            } else {
+                if (!gc::jget_int(body.get(), "channel", 1, n_out, ch, errs, "", true))
+                    return gc::ApiRouter::error(400, "bad_request");
+                gc::FakeOutputDriver* d = ch <= 8 ? &local : ext.get();
+                uint8_t c = static_cast<uint8_t>(ch <= 8 ? ch : ch - 8);
+                if (f == "write") d->fail_writes(true);
+                else if (f == "read") d->fail_reads(true);
+                else if (f == "stick") d->stick_on(c, true);
+                else if (f == "register") d->corrupt_register(c, true);
+                else return gc::ApiRouter::error(400, "bad_request", "fault: write|read|stick|register|inputs|clear");
+            }
+        } else if (sub == "time") {
+            int64_t adv = 0;
+            bool valid = true;
+            if (cJSON_GetObjectItemCaseSensitive(body.get(), "advance_s")) {
+                if (!gc::jget_int(body.get(), "advance_s", -86400 * 400LL, 86400 * 400LL, adv, errs, "", true))
+                    return gc::ApiRouter::error(400, "bad_request");
+                clock.set_offset_s(clock.offset_s() + adv);
+            }
+            if (cJSON_GetObjectItemCaseSensitive(body.get(), "valid")) {
+                if (!gc::jget_bool(body.get(), "valid", valid, errs, "", true))
+                    return gc::ApiRouter::error(400, "bad_request");
+                clock.set_valid(valid);
+            }
+            gc::jadd_int(out.get(), "offset_s", clock.offset_s());
+        } else if (sub == "reboot") {
+            std::lock_guard<std::mutex> lk(engine_mu);
+            boot_engine("sim_reboot");
+        } else {
+            return gc::ApiRouter::error(404, "not_found");
+        }
+        gc::jadd_bool(out.get(), "ok", true);
+        gc::jadd_int(out.get(), "physical_local", local.physical());
+        return gc::ApiRouter::json(200, out);
+    };
+
+    gc::ApiRouter api(engine, log, auth, info, inv, hooks);
+
+    std::thread engine_th([&] {
+        while (g_running) {
+            std::lock_guard<std::mutex> lk(engine_mu);
+            engine.step(20);
+        }
+    });
+
+    sim::HttpServer http(hc, [&api](const gc::HttpRequest& r) { return api.handle(r); });
+    std::string err;
+    if (!http.start(err)) {
+        fprintf(stderr, "HTTP server failed on %s:%u: %s\n", hc.bind.c_str(), hc.port, err.c_str());
+        g_running = false;
+        engine_th.join();
+        return 1;
+    }
+    printf("  UI:   http://%s:%u/   (outputs=%d inputs=%d data=%s)\n", hc.bind.c_str(), hc.port, n_out, n_in,
+           data_dir.c_str());
+    fflush(stdout);
+
+    start_mqtt(engine.snapshot()->config->mqtt);
+    while (g_running) {
+        usleep(100000);
+        if (mqtt_restart.exchange(false)) start_mqtt(engine.snapshot()->config->mqtt);
+    }
+    printf("shutting down\n");
+    http.stop();
+    {
+        std::lock_guard<std::mutex> lk(mqtt_mu);
+        if (bridge && mqtt && mqtt->connected()) mqtt->publish(bridge->availability_topic(), "offline", 1, true);
+        stop_mqtt();
+    }
+    engine_th.join();
+    // Leave every simulated output off, as the device would on shutdown.
+    outs.all_off(clock.mono_ms());
+    return 0;
+}
