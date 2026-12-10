@@ -1,0 +1,230 @@
+// Commissioning (bench test) firmware. Always disarmed: no engine, no scheduler, no network control.
+// Relay tests only from the local USB console, one channel, max 5 s, explicit confirmation.
+#include <cinttypes>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#include "esp_chip_info.h"
+#include "esp_console.h"
+#include "esp_flash.h"
+#include "esp_log.h"
+#include "esp_mac.h"
+#include "esp_timer.h"
+#include "esp_system.h"
+#include "esp_app_desc.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "gc/tz.hpp"
+#include "gcp/app.hpp"
+#include "gcp/board.hpp"
+#include "gcp/eth.hpp"
+#include "sdkconfig.h"
+
+namespace gcp {
+
+static constexpr uint32_t kMaxPulseMs = 5000;
+
+static int cmd_info(int, char**) {
+    Board& b = board();
+    esp_chip_info_t ci;
+    esp_chip_info(&ci);
+    uint32_t flash = 0;
+    esp_flash_get_size(nullptr, &flash);
+    uint8_t mac[6] = {};
+    esp_read_mac(mac, ESP_MAC_ETH);
+    const esp_app_desc_t* d = esp_app_get_description();
+    printf("GardenControl COMMISSIONING firmware %s (IDF %s)\n", d->version, d->idf_ver);
+    printf("status: UNVERIFIED_HARDWARE - bench use only, no valves connected\n");
+    printf("chip: esp32s3 rev %d.%d cores=%d flash=%" PRIu32 " bytes\n", ci.revision / 100, ci.revision % 100,
+           ci.cores, flash);
+    printf("eth mac (derived): %02x:%02x:%02x:%02x:%02x:%02x\n", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    printf("reset: %s abnormal=%d\n", b.reset_reason.c_str(), b.reset_abnormal);
+    printf("i2c=%d relays(TCA9554)=%d inputs=%d rtc present=%d valid=%d nvs=%d\n", b.i2c_ok, b.relays_ok,
+           b.inputs_ok, b.rtc_present, b.rtc_valid, b.nvs_ok);
+    printf("heap free=%" PRIu32 " min=%" PRIu32 "\n", esp_get_free_heap_size(), esp_get_minimum_free_heap_size());
+    return 0;
+}
+
+static int cmd_i2c_scan(int, char**) {
+    Board& b = board();
+    if (!b.i2c_ok) {
+        printf("i2c bus not initialised\n");
+        return 1;
+    }
+    printf("expected: 0x%02x TCA9554, 0x%02x PCF85063\n", CONFIG_GC_TCA9554_ADDR, CONFIG_GC_PCF85063_ADDR);
+    for (uint16_t a = 0x08; a <= 0x77; ++a) {
+        if (b.i2c.probe(a) == ESP_OK) printf("  found 0x%02x\n", a);
+    }
+    return 0;
+}
+
+static int cmd_relays(int, char**) {
+    Board& b = board();
+    uint8_t in = 0, out = 0, pol = 0, cfg = 0;
+    bool ok = b.relays.read_reg(Tca9554Relays::kRegInput, in) == ESP_OK &&
+              b.relays.read_reg(Tca9554Relays::kRegOutput, out) == ESP_OK &&
+              b.relays.read_reg(Tca9554Relays::kRegPolarity, pol) == ESP_OK &&
+              b.relays.read_reg(Tca9554Relays::kRegConfig, cfg) == ESP_OK;
+    if (!ok) {
+        printf("TCA9554 read failed (errors=%" PRIu32 ")\n", b.relays.error_count());
+        return 1;
+    }
+    printf("TCA9554 input=0x%02x output=0x%02x polarity=0x%02x config=0x%02x shadow=0x%02x reinit=%" PRIu32 "\n", in,
+           out, pol, cfg, b.relays.shadow(), b.relays.reinit_count());
+    for (int ch = 1; ch <= 8; ++ch) printf("  K%d latch=%d pin=%d\n", ch, (out >> (ch - 1)) & 1, (in >> (ch - 1)) & 1);
+    return 0;
+}
+
+static int cmd_all_off(int, char**) {
+    gc::HalStatus s = board().relays.all_off();
+    printf("all_off: %s\n", gc::to_string(s));
+    return s == gc::HalStatus::Ok ? 0 : 1;
+}
+
+static int cmd_relay_pulse(int argc, char** argv) {
+    if (argc != 4 || std::strcmp(argv[3], "CONFIRM") != 0) {
+        printf("usage: relay_pulse <1-8> <ms 100-%" PRIu32 "> CONFIRM\n", kMaxPulseMs);
+        printf("Bench only: relay contacts must NOT be connected to valves or mains loads.\n");
+        return 1;
+    }
+    int ch = std::atoi(argv[1]);
+    long ms = std::strtol(argv[2], nullptr, 10);
+    if (ch < 1 || ch > 8 || ms < 100 || ms > static_cast<long>(kMaxPulseMs)) {
+        printf("rejected: channel 1-8, duration 100-%" PRIu32 " ms\n", kMaxPulseMs);
+        return 1;
+    }
+    Board& b = board();
+    uint32_t before = 0;
+    if (b.relays.read_back(before) != gc::HalStatus::Ok || before != 0) {
+        printf("rejected: outputs not confirmed OFF (mask=0x%02" PRIx32 ") - run all_off\n", before);
+        return 1;
+    }
+    printf("K%d ON for %ld ms...\n", ch, ms);
+    gc::HalStatus s = b.relays.set(static_cast<uint8_t>(ch), true);
+    if (s != gc::HalStatus::Ok) {
+        b.relays.all_off();
+        printf("write failed (%s) - all_off issued\n", gc::to_string(s));
+        return 1;
+    }
+    vTaskDelay(pdMS_TO_TICKS(ms / 2));
+    uint32_t mid = 0;
+    gc::HalStatus ms_st = b.relays.read_back(mid);
+    vTaskDelay(pdMS_TO_TICKS(ms - ms / 2));
+    gc::HalStatus off = b.relays.set(static_cast<uint8_t>(ch), false);
+    uint32_t after = 0xFF;
+    gc::HalStatus as = b.relays.read_back(after);
+    if (off != gc::HalStatus::Ok || as != gc::HalStatus::Ok || after != 0) {
+        b.relays.all_off();
+        b.relays.read_back(after);
+    }
+    printf("readback during pulse: %s mask=0x%02" PRIx32 " (expected 0x%02x)\n", gc::to_string(ms_st), mid,
+           static_cast<unsigned>(1u << (ch - 1)));
+    printf("readback after: mask=0x%02" PRIx32 " %s\n", after, after == 0 ? "OK" : "MISMATCH - CHECK HARDWARE");
+    printf("Note: readback shows expander pin level only, not the relay contact state.\n");
+    return after == 0 ? 0 : 1;
+}
+
+static int cmd_di(int argc, char** argv) {
+    Board& b = board();
+    int secs = argc >= 2 ? std::atoi(argv[1]) : 0;
+    if (secs < 0 || secs > 60) secs = 0;
+    uint32_t last = 0xFFFFFFFF;
+    int64_t end = esp_timer_get_time() + static_cast<int64_t>(secs) * 1000000;
+    do {
+        uint32_t m = 0;
+        if (b.inputs.read(m) != gc::HalStatus::Ok) {
+            printf("DI read failed\n");
+            return 1;
+        }
+        if (m != last) {
+            printf("DI energised=");
+            for (int i = 0; i < 8; ++i) printf("%d", static_cast<int>((m >> i) & 1u));
+            printf(" (DI1..DI8) raw_levels=0x%02" PRIx32 "\n", b.inputs.raw_levels());
+            last = m;
+        }
+        if (secs) vTaskDelay(pdMS_TO_TICKS(20));
+    } while (secs && esp_timer_get_time() < end);
+    return 0;
+}
+
+static int cmd_rtc(int argc, char** argv) {
+    Board& b = board();
+    if (!b.rtc_present) {
+        printf("PCF85063 not detected\n");
+        return 1;
+    }
+    if (argc == 3 && std::strcmp(argv[1], "set") == 0) {
+        long long t = std::strtoll(argv[2], nullptr, 10);
+        esp_err_t e = b.rtc.write(t);
+        printf("rtc set: %s\n", esp_err_to_name(e));
+        if (e != ESP_OK) return 1;
+    }
+    int64_t utc = 0;
+    bool valid = false;
+    esp_err_t e = b.rtc.read(utc, valid);
+    if (e != ESP_OK) {
+        printf("rtc read failed: %s\n", esp_err_to_name(e));
+        return 1;
+    }
+    if (!valid) printf("rtc time INVALID (oscillator stop flag or implausible)\n");
+    else printf("rtc utc=%lld %s\n", static_cast<long long>(utc), gc::format_utc_iso(utc).c_str());
+    return 0;
+}
+
+static int cmd_eth(int, char**) {
+    EthStatus s = eth_status();
+    if (!s.started) {
+        esp_err_t e = eth_start(true);
+        printf("eth start: %s\n", esp_err_to_name(e));
+        if (e != ESP_OK) return 1;
+        vTaskDelay(pdMS_TO_TICKS(3000));
+        s = eth_status();
+    }
+    printf("eth link=%d ip=%s mac=%s rst_gpio=%d\n", s.link_up, s.ip.c_str(), s.mac.c_str(), CONFIG_GC_ETH_RST_GPIO);
+    return 0;
+}
+
+static int cmd_reboot(int, char**) {
+    esp_restart();
+    return 0;
+}
+
+static void reg(const char* name, const char* help, esp_console_cmd_func_t fn) {
+    esp_console_cmd_t c = {};
+    c.command = name;
+    c.help = help;
+    c.func = fn;
+    ESP_ERROR_CHECK(esp_console_cmd_register(&c));
+}
+
+void run_commissioning() {
+    Board& b = board();
+    (void)b;
+    esp_console_repl_t* repl = nullptr;
+    esp_console_repl_config_t rc = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
+    rc.prompt = "gc-commission>";
+    rc.max_cmdline_length = 128;
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    esp_console_dev_usb_serial_jtag_config_t dc = ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_console_new_repl_usb_serial_jtag(&dc, &rc, &repl));
+#else
+    esp_console_dev_uart_config_t dc = ESP_CONSOLE_DEV_UART_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_console_new_repl_uart(&dc, &rc, &repl));
+#endif
+    esp_console_register_help_command();
+    reg("info", "Firmware, chip, reset reason and peripheral status", cmd_info);
+    reg("i2c_scan", "Probe I2C addresses 0x08-0x77", cmd_i2c_scan);
+    reg("relays", "Read TCA9554 registers (latch and pin levels)", cmd_relays);
+    reg("all_off", "Force all relays OFF", cmd_all_off);
+    reg("relay_pulse", "relay_pulse <1-8> <ms<=5000> CONFIRM : bench pulse of one relay", cmd_relay_pulse);
+    reg("di", "di [seconds<=60] : show DI1..DI8 (watch changes)", cmd_di);
+    reg("rtc", "rtc [set <unix_utc>] : read or set PCF85063", cmd_rtc);
+    reg("eth", "Start W5500 Ethernet (DHCP) and show link/IP", cmd_eth);
+    reg("reboot", "Restart", cmd_reboot);
+    printf("\n*** GardenControl COMMISSIONING firmware - DISARMED, no schedules, no remote control ***\n");
+    ESP_ERROR_CHECK(esp_console_start_repl(repl));
+    for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
+}
+
+}  // namespace gcp

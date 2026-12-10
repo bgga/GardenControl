@@ -1,0 +1,125 @@
+// ESP-IDF drivers for the Waveshare ESP32-S3-ETH-8DI-8RO board profile.
+#pragma once
+
+#include <cstdint>
+#include <mutex>
+#include <string>
+
+#include "driver/i2c_master.h"
+#include "gc/crypto.hpp"
+#include "gc/hal.hpp"
+#include "gc/storage.hpp"
+
+namespace gcp {
+
+// Shared I2C bus (TCA9554 + PCF85063). The IDF master driver serialises transactions per bus;
+// we additionally bound every transaction with a short timeout.
+class I2cBus {
+public:
+    esp_err_t init(int sda, int scl);
+    i2c_master_bus_handle_t handle() const { return bus_; }
+    esp_err_t add(uint16_t addr, uint32_t hz, i2c_master_dev_handle_t* out);
+    esp_err_t probe(uint16_t addr);
+
+private:
+    i2c_master_bus_handle_t bus_ = nullptr;
+};
+
+// TCA9554 relay expander (relays 1..8 = P0..P7, active high per vendor docs; UNVERIFIED).
+class Tca9554Relays : public gc::IOutputDriver {
+public:
+    static constexpr uint8_t kRegInput = 0x00;
+    static constexpr uint8_t kRegOutput = 0x01;
+    static constexpr uint8_t kRegPolarity = 0x02;
+    static constexpr uint8_t kRegConfig = 0x03;
+
+    // Safe init: OUTPUT=0x00 first, then CONFIG=0x00 (all outputs), then verify (SAFETY.md).
+    esp_err_t init(I2cBus& bus, uint8_t addr);
+    bool ready() const { return dev_ != nullptr && init_ok_; }
+
+    const char* id() const override { return "local"; }
+    uint8_t channel_count() const override { return 8; }
+    bool simulated() const override { return false; }
+    gc::HalStatus set(uint8_t channel, bool on) override;
+    gc::HalStatus all_off() override;
+    gc::HalStatus read_back(uint32_t& mask) override;
+
+    // Best effort from any context except ISR (shutdown handler).
+    void emergency_off();
+    esp_err_t read_reg(uint8_t reg, uint8_t& v);
+    uint32_t reinit_count() const { return reinit_count_; }
+    uint32_t error_count() const { return errors_; }
+    uint8_t shadow() const { return shadow_; }
+
+private:
+    esp_err_t write_reg(uint8_t reg, uint8_t v);
+    esp_err_t safe_config();
+    i2c_master_dev_handle_t dev_ = nullptr;
+    uint8_t shadow_ = 0;
+    bool init_ok_ = false;
+    uint32_t reinit_count_ = 0;
+    uint32_t errors_ = 0;
+    std::mutex mu_;
+};
+
+// DI1..DI8 on consecutive GPIOs with pull-ups. Returns "energised" bits.
+class GpioInputs : public gc::IInputDriver {
+public:
+    esp_err_t init(int first_gpio, bool active_low);
+    uint8_t channel_count() const override { return 8; }
+    gc::HalStatus read(uint32_t& mask) override;
+    uint32_t raw_levels() const { return last_levels_; }
+
+private:
+    int first_ = 4;
+    bool active_low_ = true;
+    bool ok_ = false;
+    uint32_t last_levels_ = 0;
+};
+
+// PCF85063A RTC. Time is UTC, year 2000-based. Oscillator-stop flag => invalid.
+class Pcf85063 {
+public:
+    esp_err_t init(I2cBus& bus, uint8_t addr);
+    bool present() const { return dev_ != nullptr; }
+    // Returns ESP_OK and valid=false when the oscillator-stop flag is set or values are implausible.
+    esp_err_t read(int64_t& utc, bool& valid);
+    esp_err_t write(int64_t utc);
+
+private:
+    i2c_master_dev_handle_t dev_ = nullptr;
+};
+
+// Monotonic (esp_timer) + wall clock (system time once validated by SNTP or RTC).
+class EspClock : public gc::IClock {
+public:
+    uint64_t mono_ms() override;
+    gc::WallTime wall() override;
+    void set_valid(bool v) { valid_ = v; }
+    bool valid() const { return valid_; }
+
+private:
+    volatile bool valid_ = false;
+};
+
+// Hash-based DRBG seeded at boot while the hardware entropy source is enabled (no RF in use),
+// re-mixed with esp_random() and timer jitter on every call.
+class EspRandom : public gc::IRandom {
+public:
+    static void seed_at_boot();
+    void fill(uint8_t* out, size_t n) override;
+};
+
+// NVS-backed key/value blobs in one namespace.
+class NvsKv : public gc::IKvStore {
+public:
+    explicit NvsKv(const char* ns) : ns_(ns) {}
+    bool get(const std::string& key, std::string& out) override;
+    bool set(const std::string& key, const std::string& data) override;
+    bool erase(const std::string& key) override;
+
+private:
+    const char* ns_;
+};
+
+}  // namespace gcp

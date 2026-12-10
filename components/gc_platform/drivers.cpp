@@ -1,0 +1,312 @@
+#include <sys/time.h>
+
+#include <cstring>
+#include <ctime>
+
+#include "driver/gpio.h"
+#include "esp_log.h"
+#include "bootloader_random.h"
+#include "esp_random.h"
+#include "esp_timer.h"
+#include "gc/tz.hpp"
+#include "gcp/drivers.hpp"
+#include "nvs.h"
+#include "sdkconfig.h"
+
+namespace gcp {
+
+static const char* TAG = "gc.drv";
+
+// ---------------------------------------------------------------- I2C bus
+esp_err_t I2cBus::init(int sda, int scl) {
+    i2c_master_bus_config_t cfg = {};
+    cfg.i2c_port = -1;
+    cfg.sda_io_num = static_cast<gpio_num_t>(sda);
+    cfg.scl_io_num = static_cast<gpio_num_t>(scl);
+    cfg.clk_source = I2C_CLK_SRC_DEFAULT;
+    cfg.glitch_ignore_cnt = 7;
+    cfg.flags.enable_internal_pullup = 1;  // board pull-ups expected; internal ones are harmless backup
+    return i2c_new_master_bus(&cfg, &bus_);
+}
+
+esp_err_t I2cBus::add(uint16_t addr, uint32_t hz, i2c_master_dev_handle_t* out) {
+    i2c_device_config_t dc = {};
+    dc.dev_addr_length = I2C_ADDR_BIT_LEN_7;
+    dc.device_address = addr;
+    dc.scl_speed_hz = hz;
+    return i2c_master_bus_add_device(bus_, &dc, out);
+}
+
+esp_err_t I2cBus::probe(uint16_t addr) {
+    if (!bus_) return ESP_ERR_INVALID_STATE;
+    return i2c_master_probe(bus_, addr, CONFIG_GC_I2C_TIMEOUT_MS);
+}
+
+// ---------------------------------------------------------------- TCA9554
+esp_err_t Tca9554Relays::write_reg(uint8_t reg, uint8_t v) {
+    uint8_t buf[2] = {reg, v};
+    esp_err_t e = i2c_master_transmit(dev_, buf, 2, CONFIG_GC_I2C_TIMEOUT_MS);
+    if (e != ESP_OK) ++errors_;
+    return e;
+}
+
+esp_err_t Tca9554Relays::read_reg(uint8_t reg, uint8_t& v) {
+    if (!dev_) return ESP_ERR_INVALID_STATE;
+    esp_err_t e = i2c_master_transmit_receive(dev_, &reg, 1, &v, 1, CONFIG_GC_I2C_TIMEOUT_MS);
+    if (e != ESP_OK) ++errors_;
+    return e;
+}
+
+esp_err_t Tca9554Relays::safe_config() {
+    // Order matters: the output latch powers up as 0xFF. Writing CONFIG first would drive all
+    // relay pins high. Always clear OUTPUT before (re)configuring directions.
+    esp_err_t e = write_reg(kRegOutput, 0x00);
+    if (e != ESP_OK) return e;
+    shadow_ = 0;
+    e = write_reg(kRegPolarity, 0x00);
+    if (e != ESP_OK) return e;
+    e = write_reg(kRegConfig, 0x00);
+    if (e != ESP_OK) return e;
+    uint8_t out = 0xFF, cfg = 0xFF;
+    if (read_reg(kRegOutput, out) != ESP_OK || read_reg(kRegConfig, cfg) != ESP_OK) return ESP_FAIL;
+    if (out != 0x00 || cfg != 0x00) {
+        ESP_LOGE(TAG, "TCA9554 verify failed out=0x%02x cfg=0x%02x", out, cfg);
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    return ESP_OK;
+}
+
+esp_err_t Tca9554Relays::init(I2cBus& bus, uint8_t addr) {
+    std::lock_guard<std::mutex> lk(mu_);
+    esp_err_t e = bus.add(addr, CONFIG_GC_I2C_FREQ_HZ, &dev_);
+    if (e != ESP_OK) {
+        dev_ = nullptr;
+        return e;
+    }
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        e = safe_config();
+        if (e == ESP_OK) break;
+    }
+    init_ok_ = e == ESP_OK;
+    return e;
+}
+
+gc::HalStatus Tca9554Relays::set(uint8_t channel, bool on) {
+    if (channel < 1 || channel > 8) return gc::HalStatus::NotAvailable;
+    std::lock_guard<std::mutex> lk(mu_);
+    if (!dev_) return gc::HalStatus::NotAvailable;
+    uint8_t bit = static_cast<uint8_t>(1u << (channel - 1));
+    uint8_t next = on ? static_cast<uint8_t>(shadow_ | bit) : static_cast<uint8_t>(shadow_ & ~bit);
+    esp_err_t e = write_reg(kRegOutput, next);
+    if (e != ESP_OK) return e == ESP_ERR_TIMEOUT ? gc::HalStatus::Timeout : gc::HalStatus::Error;
+    shadow_ = next;
+    return gc::HalStatus::Ok;
+}
+
+gc::HalStatus Tca9554Relays::all_off() {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (!dev_) return gc::HalStatus::NotAvailable;
+    esp_err_t e = write_reg(kRegOutput, 0x00);
+    if (e != ESP_OK) return gc::HalStatus::Error;
+    shadow_ = 0;
+    // Make sure pins are still outputs (expander might have been reset by a supply glitch).
+    uint8_t cfg = 0xFF;
+    if (read_reg(kRegConfig, cfg) != ESP_OK) return gc::HalStatus::Error;
+    if (cfg != 0x00) {
+        ++reinit_count_;
+        if (safe_config() != ESP_OK) return gc::HalStatus::Error;
+    }
+    return gc::HalStatus::Ok;
+}
+
+gc::HalStatus Tca9554Relays::read_back(uint32_t& mask) {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (!dev_) return gc::HalStatus::NotAvailable;
+    uint8_t cfg = 0xFF, out = 0, in = 0;
+    (void)in;
+    if (read_reg(kRegConfig, cfg) != ESP_OK) return gc::HalStatus::Error;
+    if (cfg != 0x00) {
+        // Expander lost its configuration (POR). Re-apply the safe sequence; outputs are now OFF,
+        // which the engine detects as a mismatch if it believed a zone was on.
+        ++reinit_count_;
+        ESP_LOGE(TAG, "TCA9554 config lost (0x%02x) - re-initialising, outputs forced off", cfg);
+        if (safe_config() != ESP_OK) return gc::HalStatus::Error;
+        mask = 0;
+        return gc::HalStatus::Ok;
+    }
+    if (read_reg(kRegOutput, out) != ESP_OK) return gc::HalStatus::Error;
+    mask = out;
+#if CONFIG_GC_TCA9554_VERIFY_PIN_LEVELS
+    if (read_reg(kRegInput, in) != ESP_OK) return gc::HalStatus::Error;
+    if (in != out) {
+        // Pin level disagrees with the latch: report the pin level so the engine flags a mismatch.
+        ESP_LOGW(TAG, "TCA9554 pin levels 0x%02x differ from latch 0x%02x", in, out);
+        mask = in;
+    }
+#endif
+    if (out != shadow_) {
+        ESP_LOGW(TAG, "TCA9554 latch 0x%02x differs from shadow 0x%02x", out, shadow_);
+    }
+    return gc::HalStatus::Ok;
+}
+
+void Tca9554Relays::emergency_off() {
+    if (!dev_) return;
+    // No mutex: may be called from a shutdown handler while another task holds it.
+    uint8_t buf[2] = {kRegOutput, 0x00};
+    i2c_master_transmit(dev_, buf, 2, CONFIG_GC_I2C_TIMEOUT_MS);
+}
+
+// ---------------------------------------------------------------- DI
+esp_err_t GpioInputs::init(int first_gpio, bool active_low) {
+    first_ = first_gpio;
+    active_low_ = active_low;
+    gpio_config_t c = {};
+    for (int i = 0; i < 8; ++i) c.pin_bit_mask |= 1ULL << (first_ + i);
+    c.mode = GPIO_MODE_INPUT;
+    c.pull_up_en = GPIO_PULLUP_ENABLE;
+    c.pull_down_en = GPIO_PULLDOWN_DISABLE;
+    c.intr_type = GPIO_INTR_DISABLE;
+    esp_err_t e = gpio_config(&c);
+    ok_ = e == ESP_OK;
+    return e;
+}
+
+gc::HalStatus GpioInputs::read(uint32_t& mask) {
+    if (!ok_) return gc::HalStatus::NotAvailable;
+    uint32_t levels = 0, m = 0;
+    for (int i = 0; i < 8; ++i) {
+        int lv = gpio_get_level(static_cast<gpio_num_t>(first_ + i));
+        if (lv) levels |= 1u << i;
+        bool energised = active_low_ ? lv == 0 : lv != 0;
+        if (energised) m |= 1u << i;
+    }
+    last_levels_ = levels;
+    mask = m;
+    return gc::HalStatus::Ok;
+}
+
+// ---------------------------------------------------------------- PCF85063
+static uint8_t bcd2bin(uint8_t v) { return static_cast<uint8_t>((v >> 4) * 10 + (v & 0x0F)); }
+static uint8_t bin2bcd(int v) { return static_cast<uint8_t>(((v / 10) << 4) | (v % 10)); }
+
+esp_err_t Pcf85063::init(I2cBus& bus, uint8_t addr) {
+    if (bus.probe(addr) != ESP_OK) return ESP_ERR_NOT_FOUND;
+    return bus.add(addr, CONFIG_GC_I2C_FREQ_HZ, &dev_);
+}
+
+esp_err_t Pcf85063::read(int64_t& utc, bool& valid) {
+    valid = false;
+    if (!dev_) return ESP_ERR_INVALID_STATE;
+    uint8_t reg = 0x04, b[7] = {};
+    esp_err_t e = i2c_master_transmit_receive(dev_, &reg, 1, b, 7, CONFIG_GC_I2C_TIMEOUT_MS);
+    if (e != ESP_OK) return e;
+    bool osc_stopped = b[0] & 0x80;
+    int sec = bcd2bin(b[0] & 0x7F), min = bcd2bin(b[1] & 0x7F), hour = bcd2bin(b[2] & 0x3F);
+    int day = bcd2bin(b[3] & 0x3F), mon = bcd2bin(b[5] & 0x1F), year = 2000 + bcd2bin(b[6]);
+    if (osc_stopped || sec > 59 || min > 59 || hour > 23 || day < 1 || day > 31 || mon < 1 || mon > 12 ||
+        year < 2025 || year > 2099) {
+        return ESP_OK;
+    }
+    utc = gc::days_from_civil(year, mon, day) * 86400 + hour * 3600 + min * 60 + sec;
+    valid = true;
+    return ESP_OK;
+}
+
+esp_err_t Pcf85063::write(int64_t utc) {
+    if (!dev_) return ESP_ERR_INVALID_STATE;
+    gc::CivilTime c = gc::civil_from_unix(utc);
+    if (c.year < 2025 || c.year > 2099) return ESP_ERR_INVALID_ARG;
+    // Writing seconds clears the oscillator-stop flag (bit 7 = 0).
+    uint8_t buf[8] = {0x04,
+                      bin2bcd(c.second),
+                      bin2bcd(c.minute),
+                      bin2bcd(c.hour),
+                      bin2bcd(c.day),
+                      static_cast<uint8_t>(c.wday % 7),  // 0 = Sunday
+                      bin2bcd(c.month),
+                      bin2bcd(c.year - 2000)};
+    return i2c_master_transmit(dev_, buf, sizeof buf, CONFIG_GC_I2C_TIMEOUT_MS);
+}
+
+// ---------------------------------------------------------------- clock / random / NVS
+uint64_t EspClock::mono_ms() { return static_cast<uint64_t>(esp_timer_get_time() / 1000); }
+
+gc::WallTime EspClock::wall() {
+    gc::WallTime w;
+    struct timeval tv;
+    gettimeofday(&tv, nullptr);
+    w.utc = tv.tv_sec;
+    w.valid = valid_ && tv.tv_sec > 1735689600;  // >= 2025-01-01
+    return w;
+}
+
+static uint8_t s_seed[32];
+static uint64_t s_counter = 0;
+static std::mutex s_rng_mu;
+
+void EspRandom::seed_at_boot() {
+    uint8_t raw[64];
+    bootloader_random_enable();
+    esp_fill_random(raw, sizeof raw);
+    bootloader_random_disable();
+    gc::sha256(raw, sizeof raw, s_seed);
+    std::memset(raw, 0, sizeof raw);
+}
+
+void EspRandom::fill(uint8_t* out, size_t n) {
+    std::lock_guard<std::mutex> lk(s_rng_mu);
+    size_t done = 0;
+    while (done < n) {
+        uint8_t block[32];
+        uint32_t hw = esp_random();
+        int64_t t = esp_timer_get_time();
+        gc::Sha256 h;
+        h.update(s_seed, sizeof s_seed);
+        h.update(&s_counter, sizeof s_counter);
+        h.update(&hw, sizeof hw);
+        h.update(&t, sizeof t);
+        h.finish(block);
+        ++s_counter;
+        size_t k = n - done < sizeof block ? n - done : sizeof block;
+        std::memcpy(out + done, block, k);
+        done += k;
+    }
+    // Ratchet the seed forward (backtracking resistance).
+    gc::Sha256 r;
+    r.update(s_seed, sizeof s_seed);
+    r.update("ratchet", 7);
+    r.finish(s_seed);
+}
+
+bool NvsKv::get(const std::string& key, std::string& out) {
+    nvs_handle_t h;
+    if (nvs_open(ns_, NVS_READONLY, &h) != ESP_OK) return false;
+    size_t len = 0;
+    bool ok = nvs_get_blob(h, key.c_str(), nullptr, &len) == ESP_OK;
+    if (ok) {
+        out.assign(len, '\0');
+        ok = nvs_get_blob(h, key.c_str(), out.data(), &len) == ESP_OK;
+    }
+    nvs_close(h);
+    return ok;
+}
+
+bool NvsKv::set(const std::string& key, const std::string& data) {
+    nvs_handle_t h;
+    if (nvs_open(ns_, NVS_READWRITE, &h) != ESP_OK) return false;
+    bool ok = nvs_set_blob(h, key.c_str(), data.data(), data.size()) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
+bool NvsKv::erase(const std::string& key) {
+    nvs_handle_t h;
+    if (nvs_open(ns_, NVS_READWRITE, &h) != ESP_OK) return false;
+    esp_err_t e = nvs_erase_key(h, key.c_str());
+    bool ok = (e == ESP_OK || e == ESP_ERR_NVS_NOT_FOUND) && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
+}  // namespace gcp

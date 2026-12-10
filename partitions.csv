@@ -1,0 +1,8 @@
+# GardenControl partition table, 16 MB flash (ESP32-S3-WROOM-1U-N16R8; verify flash size on delivery)
+# Name,    Type, SubType,   Offset,   Size
+nvs,       data, nvs,       0x9000,   0x20000
+otadata,   data, ota,       0x29000,  0x2000
+ota_0,     app,  ota_0,     0x30000,  0x300000
+ota_1,     app,  ota_1,     0x330000, 0x300000
+history,   data, undefined, 0x630000, 0x100000
+coredump,  data, coredump,  0x730000, 0x10000

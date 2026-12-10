@@ -1,0 +1,39 @@
+// Board bring-up shared by the controller and commissioning firmware.
+#pragma once
+
+#include <memory>
+#include <string>
+
+#include "gc/config.hpp"
+#include "gc/controller.hpp"
+#include "gcp/drivers.hpp"
+
+namespace gcp {
+
+struct Board {
+    I2cBus i2c;
+    Tca9554Relays relays;
+    GpioInputs inputs;
+    Pcf85063 rtc;
+    EspClock clock;
+    EspRandom rng;
+    bool i2c_ok = false;
+    bool relays_ok = false;
+    bool inputs_ok = false;
+    bool rtc_present = false;
+    bool rtc_valid = false;
+    bool nvs_ok = false;
+    std::string reset_reason;
+    bool reset_abnormal = false;
+};
+
+// Must be the first thing app_main calls: drives the buzzer pin low, initialises I2C and forces all
+// relays OFF using the safe TCA9554 sequence, registers a shutdown handler, initialises NVS,
+// seeds the RNG and restores system time from the RTC when valid.
+Board& board_early_init();
+Board& board();
+
+gc::Inventory board_inventory();
+const char* reset_reason_str(int reason);
+
+}  // namespace gcp

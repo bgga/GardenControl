@@ -6,6 +6,7 @@ add_executable(gc_tests
     test_controller.cpp
     test_scheduler.cpp
     test_engine.cpp
+    test_storage.cpp
 )
 target_link_libraries(gc_tests PRIVATE gc_core gc_fake)
 target_compile_options(gc_tests PRIVATE -Wall -Wextra -fno-exceptions -fno-rtti)
