@@ -80,9 +80,16 @@ void Controller::boot(ConfigPtr cfg, const BootInfo& info, uint64_t now, const W
 }
 
 CommandResult Controller::handle(const Command& c, uint64_t now, const WallTime& wt) {
-    if (!c.request_id.empty()) {
+    // Idempotency applies to the same command only (origin, type, target, request_id). Stopping and
+    // disarming are always executed: a reused request_id must never swallow a stop.
+    const bool dedupable = !c.request_id.empty() && c.type != CmdType::StopZone && c.type != CmdType::StopProgram &&
+                           !(c.type == CmdType::SetMode && c.mode == Mode::Disarmed);
+    const std::string key = dedupable ? std::string(to_string(c.origin)) + "|" + to_string(c.type) + "|" +
+                                            std::to_string(c.id) + "|" + c.request_id
+                                      : std::string();
+    if (dedupable) {
         for (const auto& d : dedupe_) {
-            if (d.id == c.request_id) {
+            if (d.id == key) {
                 CommandResult r = d.result;
                 r.duplicate = true;
                 return r;
@@ -130,8 +137,8 @@ CommandResult Controller::handle(const Command& c, uint64_t now, const WallTime&
             c.type == CmdType::StartProgram || c.type == CmdType::StopProgram ? c.id : 0, 0, to_string(r.err),
             to_string(c.type), now, wt);
     }
-    if (!c.request_id.empty()) {
-        dedupe_.push_back({c.request_id, r});
+    if (dedupable) {
+        dedupe_.push_back({key, r});
         if (dedupe_.size() > kDedupeSize) dedupe_.pop_front();
     }
     bump();

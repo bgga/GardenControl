@@ -11,6 +11,7 @@ namespace gc {
 
 class Json {
 public:
+    static constexpr int kMaxDepth = 16;  // documents deeper than this are rejected unparsed
     Json() = default;
     explicit Json(cJSON* p) : p_(p) {}
     ~Json() { reset(); }

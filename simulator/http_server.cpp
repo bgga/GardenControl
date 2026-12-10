@@ -94,6 +94,7 @@ static const char* reason(int s) {
         case 405: return "Method Not Allowed";
         case 409: return "Conflict";
         case 413: return "Payload Too Large";
+        case 415: return "Unsupported Media Type";
         case 422: return "Unprocessable Entity";
         case 429: return "Too Many Requests";
         case 431: return "Request Header Fields Too Large";
@@ -176,6 +177,12 @@ void HttpServer::serve(int fd) {
             clen = static_cast<size_t>(x);
         } else if (k == "authorization") {
             req.authorization = v;
+        } else if (k == "content-type") {
+            req.content_type = v;
+        } else if (k == "origin") {
+            req.origin = v;
+        } else if (k == "host") {
+            req.host = v;
         } else if (k == "transfer-encoding") {
             respond(fd, gc::ApiRouter::error(501, "not_implemented"), true);
             return;

@@ -19,6 +19,9 @@ struct HttpRequest {
     std::string query;          // raw, without '?'
     std::string body;
     std::string authorization;  // value of the Authorization header
+    std::string content_type;   // Content-Type header
+    std::string origin;         // Origin header (browsers send it on cross-origin and POST requests)
+    std::string host;           // Host header
 };
 
 struct HttpResponse {
@@ -47,6 +50,11 @@ struct ApiHooks {
 class ApiRouter {
 public:
     static constexpr size_t kMaxBody = 24 * 1024;
+    // Body size accepted for a route; transports must enforce it before reading the body.
+    static size_t body_limit(const std::string& method, const std::string& path);
+    // Host header policy against DNS rebinding: IP literals, localhost, single-label names and local
+    // suffixes (.local .lan .home .home.arpa .internal .localdomain) only.
+    static bool host_allowed(const std::string& host);
     static constexpr size_t kMaxSmallBody = 2048;
     static constexpr uint32_t kCallTimeoutMs = 3000;
 

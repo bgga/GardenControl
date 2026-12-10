@@ -37,6 +37,7 @@ def http(method, path, body=None, token=None):
     req = urllib.request.Request(f"http://127.0.0.1:{SIM_PORT}/api/v1/{path}", method=method)
     if token:
         req.add_header("Authorization", "Bearer " + token)
+    req.add_header("Content-Type", "application/json")
     data = json.dumps(body).encode() if body is not None else None
     try:
         with urllib.request.urlopen(req, data=data, timeout=5) as r:

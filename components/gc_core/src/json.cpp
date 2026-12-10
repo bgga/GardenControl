@@ -5,7 +5,36 @@
 
 namespace gc {
 
+// cJSON recurses per nesting level (~64 B of stack each on Xtensa) with a default limit of 1000 - enough
+// to overflow the HTTP or MQTT task stack. Our documents nest at most ~5 levels. A "\u0000" escape would
+// silently truncate strings (cJSON stores C strings), so it is rejected as well.
+static bool json_prescan(const std::string& t) {
+    int depth = 0;
+    bool in_str = false;
+    for (size_t i = 0; i < t.size(); ++i) {
+        char ch = t[i];
+        if (ch == '\0') return false;
+        if (in_str) {
+            if (ch == '\\') {
+                if (i + 5 < t.size() && t[i + 1] == 'u' && t.compare(i + 2, 4, "0000") == 0) return false;
+                ++i;
+            } else if (ch == '"') {
+                in_str = false;
+            }
+            continue;
+        }
+        if (ch == '"') in_str = true;
+        else if (ch == '[' || ch == '{') {
+            if (++depth > Json::kMaxDepth) return false;
+        } else if (ch == ']' || ch == '}') {
+            --depth;
+        }
+    }
+    return true;
+}
+
 Json Json::parse(const std::string& text) {
+    if (!json_prescan(text)) return Json(nullptr);
     return Json(cJSON_ParseWithLength(text.data(), text.size()));
 }
 

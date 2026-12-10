@@ -73,6 +73,7 @@ struct EngineRig {
         r.path = path.substr(0, q);
         if (q != std::string::npos) r.query = path.substr(q + 1);
         r.body = body;
+        if (!body.empty()) r.content_type = "application/json";
         if (authz) r.authorization = "Bearer " + token;
         return api->handle(r);
     }

@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include <cstdlib>
+#include <cctype>
 #include <cstring>
 
 namespace gc {
@@ -119,9 +120,41 @@ HttpResponse ApiRouter::command(Command c) {
 HttpResponse ApiRouter::handle(const HttpRequest& r) {
     uint64_t now = engine_.clock().mono_ms();
     if (r.path.compare(0, std::strlen(kPrefix), kPrefix) != 0) return error(404, "not_found");
-    size_t limit = (r.method == "PUT" && r.path == "/api/v1/config") ? kMaxBody : kMaxSmallBody;
-    if (r.body.size() > limit) return error(413, "payload_too_large");
+    if (r.body.size() > body_limit(r.method, r.path)) return error(413, "payload_too_large");
+    if (!r.host.empty() && !host_allowed(r.host)) return error(403, "forbidden_host");
+    if (!r.origin.empty()) {
+        // Same-origin only: a foreign web page must not drive the API (login lockout, setup attempts).
+        std::string o = r.origin;
+        size_t s = o.find("://");
+        if (s == std::string::npos || o.compare(s + 3, std::string::npos, r.host) != 0)
+            return error(403, "forbidden_origin");
+    }
+    if ((r.method == "POST" || r.method == "PUT") && !r.body.empty() &&
+        r.content_type.compare(0, 16, "application/json") != 0)
+        return error(415, "unsupported_media_type");  // forces a CORS preflight for cross-site requests
     return route(r, now);
+}
+
+size_t ApiRouter::body_limit(const std::string& method, const std::string& path) {
+    return (method == "PUT" && path == "/api/v1/config") ? kMaxBody : kMaxSmallBody;
+}
+
+bool ApiRouter::host_allowed(const std::string& host_hdr) {
+    std::string h = host_hdr;
+    if (!h.empty() && h[0] == '[') return h.find(']') != std::string::npos;  // IPv6 literal
+    size_t colon = h.rfind(':');
+    if (colon != std::string::npos) h = h.substr(0, colon);
+    if (h.empty() || h.size() > 253) return false;
+    for (char& ch : h) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (!h.empty() && h.back() == '.') h.pop_back();
+    bool ipv4 = !h.empty() && h.find_first_not_of("0123456789.") == std::string::npos;
+    if (ipv4 || h == "localhost" || h.find('.') == std::string::npos) return true;
+    static const char* kSuffix[] = {".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain"};
+    for (const char* s : kSuffix) {
+        size_t n = std::strlen(s);
+        if (h.size() > n && h.compare(h.size() - n, n, s) == 0) return true;
+    }
+    return false;
 }
 
 HttpResponse ApiRouter::auth_routes(const HttpRequest& r, const std::string& sub, uint64_t now) {
@@ -399,7 +432,10 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         return error(404, "not_found");
     }
 
-    if (r.method == "PUT" && n == 1 && seg[0] == "config") return put_config(r, now);
+    if (r.method == "PUT" && n == 1 && seg[0] == "config") {
+        if (!take_token(now)) return error(429, "rate_limited");  // each save is a flash write
+        return put_config(r, now);
+    }
     if (!post) return error(405, "method_not_allowed");
 
     // STOP ALL bypasses the command rate limit and the bounded queue.

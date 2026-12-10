@@ -185,14 +185,28 @@ void MqttBridge::handle_command(const std::string& sub, const std::string& paylo
             has_ts = true;
         }
     } else if (!payload.empty() && payload[0] >= '0' && payload[0] <= '9') {
-        char* end = nullptr;
-        long v = std::strtol(payload.c_str(), &end, 10);
-        if (*end != '\0' && *end != '.') {
+        // Plain integer seconds (HA number entity): digits only, 1..kHardZoneMaxS; no wrap, no decimals.
+        int64_t v = 0;
+        bool ok = payload.size() <= 6;
+        for (char ch : payload) {
+            if (ch < '0' || ch > '9') ok = false;
+            else v = v * 10 + (ch - '0');
+        }
+        if (!ok || v < 1 || v > static_cast<int64_t>(kHardZoneMaxS)) {
             ++stats_.rejected_invalid;
             reply("bad_payload", "");
             return;
         }
         duration = v;
+    } else {
+        // Button payloads ("PRESS", "ON", ...): short printable ASCII only.
+        bool ok = payload.size() <= 16;
+        for (char ch : payload) ok = ok && ch >= 0x20 && ch < 0x7F;
+        if (!ok) {
+            ++stats_.rejected_invalid;
+            reply("bad_payload", "");
+            return;
+        }
     }
 
     std::string seg[3];

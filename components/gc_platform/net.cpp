@@ -211,6 +211,7 @@ static const char* status_line(int s) {
         case 405: return "405 Method Not Allowed";
         case 409: return "409 Conflict";
         case 413: return "413 Payload Too Large";
+        case 415: return "415 Unsupported Media Type";
         case 422: return "422 Unprocessable Entity";
         case 429: return "429 Too Many Requests";
         case 500: return "500 Internal Server Error";
@@ -245,15 +246,28 @@ static esp_err_t api_handler(httpd_req_t* req) {
         char buf[128];
         if (httpd_req_get_hdr_value_str(req, "Authorization", buf, sizeof buf) == ESP_OK) r.authorization = buf;
     }
+    auto header = [req](const char* name, size_t max, std::string& out) {
+        size_t len = httpd_req_get_hdr_value_len(req, name);
+        if (len == 0 || len >= max) return;
+        out.resize(len + 1);
+        if (httpd_req_get_hdr_value_str(req, name, &out[0], len + 1) == ESP_OK) out.resize(len);
+        else out.clear();
+    };
+    header("Content-Type", 64, r.content_type);
+    header("Origin", 128, r.origin);
+    header("Host", 128, r.host);
     gc::HttpResponse resp;
-    if (req->content_len > gc::ApiRouter::kMaxBody) {
-        resp = gc::ApiRouter::error(413, "payload_too_large");
+    if (req->content_len > gc::ApiRouter::body_limit(r.method, r.path)) {
+        resp = gc::ApiRouter::error(413, "payload_too_large");  // before reading anything
     } else {
         r.body.resize(req->content_len);
         size_t got = 0;
+        int timeouts = 0;
         while (got < req->content_len) {
             int n = httpd_req_recv(req, &r.body[got], req->content_len - got);
-            if (n == HTTPD_SOCK_ERR_TIMEOUT) continue;
+            // A stalled client must not hold the single server task: give up after two receive
+            // timeouts (CONFIG recv_wait_timeout each) and drop the connection.
+            if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 2) continue;
             if (n <= 0) return ESP_FAIL;
             got += static_cast<size_t>(n);
         }

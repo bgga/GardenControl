@@ -1,6 +1,8 @@
 // Regression tests for findings of the v0.1.0 audit (AUDIT_REPORT.md). Each test reproduced the defect
 // before the fix.
+#include "gc/api.hpp"
 #include "gc/config_boot.hpp"
+#include "gc/json.hpp"
 #include "gc/engine.hpp"
 #include "gc/fake_modbus.hpp"
 #include "gc/modbus_async.hpp"
@@ -296,4 +298,43 @@ TEST("audit RST-1: config saved after a fallback to defaults survives the next r
     CHECK(bi2.config_loaded);
     CHECK_EQ(r2.cfg->revision, 8u);
     CHECK(r2.cfg->zones[0].name == "fixed");
+}
+
+TEST("audit API-1/API-7: deep nesting and NUL escapes are rejected before parsing") {
+    CHECK(!Json::parse(std::string(1001, '[')));
+    CHECK(!Json::parse("{\"a\":" + std::string(20, '[') + std::string(20, ']') + "}"));
+    CHECK(static_cast<bool>(Json::parse("{\"a\":[[[[1]]]],\"b\":\"[[[[[[[[[[[[[[[[[[[[\"}")));
+    CHECK(!Json::parse("{\"password\":\"CorrectHorse1\\u0000junk\"}"));
+    CHECK(static_cast<bool>(Json::parse("{\"p\":\"a\\\\u0000\"}")));  // escaped backslash, not a NUL escape
+}
+
+TEST("audit API-3: host, origin and content-type policy") {
+    CHECK(ApiRouter::host_allowed("192.168.1.20"));
+    CHECK(ApiRouter::host_allowed("192.168.1.20:8080"));
+    CHECK(ApiRouter::host_allowed("[fe80::1]:80"));
+    CHECK(ApiRouter::host_allowed("localhost:18080"));
+    CHECK(ApiRouter::host_allowed("gardencontrol"));
+    CHECK(ApiRouter::host_allowed("gc-a1b2c3.local"));
+    CHECK(ApiRouter::host_allowed("ogrod.home.arpa"));
+    CHECK(!ApiRouter::host_allowed("evil.example"));
+    CHECK(!ApiRouter::host_allowed("127.0.0.1.evil.example"));
+    CHECK(!ApiRouter::host_allowed(""));
+}
+
+TEST("audit MQTT-1: a reused request_id never swallows a stop and only dedupes the same command") {
+    Rig r;
+    REQUIRE(r.arm().err == Err::Ok);
+    REQUIRE(r.start_zone(1, 60, "same1").err == Err::Ok);
+    REQUIRE(r.on(1));
+    Command st;
+    st.type = CmdType::StopZone;
+    st.id = 1;
+    st.origin = Origin::Mqtt;
+    st.request_id = "same1";
+    CommandResult res = r.cmd(st);
+    CHECK(!res.duplicate);
+    CHECK_EQ(r.phys(), 0u);
+    CommandResult again = r.start_zone(2, 60, "same1");  // different target: not a duplicate
+    CHECK(!again.duplicate);
+    CHECK(r.start_zone(2, 60, "same1").duplicate);       // same command again: duplicate
 }
