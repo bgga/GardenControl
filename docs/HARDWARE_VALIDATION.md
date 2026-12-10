@@ -1,6 +1,6 @@
 # Walidacja sprzętu — Waveshare ESP32-S3-ETH-8DI-8RO (bez PoE, RS485)
 
-Status: **UNVERIFIED_HARDWARE** — płytka nie była jeszcze fizycznie dostępna. Wszystkie dane poniżej pochodzą z dokumentacji
+Status: **UNVERIFIED_HARDWARE** — płytka nie była jeszcze fizycznie dostępna (stan na 2026-12-10). Wszystkie dane poniżej pochodzą z dokumentacji
 i kodu producenta. Żaden wiersz nie jest wynikiem pomiaru.
 
 ## 1. Źródła przeanalizowane (2026-12-10)
@@ -20,9 +20,9 @@ Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do 
 
 | Funkcja | Wartość w firmware | Źródła zgodne | Rozbieżności / niepewność | Do sprawdzenia na stole (HIL) |
 |---|---|---|---|---|
-| Moduł | ESP32-S3-WROOM-1U-N16R8 (16 MB QIO flash, 8 MB octal PSRAM) | S2, S3 | S2: „customizable for other modules” | `esptool flash-id`, `chip-id`, oznaczenie na module; log PSRAM przy starcie |
+| Moduł | wg źródeł ESP32-S3-WROOM-1U-N16R8; firmware: flash 16 MB **DIO** 80 MHz, **PSRAM wyłączony** (ADR-016) | S2, S3 | S2: „customizable for other modules” | `esptool flash-id`, `chip-id`, oznaczenie na module; log PSRAM przy starcie |
 | Przekaźniki 1–8 | TCA9554 @0x20, bity P0–P7 = przekaźnik 1–8, **aktywny stan wysoki** | S1 (EXIO1–8), S3 (`inverted: false`), S4 (ALL_ON = high) | brak schematu toru transoptor/tranzystor | polaryzacja i stan przy power-on/reset/bootloaderze/brownout/awarii I2C dla każdego kanału |
-| Inicjalizacja TCA9554 | najpierw OUTPUT=0x00, potem CONFIG=0x00 | S4 `TCA9554PWR_Init()`: `Set_EXIOS(0)` przed `Mode_EXIOS(0)` | po power-on TCA9554 ma piny jako wejścia z wewnętrznymi podciągnięciami (dane katalogowe TI) — czy to wystarcza do wysterowania transoptora, nieznane | stan styków w oknie od podania zasilania do inicjalizacji firmware; czas tego okna |
+| Inicjalizacja TCA9554 | OUTPUT=0x00 → POLARITY=0x00 → CONFIG=0x00, odczyt kontrolny wszystkich trzech | S4 `TCA9554PWR_Init()`: `Set_EXIOS(0)` przed `Mode_EXIOS(0)` | po power-on TCA9554 ma piny jako wejścia z wewnętrznymi podciągnięciami (dane katalogowe TI) — czy to wystarcza do wysterowania transoptora, nieznane | stan styków w oknie od podania zasilania do inicjalizacji firmware; czas tego okna |
 | Reset TCA9554 | brak linii reset z MCU (TCA9554 nie ma pinu RESET) | S4 brak obsługi resetu | **ekspander zachowuje stan wyjść podczas resetu MCU** (watchdog, panic, esp_restart, bootloader) | zmierzyć, jak długo przekaźnik pozostaje ON po resecie MCU w trakcie pracy |
 | I2C | SDA GPIO42, SCL GPIO41, 100 kHz | S1, S3, S5 | — | przebieg/pull-upy; odporność na zakłócenia od przekaźników |
 | RTC | PCF85063ATL @0x51, INT GPIO40 | S1 (INT GPIO40), S3, S4 | S4 liczy rok od 1970 (niestandardowo); firmware GardenControl liczy od 2000 i uznaje czas spoza 2025–2099 za nieważny | flaga OS (oscillator stop), podtrzymanie bateryjne, dryft |
@@ -38,7 +38,7 @@ Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do 
 
 ## 3. Konsekwencje dla firmware (zaimplementowane zabezpieczenia programowe)
 
-1. `app_main` jako pierwszą czynność inicjalizuje I2C i zapisuje TCA9554: OUTPUT=0x00, następnie CONFIG=0x00, potem odczytuje oba rejestry kontrolnie (readback). Jeżeli zapis/odczyt się nie powiedzie — stan wyjść `UNKNOWN`, alarm krytyczny, system pozostaje rozbrojony i ponawia próbę wyłączenia.
+1. `app_main` → `board_early_init()` jako pierwszą czynność ustawia buzzer (GPIO46) na LOW, inicjalizuje I2C i zapisuje TCA9554: OUTPUT=0x00, POLARITY=0x00, następnie CONFIG=0x00, potem odczytuje rejestry kontrolnie (readback). Po wykryciu resetu ekspandera (POR — CONFIG wraca do 0xFF) sterownik ponawia pełną inicjalizację. Jeżeli zapis/odczyt się nie powiedzie — stan wyjść `UNKNOWN`, alarm krytyczny, system pozostaje rozbrojony i ponawia próbę wyłączenia.
 2. Zarejestrowany `esp_register_shutdown_handler` próbuje wyzerować OUTPUT przed `esp_restart()` (best effort; nie działa przy panic/watchdog/brownout).
 3. Task watchdog obejmuje zadanie silnika; panic → restart → ponowna bezpieczna inicjalizacja.
 4. Odczyt rejestru OUTPUT/INPUT ekspandera to tylko potwierdzenie logiczne, nie potwierdzenie fizycznych styków. Interfejs nigdy nie przedstawia go jako pomiaru.
@@ -51,8 +51,8 @@ Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do 
 | HIL-01 | Identyfikacja: model, rewizja PCB, moduł, flash ID, PSRAM | oględziny, `esptool chip-id`, `flash-id` | N16R8, 16 MB | not-run | |
 | HIL-02 | Backup fabrycznej flash (jeżeli dozwolone) | `esptool read-flash` po potwierdzeniu rozmiaru | plik + SHA256 prywatnie | not-run | |
 | HIL-03 | Stan 8 przekaźników po podaniu zasilania (fabryczny firmware i commissioning) | miernik ciągłości COM–NO, bez obciążeń | wszystkie OFF | not-run | |
-| HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning `relay_pulse`, reset w trakcie | opisać faktyczny stan i czas | not-run | |
-| HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `wdt_test` | OFF po inicjalizacji; zmierzyć czas | not-run | |
+| HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning `reset_test <n> restart CONFIRM`, przytrzymany BOOT podczas restartu | opisać faktyczny stan i czas | not-run | |
+| HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `reset_test <n> restart\|panic\|wdt CONFIRM` (wdt ≈ 5 s TWDT), po starcie `relays` i `info` | OFF po inicjalizacji; zmierzyć czas ON po resecie | not-run | |
 | HIL-06 | Brownout zasilania | regulowany zasilacz, bez wody | opisać | not-run | |
 | HIL-07 | Awaria I2C (odczyt błędów) | wyłącznie programowa symulacja / bezpieczna metoda, bez zwarć | alarm, UNKNOWN | not-run | |
 | HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | not-run | |
@@ -63,5 +63,10 @@ Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do 
 | HIL-13 | RS485 z rzeczywistym urządzeniem | P1 | — | not-run | |
 | HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | not-run | |
 | HIL-15 | Buzzer/LED przy starcie (GPIO46 strapping) | obserwacja | brak dźwięku | not-run | |
+| HIL-16 | Wpływ kasowania flash (historia, NVS) na latencję STOP i TWDT | obraz sterownika, generowanie zdarzeń (np. arm/disarm w pętli) + STOP; `diagnostics.last_stop_latency_ms`, log | STOP ≤ 250 ms, brak resetów TWDT | not-run | |
+| HIL-17 | Obraz sterownika: kod setup na konsoli USB, panel WWW, logowanie, konfiguracja, restart → rozbrojony | przeglądarka w LAN, `GET /api/v1/diagnostics` | zgodnie z docs/API.md | not-run | |
+| HIL-18 | MQTT na urządzeniu wyłącznie z testowym brokerem | `scripts/mqtt-test-broker.sh` na komputerze w izolowanej sieci (wymaga bind na adresie LAN — osobna decyzja) | availability, discovery, odrzucenie retained, LWT po odłączeniu kabla | not-run | |
+| HIL-19 | Wejście DI z funkcją `stop` | przycisk/zestyk zgodny ze specyfikacją izolacji | STOP ALL, blokada uzbrojenia przy aktywnym wejściu | not-run | |
+| HIL-20 | Trwała historia po zaniku zasilania | odłączenie zasilania w trakcie generowania zdarzeń | po starcie historia odczytywalna, `torn_records` ≤ 1 | not-run | |
 
 Wyniki należy wpisywać wyłącznie po faktycznym pomiarze, z opisem metody i dowodem (log/zdjęcie).

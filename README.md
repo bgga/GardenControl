@@ -1,4 +1,26 @@
-# GardenControl — pakiet startowy dla Claude Code
+# GardenControl
+
+Lokalny, autonomiczny sterownik nawadniania dla **Waveshare ESP32-S3-ETH-8DI-8RO** (bez PoE): własny firmware ESP-IDF, panel WWW, REST API, MQTT/Home Assistant, symulator na serwerze.
+
+> **Status 0.1.0: UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS.** Obrazy zbudowane, testy hosta zaliczone, **brak testów na płytce**. Nie podłączaj elektrozaworów przed przejściem checklisty docs/HARDWARE_VALIDATION.md.
+
+## Szybki start (serwer bez płytki)
+
+```bash
+scripts/setup-toolchain.sh                 # ESP-IDF v5.5.6 lokalnie w .toolchain/ (jednorazowo)
+python3 -m venv .venv && .venv/bin/pip install cmake==3.31.6 ninja==1.11.1.4
+scripts/test.sh                            # testy hosta (+sanitizery, MQTT E2E)
+scripts/build.sh                           # oba obrazy ESP32-S3 + dist/<wersja>/ (bez flashowania)
+scripts/run-simulator.sh                   # SYMULATOR: http://127.0.0.1:18080/ (kod setup na stdout)
+```
+
+Dokumentacja: [STATUS](docs/STATUS.md) · [API](docs/API.md) · [MQTT](docs/MQTT.md) · [Decyzje](docs/DECISIONS.md) · [Walidacja sprzętu](docs/HARDWARE_VALIDATION.md) · [Wydanie](RELEASE_NOTES.md) · [Zmiany](CHANGELOG.md)
+
+Struktura: `components/gc_core` (przenośny rdzeń + testy hosta w `tests/`), `components/gc_platform` (ESP32-S3, płytka, sieć, commissioning), `main/`, `web/` (panel), `simulator/`, `scripts/`, `tools/mqtt-test/`, `docs/`.
+
+---
+
+## Pakiet startowy (oryginalny opis)
 
 Specyfikacja i prompty dla własnego sterownika nawadniania. Ten pakiet **nie zawiera gotowego firmware'u**. Claude ma stworzyć kod, testy, symulator i obrazy na serwerze przed dostawą urządzenia.
 

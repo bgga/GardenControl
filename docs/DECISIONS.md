@@ -31,7 +31,7 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Konsekwencje: prostsza implementacja, identyczna w symulatorze i firmware. SSE możliwe jako P1.
 
 ## ADR-007 — Uwierzytelnianie: token sesji w nagłówku, provisioning kodem z konsoli
-- Decyzja: `POST /api/v1/auth/login` zwraca losowy token (128 bit), przesyłany w `Authorization: Bearer`. Brak ciasteczek → brak wektora CSRF. Hasło: PBKDF2-HMAC-SHA256, sól 16 B, iteracje zapisane z hashem. Pierwsze uruchomienie: brak hasła → losowy 8-cyfrowy kod setup wypisany wyłącznie na konsoli szeregowej USB (w symulatorze na stdout), ważny 30 min od startu; ustawienie hasła wymaga kodu. Ograniczenie prób logowania (wykładnicze opóźnienie). Restrykcyjne CSP, brak inline JS, brak `innerHTML` dla danych.
+- Decyzja: `POST /api/v1/auth/login` zwraca losowy token (128 bit), przesyłany w `Authorization: Bearer`. Brak ciasteczek → brak wektora CSRF. Hasło: PBKDF2-HMAC-SHA256, sól 16 B, iteracje zapisane z hashem. Pierwsze uruchomienie: brak hasła → losowy kod setup w formacie `XXXXX-XXXXX` (alfabet bez znaków mylących, ~50 bitów) wypisany wyłącznie na konsoli USB (w symulatorze na stdout), ważny 30 min od startu, maks. 5 prób; ustawienie hasła wymaga kodu. Token w UI przechowywany w `sessionStorage` (znika po zamknięciu karty). PBKDF2: 10 000 iteracji (kompromis z czasem logowania na ESP32-S3; do zmierzenia w HIL), hasło 10–64 znaków. Sesje: maks. 8, bezczynność 30 min, bezwzględnie 12 h. Ograniczenie prób logowania (wykładnicze opóźnienie). Restrykcyjne CSP, brak inline JS, brak `innerHTML` dla danych.
 - Konsekwencje: HTTP w LAN bez TLS — token może zostać podsłuchany w niezaufanej sieci; dokumentacja zaleca izolowany VLAN lub reverse proxy z TLS. Role read-only = P1.
 
 ## ADR-008 — Konfiguracja JSON, dwie kopie z CRC, sekrety osobno
@@ -45,14 +45,46 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Decyzja: encje HA: `button` start/stop, `number` czasu ręcznego (ograniczony do max sekcji), `binary_sensor`/`sensor` stanu. Brak encji `switch` dla przekaźników. Komendy z flagą retain odrzucane; clean session; komendy w ciągu 3 s po (re)subskrypcji odrzucane; duplikaty nie przedłużają podlewania (start działającej/zakolejkowanej sekcji odrzucany). Uzbrajanie przez MQTT domyślnie wyłączone (`mqtt.allow_arm=false`); rozbrajanie i STOP dozwolone.
 
 ## ADR-011 — Narzędzia hosta bez dodatkowych zależności
-- Decyzja: własny minimalny framework testów, własny minimalny serwer HTTP/1.1 (poll, jeden wątek) i klient MQTT 3.1.1 (QoS0/1, LWT) dla symulatora. Pinned `cmake==3.31.6`, `ninja==1.11.1.4` w `.venv`.
+- Decyzja: własny minimalny framework testów, własny minimalny serwer HTTP/1.1 (jedno żądanie na połączenie, wątek na klienta, maks. 16 jednocześnie, limity nagłówków 8 KB i treści 32 KB, statyczne pliki tylko z białej listy) i klient MQTT 3.1.1 (QoS0/1, LWT, keepalive, reconnect z backoffem) dla symulatora. Pinned `cmake==3.31.6`, `ninja==1.11.1.4` w `.venv`.
 - Konsekwencje: brak bibliotek systemowych do instalacji (brak sudo). Klient MQTT symulatora nie trafia do firmware (tam esp-mqtt).
 
 ## ADR-012 — Commissioning jako osobna konfiguracja tego samego projektu
-- Decyzja: `CONFIG_GC_COMMISSIONING=y` (plik `sdkconfig.defaults.commissioning`, katalog `build-commissioning`) kompiluje `commissioning_main` zamiast normalnej aplikacji: konsola USB, odczyty I2C/RTC/DI/ETH, test pojedynczego przekaźnika tylko lokalnie z konsoli, z potwierdzeniem i limitem 5 s. Brak WWW-sterowania, brak MQTT, brak harmonogramów.
+- Decyzja: `CONFIG_GC_COMMISSIONING=y` (plik `sdkconfig.defaults.commissioning`, katalog `build-esp-commissioning`) kompiluje `run_commissioning()` zamiast normalnej aplikacji: REPL na konsoli USB (`info`, `i2c_scan`, `relays`, `all_off`, `relay_pulse`, `reset_test`, `di`, `rtc`, `eth`, `reboot`), test pojedynczego przekaźnika tylko lokalnie z konsoli, ze słowem `CONFIRM`, wyłącznie gdy wszystkie wyjścia potwierdzone OFF, limit 5 s. Brak WWW, brak MQTT, brak silnika i harmonogramów. `scripts/build.sh` sprawdza, że flaga jest ustawiona tylko w tym obrazie.
 
 ## ADR-013 — Polityka po restarcie: zawsze rozbrojony
 - Decyzja: po każdym starcie tryb `disarmed`, brak wznowienia przerwanego cyklu. Opcja automatycznego uzbrojenia nie jest zaimplementowana (wymaga osobnej walidacji — SAFETY.md).
 
 ## ADR-014 — Partycje 16 MB z dwiema partycjami OTA
-- Decyzja: `nvs` 64 KB, `otadata`, `phy_init`, `ota_0`/`ota_1` po 3 MB, `storage` 1 MB (rezerwa P1), `coredump` 64 KB; reszta flash niewykorzystana (rezerwa). Rozmiary zweryfikowane narzędziem IDF przy buildzie (patrz STATUS). OTA = P1, ale układ gotowy.
+- Decyzja (`partitions.csv`, zweryfikowane przez build IDF): `nvs` 0x9000 / 128 KB, `otadata` 0x29000 / 8 KB, `ota_0` 0x30000 / 3 MB, `ota_1` 0x330000 / 3 MB, `history` 0x630000 / 1 MB (trwała historia, ADR-020), `coredump` 0x730000 / 64 KB; ~8,8 MB rezerwy. Brak `phy_init` (W5500 nie używa kalibracji RF; Wi-Fi nieużywane). Obraz sterownika ≈ 0,78 MB (75% partycji wolne), commissioning ≈ 0,45 MB.
+- Rollback aplikacji włączony (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`); nowy obraz oznaczany jako poprawny po 30 s pracy silnika. OTA przez WWW = P1 (nie zaimplementowane).
+
+## ADR-015 — Testowy broker MQTT: amqtt w venv zamiast Dockera
+- Kontekst: brak mosquitto i podmana; Docker tylko rootful (grupa `docker`), na hoście działają produkcyjne kontenery. CLAUDE.md zabrania zmian usług hosta i zaleca unikanie uprawnień Dockera.
+- Decyzja: czysto-pythonowy broker `amqtt==0.12.2` (zależności przypięte w `tools/mqtt-test/requirements.lock`) w `.venv-mqtt`, uruchamiany jako zwykły użytkownik wyłącznie na 127.0.0.1 (`scripts/mqtt-test-broker.sh`, port 18883; test integracyjny używa własnej instancji na 18893). Brak `$SYS`, websocketów i trwałości.
+- Konsekwencje: brak izolacji kontenerowej, ale też brak nowych uprawnień; broker nie jest osiągalny z sieci. Testy z mosquitto (ACL, TLS) — po decyzji użytkownika (rootless podman / VM).
+
+## ADR-016 — Konsola na USB Serial/JTAG, PSRAM wyłączony
+- Kontekst: wiki Waveshare opisuje tylko złącze USB-C podłączone do natywnego USB ESP32-S3 (brak mostka UART). Wariant modułu (N16R8, octal PSRAM) niepotwierdzony fizycznie.
+- Decyzja: `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`; PSRAM wyłączony (firmware mieści się w SRAM: DIRAM ~22% zajęte statycznie). Flash 16 MB, DIO 80 MHz (bezpieczny tryb dla każdego modułu WROOM-1).
+- Konsekwencje: do potwierdzenia w HIL-01 (port, flash ID, PSRAM). Włączenie PSRAM po weryfikacji modułu jest prostą zmianą `sdkconfig.defaults`.
+
+## ADR-017 — STOP ALL wymaga uwierzytelnienia w API
+- Kontekst: STOP jest kierunkiem bezpiecznym, ale nieuwierzytelniony endpoint pozwoliłby każdemu w LAN rozbrajać system (odmowa podlewania) i generować zdarzenia.
+- Decyzja: `POST /api/v1/stop` wymaga tokenu, ale omija limit żądań i kolejkę poleceń (priorytetowa flaga). Lokalny STOP bez sieci: przycisk na wejściu DI z funkcją `stop` (ADR-021), przycisk w panelu, MQTT `cmd/stop`, zdjęcie zasilania zaworów.
+
+## ADR-018 — MQTT: subskrypcja `cmd/#` we własnym namespace, publikacja przez kolejkę
+- Decyzja: jedna subskrypcja `<base_topic>/<device_id>/cmd/#`; parser akceptuje wyłącznie znane polecenia (inne → `unknown_command`), nie istnieje polecenie przekaźnika. Na urządzeniu publikacje z `MqttBridge` trafiają do ograniczonej kolejki (64 wiadomości), opróżnianej przez zadanie serwisowe bez trzymania blokady mostu — esp-mqtt wywołuje zdarzenia pod własną blokadą API, a bezpośrednia publikacja spod blokady mostu groziłaby odwróceniem kolejności blokad. Discovery publikowane partiami po 8.
+- Konsekwencje: przy przepełnieniu kolejki publikacja stanu jest pomijana (licznik `publish_failures`), następna zmiana stanu publikuje pełny snapshot.
+
+## ADR-019 — Zapis NVS i flash poza zadaniem silnika
+- Decyzja: zadanie silnika (prio 10, TWDT) nie wykonuje zapisów NVS ani flash. Stan deduplikacji harmonogramu i historia są przekazywane do zadania serwisowego (prio 3), konfiguracja zapisywana w kontekście zadania HTTP. 
+- Konsekwencje / ryzyko: kasowanie sektora flash (historia co ~30 zdarzeń, NVS) na ESP32-S3 wstrzymuje cache i może opóźnić oba rdzenie o kilkadziesiąt ms (typowo ~45 ms, w najgorszym razie setki ms wg kart katalogowych pamięci). Wpływ na latencję STOP do zmierzenia w HIL-12/HIL-16.
+
+## ADR-020 — Trwała historia w surowej partycji (log-structured ring)
+- Decyzja: `gc::HistoryStore` na interfejsie `IFlashRegion` (partycja `history` na urządzeniu, plik `sim-data/history.bin` emulujący NOR w symulatorze). Sektory 4 KB z nagłówkiem (magic `GCH1`, format, numer generacji, rozmiar rekordu, CRC32) i rekordami 132 B z CRC32. Zapis sekwencyjny; po zapełnieniu kasowany jest następny (najstarszy) sektor. Rekord przerwany zanikiem zasilania nie przechodzi CRC i jest pomijany; slot nigdy nie jest używany ponownie. Sektor bez poprawnego nagłówka (przerwane kasowanie) traktowany jako pusty. Pojemność 1 MB ≈ 7 600 zdarzeń; zużycie: każdy sektor kasowany raz na ~7 600 zdarzeń.
+- Numeracja zdarzeń kontynuowana po restarcie z przerwą równą rozmiarowi kolejki zapisu (128), aby numer `seq` nigdy nie został użyty dwukrotnie. Kolejka zapisu ograniczona; przepełnienie liczone (`dropped`), nigdy nie blokuje silnika.
+- Alternatywy odrzucone: LittleFS/SPIFFS (większy kod, nieprzewidywalne czasy GC), NVS (nieodpowiedni do logu). microSD = P1, wymaga walidacji GPIO45.
+
+## ADR-021 — Funkcja wejścia „stop”
+- Decyzja: wejście DI z funkcją `stop` po aktywacji (z debounce) wykonuje STOP ALL z `origin=input`. Uzbrojenie jest odrzucane (`stop_input_active`), gdy takie wejście jest aktywne **albo jego stan jest nieznany** (np. przed pierwszym stabilnym odczytem, po błędzie odczytu) — zachowanie fail-safe dla przełącznika NC.
+- Konsekwencje: to nadal STOP programowy (firmware musi działać). Nie zastępuje sprzętowego odcięcia zasilania zaworów (SAFETY.md).
