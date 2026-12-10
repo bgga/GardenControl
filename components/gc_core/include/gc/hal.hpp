@@ -24,6 +24,9 @@ public:
     // Asynchronous drivers (Modbus worker): true while an accepted command is not yet applied and
     // verified on the device. Until then nothing else may be switched on (break-before-make).
     virtual bool pending() { return false; }
+    // Outputs on a field bus (Modbus): they can stay latched when the bus or the controller fails, so
+    // zones on them require a local master valve (docs/SAFETY.md, ADR-023).
+    virtual bool remote() const { return false; }
 };
 
 class IInputDriver {

@@ -84,7 +84,8 @@ class Pcf85063 {
 public:
     esp_err_t init(I2cBus& bus, uint8_t addr);
     bool present() const { return dev_ != nullptr; }
-    // Returns ESP_OK and valid=false when the oscillator-stop flag is set or values are implausible.
+    // Returns ESP_OK and valid=false unless the time was written by GardenControl (RAM_byte marker), the
+    // oscillator ran continuously, the clock is not stopped, in 24 h mode and every BCD field is valid.
     esp_err_t read(int64_t& utc, bool& valid);
     esp_err_t write(int64_t utc);
 

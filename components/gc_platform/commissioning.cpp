@@ -192,8 +192,8 @@ static int cmd_eth(int, char**) {
 static int cmd_reset_test(int argc, char** argv) {
     if (argc != 4 || std::strcmp(argv[3], "CONFIRM") != 0 ||
         (std::strcmp(argv[2], "restart") != 0 && std::strcmp(argv[2], "panic") != 0 &&
-         std::strcmp(argv[2], "wdt") != 0)) {
-        printf("usage: reset_test <1-8> <restart|panic|wdt> CONFIRM\n");
+         std::strcmp(argv[2], "wdt") != 0 && std::strcmp(argv[2], "restart_raw") != 0)) {
+        printf("usage: reset_test <1-8> <restart|restart_raw|panic|wdt> CONFIRM\n");
         printf("Bench only: relay contacts must NOT be connected to valves or mains loads.\n");
         return 1;
     }
@@ -218,6 +218,11 @@ static int cmd_reset_test(int argc, char** argv) {
     fflush(stdout);
     vTaskDelay(pdMS_TO_TICKS(1000));
     if (std::strcmp(argv[2], "restart") == 0) {
+        esp_restart();  // runs the shutdown handler: relays are switched off BEFORE the reset
+    } else if (std::strcmp(argv[2], "restart_raw") == 0) {
+        // Without the shutdown handler: measures what the relay does through a software reset and boot.
+        // A software reset does not re-sample strapping pins - for the bootloader case use the EN button.
+        board_disable_shutdown_off();
         esp_restart();
     } else if (std::strcmp(argv[2], "panic") == 0) {
         abort();
@@ -265,7 +270,7 @@ void run_commissioning() {
     reg("di", "di [seconds<=60] : show DI1..DI8 (watch changes)", cmd_di);
     reg("rtc", "rtc [set <unix_utc>] : read or set PCF85063", cmd_rtc);
     reg("eth", "Start W5500 Ethernet (DHCP) and show link/IP", cmd_eth);
-    reg("reset_test", "reset_test <1-8> <restart|panic|wdt> CONFIRM : relay state across MCU reset (HIL-04/05)",
+    reg("reset_test", "reset_test <1-8> <restart|restart_raw|panic|wdt> CONFIRM : relay state across MCU reset (HIL-04/05)",
         cmd_reset_test);
     reg("reboot", "Restart", cmd_reboot);
     printf("\n*** GardenControl COMMISSIONING firmware - DISARMED, no schedules, no remote control ***\n");

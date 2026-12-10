@@ -121,6 +121,7 @@ struct OutputDriverInfo {
     std::string id;
     uint8_t channels = 0;
     bool simulated = false;
+    bool remote = false;  // field-bus outputs (Modbus): zones on them need a local master valve
 };
 
 struct Inventory {

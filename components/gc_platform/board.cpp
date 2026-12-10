@@ -56,6 +56,8 @@ static void shutdown_relays_off() {
 
 Board& board() { return *s_board; }
 
+void board_disable_shutdown_off() { esp_unregister_shutdown_handler(shutdown_relays_off); }
+
 Board& board_early_init() {
     static Board b;
     s_board = &b;

@@ -69,6 +69,9 @@ bool UartModbusTransport::begin(int uart_num, int tx_gpio, int rx_gpio, int de_g
         uart_driver_delete(p);
         return false;
     }
+    // Deliver received bytes after ~4 idle characters instead of the driver default of 10, so the
+    // inter-frame gap below is meaningful (frames closer than 10 characters would otherwise merge).
+    uart_set_rx_timeout(p, 4);
     // Inter-frame gap: 3.5 characters (11 bits each), at least 2 ms.
     uint32_t gap_us = 38500000u / baud;
     gap_ms_ = gap_us / 1000 + 2;
@@ -83,6 +86,19 @@ size_t UartModbusTransport::transact(const uint8_t* req, size_t req_len, uint8_t
     uart_flush_input(p);  // drop stale/late bytes of a previous exchange
     if (uart_write_bytes(p, req, req_len) != static_cast<int>(req_len)) return 0;
     if (uart_wait_tx_done(p, pdMS_TO_TICKS(timeout_ms + 50)) != ESP_OK) return 0;
+    // Transceivers without automatic echo suppression return our own frame first. For FC05 the valid
+    // reply equals the request, so an echo must never be taken for an answer: with CONFIG_GC_RS485_ECHO
+    // the first req_len bytes must be the echo and are dropped (HIL-13 decides: FC05 with the module
+    // disconnected must time out).
+#ifdef CONFIG_GC_RS485_ECHO
+    for (size_t i = 0; i < req_len; ++i) {
+        uint8_t ch = 0;
+        if (uart_read_bytes(p, &ch, 1, pdMS_TO_TICKS(gap_ms_ + 20)) != 1 || ch != req[i]) {
+            settle();
+            return 0;
+        }
+    }
+#endif
     size_t got = 0;
     // First byte within the response timeout, then until the line is idle for one inter-frame gap.
     while (got < resp_cap) {
@@ -91,8 +107,14 @@ size_t UartModbusTransport::transact(const uint8_t* req, size_t req_len, uint8_t
         if (r <= 0) break;
         got += static_cast<size_t>(r);
     }
-    if (got == resp_cap) uart_flush_input(p);  // oversized garbage: CRC check upstream rejects the frame
+    if (got == 0 || got == resp_cap) settle();  // late reply or garbage must not answer the next request
     return got;
+}
+
+void UartModbusTransport::settle() {
+    // After a timeout or an oversized frame: let a late reply finish, then drop it.
+    vTaskDelay(pdMS_TO_TICKS(gap_ms_ * 4 + 20));
+    uart_flush_input(static_cast<uart_port_t>(port_));
 }
 
 void modbus_start(EspClock& clock) {

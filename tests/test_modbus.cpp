@@ -110,6 +110,10 @@ TEST("modbus: bus loss while a zone runs -> UNKNOWN, FAULT, latched relay may st
     Controller ctl(outs, log, 8);
     Config cfg = gctest::base_config();
     cfg.zones[1].output = {"mb1", 1};
+    cfg.master.enabled = true;
+    cfg.master.output = {"local", 8};
+    cfg.master.lead_s = 0;
+    cfg.master.lag_s = 0;
     Errors errs;
     CHECK(validate_config(cfg, outs.inventory(8), errs));
     BootInfo bi;

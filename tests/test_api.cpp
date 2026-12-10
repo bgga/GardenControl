@@ -185,3 +185,30 @@ TEST("api: alarms list and acknowledge") {
     CHECK(r.snap()->mode == Mode::Disarmed);
     CHECK_EQ(r.post("/api/v1/arm", "{\"mode\":\"manual\"}").status, 200);
 }
+
+TEST("audit RACE-2: out-of-order request timestamps never expire live sessions") {
+    EngineRig r(gctest::base_config(), true);
+    uint64_t t = r.clock.mono_ms() + 1000;
+    CHECK(r.auth.check(r.token, t));
+    CHECK(r.auth.check(r.token, t - 5));  // older timestamp checked after a newer one (other thread)
+    CHECK(r.auth.check(r.token, t));
+}
+
+TEST("audit API-3: foreign Origin/Host and non-JSON bodies are refused") {
+    EngineRig r(gctest::base_config(), true);
+    HttpRequest q;
+    q.method = "POST";
+    q.path = "/api/v1/auth/login";
+    q.body = "{\"password\":\"wrong-password-1\"}";
+    q.content_type = "text/plain";
+    CHECK_EQ(r.api->handle(q).status, 415);
+    q.content_type = "application/json";
+    q.host = "192.168.1.20";
+    q.origin = "http://evil.example";
+    CHECK_EQ(r.api->handle(q).status, 403);
+    q.origin = "http://192.168.1.20";
+    CHECK_EQ(r.api->handle(q).status, 401);  // same origin: reaches authentication
+    q.origin.clear();
+    q.host = "attacker.example";
+    CHECK_EQ(r.api->handle(q).status, 403);  // DNS rebinding
+}

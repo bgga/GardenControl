@@ -102,7 +102,7 @@ bool ApiRouter::authorized(const HttpRequest& r, uint64_t now) {
 
 bool ApiRouter::take_token(uint64_t now) {
     std::lock_guard<std::mutex> lk(rl_mu_);
-    if (tokens_ms_ == 0) tokens_ms_ = now;
+    if (tokens_ms_ == 0 || now < tokens_ms_) tokens_ms_ = now;  // out-of-order timestamps (threads)
     tokens_ += static_cast<double>(now - tokens_ms_) * 0.005;  // 5 commands per second sustained
     if (tokens_ > 20) tokens_ = 20;
     tokens_ms_ = now;

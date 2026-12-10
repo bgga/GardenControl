@@ -236,6 +236,10 @@ TEST("audit RS485-2: async output OFF must be confirmed before another output sw
     Config cfg = gctest::base_config();
     cfg.zones[0].output = {"mb1", 1};
     cfg.limits.gap_s = 0;
+    cfg.master.enabled = true;
+    cfg.master.output = {"local", 8};
+    cfg.master.lead_s = 0;
+    cfg.master.lag_s = 0;
     Errors errs;
     REQUIRE(validate_config(cfg, outs.inventory(8), errs));
     BootInfo bi;
@@ -261,13 +265,13 @@ TEST("audit RS485-2: async output OFF must be confirmed before another output sw
         ctl.tick(clock.mono_ms(), clock.wall());
     }
     CHECK(outs.pending());
-    CHECK_EQ(local.physical(), 0u);   // zone 2 (local) waits for the confirmation
+    CHECK_EQ(local.physical() & 2u, 0u);  // zone 2 (local) waits for the confirmation
     CHECK(!outs.all_confirmed_off());
     worker.run_once();                // OFF applied and verified
     CHECK_EQ(slave.coils(), 0u);
     clock.advance_ms(100);
     ctl.tick(clock.mono_ms(), clock.wall());
-    CHECK_EQ(local.physical(), 2u);   // now zone 2 starts
+    CHECK_EQ(local.physical() & 2u, 2u);  // now zone 2 starts
     CHECK(ctl.mode() == Mode::Manual);
 }
 
@@ -455,4 +459,38 @@ TEST("audit SCHED-6: DST state at New Year for rules whose transitions cross the
     REQUIRE(parse_posix_tz("CET-1CEST,M3.5.0,M10.5.0/3", waw));
     CHECK_EQ(utc_offset_at(waw, 1782864000), 7200);  // 2026-07-01
     CHECK_EQ(utc_offset_at(waw, 1767225600), 3600);  // 2026-01-01
+}
+
+TEST("audit RS485-3: zones on remote (Modbus) outputs require a local master valve") {
+    Inventory inv;
+    inv.outputs.push_back({"local", 8, false, false});
+    inv.outputs.push_back({"mb1", 8, true, true});
+    inv.inputs = 8;
+    Config c = gctest::base_config();
+    c.zones[1].output = {"mb1", 1};
+    Errors errs;
+    CHECK(!validate_config(c, inv, errs));
+    c.master.enabled = true;
+    c.master.output = {"mb1", 2};  // master on the bus is not enough
+    errs.clear();
+    CHECK(!validate_config(c, inv, errs));
+    c.master.output = {"local", 8};
+    errs.clear();
+    CHECK(validate_config(c, inv, errs));
+}
+
+TEST("audit RACE-1: a command whose caller timed out before it started is never executed") {
+    CommandBus bus(4);
+    Command c = mode_cmd(Mode::Manual);
+    CommandResult r = bus.call(c, 20);  // nobody serves the queue
+    CHECK(r.err == Err::Timeout);
+    Command got;
+    std::shared_ptr<CommandBus::Pending> slot;
+    uint32_t gen = 0;
+    REQUIRE(bus.pop(got, slot, gen));
+    CHECK(!bus.begin(slot));  // the engine must skip it
+    // Fire-and-forget commands have no caller to time out.
+    bus.post(c);
+    REQUIRE(bus.pop(got, slot, gen));
+    CHECK(bus.begin(slot));
 }

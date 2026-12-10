@@ -481,6 +481,7 @@ void net_start(App& a) {
             gc::jadd_int(q, "rejected_window", st.rejected_window);
             gc::jadd_int(q, "rejected_stale", st.rejected_stale);
             gc::jadd_int(q, "rejected_invalid", st.rejected_invalid);
+            gc::jadd_int(q, "rejected_rate", st.rejected_rate);
             gc::jadd_int(q, "publish_failures", st.publish_failures);
         }
     };

@@ -1,5 +1,6 @@
 #include "gc/mqtt_bridge.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 
@@ -106,7 +107,7 @@ void MqttBridge::on_disconnected() {
 
 void MqttBridge::on_message(const std::string& topic, const std::string& payload, bool retain, bool dup,
                             uint64_t now_ms) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::mutex> lk(mu_);
     ++stats_.rx;
     if (cfg_.discovery && topic == cfg_.discovery_prefix + "/status") {
         // Home Assistant birth message: republish discovery and state.
@@ -129,10 +130,21 @@ void MqttBridge::on_message(const std::string& topic, const std::string& payload
         ++stats_.rejected_invalid;
         return;
     }
-    handle_command(topic.substr(prefix.size()), payload, dup, now_ms);
+    handle_command(topic.substr(prefix.size()), payload, dup, now_ms, lk);
 }
 
-void MqttBridge::handle_command(const std::string& sub, const std::string& payload, bool dup, uint64_t now_ms) {
+bool MqttBridge::take_token(uint64_t now_ms) {
+    if (tokens_ms_ == 0 || now_ms < tokens_ms_) tokens_ms_ = now_ms;
+    uint64_t add = (now_ms - tokens_ms_) * kRatePerS;  // milli-tokens
+    tokens_ms_ = now_ms;
+    tokens_milli_ = static_cast<uint32_t>(std::min<uint64_t>(kRateBurst * 1000ull, tokens_milli_ + add));
+    if (tokens_milli_ < 1000) return false;
+    tokens_milli_ -= 1000;
+    return true;
+}
+
+void MqttBridge::handle_command(const std::string& sub, const std::string& payload, bool dup, uint64_t now_ms,
+                                std::unique_lock<std::mutex>& lk) {
     std::string result_topic = base_ + "/cmd_result";
     auto reply = [&](const char* code, const std::string& request_id) {
         Json o = Json::object();
@@ -146,7 +158,15 @@ void MqttBridge::handle_command(const std::string& sub, const std::string& paylo
         // STOP is always honoured (safe direction), even inside the quiet window or as a duplicate.
         uint32_t gen = engine_.bus().request_stop(Origin::Mqtt, engine_.clock().mono_ms());
         ++stats_.commands;
-        reply(engine_.bus().wait_stop_done(gen, 2000) ? "ok" : "timeout", "");
+        lk.unlock();  // never hold the bridge lock while waiting for the engine
+        bool done = engine_.bus().wait_stop_done(gen, 2000);
+        lk.lock();
+        reply(done ? "ok" : "timeout", "");
+        return;
+    }
+    if (!take_token(now_ms)) {
+        // Flood protection (event log / flash wear): dropped silently, counted in diagnostics.
+        ++stats_.rejected_rate;
         return;
     }
 
@@ -282,7 +302,9 @@ void MqttBridge::handle_command(const std::string& sub, const std::string& paylo
         return;
     }
     ++stats_.commands;
+    lk.unlock();
     CommandResult r = engine_.bus().call(c, 3000);
+    lk.lock();
     reply(r.err == Err::Ok ? (r.duplicate ? "duplicate" : "ok") : to_string(r.err), request_id);
 }
 

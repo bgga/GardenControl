@@ -74,6 +74,7 @@ public:
     const char* id() const override { return id_.c_str(); }
     uint8_t channel_count() const override { return n_; }
     bool simulated() const override { return sim_; }
+    bool remote() const override { return true; }
     HalStatus set(uint8_t channel, bool on) override;
     HalStatus all_off() override;
     HalStatus read_back(uint32_t& mask) override;

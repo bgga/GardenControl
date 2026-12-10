@@ -223,6 +223,10 @@ TEST("modbus async: controller integration - STOP issues no bus I/O, dead module
     Controller ctl(outs, log, 8);
     Config cfg = gctest::base_config();
     cfg.zones[1].output = {"mb1", 1};
+    cfg.master.enabled = true;
+    cfg.master.output = {"local", 8};
+    cfg.master.lead_s = 0;
+    cfg.master.lag_s = 0;
     Errors errs;
     REQUIRE(validate_config(cfg, outs.inventory(8), errs));
     BootInfo bi;

@@ -121,7 +121,9 @@ void AsyncModbusRelayDriver::service(ModbusMaster& bus, bool locked, uint64_t no
         conf = confirmed_;
         ever = ever_;
         new_command = seq_ != applied_seq_;
-        poll_due = !ever_ || now - last_poll_ms_ >= ModbusWorker::kPollMs;
+        // An unreachable module is polled less often (it costs 2 x timeout per poll); commands are
+        // still sent immediately.
+        poll_due = !ever_ || now - last_poll_ms_ >= (online_ ? ModbusWorker::kPollMs : ModbusWorker::kOfflinePollMs);
         need_version = !version_tried_;
     }
     if (!(poll_due || (new_command && !locked))) return;  // nothing to do this cycle
@@ -132,9 +134,23 @@ void AsyncModbusRelayDriver::service(ModbusMaster& bus, bool locked, uint64_t no
     //    ON bits are written only here, i.e. only for a command that has not been applied yet.
     if (!locked && ever && new_command) {
         ok = write_off(bus, addr_, n_, conf & ~want, want);
-        for (uint8_t ch = 0; ch < n_ && ok; ++ch)
-            if ((want & ~conf) & (1u << ch)) ok = bus.write_coil(addr_, ch, 0xFF00) == HalStatus::Ok;
+        for (uint8_t ch = 0; ch < n_ && ok; ++ch) {
+            if (!((want & ~conf) & (1u << ch))) continue;
+            {
+                // A newer command (e.g. STOP) arrived meanwhile: do not switch anything on, start over.
+                std::lock_guard<std::mutex> lk(mu_);
+                if (seq_ != seq) {
+                    ok = false;
+                    break;
+                }
+            }
+            ok = bus.write_coil(addr_, ch, 0xFF00) == HalStatus::Ok;
+        }
         acted = ok;
+        if (!ok) {
+            std::lock_guard<std::mutex> lk(mu_);
+            if (seq_ != seq) ok = true;  // superseded, not a bus failure: verify below, apply next cycle
+        }
     }
     // 2. Verify / poll.
     uint32_t coils = 0;

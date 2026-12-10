@@ -30,6 +30,9 @@ menu "GardenControl"
             help
                 Compare the expander input register (actual pin levels) with commanded states.
                 Mismatch => UNKNOWN + critical alarm. Still not a measurement of relay contacts.
+        config GC_PCF85063_CAP_12P5
+            bool "PCF85063 quartz load 12.5 pF (CAP_SEL=1, as in the vendor demo; verify in HIL-11)"
+            default y
         config GC_PCF85063_ADDR
             hex "PCF85063 RTC I2C address"
             default 0x51
@@ -73,6 +76,9 @@ menu "GardenControl"
         config GC_RS485_RX_GPIO
             int "RS485 RX GPIO (wiki: 18, unconfirmed by schematic)"
             default 18
+        config GC_RS485_ECHO
+            bool "RS485 transceiver echoes transmitted frames (determine in HIL-13)"
+            default n
         config GC_RS485_DE_GPIO
             int "RS485 driver-enable GPIO (-1 = transceiver with automatic direction; verify in HIL-13)"
             default -1

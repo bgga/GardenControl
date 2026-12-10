@@ -45,6 +45,7 @@ void Engine::step(uint32_t max_wait_ms) {
         uint32_t gen = 0;
         if (!bus_.pop(c, slot, gen)) break;
         process_stop(now, wt);  // STOP keeps priority between queued commands
+        if (!bus_.begin(slot)) continue;  // caller timed out before we got to it: never execute
         CommandResult r;
         // STOP clears the queue: anything that could arm or start watering and was enqueued before the
         // last processed STOP is cancelled (alarms, acks, stops and config still go through).

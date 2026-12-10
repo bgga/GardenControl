@@ -59,7 +59,8 @@ public:
 
     // Producer side ---------------------------------------------------------
     // Enqueue and wait for the engine's result. Returns Err::Busy when the queue is full and
-    // Err::Timeout if the engine did not answer in time (command may still execute).
+    // Err::Timeout if the engine did not start it in time - the command is then cancelled and never
+    // executes (a command already started is waited for, so the result is always definite).
     CommandResult call(const Command& c, uint32_t timeout_ms);
     // Fire-and-forget. False when the queue is full.
     bool post(const Command& c);
@@ -84,8 +85,12 @@ public:
 
     struct Pending {
         bool done = false;
+        bool started = false;    // engine began executing it
+        bool cancelled = false;  // caller gave up before it started: never executed
         CommandResult result;
     };
+    // Engine side: false when the caller already gave up (the command must be skipped).
+    bool begin(const std::shared_ptr<Pending>& slot);
 
 private:
     struct Item {

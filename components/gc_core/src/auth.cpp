@@ -119,7 +119,10 @@ std::string Auth::new_session(uint64_t now_ms) {
 void Auth::expire(uint64_t now_ms) {
     sessions_.erase(std::remove_if(sessions_.begin(), sessions_.end(),
                                    [&](const Session& s) {
-                                       return now_ms - s.last_ms > kIdleMs || now_ms - s.created_ms > kAbsoluteMs;
+                                       // `now_ms` may be older than a concurrent request's: never underflow.
+                                       uint64_t idle = now_ms > s.last_ms ? now_ms - s.last_ms : 0;
+                                       uint64_t age = now_ms > s.created_ms ? now_ms - s.created_ms : 0;
+                                       return idle > kIdleMs || age > kAbsoluteMs;
                                    }),
                     sessions_.end());
 }
@@ -178,7 +181,7 @@ bool Auth::check(const std::string& token, uint64_t now_ms) {
     expire(now_ms);
     for (Session& s : sessions_) {
         if (ct_equal(s.hash, h, sizeof h)) {
-            s.last_ms = now_ms;
+            if (now_ms > s.last_ms) s.last_ms = now_ms;
             return true;
         }
     }

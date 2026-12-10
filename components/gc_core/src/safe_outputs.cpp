@@ -27,6 +27,7 @@ Inventory SafeOutputs::inventory(uint8_t input_count) const {
         if (total + n > static_cast<size_t>(kMaxOutputs)) n = static_cast<uint8_t>(kMaxOutputs - total);
         i.channels = n;
         i.simulated = d->simulated();
+        i.remote = d->remote();
         total += n;
         inv.outputs.push_back(i);
     }

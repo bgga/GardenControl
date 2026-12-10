@@ -36,4 +36,7 @@ Board& board();
 gc::Inventory board_inventory();
 const char* reset_reason_str(int reason);
 
+// Bench test only (reset_test restart_raw): esp_restart() without the relays-off shutdown handler.
+void board_disable_shutdown_off();
+
 }  // namespace gcp

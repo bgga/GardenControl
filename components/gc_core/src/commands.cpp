@@ -34,12 +34,27 @@ CommandResult CommandBus::call(const Command& c, uint32_t timeout_ms) {
     q_.push_back({c, slot, stop_req_.load()});
     work_cv_.notify_all();
     bool ok = done_cv_.wait_for(lk, std::chrono::milliseconds(timeout_ms), [&] { return slot->done; });
+    if (!ok && !slot->started) {
+        slot->cancelled = true;  // the engine skips it: a timeout never turns into a late action
+        CommandResult r;
+        r.err = Err::Timeout;
+        return r;
+    }
+    if (!ok) ok = done_cv_.wait_for(lk, std::chrono::milliseconds(2000), [&] { return slot->done; });
     if (!ok) {
         CommandResult r;
         r.err = Err::Timeout;
         return r;
     }
     return slot->result;
+}
+
+bool CommandBus::begin(const std::shared_ptr<Pending>& slot) {
+    if (!slot) return true;
+    std::lock_guard<std::mutex> lk(mu_);
+    if (slot->cancelled) return false;
+    slot->started = true;
+    return true;
 }
 
 bool CommandBus::post(const Command& c) {

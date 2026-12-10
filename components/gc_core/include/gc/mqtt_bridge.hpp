@@ -29,6 +29,7 @@ struct MqttStats {
     uint32_t rejected_window = 0;
     uint32_t rejected_stale = 0;
     uint32_t rejected_invalid = 0;
+    uint32_t rejected_rate = 0;
     uint32_t commands = 0;
     uint32_t publish_failures = 0;
     bool connected = false;
@@ -65,7 +66,14 @@ private:
     void publish_discovery(const Config& c);
     void remove_discovery(const std::set<std::string>& topics);
     void publish_state(const StatusSnapshot& s, uint64_t now_ms);
-    void handle_command(const std::string& sub, const std::string& payload, bool dup, uint64_t now_ms);
+    // Called with mu_ held through `lk`; the lock is released while waiting for the engine.
+    void handle_command(const std::string& sub, const std::string& payload, bool dup, uint64_t now_ms,
+                        std::unique_lock<std::mutex>& lk);
+    bool take_token(uint64_t now_ms);
+    static constexpr uint32_t kRatePerS = 5;  // commands per second (burst kRateBurst); STOP is exempt
+    static constexpr uint32_t kRateBurst = 10;
+    uint32_t tokens_milli_ = kRateBurst * 1000;
+    uint64_t tokens_ms_ = 0;
     bool pub(const std::string& topic, const std::string& payload, bool retain, int qos = 0);
     std::string disc_topic(const char* component, const std::string& object) const;
     void add_device(cJSON* o) const;

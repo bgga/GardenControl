@@ -24,6 +24,7 @@ public:
     bool ready() const { return ok_; }
 
 private:
+    void settle();
     int port_ = -1;
     bool ok_ = false;
     uint32_t gap_ms_ = 2;

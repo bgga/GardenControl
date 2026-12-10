@@ -195,20 +195,42 @@ esp_err_t Pcf85063::init(I2cBus& bus, uint8_t addr) {
     return bus.add(addr, CONFIG_GC_I2C_FREQ_HZ, &dev_);
 }
 
+// PCF85063A registers: 00h Control_1 (bit5 STOP, bit1 12_24, bit0 CAP_SEL), 03h RAM_byte, 04h..0Ah time.
+static constexpr uint8_t kCtl1Stop = 0x20, kCtl1Mode12h = 0x02, kCtl1CapSel = 0x01;
+// RAM_byte marker: the time was written by GardenControl (UTC, base year 2000). The vendor demo stores
+// local time with base year 1970, which would otherwise decode as a plausible but wrong 20xx date.
+static constexpr uint8_t kRtcMarker = 0xA5;
+#ifdef CONFIG_GC_PCF85063_CAP_12P5
+static constexpr uint8_t kCtl1Cap = kCtl1CapSel;
+#else
+static constexpr uint8_t kCtl1Cap = 0;
+#endif
+
+static bool bcd_ok(uint8_t v) { return (v & 0x0F) <= 9 && (v >> 4) <= 9; }
+
 esp_err_t Pcf85063::read(int64_t& utc, bool& valid) {
     valid = false;
     if (!dev_) return ESP_ERR_INVALID_STATE;
-    uint8_t reg = 0x04, b[7] = {};
-    esp_err_t e = i2c_master_transmit_receive(dev_, &reg, 1, b, 7, CONFIG_GC_I2C_TIMEOUT_MS);
+    uint8_t reg = 0x00, b[11] = {};
+    esp_err_t e = i2c_master_transmit_receive(dev_, &reg, 1, b, sizeof b, CONFIG_GC_I2C_TIMEOUT_MS);
     if (e != ESP_OK) return e;
-    bool osc_stopped = b[0] & 0x80;
-    int sec = bcd2bin(b[0] & 0x7F), min = bcd2bin(b[1] & 0x7F), hour = bcd2bin(b[2] & 0x3F);
-    int day = bcd2bin(b[3] & 0x3F), mon = bcd2bin(b[5] & 0x1F), year = 2000 + bcd2bin(b[6]);
-    if (osc_stopped || sec > 59 || min > 59 || hour > 23 || day < 1 || day > 31 || mon < 1 || mon > 12 ||
+    const uint8_t ctl1 = b[0], ram = b[3];
+    const uint8_t* t = b + 4;
+    bool osc_stopped = t[0] & 0x80;
+    uint8_t s = t[0] & 0x7F, mi = t[1] & 0x7F, h = t[2] & 0x3F, d = t[3] & 0x3F, mo = t[5] & 0x1F, y = t[6];
+    if (ram != kRtcMarker || (ctl1 & (kCtl1Stop | kCtl1Mode12h)) || osc_stopped || !bcd_ok(s) || !bcd_ok(mi) ||
+        !bcd_ok(h) || !bcd_ok(d) || !bcd_ok(mo) || !bcd_ok(y)) {
+        return ESP_OK;
+    }
+    int sec = bcd2bin(s), min = bcd2bin(mi), hour = bcd2bin(h), day = bcd2bin(d), mon = bcd2bin(mo);
+    int year = 2000 + bcd2bin(y);
+    static const uint8_t kDays[12] = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (sec > 59 || min > 59 || hour > 23 || mon < 1 || mon > 12 || day < 1 || day > kDays[mon - 1] ||
         year < 2025 || year > 2099) {
         return ESP_OK;
     }
     utc = gc::days_from_civil(year, mon, day) * 86400 + hour * 3600 + min * 60 + sec;
+    if (gc::civil_from_unix(utc).day != day) return ESP_OK;  // e.g. 29 Feb in a non-leap year
     valid = true;
     return ESP_OK;
 }
@@ -217,8 +239,14 @@ esp_err_t Pcf85063::write(int64_t utc) {
     if (!dev_) return ESP_ERR_INVALID_STATE;
     gc::CivilTime c = gc::civil_from_unix(utc);
     if (c.year < 2025 || c.year > 2099) return ESP_ERR_INVALID_ARG;
-    // Writing seconds clears the oscillator-stop flag (bit 7 = 0).
-    uint8_t buf[8] = {0x04,
+    // Power-loss safe sequence: freeze the clock (STOP=1), write marker + time, release STOP. A write torn
+    // by a power loss leaves STOP=1, which read() treats as invalid (never a plausible wrong time).
+    // Writing seconds clears the oscillator-stop flag (bit 7 = 0); Control_1 also forces 24 h mode.
+    uint8_t stop[2] = {0x00, static_cast<uint8_t>(kCtl1Stop | kCtl1Cap)};
+    esp_err_t e = i2c_master_transmit(dev_, stop, sizeof stop, CONFIG_GC_I2C_TIMEOUT_MS);
+    if (e != ESP_OK) return e;
+    uint8_t buf[9] = {0x03,
+                      kRtcMarker,
                       bin2bcd(c.second),
                       bin2bcd(c.minute),
                       bin2bcd(c.hour),
@@ -226,7 +254,10 @@ esp_err_t Pcf85063::write(int64_t utc) {
                       static_cast<uint8_t>(c.wday % 7),  // 0 = Sunday
                       bin2bcd(c.month),
                       bin2bcd(c.year - 2000)};
-    return i2c_master_transmit(dev_, buf, sizeof buf, CONFIG_GC_I2C_TIMEOUT_MS);
+    e = i2c_master_transmit(dev_, buf, sizeof buf, CONFIG_GC_I2C_TIMEOUT_MS);
+    if (e != ESP_OK) return e;
+    uint8_t run[2] = {0x00, kCtl1Cap};
+    return i2c_master_transmit(dev_, run, sizeof run, CONFIG_GC_I2C_TIMEOUT_MS);
 }
 
 // ---------------------------------------------------------------- clock / random / NVS

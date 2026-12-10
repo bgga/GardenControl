@@ -434,6 +434,7 @@ int main(int argc, char** argv) {
             gc::jadd_int(m, "rejected_window", st.rejected_window);
             gc::jadd_int(m, "rejected_stale", st.rejected_stale);
             gc::jadd_int(m, "rejected_invalid", st.rejected_invalid);
+            gc::jadd_int(m, "rejected_rate", st.rejected_rate);
             gc::jadd_str(m, "last_error", mqtt ? mqtt->last_error() : std::string());
         }
     };

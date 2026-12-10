@@ -418,6 +418,19 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
     if (L.service_max_s < 5 || L.service_max_s > kHardServiceMaxS) errs.push_back({"limits.service_max_s", "range"});
 
     std::set<std::string> used_outputs;
+    // A latched relay on a field bus can stay on when the bus, the module or the controller fails: zones
+    // on remote outputs require a master valve on a local output that is switched off on every fault.
+    {
+        auto remote = [&](const OutputRef& r) {
+            for (const auto& o : inv.outputs)
+                if (o.id == r.driver) return o.remote;
+            return false;
+        };
+        bool local_master = c.master.enabled && !c.master.output.empty() && !remote(c.master.output);
+        for (size_t i = 0; i < c.zones.size(); ++i)
+            if (remote(c.zones[i].output) && !local_master)
+                errs.push_back({idx("zones", i) + ".output", "remote_requires_local_master"});
+    }
     if (c.master.enabled) {
         if (c.master.output.empty() || !inv.has_output(c.master.output)) errs.push_back({"master.output", "unknown_ref"});
         else used_outputs.insert(c.master.output.str());
