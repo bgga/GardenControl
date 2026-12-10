@@ -383,7 +383,10 @@ void net_start(App& a) {
     snprintf(id, sizeof id, "gc-%02x%02x%02x", mac[3], mac[4], mac[5]);
     s_net.info.device_id = id;
     s_net.info.fw_version = esp_app_get_description()->version;
-    s_net.info.build = std::string(esp_app_get_description()->date) + " " + esp_app_get_description()->time;
+    // Reproducible builds carry no date/time: identify the build by its ELF SHA-256 (matches dist/manifest).
+    char elf_sha[17] = {};
+    esp_app_get_elf_sha256(elf_sha, sizeof elf_sha);
+    s_net.info.build = std::string("elf:") + elf_sha;
     s_net.info.board = "waveshare-esp32-s3-eth-8di-8ro";
     s_net.info.simulated = false;
     s_net.info.hw_status = "UNVERIFIED_HARDWARE";
