@@ -444,3 +444,15 @@ TEST("audit SCHED-2: dedupe ring keeps its eviction order across export/import")
         if (f.program_id == 1 && f.minute == 0) ++repeats;
     CHECK_EQ(repeats, 0);
 }
+
+TEST("audit SCHED-6: DST state at New Year for rules whose transitions cross the year boundary") {
+    PosixTz tz;
+    REQUIRE(parse_posix_tz("<AAA>-5<BBB>,M10.1.4/22,M12.5.4/26", tz));
+    // DST ends 2010-01-01 02:00 local DST (= 2009-12-31T20:00Z): before that the offset is +06:00.
+    CHECK_EQ(utc_offset_at(tz, 1262286137), 6 * 3600);  // 2009-12-31T19:02:17Z
+    CHECK_EQ(utc_offset_at(tz, 1262296800), 5 * 3600);  // 2009-12-31T22:00Z
+    PosixTz waw;
+    REQUIRE(parse_posix_tz("CET-1CEST,M3.5.0,M10.5.0/3", waw));
+    CHECK_EQ(utc_offset_at(waw, 1782864000), 7200);  // 2026-07-01
+    CHECK_EQ(utc_offset_at(waw, 1767225600), 3600);  // 2026-01-01
+}

@@ -170,18 +170,23 @@ bool parse_posix_tz(const std::string& s, PosixTz& out) {
 bool is_dst_at(const PosixTz& tz, int64_t utc) {
     if (!tz.has_dst) return false;
     int year = civil_from_unix(utc + tz.std_offset_s).year;
-    // Check this year and neighbours to handle instants close to new year.
+    // The state is set by the latest transition at or before `utc`. Rules may place a transition of
+    // year y outside year y (e.g. "M12.5.4/26"), so the neighbouring years are considered as well.
+    int64_t best = INT64_MIN;
+    bool dst = false;
     for (int y = year - 1; y <= year + 1; ++y) {
         int64_t start_utc = rule_day(tz.start, y) * 86400 + tz.start.time_s - tz.std_offset_s;
         int64_t end_utc = rule_day(tz.end, y) * 86400 + tz.end.time_s - tz.dst_offset_s;
-        if (start_utc < end_utc) {
-            if (y == year && utc >= start_utc && utc < end_utc) return true;
-        } else {
-            // Southern hemisphere: DST spans the new year.
-            if (y == year && (utc >= start_utc || utc < end_utc)) return true;
+        if (start_utc <= utc && start_utc > best) {
+            best = start_utc;
+            dst = true;
+        }
+        if (end_utc <= utc && end_utc > best) {
+            best = end_utc;
+            dst = false;
         }
     }
-    return false;
+    return dst;
 }
 
 int32_t utc_offset_at(const PosixTz& tz, int64_t utc) {
