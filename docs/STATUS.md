@@ -95,3 +95,11 @@ Bez sprzętu (kolejna sesja programistyczna):
 3. Przepływomierz (zliczanie impulsów DI) w symulatorze.
 4. Kontrola nagłówka `Host` w API (ochrona przed DNS rebinding).
 5. Pomiar czasu PBKDF2 i obciążenia HTTP na urządzeniu (po HIL-17).
+
+## W toku: audyt v0.1.0 (2026-12-10, przerwane limitem sesji)
+Asynchroniczny Modbus zacommitowany lokalnie (commit „Async Modbus worker…”); audyt i poprawki w toku:
+- Nowy asynchroniczny Modbus: `components/gc_core/{include/gc,src}/modbus_async.*` (worker jest właścicielem magistrali; silnik nigdy na nią nie czeka; OFF przed ON; ON nigdy nie jest ponawiane bez nowego polecenia; samoczynnie włączone przekaźniki są wyłączane; tryb `outputs_locked` = wyłącznie odczyt).
+- Testy: `tests/test_modbus_async.cpp` (7) — host 90/90 OK; TSan dla nowych testów bez uwag.
+- Symulator `--modbus` używa workera: STOP przy odłączonym module 0–4 ms (było 400–540 ms); brak potwierdzenia wykrywany po ≤ ~2,5 s → FAULT.
+- Urządzenie: `components/gc_platform/modbus_rtu.cpp` (UART RS485 + zadanie `gc_modbus`, prio 4), Kconfig `GC_MODBUS_*`, `GC_RS485_*`; domyślnie wyłączone; wyjścia Modbus twardo zablokowane (`kOutputsLocked = true`), moduł nie jest rejestrowany w SafeOutputs. Build firmware: domyślny 0xc02a0 B (75% wolne), z `CONFIG_GC_MODBUS_ENABLE=y` 0xc4ae0 B (74% wolne); oba bez ostrzeżeń w kodzie projektu.
+Pozostało: zebrać raporty 6 audytorów, poprawki, ADR-023, HIL-13 (tryb monitorowania), pełna regresja `scripts/test.sh`, `scripts/build.sh --clean`, dist z nowego commitu, `AUDIT_REPORT.md`.

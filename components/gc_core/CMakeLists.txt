@@ -19,6 +19,7 @@ set(GC_CORE_SRCS
     src/mqtt_bridge.cpp
     src/history_store.cpp
     src/modbus.cpp
+    src/modbus_async.cpp
 )
 
 # Allow incremental bring-up: skip modules not yet present.

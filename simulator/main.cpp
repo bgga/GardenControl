@@ -25,6 +25,7 @@
 #include "gc/fake_modbus.hpp"
 #include "gc/history_store.hpp"
 #include "gc/modbus.hpp"
+#include "gc/modbus_async.hpp"
 #include "gc/mqtt_bridge.hpp"
 #include "gc/storage.hpp"
 #include "http_server.hpp"
@@ -220,14 +221,18 @@ int main(int argc, char** argv) {
         }
     } sim_bus;
     gc::ModbusMaster mb_master(sim_bus, 100, 1);
-    std::vector<std::unique_ptr<gc::ModbusRelayDriver>> mb_drivers;
+    // The bus is owned by a worker thread (the device uses a FreeRTOS task): the engine never waits on it.
+    // Simulated modules are not real outputs, so they are not locked (the device keeps them locked, ADR-023).
+    gc::ModbusWorker mb_worker(mb_master, clock, /*outputs_locked=*/false);
+    std::vector<std::unique_ptr<gc::AsyncModbusRelayDriver>> mb_drivers;
     if (n_out > 8 && use_modbus) {
         int left = n_out - 8;
         for (uint8_t a = 1; left > 0; ++a) {
             uint8_t chans = static_cast<uint8_t>(left > 8 ? 8 : left);
             sim_bus.slaves.emplace_back(new gc::FakeModbusRelaySlave(a, chans));
-            mb_drivers.emplace_back(
-                new gc::ModbusRelayDriver("mb" + std::to_string(a), mb_master, a, chans, /*simulated=*/true));
+            mb_drivers.emplace_back(new gc::AsyncModbusRelayDriver("mb" + std::to_string(a), mb_worker, clock, a, chans,
+                                                                   /*simulated=*/true));
+            mb_worker.add(mb_drivers.back().get());
             drivers.push_back(mb_drivers.back().get());
             left -= chans;
         }
@@ -285,6 +290,13 @@ int main(int argc, char** argv) {
         if (kv.get("sched_fired", fired)) engine.controller().scheduler().import_fired(fired);
         engine.boot(cfg, bi);
     };
+    std::thread mb_th;
+    if (!mb_drivers.empty()) {
+        mb_worker.run_once();  // first contact before the boot-time all_off, so modules are not UNKNOWN
+        mb_th = std::thread([&mb_worker] {
+            while (mb_worker.wait(50)) mb_worker.run_once();
+        });
+    }
     boot_engine("poweron");
     engine.set_schedule_persist([&kv](const std::string& s) { kv.set("sched_fired", s); });
 
@@ -401,8 +413,24 @@ int main(int argc, char** argv) {
             gc::jadd_int(mb, "crc_errors", ms.crc_errors);
             gc::jadd_int(mb, "exceptions", ms.exceptions);
             gc::jadd_int(mb, "retries", ms.retries);
+            gc::jadd_bool(mb, "outputs_locked", mb_worker.outputs_locked());
             cJSON* coils = cJSON_AddArrayToObject(mb, "coils");
             for (auto& sl : sim_bus.slaves) cJSON_AddItemToArray(coils, cJSON_CreateNumber(sl->coils()));
+            cJSON* mods = cJSON_AddArrayToObject(mb, "worker");
+            for (const gc::ModbusModuleStatus& st : mb_worker.status()) {
+                cJSON* x = cJSON_CreateObject();
+                gc::jadd_str(x, "id", st.id);
+                gc::jadd_int(x, "address", st.address);
+                gc::jadd_bool(x, "online", st.online);
+                gc::jadd_int(x, "desired", st.desired);
+                gc::jadd_int(x, "confirmed", st.confirmed);
+                gc::jadd_bool(x, "pending", st.pending);
+                if (st.ever_confirmed) gc::jadd_int(x, "confirmed_age_ms", static_cast<int64_t>(st.confirmed_age_ms));
+                gc::jadd_int(x, "version", st.version);
+                gc::jadd_int(x, "failed_cycles", st.failed_cycles);
+                gc::jadd_int(x, "unsolicited_off", st.unsolicited_off);
+                cJSON_AddItemToArray(mods, x);
+            }
         }
         gc::jadd_int(s, "max_simultaneous_local", local.max_simultaneous());
         cJSON* m = cJSON_AddObjectToObject(o, "mqtt");
@@ -518,6 +546,8 @@ int main(int argc, char** argv) {
         fprintf(stderr, "HTTP server failed on %s:%u: %s\n", hc.bind.c_str(), hc.port, err.c_str());
         g_running = false;
         engine_th.join();
+        mb_worker.stop();
+        if (mb_th.joinable()) mb_th.join();
         return 1;
     }
     printf("  UI:   http://%s:%u/   (outputs=%d inputs=%d data=%s)\n", hc.bind.c_str(), hc.port, n_out, n_in,
@@ -540,6 +570,9 @@ int main(int argc, char** argv) {
     engine_th.join();
     // Leave every simulated output off, as the device would on shutdown.
     outs.all_off(clock.mono_ms());
+    mb_worker.stop();
+    if (mb_th.joinable()) mb_th.join();
+    mb_worker.run_once();  // apply the final all-off on the simulated bus
     while (history.pump(64)) {
     }
     return 0;

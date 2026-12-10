@@ -22,6 +22,7 @@ public:
     void corrupt_replies(uint32_t n) { corrupt_ = n; }  // next n replies with a broken CRC
     void exception_next(uint8_t code) { exc_ = code; }  // next request answered with an exception
     void ignore_writes(bool v) { ignore_writes_ = v; }  // ACKs writes without switching (readback mismatch)
+    void force_coils(uint32_t m);                       // manual operation / power restore of the module
 
 private:
     uint8_t addr_;

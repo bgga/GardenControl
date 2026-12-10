@@ -6,6 +6,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "gcp/app.hpp"
+#include "gcp/modbus_rtu.hpp"
 #include "gcp/net.hpp"
 #include "sdkconfig.h"
 
@@ -104,6 +105,7 @@ void run_controller() {
     if (!b.rtc_valid) ESP_LOGW(TAG, "wall time invalid until SNTP sync - scheduler inactive");
 
     xTaskCreate(engine_task, "gc_engine", 8192, &a, 10, nullptr);
+    modbus_start(b.clock);  // monitor-only, outputs locked; no-op unless CONFIG_GC_MODBUS_ENABLE
     net_start(a);
 
     // Rollback protection: confirm this image only after the engine has run for a while.

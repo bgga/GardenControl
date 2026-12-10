@@ -13,6 +13,11 @@ size_t finish(uint8_t* r, size_t n) {
 }
 }  // namespace
 
+void FakeModbusRelaySlave::force_coils(uint32_t m) {
+    std::lock_guard<std::mutex> lk(mu_);
+    coils_ = m;
+}
+
 uint32_t FakeModbusRelaySlave::coils() const {
     std::lock_guard<std::mutex> lk(mu_);
     return coils_;

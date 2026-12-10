@@ -24,6 +24,7 @@
 #include "gc/mqtt_bridge.hpp"
 #include "gcp/app.hpp"
 #include "gcp/eth.hpp"
+#include "gcp/modbus_rtu.hpp"
 #include "gcp/net.hpp"
 #include "mqtt_client.h"
 #include "sdkconfig.h"
@@ -452,6 +453,7 @@ void net_start(App& a) {
         gc::jadd_str(n, "ip", es.ip);
         gc::jadd_str(n, "mac", es.mac);
         gc::jadd_int(n, "link_changes", es.link_changes);
+        modbus_diag(o);
         cJSON* q = cJSON_AddObjectToObject(o, "mqtt");
         std::lock_guard<std::mutex> lk(s_net.mqtt_mu);
         gc::jadd_str(q, "state", s_net.mqtt_state);

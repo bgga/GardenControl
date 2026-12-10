@@ -67,7 +67,39 @@ menu "GardenControl"
         config GC_BUZZER_GPIO
             int "Buzzer GPIO (strapping pin, driven low at boot)"
             default 46
+        config GC_RS485_TX_GPIO
+            int "RS485 TX GPIO (wiki: 17, unconfirmed by schematic)"
+            default 17
+        config GC_RS485_RX_GPIO
+            int "RS485 RX GPIO (wiki: 18, unconfirmed by schematic)"
+            default 18
+        config GC_RS485_DE_GPIO
+            int "RS485 driver-enable GPIO (-1 = transceiver with automatic direction; verify in HIL-13)"
+            default -1
     endmenu
+
+    config GC_MODBUS_ENABLE
+        bool "Modbus RTU monitor task (read-only; external outputs stay LOCKED until HIL-13)"
+        default n
+    config GC_MODBUS_BAUD
+        int "Modbus baud rate (Waveshare Modbus RTU Relay default 9600)"
+        depends on GC_MODBUS_ENABLE
+        default 9600
+    config GC_MODBUS_ADDR
+        int "Modbus slave address of the relay module"
+        depends on GC_MODBUS_ENABLE
+        range 1 247
+        default 1
+    config GC_MODBUS_CHANNELS
+        int "Relay channels of the module"
+        depends on GC_MODBUS_ENABLE
+        range 1 8
+        default 8
+    config GC_MODBUS_TIMEOUT_MS
+        int "Response timeout per frame (ms)"
+        depends on GC_MODBUS_ENABLE
+        range 20 500
+        default 100
 
     config GC_HTTP_PORT
         int "HTTP server port"
