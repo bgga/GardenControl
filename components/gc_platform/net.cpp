@@ -274,10 +274,12 @@ static esp_err_t api_handler(httpd_req_t* req) {
         r.body.resize(req->content_len);
         size_t got = 0;
         int timeouts = 0;
+        // A stalled or trickling client must not hold the single server task: give up after two
+        // receive timeouts (recv_wait_timeout each) or 10 s for the whole body, and drop the connection.
+        const int64_t deadline_us = esp_timer_get_time() + 10 * 1000000LL;
         while (got < req->content_len) {
+            if (esp_timer_get_time() > deadline_us) return ESP_FAIL;
             int n = httpd_req_recv(req, &r.body[got], req->content_len - got);
-            // A stalled client must not hold the single server task: give up after two receive
-            // timeouts (CONFIG recv_wait_timeout each) and drop the connection.
             if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 2) continue;
             if (n <= 0) return ESP_FAIL;
             got += static_cast<size_t>(n);
