@@ -224,7 +224,7 @@ static int cmd_reset_test(int argc, char** argv) {
     } else {
         esp_task_wdt_add(nullptr);
         volatile uint32_t spin = 0;
-        for (;;) ++spin;  // never yields: task watchdog panics (CONFIG_ESP_TASK_WDT_PANIC=y)
+        for (;;) spin = spin + 1;  // never yields: task watchdog panics (CONFIG_ESP_TASK_WDT_PANIC=y)
     }
     return 0;
 }
