@@ -1,0 +1,30 @@
+# Testy i kryteria odbioru
+
+## Testy hosta (obowiązkowe bez sprzętu)
+Używaj deterministycznego zegara i fake HAL. Testy mają sprawdzać inwarianty, nie tylko wywołania funkcji.
+- [ ] Boot bez konfiguracji, poprawna/niepoprawna konfiguracja, restart po aktywnym cyklu: brak ON, rozbrojenie.
+- [ ] Manual start/stop, timeout, min/max, nieznane ID, disabled, ujemne/zerowe/za duże czasy, powtórzony command ID, pełna kolejka i STOP.
+- [ ] Sekwencja dwóch sekcji, break-before-make, master valve, konflikty i kolejka; zakaz jednoczesnych sekcji; błąd przy OFF i unknown blokuje następny start.
+- [ ] Harmonogram dni tygodnia, wiele startów, DST w obu kierunkach, RTC invalid, skok NTP do przodu/tyłu, restart w zaplanowanym oknie, deduplikacja, brak catch-up.
+- [ ] Awaria I2C/driver, timeout Modbus, utrata MQTT i LAN, watchdog/restart symulowany, awaria storage, stale data z czujnika, przepływ poza progami (gdy P1).
+- [ ] Import konfiguracji: duplikat wyjścia, master conflict, poza zakresem, zły schema, przerwany zapis, limit rozmiaru, zachowanie starej poprawnej wersji.
+- [ ] API auth, brak CSRF (jeśli cookie), XSS escaping nazw, błędny JSON, limity i błędne żądania, STOP przez API/MQTT bez omijania engine.
+- [ ] MQTT discovery, LWT, reconnect, retained start odrzucony, duplicate QoS1, stare komendy, broker restart; osobny testowy broker i namespace.
+- [ ] UI: ręczny cykl, konfiguracja programu, odliczanie, alarm, STOP, nieznane wartości, widok mobilny, brak CDN; w symulatorze wszystkie dane przykładowe jasno oznaczone.
+- [ ] Test długotrwały/obciążeniowy: kolejki, pamięć, brak blokowania STOP przy historii i sieci; na hoście ASan/UBSan jeśli możliwe.
+- [ ] ESP-IDF build: poprawny target esp32s3, rozmiar binariów i partycji, brak nakładania partycji, commissioning i normalny obraz; wszystkie wyniki zapisane.
+
+## HIL po dostawie — na odłączonych zaworach
+- [ ] Rewizja PCB, model, zasilanie, Flash/PSRAM, port USB i backup.
+- [ ] Sprawdzenie wszystkich 8 przekaźników (miernik/bezpieczne obciążenie testowe), COM–NO i aktywna polaryzacja; czy OFF na power-on, reset, bootloader, watchdog, brownout, awaria I2C; uwzględnij pozostawiony stan ekspandera. Nie prowokuj awarii elektrycznych przez zwarcia; bezpieczne metody laboratoryjne.
+- [ ] Każde DI ze zgodnym źródłem sygnału, odwrócenie i debounce; częstotliwość dla przepływomierza (jeśli używany).
+- [ ] W5500 DHCP i rozłączenie kabla, Wi-Fi jeśli zaimplementowane, SNTP/RTC i podtrzymanie po odłączeniu zasilania, RS485 z rzeczywistym slave, SD brak/wyjęcie/odzysk.
+- [ ] Przy obciążeniu UI/MQTT sprawdź deadline i STOP, zmierz realny czas wyłączenia. Nie deklaruj gwarancji na podstawie odczytu rejestru.
+- [ ] Modbus: utrata A/B, restart master/slave, weryfikacja lokalnego timeoutu i niezależnego odcięcia zanim moduł steruje wodą.
+- [ ] OTA (jeśli dostępne): przerwany update, rollback, poprawny obraz, brak aktywacji zaworów, odzysk USB. Bez modyfikacji eFuse.
+
+## Odbiór hydrauliczny (dopiero po HIL)
+Sprawdź zasilacz, izolowany transformator, obciążenie indukcyjne, bezpieczniki, niezależne odcięcie, konfigurację zaworów. Test pojedynczej sekcji pod nadzorem, STOP i odcięcie ręczne, następnie master i harmonogramy. Skalibruj przepływ i ciśnienie. Nie uzbrajaj automatyki przy nierozwiązanym ryzyku otwarcia zaworu po awarii.
+
+## Raport
+Dla każdego testu: ID, środowisko i wersja, polecenie/metoda, expected, actual, pass/fail/not-run, dowód (log/plik), data. Test hosta nie zastępuje HIL. Wszystkie nieprzeprowadzone testy wyraźnie oznaczone. Zapisz wyniki w `docs/STATUS.md` i `docs/HARDWARE_VALIDATION.md`.

@@ -1,0 +1,67 @@
+# Walidacja sprzętu — Waveshare ESP32-S3-ETH-8DI-8RO (bez PoE, RS485)
+
+Status: **UNVERIFIED_HARDWARE** — płytka nie była jeszcze fizycznie dostępna. Wszystkie dane poniżej pochodzą z dokumentacji
+i kodu producenta. Żaden wiersz nie jest wynikiem pomiaru.
+
+## 1. Źródła przeanalizowane (2026-12-10)
+
+| ID | Źródło | Wersja / identyfikator | Uwagi |
+|---|---|---|---|
+| S1 | https://www.waveshare.com/wiki/ESP32-S3-ETH-8DI-8RO | MediaWiki `oldid=111306` | tabele pinów, opis zasobów, FAQ (TCA9554 = 0x20) |
+| S2 | https://www.waveshare.com/esp32-s3-eth-8di-8ro.htm | pobrane 2026-12-10 | moduł domyślny ESP32-S3-WROOM-1U-N16R8, „16MB Flash and 8MB PSRAM”, „customizable for other modules” |
+| S3 | https://devices.esphome.io/devices/waveshare-esp32-s3-eth-8di-8ro/ | pobrane 2026-12-10 | przykładowy YAML (mapowanie referencyjne, nie dokument producenta) |
+| S4 | https://files.waveshare.com/wiki/ESP32-S3-ETH-8DI-8RO/ESP32-S3-POE-ETH-8DI-8RO-Demo.zip | SHA256 `15dc5f074ca224555505155848b37c05d7bc51f00466e1badd57a33f35381d7d` | kod Arduino producenta (MAIN_ALL): `WS_TCA9554PWR.*`, `WS_ETH.h`, `WS_SD.*`, `WS_PCF85063.*`, `WS_DIN.*`, `WS_RS485.*` |
+| S5 | Diagram blokowy z wiki `ESP32-S3-ETH-8DI-8RO-logic-EN(1).jpg` | pobrane 2026-12-10 | TCA9554 → transoptory → przekaźniki; DI przez dwukierunkowe transoptory; RS485 przez izolację cyfrową |
+| S6 | Schemat PCB | **niedostępny** | wiki nie zawiera linku do schematu; typowe ścieżki `files.waveshare.com/.../*Schematic*.pdf` zwracają 404. Do uzyskania od producenta lub z płytki |
+
+Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do repozytorium nie dołączono kodu producenta (licencja nieustalona).
+
+## 2. Profil pinów — stan wiedzy
+
+| Funkcja | Wartość w firmware | Źródła zgodne | Rozbieżności / niepewność | Do sprawdzenia na stole (HIL) |
+|---|---|---|---|---|
+| Moduł | ESP32-S3-WROOM-1U-N16R8 (16 MB QIO flash, 8 MB octal PSRAM) | S2, S3 | S2: „customizable for other modules” | `esptool flash-id`, `chip-id`, oznaczenie na module; log PSRAM przy starcie |
+| Przekaźniki 1–8 | TCA9554 @0x20, bity P0–P7 = przekaźnik 1–8, **aktywny stan wysoki** | S1 (EXIO1–8), S3 (`inverted: false`), S4 (ALL_ON = high) | brak schematu toru transoptor/tranzystor | polaryzacja i stan przy power-on/reset/bootloaderze/brownout/awarii I2C dla każdego kanału |
+| Inicjalizacja TCA9554 | najpierw OUTPUT=0x00, potem CONFIG=0x00 | S4 `TCA9554PWR_Init()`: `Set_EXIOS(0)` przed `Mode_EXIOS(0)` | po power-on TCA9554 ma piny jako wejścia z wewnętrznymi podciągnięciami (dane katalogowe TI) — czy to wystarcza do wysterowania transoptora, nieznane | stan styków w oknie od podania zasilania do inicjalizacji firmware; czas tego okna |
+| Reset TCA9554 | brak linii reset z MCU (TCA9554 nie ma pinu RESET) | S4 brak obsługi resetu | **ekspander zachowuje stan wyjść podczas resetu MCU** (watchdog, panic, esp_restart, bootloader) | zmierzyć, jak długo przekaźnik pozostaje ON po resecie MCU w trakcie pracy |
+| I2C | SDA GPIO42, SCL GPIO41, 100 kHz | S1, S3, S5 | — | przebieg/pull-upy; odporność na zakłócenia od przekaźników |
+| RTC | PCF85063ATL @0x51, INT GPIO40 | S1 (INT GPIO40), S3, S4 | S4 liczy rok od 1970 (niestandardowo); firmware GardenControl liczy od 2000 i uznaje czas spoza 2025–2099 za nieważny | flaga OS (oscillator stop), podtrzymanie bateryjne, dryft |
+| DI1–DI8 | GPIO4–GPIO11, pull-up, aktywne niskie (odwrócone) | S1, S3 (`INPUT_PULLUP`, `inverted: true`), S4 | parametry izolacji (napięcia, prąd, max częstotliwość) nieznane | poziomy, NPN/PNP, czas reakcji, max częstotliwość (dla przepływomierza) |
+| W5500 | SPI2: SCLK15, MOSI13, MISO14, CS16, INT12, **RST GPIO39** | S1, S3, S5 (bez RST); **RST tylko S4** (`ETH_PHY_RST 39`) | GPIO39 nie występuje w tabelach wiki; przyjęto za S4 | czy GPIO39 jest podłączony do RST W5500; DHCP, link down/up |
+| RS485 | UART TX GPIO17, RX GPIO18, auto-kierunek (brak pinu DE) | S1, S3, S4, S5 | prędkość w S4: 9600 8N1; w S3: 38400 8E1 (to parametry modułu podrzędnego) | kierunek, terminacja 120R (zworka), bias |
+| microSD/TF | SDMMC 1-bit: CLK GPIO48, CMD GPIO47, D0 GPIO45; D1–D3 NC | S4 (`SD_MMC.setPins(48,47,45)`), S5 | S1 opisuje jako „MISO/MOSI/SCLK, CS=NC” (nazwy SPI); **GPIO45 to pin strapping VDD_SPI** | wpływ karty/podciągnięcia na GPIO45 przy starcie; P1 — domyślnie wyłączone |
+| LED RGB | WS2812 GPIO38 | S1, S3, S4 | — | P1 (wskaźnik statusu) |
+| Buzzer | GPIO46 (LEDC PWM) | S1, S3, S4 | **GPIO46 to pin strapping** | stan buzzera przy starcie; firmware ustawia LOW przy inicjalizacji |
+| BOOT | GPIO0 | S1, S3 | strapping | nieużywany przez firmware |
+| Zasilanie | 7–36 V DC zacisk lub 5 V USB-C | S1, S2, S3 („either … or”) | jednoczesne zasilanie USB + zacisk: brak informacji | nie łączyć obu źródeł bez potwierdzenia |
+| Przekaźniki — styki | 1NO 1NC, ≤10 A 250 VAC / 30 VDC | S1, S2 | parametry dla obciążenia indukcyjnego AC nieznane | dobór RC/warystora dla 24 VAC |
+
+## 3. Konsekwencje dla firmware (zaimplementowane zabezpieczenia programowe)
+
+1. `app_main` jako pierwszą czynność inicjalizuje I2C i zapisuje TCA9554: OUTPUT=0x00, następnie CONFIG=0x00, potem odczytuje oba rejestry kontrolnie (readback). Jeżeli zapis/odczyt się nie powiedzie — stan wyjść `UNKNOWN`, alarm krytyczny, system pozostaje rozbrojony i ponawia próbę wyłączenia.
+2. Zarejestrowany `esp_register_shutdown_handler` próbuje wyzerować OUTPUT przed `esp_restart()` (best effort; nie działa przy panic/watchdog/brownout).
+3. Task watchdog obejmuje zadanie silnika; panic → restart → ponowna bezpieczna inicjalizacja.
+4. Odczyt rejestru OUTPUT/INPUT ekspandera to tylko potwierdzenie logiczne, nie potwierdzenie fizycznych styków. Interfejs nigdy nie przedstawia go jako pomiaru.
+5. Okno „przekaźnik zachowuje stan podczas resetu MCU” jest **ryzykiem sprzętowym niemożliwym do usunięcia programowo** — wymaga pomiaru HIL i, przy instalacji wodnej, niezależnego odcięcia (zawór główny NC / wyłącznik zasilania 24 VAC).
+
+## 4. Checklista HIL (do wykonania po dostawie; żadna pozycja nie została wykonana)
+
+| ID | Test | Metoda | Oczekiwane | Wynik | Data |
+|---|---|---|---|---|---|
+| HIL-01 | Identyfikacja: model, rewizja PCB, moduł, flash ID, PSRAM | oględziny, `esptool chip-id`, `flash-id` | N16R8, 16 MB | not-run | |
+| HIL-02 | Backup fabrycznej flash (jeżeli dozwolone) | `esptool read-flash` po potwierdzeniu rozmiaru | plik + SHA256 prywatnie | not-run | |
+| HIL-03 | Stan 8 przekaźników po podaniu zasilania (fabryczny firmware i commissioning) | miernik ciągłości COM–NO, bez obciążeń | wszystkie OFF | not-run | |
+| HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning `relay_pulse`, reset w trakcie | opisać faktyczny stan i czas | not-run | |
+| HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `wdt_test` | OFF po inicjalizacji; zmierzyć czas | not-run | |
+| HIL-06 | Brownout zasilania | regulowany zasilacz, bez wody | opisać | not-run | |
+| HIL-07 | Awaria I2C (odczyt błędów) | wyłącznie programowa symulacja / bezpieczna metoda, bez zwarć | alarm, UNKNOWN | not-run | |
+| HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | not-run | |
+| HIL-09 | DI1–DI8 polaryzacja i debounce | źródło sygnału zgodne ze specyfikacją izolacji | zmiana stanu w UI/konsoli | not-run | |
+| HIL-10 | W5500: DHCP, odłączenie kabla, RST GPIO39 | commissioning `eth` | IP, link down/up | not-run | |
+| HIL-11 | RTC: odczyt, zapis, podtrzymanie bateryjne, flaga OS | commissioning `rtc` | czas zachowany | not-run | |
+| HIL-12 | Latencja STOP pod obciążeniem HTTP/MQTT | log czasu engine + pomiar styków | ≤250 ms (cel software) | not-run | |
+| HIL-13 | RS485 z rzeczywistym urządzeniem | P1 | — | not-run | |
+| HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | not-run | |
+| HIL-15 | Buzzer/LED przy starcie (GPIO46 strapping) | obserwacja | brak dźwięku | not-run | |
+
+Wyniki należy wpisywać wyłącznie po faktycznym pomiarze, z opisem metody i dowodem (log/zdjęcie).
