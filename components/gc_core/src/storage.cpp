@@ -82,7 +82,10 @@ ConfigStore::Load ConfigStore::load(std::string& payload, uint32_t& revision) {
     for (int i = 0; i < 2; ++i) {
         exists[i] = kv_.get(prefix_ + (i ? "_b" : "_a"), raw[i]);
         valid[i] = exists[i] && decode(raw[i], pl[i], rev[i]);
+        valid_[i] = valid[i];
+        rev_[i] = valid[i] ? rev[i] : 0;
     }
+    scanned_ = true;
     if (!exists[0] && !exists[1]) return Load::Empty;
     if (!valid[0] && !valid[1]) return Load::Corrupt;
     int pick;
@@ -95,30 +98,39 @@ ConfigStore::Load ConfigStore::load(std::string& payload, uint32_t& revision) {
     return other_bad ? Load::Recovered : Load::Ok;
 }
 
-uint32_t ConfigStore::max_revision() {
-    uint32_t best = 0;
+void ConfigStore::scan() {
     for (int i = 0; i < 2; ++i) {
         std::string raw, pl;
-        uint32_t rev = 0;
-        if (kv_.get(prefix_ + (i ? "_b" : "_a"), raw) && decode(raw, pl, rev) && rev > best) best = rev;
+        valid_[i] = kv_.get(prefix_ + (i ? "_b" : "_a"), raw) && decode(raw, pl, rev_[i]);
+        if (!valid_[i]) rev_[i] = 0;
     }
+    scanned_ = true;
+}
+
+uint32_t ConfigStore::max_revision() {
+    if (!scanned_) scan();
+    uint32_t best = 0;
+    for (int i = 0; i < 2; ++i)
+        if (valid_[i] && rev_[i] > best) best = rev_[i];
     return best;
 }
 
 bool ConfigStore::save(const std::string& payload, uint32_t revision) {
     if (payload.size() > kMaxPayload) return false;
-    std::string raw[2], pl;
-    uint32_t rev[2] = {0, 0};
-    bool valid[2];
-    for (int i = 0; i < 2; ++i) {
-        valid[i] = kv_.get(prefix_ + (i ? "_b" : "_a"), raw[i]) && decode(raw[i], pl, rev[i]);
-    }
+    // Slot metadata comes from RAM after the first scan: saving does not read 2 x 24 KB back (heap).
+    if (!scanned_) scan();
     // Overwrite the invalid or older slot; never the newest valid copy.
     int target;
-    if (!valid[0]) target = 0;
-    else if (!valid[1]) target = 1;
-    else target = rev[0] <= rev[1] ? 0 : 1;
-    return kv_.set(prefix_ + (target ? "_b" : "_a"), encode(payload, revision));
+    if (!valid_[0]) target = 0;
+    else if (!valid_[1]) target = 1;
+    else target = rev_[0] <= rev_[1] ? 0 : 1;
+    if (!kv_.set(prefix_ + (target ? "_b" : "_a"), encode(payload, revision))) {
+        scanned_ = false;  // unknown slot state after a failed write: rescan next time
+        return false;
+    }
+    valid_[target] = true;
+    rev_[target] = revision;
+    return true;
 }
 
 }  // namespace gc

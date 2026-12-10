@@ -51,8 +51,12 @@ public:
     static bool decode(const std::string& rec, std::string& payload, uint32_t& revision);
 
 private:
+    void scan();  // reads both slots once; afterwards the slot metadata is kept in RAM
     IKvStore& kv_;
     std::string prefix_;
+    bool scanned_ = false;
+    bool valid_[2] = {false, false};
+    uint32_t rev_[2] = {0, 0};
 };
 
 const char* to_string(ConfigStore::Load l);

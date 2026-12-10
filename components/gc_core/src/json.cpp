@@ -10,6 +10,7 @@ namespace gc {
 // silently truncate strings (cJSON stores C strings), so it is rejected as well.
 static bool json_prescan(const std::string& t) {
     int depth = 0;
+    size_t values = 1;  // upper bound of cJSON nodes: every ',' '[' '{' outside strings starts one
     bool in_str = false;
     for (size_t i = 0; i < t.size(); ++i) {
         char ch = t[i];
@@ -25,9 +26,11 @@ static bool json_prescan(const std::string& t) {
         }
         if (ch == '"') in_str = true;
         else if (ch == '[' || ch == '{') {
-            if (++depth > Json::kMaxDepth) return false;
+            if (++depth > Json::kMaxDepth || ++values > Json::kMaxValues) return false;
         } else if (ch == ']' || ch == '}') {
             --depth;
+        } else if (ch == ',' && ++values > Json::kMaxValues) {
+            return false;
         }
     }
     return true;

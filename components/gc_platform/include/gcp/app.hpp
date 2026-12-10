@@ -28,6 +28,7 @@ struct App {
 };
 
 App& app();
+uint32_t alloc_failures();  // failed heap allocations since boot
 void run_controller();      // never returns
 void run_commissioning();   // never returns
 

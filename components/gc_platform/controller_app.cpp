@@ -1,9 +1,12 @@
+#include <atomic>
 #include <string>
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_task_wdt.h"
 #include "freertos/FreeRTOS.h"
+#include "esp_rom_sys.h"
 #include "freertos/task.h"
 #include "gc/config_boot.hpp"
 #include "gcp/app.hpp"
@@ -29,6 +32,16 @@ App::App(Board& b)
 
 App& app() { return *s_app; }
 
+// C++ exceptions are disabled: a failed allocation aborts. Record it on the console (ROM printf is
+// allocation-free) so HIL can see which request size exhausted the heap before the reset.
+static std::atomic<uint32_t> s_alloc_failures{0};
+static void on_alloc_failed(size_t size, uint32_t caps, const char* fn) {
+    s_alloc_failures.fetch_add(1);
+    esp_rom_printf("gc: allocation of %u bytes failed (caps 0x%x, %s)\n", static_cast<unsigned>(size),
+                   static_cast<unsigned>(caps), fn ? fn : "?");
+}
+uint32_t alloc_failures() { return s_alloc_failures.load(); }
+
 static void engine_task(void* arg) {
     App* a = static_cast<App*>(arg);
     ESP_ERROR_CHECK(esp_task_wdt_add(nullptr));
@@ -50,6 +63,7 @@ static gc::ConfigPtr load_config(App& a, gc::BootInfo& bi) {
 }
 
 void run_controller() {
+    heap_caps_register_failed_alloc_callback(on_alloc_failed);
     Board& b = board();
     static App a(b);
     s_app = &a;
@@ -89,7 +103,9 @@ void run_controller() {
     }
     if (!b.rtc_valid) ESP_LOGW(TAG, "wall time invalid until SNTP sync - scheduler inactive");
 
-    xTaskCreate(engine_task, "gc_engine", 8192, &a, 10, nullptr);
+    // Above the W5500 RX task (15) so a LAN broadcast storm cannot starve the safety loop; below
+    // lwIP (18) and esp_timer (22). The engine blocks on its command bus between ticks.
+    xTaskCreate(engine_task, "gc_engine", 8192, &a, 16, nullptr);
     modbus_start(b.clock);  // monitor-only, outputs locked; no-op unless CONFIG_GC_MODBUS_ENABLE
     net_start(a);
 
@@ -98,8 +114,18 @@ void run_controller() {
     esp_ota_img_states_t st;
     const esp_partition_t* run = esp_ota_get_running_partition();
     if (esp_ota_get_state_partition(run, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
-        ESP_LOGI(TAG, "marking image valid");
-        esp_ota_mark_app_valid_cancel_rollback();
+        // Confirm only a healthy image: expander initialised, engine loop alive, not in FAULT.
+        auto s1 = a.engine.snapshot();
+        vTaskDelay(pdMS_TO_TICKS(2500));
+        auto s2 = a.engine.snapshot();
+        bool engine_alive = s1 != s2;  // the engine republishes its snapshot at least once per second
+        if (b.relays_ok && engine_alive && s2->mode != gc::Mode::Fault) {
+            ESP_LOGI(TAG, "marking image valid");
+            esp_ota_mark_app_valid_cancel_rollback();
+        } else {
+            ESP_LOGE(TAG, "image NOT confirmed (relays_ok=%d engine_alive=%d mode=%s) - rollback on next reset",
+                     b.relays_ok, engine_alive, gc::to_string(s2->mode));
+        }
     }
     for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
 }

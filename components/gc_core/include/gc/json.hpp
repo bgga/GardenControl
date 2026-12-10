@@ -12,6 +12,8 @@ namespace gc {
 class Json {
 public:
     static constexpr int kMaxDepth = 16;  // documents deeper than this are rejected unparsed
+    // ~40 B per cJSON node on ESP32: bounds the parse tree of any request (largest valid config ~2.5k).
+    static constexpr size_t kMaxValues = 4096;
     Json() = default;
     explicit Json(cJSON* p) : p_(p) {}
     ~Json() { reset(); }

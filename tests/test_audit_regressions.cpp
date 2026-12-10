@@ -494,3 +494,22 @@ TEST("audit RACE-1: a command whose caller timed out before it started is never 
     REQUIRE(bus.pop(got, slot, gen));
     CHECK(bus.begin(slot));
 }
+
+TEST("audit MEM-2: request parse trees are bounded (node count) and the config store saves from RAM metadata") {
+    std::string flat = "[";
+    for (int i = 0; i < 5000; ++i) flat += "1,";
+    flat += "1]";
+    CHECK(!Json::parse(flat));  // 24 KB of tiny values would need ~200 KB of cJSON nodes on the device
+    CHECK(static_cast<bool>(Json::parse(config_to_json(gctest::base_config()).dump())));
+    MemKv kv;
+    ConfigStore store(kv);
+    REQUIRE(store.save("{\"a\":1}", 1));
+    REQUIRE(store.save("{\"a\":2}", 2));
+    REQUIRE(store.save("{\"a\":3}", 3));  // overwrites revision 1, keeps 2
+    std::string p;
+    uint32_t rev = 0;
+    CHECK(store.load(p, rev) == ConfigStore::Load::Ok);
+    CHECK_EQ(rev, 3u);
+    CHECK(p == "{\"a\":3}");
+    CHECK_EQ(store.max_revision(), 3u);
+}

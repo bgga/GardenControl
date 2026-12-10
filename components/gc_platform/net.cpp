@@ -100,10 +100,21 @@ public:
                 m = std::move(q_.front());
                 q_.pop_front();
             }
-            if (c) esp_mqtt_client_enqueue(c, m.topic.c_str(), m.payload.data(), static_cast<int>(m.payload.size()),
-                                           m.qos, m.retain ? 1 : 0, true);
+            if (!c) continue;
+            int id = esp_mqtt_client_enqueue(c, m.topic.c_str(), m.payload.data(), static_cast<int>(m.payload.size()),
+                                             m.qos, m.retain ? 1 : 0, true);
+            if (id == -2) {
+                // Outbox full: keep the message at the head and retry on the next service cycle.
+                std::lock_guard<std::mutex> lk(mu_);
+                q_.push_front(std::move(m));
+                ++outbox_full;
+                return;
+            }
+            if (id < 0) ++enqueue_failed;
         }
     }
+    std::atomic<uint32_t> outbox_full{0};
+    std::atomic<uint32_t> enqueue_failed{0};
     void clear() {
         std::lock_guard<std::mutex> lk(mu_);
         q_.clear();
@@ -450,6 +461,7 @@ void net_start(App& a) {
         cJSON* m = cJSON_AddObjectToObject(o, "memory");
         gc::jadd_int(m, "heap_free", esp_get_free_heap_size());
         gc::jadd_int(m, "heap_min_free", esp_get_minimum_free_heap_size());
+        gc::jadd_int(m, "alloc_failures", alloc_failures());
         gc::jadd_int(m, "largest_block", static_cast<int64_t>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
         cJSON* h = cJSON_AddObjectToObject(o, "hardware");
         gc::jadd_bool(h, "relays_ok", a.board.relays_ok);
@@ -481,6 +493,8 @@ void net_start(App& a) {
             gc::jadd_int(q, "rejected_window", st.rejected_window);
             gc::jadd_int(q, "rejected_stale", st.rejected_stale);
             gc::jadd_int(q, "rejected_invalid", st.rejected_invalid);
+            gc::jadd_int(q, "outbox_full", s_transport.outbox_full.load());
+            gc::jadd_int(q, "enqueue_failed", s_transport.enqueue_failed.load());
             gc::jadd_int(q, "rejected_rate", st.rejected_rate);
             gc::jadd_int(q, "publish_failures", st.publish_failures);
         }

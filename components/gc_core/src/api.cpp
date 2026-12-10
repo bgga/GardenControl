@@ -299,6 +299,7 @@ HttpResponse ApiRouter::put_config(const HttpRequest& r, uint64_t) {
     if (!cJSON_IsObject(cj)) return error(400, "bad_request", "config object required");
     auto next = std::make_shared<Config>();
     if (!config_from_json(cj, *next, errs)) return validation_error(errs);
+    body = Json();  // release the request tree before the (heap-hungry) apply + persist
     next->revision = static_cast<uint32_t>(expected) + 1;
     if (!validate_config(*next, inv_, errs)) return validation_error(errs);
     return apply(next, static_cast<uint32_t>(expected), Origin::Web);
@@ -331,7 +332,7 @@ HttpResponse ApiRouter::history(const HttpRequest& r) {
     if (!s.empty() && !parse_uint(s, 0xFFFFFFFF, since)) return error(400, "bad_request", "since");
     if (!b.empty() && (!parse_uint(b, 0xFFFFFFFF, before) || before == 0)) return error(400, "bad_request", "before");
     if (!s.empty() && !b.empty()) return error(400, "bad_request", "since and before are exclusive");
-    if (!l.empty() && (!parse_uint(l, 200, limit) || limit == 0)) return error(400, "bad_request", "limit 1-200");
+    if (!l.empty() && (!parse_uint(l, 100, limit) || limit == 0)) return error(400, "bad_request", "limit 1-100");
     const bool tail = s.empty();
     // RAM holds the newest events; older ones come from flash (bounded by the oldest RAM seq to avoid duplicates).
     uint32_t ram_first = log_.first_seq();

@@ -424,7 +424,7 @@
     };
     const load = async () => {
       if (!S.histLoaded) { S.histLoaded = await reset(); return; }
-      const r = await api('GET', 'history?since=' + S.lastSeq + '&limit=200');
+      const r = await api('GET', 'history?since=' + S.lastSeq + '&limit=100');
       if (!r.ok) return;
       if (r.data.last_seq < S.lastSeq) { S.histLoaded = await reset(); return; }  // device history reset
       for (const e of r.data.events) { S.events.push(e); S.lastSeq = Math.max(S.lastSeq, e.seq); }

@@ -226,12 +226,12 @@ TEST("history api: merges flash and RAM without duplicates, paging back") {
             if (v[i] <= v[i - 1]) return false;
         return true;
     };
-    std::vector<uint32_t> all = seqs("?limit=200");
+    std::vector<uint32_t> all = seqs("?limit=100");
     CHECK(increasing(all));
     CHECK_EQ(all.size(), static_cast<size_t>(40 + (last - first_new + 1)));
     CHECK_EQ(all.front(), 1u);
     CHECK_EQ(all.back(), last);
-    CHECK(seqs("?since=0&limit=200") == all);
+    CHECK(seqs("?since=0&limit=100") == all);
     std::vector<uint32_t> page = seqs("?before=" + std::to_string(first_new + 1) + "&limit=3");
     CHECK((page == std::vector<uint32_t>{39, 40, first_new}));
     std::vector<uint32_t> poll = seqs("?since=38&limit=4");

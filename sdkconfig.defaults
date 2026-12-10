@@ -27,6 +27,10 @@ CONFIG_ESP_BROWNOUT_DET=y
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
 CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
 CONFIG_FREERTOS_HZ=1000
+# Bring-up (config parse/validate, networking) runs on the main task: 3.5 KB default is too tight.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# Stack overflow is caught at the faulting write, not at the next context switch.
+CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK=y
 
 # OTA safety: new image must confirm itself, otherwise bootloader rolls back
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
