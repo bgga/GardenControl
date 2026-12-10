@@ -2,7 +2,7 @@
 
 Lokalny, autonomiczny sterownik nawadniania dla **Waveshare ESP32-S3-ETH-8DI-8RO** (bez PoE): własny firmware ESP-IDF, panel WWW, REST API, MQTT/Home Assistant, symulator na serwerze.
 
-> **Status 0.1.0: UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS.** Obrazy zbudowane, testy hosta zaliczone, **brak testów na płytce**. Nie podłączaj elektrozaworów przed przejściem checklisty docs/HARDWARE_VALIDATION.md.
+> **Status 0.2.0: UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS.** Wydanie po audycie v0.1.0 (`AUDIT_REPORT.md`). Obrazy zbudowane, testy hosta i symulacje awarii zaliczone, **brak testów na płytce**. Nie podłączaj elektrozaworów przed przejściem checklisty docs/HARDWARE_VALIDATION.md.
 
 ## Szybki start (serwer bez płytki)
 

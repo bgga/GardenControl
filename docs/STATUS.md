@@ -1,7 +1,7 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-10 (sesja 1, przed dostawą płytki)
-Status wydania **0.1.0**: **UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS** — oba obrazy ESP32-S3 zbudowane, testy hosta zaliczone; **żaden** element nie był uruchomiony na fizycznej płytce. To nie jest wydanie produkcyjne. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
+Ostatnia aktualizacja: 2026-12-10 (sesja 2: audyt v0.1.0 i wydanie 0.2.0, nadal przed dostawą płytki)
+Status wydania **0.2.0**: **UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS** — oba obrazy ESP32-S3 zbudowane z commitu `f32efde`, testy hosta i symulacje awarii zaliczone; **żaden** element nie był uruchomiony na fizycznej płytce. To nie jest wydanie produkcyjne. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md). Wyniki audytu: `AUDIT_REPORT.md`.
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -12,6 +12,15 @@ Status wydania **0.1.0**: **UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS** — ob
 | 3 | API/auth/konfiguracja, WWW, MQTT/HA, sieć na urządzeniu | ukończona (urządzenie: tylko kompilacja) |
 | 4 | Symulator, testy E2E, artefakty `dist/`, skrypty, dokumentacja | ukończona |
 | 5 | P1: trwała historia, deszcz, wejście STOP, Modbus RTU (rdzeń + symulator) | ukończone; przepływ, SD, OTA — nie rozpoczęte |
+
+## Sesja 2 — audyt v0.1.0 → 0.2.0
+| Krok | Stan |
+|---|---|
+| Audyt przez 6 niezależnych subagentów (architektura/licencje; bezpieczeństwo nawadniania, restarty, zasilanie; pamięć i współbieżność; API/WWW/MQTT i wydajność WWW; harmonogramy; sprzęt Waveshare i RS485) | ukończony — 95 ustaleń + 1 z symulacji awarii, `AUDIT_REPORT.md` |
+| Nieblokujący Modbus w osobnym zadaniu FreeRTOS, wyjścia zewnętrzne zablokowane | ukończony (ADR-023), na urządzeniu domyślnie wyłączony, tylko kompilacja |
+| Poprawki ustaleń Wysokich i Średnich | ukończone poza: HW-1 (sprzętowe), LIC-1 (decyzja właściciela), częściowo MEM-2, API-3, RS485-4/5/6 |
+| Rozszerzona regresja + symulacje awarii | ukończone (rozdz. „Wyniki testów”) |
+| Czysty build, `dist/0.2.0`, weryfikacja zgodności z końcowym commitem | ukończone |
 
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
@@ -35,24 +44,24 @@ Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hard
 | Historia: RAM + trwała w partycji `history` (P1), stronicowanie | host-tested, symulator (restart), compiled | `test_history.cpp` |
 | Commissioning: REPL, `relay_pulse`, `reset_test`, `di`, `rtc`, `eth`, `i2c_scan` | compiled | `commissioning.cpp` |
 | Bezpieczny start: wyjścia OFF przed wszystkim, zawsze rozbrojony, brak wznowienia cyklu | host-tested (rdzeń), compiled (płytka) | `test_controller.cpp` „boot: …” |
-| Modbus RTU master + sterownik Waveshare Modbus RTU Relay (V3) | host-tested, symulator (`--modbus`); **na urządzeniu niepodłączony** (ADR-022) | `test_modbus.cpp` |
+| Modbus RTU master + sterownik Waveshare Modbus RTU Relay (V3) | host-tested, symulator (`--modbus`) | `test_modbus.cpp` |
+| Asynchroniczny Modbus (`ModbusWorker`, zadanie `gc_modbus`, transport UART RS485) | host-tested (także TSan), symulator, compiled (`CONFIG_GC_MODBUS_ENABLE=y`); **na urządzeniu tylko monitor, zapis zablokowany, domyślnie wyłączony** (ADR-023) | `test_modbus_async.cpp`, `tests/integration/test_fault_sim.py` |
 | Przepływomierz, ciśnienie, microSD, OTA przez WWW, Wi-Fi, mDNS, TLS, role | not implemented | — |
 
-## Wyniki testów (2026-12-10, rzeczywiste przebiegi na commicie `ecb88fc`)
-Polecenie: `scripts/test.sh` (szczegóły i sumy SHA256 artefaktów: RELEASE_NOTES.md).
-- Testy jednostkowe hosta: **83/83 OK** w trzech wariantach: zwykły Debug, ASan+UBSan (`-fno-sanitize-recover=all`), TSan.
-- `node --check` dla `web/app.js` i `web/i18n.js`: OK.
-- Test E2E MQTT (`tests/integration/test_mqtt_sim.py`, amqtt 0.12.2 na 127.0.0.1): **PASS** (20 asercji).
-- Ręcznie w symulatorze (Playwright): setup hasła, pulpit z odliczaniem, STOP („Zatrzymano wszystko (0 ms)”), edytor konfiguracji (zapis rewizji), nazwa z HTML wyświetlana dosłownie, restart w trakcie podlewania → rozbrojony i wyjścia OFF, wstrzyknięcie awarii rejestru → `supervisor_readback_mismatch` i tryb `fault`, historia po restarcie symulatora zachowana.
-- Symulator `--modbus`: zapis/odczyt przez symulowaną magistralę 9600 bit/s, utrata modułu → `fault` + `unknown`, przekaźnik bistabilny pozostaje ON, po przywróceniu magistrali wyjście wyłączone; latencja STOP przy odłączonym module 400–540 ms.
-- Build ESP-IDF v5.5.6 (`scripts/build.sh --clean`, dwukrotnie): sterownik `0xbed90` B (75% partycji 3 MB wolne), commissioning `0x6cf50` B (86% wolne), bootloader `0x5020` B; DIRAM statycznie 22%; 0 ostrzeżeń kompilacji w kodzie projektu; pliki `.bin` identyczne bit w bit w obu przebiegach (`CONFIG_APP_REPRODUCIBLE_BUILD`).
-- Przegląd bezpieczeństwa (ręczny): tokeny z DRBG SHA-256 z ziarnem z entropii sprzętowej (`bootloader_random`), porównania w stałym czasie, brak `innerHTML`/`eval` w UI, CSP bez inline, `base_topic` bez wildcardów, sekrety poza eksportem i logami, symulator tylko loopback. Uwagi: brak kontroli nagłówka `Host` (DNS rebinding ograniczony wymogiem tokenu), brak TLS.
+## Wyniki testów — 0.2.0 (2026-12-10, rzeczywiste przebiegi)
+Szczegóły i tabele: `AUDIT_REPORT.md`, rozdz. 5–6.
+- `scripts/test.sh` na `c9053cc`: `gc_tests` **111/111** w trzech wariantach (Debug, ASan+UBSan, TSan), `node --check` OK, E2E MQTT **PASS**. Po dodaniu testu FSIM-1 (`87ffc1a`, `493ea46`): **112/112** (Debug).
+- Symulacje awarii `tests/integration/test_fault_sim.py` (`87ffc1a`): **22/22 PASS** — moduł RS485 offline w trakcie podlewania (STOP 0–1 ms, wyjście zdalne UNKNOWN, FAULT, po powrocie magistrali OFF), błędy CRC (start odrzucony `output_unavailable`, zawór główny zamknięty), moduł bez przełączenia (FAULT), awaria odczytu I2C w trakcie podlewania (FAULT ≈ 3 s), restart w trakcie podlewania (rozbrojony, wyjścia OFF).
+- Panel WWW w symulatorze (Playwright): 1 timer po 6 przełączeniach kart, maks. 1 żądanie w locie, odpytywanie 1 s / 3 s, stabilny przycisk STOP.
+- Build `scripts/build.sh --clean` na `f32efde`: sterownik 0xc28f0 B (75% wolne), commissioning 0x6d1f0 B (86% wolne), wariant Modbus 0xc72e0 B (74% wolne); 0 ostrzeżeń; `dist/0.2.0` — `sha256sum -c` 12/12 OK, manifest `git_commit f32efde`, `git_dirty false`.
+
+Wyniki wydania 0.1.0 (commit `ecb88fc`, 83 testy): RELEASE_NOTES.md w historii Git (commit `1898def`).
 
 ## Polecenia
 ```bash
 scripts/setup-toolchain.sh        # jednorazowo: ESP-IDF v5.5.6 do .toolchain/ (bez sudo)
 python3 -m venv .venv && .venv/bin/pip install cmake==3.31.6 ninja==1.11.1.4   # narzędzia hosta
-scripts/test.sh [--quick]         # testy hosta (+ASan/UBSan, TSan, JS, MQTT E2E)
+scripts/test.sh [--quick]         # testy hosta (+ASan/UBSan, TSan, JS, symulacje awarii, MQTT E2E)
 scripts/build.sh [--clean]        # oba obrazy + dist/<wersja>/ (nie flashuje)
 scripts/run-simulator.sh          # symulator: http://127.0.0.1:18080/ (dane: ./sim-data)
 scripts/run-simulator.sh --outputs 16 --modbus   # + symulowany moduł Modbus mb1
@@ -61,7 +70,7 @@ scripts/mqtt-test-broker.sh       # testowy broker 127.0.0.1:18883
 Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytkownik>@<serwer>`, potem http://127.0.0.1:18080/. Kod setup wypisuje symulator na stdout przy pierwszym starcie (pusty `sim-data/`).
 
 ## Artefakty
-`dist/0.1.0/` (lokalnie, ignorowane przez Git): `controller/` i `commissioning/` (bootloader, partition-table, ota_data_initial, aplikacja `.bin` + `.elf`, `flasher_args.json`, `sdkconfig`), `manifest.json` (adresy z `flasher_args.json`, SHA256, rozmiary, wersja toolchainu, commit), `SHA256SUMS`, `FLASHING.md`. Weryfikacja: `cd dist/0.1.0 && sha256sum -c SHA256SUMS`.
+`dist/0.2.0/` (lokalnie, ignorowane przez Git): `controller/` i `commissioning/` (bootloader, partition-table, ota_data_initial, aplikacja `.bin` + `.elf`, `flasher_args.json`, `sdkconfig`), `manifest.json` (adresy z `flasher_args.json`, SHA256, rozmiary, wersja toolchainu, commit), `SHA256SUMS`, `FLASHING.md`, `THIRD_PARTY_NOTICES.md`. Weryfikacja: `cd dist/0.2.0 && sha256sum -c SHA256SUMS`.
 
 ## Środowisko (sprawdzone 2026-12-10)
 - Debian 13 x86_64, gcc/g++ 14.2.0, Python 3.13.5, Node 24 (tylko `node --check`), ASan/UBSan/TSan.
@@ -70,36 +79,39 @@ Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytko
 - Docker rootful dostępny, **nieużywany** (ADR-015). Port 8080 zajęty na hoście → symulator 18080.
 
 ## Ryzyka i ograniczenia (otwarte)
-1. **TCA9554 nie ma linii reset**: przekaźnik może pozostać ON podczas resetu MCU/bootloadera aż do `board_early_init()`. Nieusuwalne programowo — HIL-04/05 + niezależne odcięcie wody (zawór główny NC / wyłącznik 24 VAC).
+Pełna lista z priorytetami: `AUDIT_REPORT.md`, rozdz. 7. Najważniejsze:
+1. **TCA9554 nie ma linii reset (HW-1)**: przekaźnik może pozostać ON podczas resetu MCU/bootloadera (przy panic/WDT także na czas zapisu core dump) aż do `board_early_init()`. Nieusuwalne programowo — HIL-03/04/05 (`restart_raw`, EN, panic, wdt) + niezależne odcięcie wody (zawór główny NC / wyłącznik 24 VAC).
 2. Odczyt rejestru ekspandera ≠ stan styków; sklejony styk jest niewykrywalny bez czujnika przepływu.
-3. Pinout z wiki/ESPHome/kodu producenta; brak schematu PCB (S6). W szczególności W5500 RST=GPIO39 tylko z kodu demo.
-4. Kasowanie flash (historia, NVS) może opóźnić STOP o dziesiątki–setki ms (ADR-019) — pomiar HIL-16.
-5. HTTP bez TLS, token Bearer w LAN — tylko zaufana sieć/VLAN lub reverse proxy z TLS. MQTT bez TLS.
-6. PBKDF2 10 000 iteracji: czas logowania na ESP32-S3 niezmierzony (szacunkowo < 1 s); obciąża zadanie HTTP, nie silnik.
-7. Konsola USB Serial/JTAG i brak PSRAM to założenia (ADR-016) — HIL-01.
-8. Moduł Modbus może pozostać ON po utracie magistrali lub zasilania (brak watchdoga w dokumentacji, przekaźniki bistabilne w wariancie C) — ADR-022; latencja STOP z odłączonym modułem w symulatorze 400–540 ms.
-9. Symulator i testowy broker: wyłącznie loopback; test MQTT z urządzeniem wymaga brokera osiągalnego w LAN — osobna decyzja użytkownika (HIL-18).
+3. Pinout z wiki/ESPHome/kodu producenta; brak schematu PCB (S6). W5500 RST=GPIO39 tylko z kodu demo.
+4. Kasowanie flash (historia, NVS) może opóźnić STOP — pomiar HIL-16; priorytet silnika 16 do potwierdzenia pomiarem (HIL-12).
+5. Szczyty sterty przy maksymalnych żądaniach oszacowane, nie zmierzone (MEM-2) — `alloc_failures` i `heap_min_free` w HIL.
+6. HTTP i MQTT bez TLS — tylko zaufana sieć/VLAN; host w LAN może wywołać backoff logowania (API-3).
+7. Modbus: przekaźniki modułu mogą pozostać ON po utracie magistrali lub zasilania (brak watchdoga, bistabilne w wariancie C). Zapis zablokowany w kodzie; odblokowanie dopiero po HIL-13 (echo, adres 0x4000, timeouty, odpięcie A/B) i nowym ADR.
+8. RTC: CAP_SEL 12,5 pF przyjęty bez schematu (HIL-11); czas ustawiony fabrycznym firmware jest odrzucany do pierwszej synchronizacji SNTP.
+9. ESP-IDF: `condition_variable::wait_for` liczy czas zegarem ściennym (RACE-3) — mało prawdopodobne wydłużenie oczekiwania silnika przy skoku SNTP wstecz.
+10. Symulator i testowy broker: wyłącznie loopback; test MQTT z urządzeniem wymaga brokera osiągalnego w LAN — osobna decyzja użytkownika (HIL-18).
 
 ## Pytania do użytkownika (nieblokujące)
 - Czy instalacja ma zawór główny NC lub wyłącznik zasilania zaworów sterowany niezależnie? (wpływa na dopuszczenie do prób z wodą)
 - Jakie napięcie zaworów (24 VAC?) i czy przewidziano tłumiki RC/warystory na stykach?
 - Czy MQTT ma być testowany z urządzeniem na osobnym brokerze w LAN (np. rootless podman/VM)?
 - Czy potrzebna jest rola tylko-do-odczytu w panelu (P1)?
+- Licencja projektu (LIC-1): pod jaką licencją udostępniać własny kod GardenControl (np. MIT/Apache-2.0) albo czy pozostaje on prywatny? Do decyzji brak pliku LICENSE i nagłówków SPDX.
 
 ## Następne kroki
-**Pierwsze zadanie następnej sesji (z płytką):** PROMPT_HARDWARE.md → HIL-01 (identyfikacja, flash ID, port USB) bez żadnych obciążeń na stykach, potem flash obrazu commissioning z `dist/0.1.0/commissioning` po świadomym zatwierdzeniu i wykonanie HIL-03…HIL-11 oraz HIL-04/05 (`reset_test`).
+**Pierwsze zadanie następnej sesji (z płytką):** PROMPT_HARDWARE.md → HIL-01 (identyfikacja, flash ID, port USB) bez żadnych obciążeń na stykach, HIL-02 (kopia fabrycznej flash), jednorazowe `erase_region` NVS, potem flash obrazu commissioning z `dist/0.2.0/commissioning` po świadomym zatwierdzeniu i wykonanie HIL-03…HIL-11 oraz HIL-04/05 (`reset_test … restart_raw|panic|wdt`, przycisk EN).
 
 Bez sprzętu (kolejna sesja programistyczna):
-1. Modbus na urządzeniu: transport UART RS485 (GPIO17/18) + osobne zadanie Modbus z kolejką (ADR-022), domyślnie wyłączony; dopiero potem HIL-13.
-2. OTA przez lokalne WWW (tylko rozbrojony, rollback już włączony).
+1. Otwarte ustalenia niskie z `AUDIT_REPORT.md` (SCHED-4 log pominiętych startów, ARCH-11 discovery, PERF-6 ETag, PERF-7 PBKDF2, MEM-5/6/7, RACE-3 prymitywy FreeRTOS w rdzeniu).
+2. OTA przez lokalne WWW (tylko rozbrojony, rollback z kontrolą zdrowia już jest).
 3. Przepływomierz (zliczanie impulsów DI) w symulatorze.
-4. Kontrola nagłówka `Host` w API (ochrona przed DNS rebinding).
-5. Pomiar czasu PBKDF2 i obciążenia HTTP na urządzeniu (po HIL-17).
+4. Pomiar czasu PBKDF2 i obciążenia HTTP na urządzeniu (po HIL-17).
 
-## W toku: audyt v0.1.0 (2026-12-10, przerwane limitem sesji)
-Asynchroniczny Modbus zacommitowany lokalnie (commit „Async Modbus worker…”); audyt i poprawki w toku:
-- Nowy asynchroniczny Modbus: `components/gc_core/{include/gc,src}/modbus_async.*` (worker jest właścicielem magistrali; silnik nigdy na nią nie czeka; OFF przed ON; ON nigdy nie jest ponawiane bez nowego polecenia; samoczynnie włączone przekaźniki są wyłączane; tryb `outputs_locked` = wyłącznie odczyt).
-- Testy: `tests/test_modbus_async.cpp` (7) — host 90/90 OK; TSan dla nowych testów bez uwag.
-- Symulator `--modbus` używa workera: STOP przy odłączonym module 0–4 ms (było 400–540 ms); brak potwierdzenia wykrywany po ≤ ~2,5 s → FAULT.
-- Urządzenie: `components/gc_platform/modbus_rtu.cpp` (UART RS485 + zadanie `gc_modbus`, prio 4), Kconfig `GC_MODBUS_*`, `GC_RS485_*`; domyślnie wyłączone; wyjścia Modbus twardo zablokowane (`kOutputsLocked = true`), moduł nie jest rejestrowany w SafeOutputs. Build firmware: domyślny 0xc02a0 B (75% wolne), z `CONFIG_GC_MODBUS_ENABLE=y` 0xc4ae0 B (74% wolne); oba bez ostrzeżeń w kodzie projektu.
-Pozostało: zebrać raporty 6 audytorów, poprawki, ADR-023, HIL-13 (tryb monitorowania), pełna regresja `scripts/test.sh`, `scripts/build.sh --clean`, dist z nowego commitu, `AUDIT_REPORT.md`.
+## W toku: domknięcie wydania 0.2.0 (przerwa 2026-12-10, czekamy na nowe okno czasowe)
+Zrobione: audyt (6 subagentów), poprawki (commity `5f3ea4a`…`f32efde`), dokumentacja (ADR-023, API, MQTT, SAFETY, HIL, TESTING, CHANGELOG), symulacje awarii, czysty build i `dist/0.2.0`, wypchnięcie do `origin` (https://github.com/bgga/GardenControl, gałąź `master`). `AUDIT_REPORT.md` jest w wersji roboczej (ustalenia, poprawki i ryzyka kompletne).
+Pozostało (bez zmian w kodzie, o ile testy przejdą):
+1. `scripts/test.sh` na `HEAD` (pierwszy przebieg z symulacjami awarii włączonymi do skryptu).
+2. Kontrolna przebudowa (`scripts/build.sh --clean` do osobnego katalogu lub ponownie) i porównanie bajtowe `.bin` z `dist/0.2.0` (build odtwarzalny).
+3. RELEASE_NOTES.md dla 0.2.0 (artefakty, SHA-256, wyniki), linia statusu w README.md, usunięcie oznaczenia „WERSJA ROBOCZA” z `AUDIT_REPORT.md`.
+4. Commit i push (`git push origin master`).
+
