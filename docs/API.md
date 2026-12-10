@@ -4,7 +4,9 @@ Ten sam kod (`components/gc_core/src/api.cpp`, klasa `ApiRouter`) obsługuje API
 
 - Prefiks: `/api/v1/`. Treść żądań i odpowiedzi: JSON UTF-8.
 - Uwierzytelnianie: nagłówek `Authorization: Bearer <token>` (bez ciasteczek → brak wektora CSRF).
-- Limity: treść ≤ 2 KB (≤ 24 KB dla `PUT config`) → `413`; polecenia mutujące: token bucket 20 żądań, uzupełnianie 5/s → `429` z `Retry-After`. `POST stop` nie podlega limitowi.
+- Żądania `POST`/`PUT` z niepustą treścią muszą mieć `Content-Type: application/json` → inaczej `415` (od v0.2.0; zwykły formularz HTML z innej strony nie może wysłać takiego żądania bez CORS preflight).
+- `Host` musi być adresem IP (IPv4 lub IPv6 w nawiasach), `localhost`, nazwą jednoczłonową (np. `gardencontrol`) albo nazwą w domenie `.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain` → inaczej `403 forbidden_host` (ochrona przed DNS rebinding). Nagłówek `Origin`, jeśli obecny, musi wskazywać ten sam host → inaczej `403 forbidden_origin`. Reverse proxy musi przekazywać oryginalny `Host` z jednej z tych postaci.
+- Limity: treść ≤ 2 KB (≤ 24 KB dla `PUT config`) → `413`; dokument JSON maks. 4096 wartości i głębokość 16, bez znaków NUL → `400 bad_json`; polecenia mutujące: token bucket 20 żądań, uzupełnianie 5/s → `429` z `Retry-After`. `POST stop` nie podlega limitowi.
 - Nagłówki: `Content-Security-Policy` (bez inline, `default-src 'self'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`.
 - HTTP bez TLS — używać wyłącznie w zaufanym LAN/VLAN albo za reverse proxy z TLS (ADR-007).
 
@@ -14,18 +16,23 @@ Odpowiedź błędu: `{"error":"<kod>","message":"<opcjonalnie>"}`; błędy walid
 
 | HTTP | Kody `error` |
 |---|---|
-| 400 | `bad_json`, `bad_request`, `request_id_required` |
+| 400 | `bad_json`, `bad_request`, `request_id_required`, `confirmation_required` |
 | 401 | `unauthorized` (brak/nieważny token, złe hasło) |
-| 403 | `not_allowed`, `setup_closed` (okno kodu setup minęło — restart urządzenia daje nowy kod) |
+| 403 | `not_allowed`, `setup_closed` (okno kodu setup minęło — restart urządzenia daje nowy kod), `forbidden_host`, `forbidden_origin` |
 | 404 | `not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `disarmed`, `fault`, `busy`, `zone_disabled`, `program_disabled`, `already_active`, `queue_full`, `cycle_limit`, `output_unavailable`, `output_unknown`, `alarms_pending`, `outputs_not_off`, `revision_conflict`, `stale_command`, `config_invalid_state` |
+| 409 | `disarmed`, `fault`, `busy` (także: poprzednie polecenie wyjścia zdalnego jeszcze niepotwierdzone), `zone_disabled`, `program_disabled`, `already_active`, `queue_full`, `cycle_limit`, `output_unavailable`, `output_unknown`, `alarms_pending`, `outputs_not_off`, `revision_conflict`, `stale_command`, `stop_input_active` (wejście STOP aktywne lub nieczytelne), `cancelled_by_stop` (polecenie było w kolejce, gdy przyszedł STOP — nie zostało wykonane) |
 | 413 | `payload_too_large` |
+| 415 | `unsupported_media_type` (brak `Content-Type: application/json`) |
 | 422 | `invalid_duration`, `invalid_mode`, `invalid_config`, `program_empty`, `weak_password` |
 | 429 | `rate_limited` (także backoff logowania; `Retry-After` w sekundach) |
-| 500 | `hal_error`, `storage_error`, `internal` |
+| 500 | `hal_error`, `storage_error` |
 | 501 | `not_implemented` |
-| 503 | `timeout` (silnik nie odpowiedział w 3 s; STOP: 2 s) |
+| 503 | `timeout` (silnik nie podjął polecenia w 3 s — polecenie jest wtedy anulowane i **nie** wykona się później; STOP: 2 s) |
+
+Kody `config_invalid_state` i `internal` istnieją w kodzie, ale żadna ścieżka API ich obecnie nie zwraca.
+
+Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `length`, `format`, `empty`, `json`, `unsupported`, `duplicate`, `too_many`, `too_large`, `unknown_ref` (nieistniejące wyjście, sekcja lub wejście), `less_than_zone_max`, `exceeds_cycle_limit` (suma czasów programu po korekcie `adjust_pct` + przerwy + wyprzedzenie/opóźnienie zaworu głównego > `cycle_max_s`), `remote_requires_local_master` (sekcja na wyjściu zdalnym Modbus wymaga włączonego zaworu głównego na wyjściu lokalnym).
 
 ## Bez uwierzytelnienia
 
@@ -42,19 +49,21 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 
 | Ścieżka | Zawartość |
 |---|---|
-| `GET status` | `device`, `version` (licznik snapshotu), `mode` (`disarmed`/`auto`/`manual`/`service`/`fault`), `armed`, `phase` (`idle`/`preopen`/`watering`/`postclose`/`gap`/`stopping`), `revision`, `uptime_s`, `time{valid,utc,local,tz}`, `current` (aktywna sekcja z `remaining_s` lub `null`), `queue`, `outputs[]{ref,role,zone_id,state,simulated,confirmation}`, `inputs[]`, `alarms`, `next_runs`, `last_stop_latency_ms` |
+| `GET status` | `device`, `version` (licznik snapshotu), `mode` (`disarmed`/`auto`/`manual`/`service`/`fault`), `armed`, `phase` (`idle`/`preopen`/`watering`/`gap`/`postclose`), `revision`, `uptime_s`, `time{valid,utc,local,tz}`, `current` (aktywna sekcja z `remaining_s` lub `null`), `queue`, `outputs[]{ref,role,zone_id,state,simulated,confirmation}`, `inputs[]`, `alarms`, `alarms_blocking`, `next_runs[]{program_id,utc}`, `stats{last_stop_latency_ms,commands_ok,commands_rejected}` |
 | `GET zones` | lista sekcji z `active`, `pending`, `queued`, `remaining_s`, `manual_duration_s`, `output_state` |
 | `GET programs` | programy z krokami, dniami, godzinami, `running`, `next_run` |
-| `GET alarms` | aktywne/zatrzaśnięte alarmy `{id,code,detail,severity,active,acked,latched,count,raised_utc}` |
+| `GET alarms` | aktywne/zatrzaśnięte alarmy `{id,code,detail,severity,active,acked,latched,count,raised_utc}` (`latched` od v0.2.0) |
 | `GET history` | patrz niżej |
 | `GET diagnostics` | urządzenie, uptime, kolejka poleceń, sesje, przyczyna resetu, latencja STOP, pamięć, sieć, MQTT, historia (`persistent`, `capacity_events`, `oldest_seq`, `newest_seq`, `dropped`, `write_errors`, `torn_records`); w symulatorze sekcja `simulator` |
-| `GET config` | `{"revision":N,"config":{…},"mqtt_password_set":bool}` — bez sekretów |
+| `GET config` | `{"revision":N,"config":{…},"secrets":{"mqtt_password_set":bool},"inventory":{"outputs":[{id,channels,simulated,remote}],"inputs":N},"hard_limits":{hard_zone_max_s,hard_cycle_max_s,hard_gap_max_s,hard_service_max_s,max_zones,max_programs,max_steps,max_start_times}}` — bez sekretów |
 
-`state` wyjścia: `off`, `on`, `unknown`. `confirmation`: `register_readback` (urządzenie: odczyt rejestru ekspandera — **nie** jest potwierdzeniem styków), `simulated` (symulator).
+`state` wyjścia: `off`, `on`, `unknown`. `confirmation`: `register_only` (urządzenie: odczyt rejestru ekspandera — **nie** jest potwierdzeniem styków), `simulated` (symulator).
+
+Format programu (`config.programs[]`): `{id,name,enabled,weekdays:[1-7] (1 = poniedziałek … 7 = niedziela),start_times:["HH:MM"],steps:[{zone_id,duration_s}]}` — dokładne pola i zakresy: `config_from_json` w `components/gc_core/src/config.cpp`. Wstrzymanie przez deszcz dotyczy wszystkich startów z harmonogramu (wejście z funkcją `rain`); przy nieczytelnym czujniku start jest pomijany (`rain_unknown`).
 
 ### Historia
 
-- `GET history?since=<seq>&limit=1-200` — zdarzenia o `seq > since`, od najstarszego (odpytywanie przyrostowe).
+- `GET history?since=<seq>&limit=1-100` — zdarzenia o `seq > since`, od najstarszego (odpytywanie przyrostowe).
 - `GET history?before=<seq>&limit=…` — najnowsze `limit` zdarzeń starszych niż `seq` (stronicowanie wstecz).
 - `GET history?limit=…` — najnowsze zdarzenia.
 - Odpowiedź: `{"last_seq":N,"capacity":RAM,"persistent":bool,"events":[{seq,utc,mono_ms,type,origin,zone_id,program_id,value,code,detail}]}`.
@@ -93,8 +102,9 @@ Dostępne wyłącznie w symulatorze (w firmware `404`), wymagają tokenu:
 
 ```bash
 B=http://127.0.0.1:18080/api/v1
-TOK=$(curl -s -X POST $B/auth/login -d '{"password":"…"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
-curl -s -X POST -H "Authorization: Bearer $TOK" $B/arm -d '{"mode":"manual"}'
-curl -s -X POST -H "Authorization: Bearer $TOK" $B/zones/1/start -d '{"request_id":"r-001","duration_s":60}'
-curl -s -X POST -H "Authorization: Bearer $TOK" $B/stop -d '{}'
+J='Content-Type: application/json'
+TOK=$(curl -s -X POST -H "$J" $B/auth/login -d '{"password":"…"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+curl -s -X POST -H "$J" -H "Authorization: Bearer $TOK" $B/arm -d '{"mode":"manual"}'
+curl -s -X POST -H "$J" -H "Authorization: Bearer $TOK" $B/zones/1/start -d '{"request_id":"r-001","duration_s":60}'
+curl -s -X POST -H "$J" -H "Authorization: Bearer $TOK" $B/stop -d '{}'
 ```

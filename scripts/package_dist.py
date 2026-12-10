@@ -28,6 +28,79 @@ def git(*args):
         return "unknown"
 
 
+IDF = os.path.join(root, ".toolchain", "esp-idf")
+
+# Third-party code linked into the firmware images (LIC-2). License texts are copied verbatim from
+# the pinned toolchain; ("header", path) extracts the leading license comment of a source file.
+NOTICES = [
+    ("ESP-IDF (drivers, system, esp_http_server, esp_eth, nvs, ...)", "Apache-2.0", "all", ("file", "IDF/LICENSE")),
+    ("ESP-MQTT", "Apache-2.0", "controller", ("file", "IDF/components/mqtt/esp-mqtt/LICENSE")),
+    ("Mbed TLS (used under Apache-2.0 of its dual license)", "Apache-2.0 OR GPL-2.0-or-later", "all",
+     ("file", "IDF/components/mbedtls/mbedtls/LICENSE")),
+    ("FreeRTOS Kernel", "MIT", "all", ("file", "IDF/components/freertos/FreeRTOS-Kernel/LICENSE.md")),
+    ("lwIP", "BSD-3-Clause", "all", ("file", "IDF/components/lwip/lwip/COPYING")),
+    ("cJSON 1.7.19", "MIT", "all", ("file", "IDF/components/json/cJSON/LICENSE")),
+    ("http_parser", "MIT", "controller", ("file", "IDF/components/http_parser/LICENSE.txt")),
+    ("TLSF allocator", "BSD-3-Clause", "all", ("bsd3", "IDF/components/heap/tlsf/tlsf.c")),
+    ("Xtensa HAL (Cadence)", "MIT", "all", ("header", "IDF/components/xtensa/include/xtensa/hal.h")),
+    ("argtable3", "BSD-3-Clause", "commissioning", ("file", "IDF/components/console/argtable3/LICENSE")),
+    ("linenoise", "BSD-2-Clause", "commissioning", ("file", "IDF/components/console/linenoise/LICENSE")),
+    ("newlib C library", "newlib licenses (BSD-style)", "all", ("file", "TC/newlib/COPYING.NEWLIB")),
+    ("GCC runtime (libgcc, libstdc++)", "GPL-3.0 with GCC Runtime Library Exception", "all",
+     ("file", "TC/gcc/COPYING.RUNTIME")),
+]
+
+
+BSD3 = """Redistribution and use in source and binary forms, with or without modification, are permitted
+provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions
+   and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of
+   conditions and the following disclaimer in the documentation and/or other materials provided
+   with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors may be used to
+   endorse or promote products derived from this software without specific prior written
+   permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER
+IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
+OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+"""
+
+
+def notice_text(src, tc_licenses):
+    kind, path = src
+    path = path.replace("IDF/", IDF + "/").replace("TC/", tc_licenses + "/")
+    text = open(path, encoding="utf-8", errors="replace").read()
+    if kind == "bsd3":
+        # Source carries only an SPDX tag: copyright line from the file + the standard SPDX text.
+        cr = [l.split("SPDX-FileCopyrightText:")[1].strip() for l in text.splitlines() if "SPDX-FileCopyrightText:" in l]
+        return "Copyright (c) " + "; ".join(cr) + "\n\n" + BSD3
+    if kind == "header":
+        end = text.find("*/")
+        text = text[: end + 2] if end > 0 else text[:4000]
+    return text.strip() + "\n"
+
+
+def write_notices(out_dir, version, tools):
+    tc_licenses = os.path.join(root, ".toolchain", "espressif", "tools", "xtensa-esp-elf", tools[-1],
+                               "xtensa-esp-elf", "share", "licenses")
+    parts = [f"# GardenControl {version} - third-party notices\n\n"
+             "The firmware images contain the third-party components below. GardenControl's own code is "
+             "not covered by these licenses.\n\n| Component | License | Image |\n|---|---|---|\n"]
+    parts += [f"| {n} | {lic} | {img} |\n" for n, lic, img, _ in NOTICES]
+    for n, lic, img, src in NOTICES:
+        parts.append(f"\n---\n\n## {n} ({lic})\n\n```\n{notice_text(src, tc_licenses)}```\n")
+    with open(os.path.join(out_dir, "THIRD_PARTY_NOTICES.md"), "w") as f:
+        f.write("".join(parts))
+
+
 def main():
     version = open(os.path.join(root, "VERSION")).read().strip()
     builds = [("controller", "build-esp"), ("commissioning", "build-esp-commissioning")]
@@ -78,10 +151,12 @@ def main():
             "sdkconfig_sha256": sha256(os.path.join(bpath, "sdkconfig")),
         }
         shutil.copy2(os.path.join(bpath, "sdkconfig"), os.path.join(img_dir, "sdkconfig"))
+    write_notices(out_dir, version, tools)
     with open(os.path.join(out_dir, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
         f.write("\n")
     sums.append(f"{sha256(os.path.join(out_dir, 'manifest.json'))}  manifest.json")
+    sums.append(f"{sha256(os.path.join(out_dir, 'THIRD_PARTY_NOTICES.md'))}  THIRD_PARTY_NOTICES.md")
     with open(os.path.join(out_dir, "SHA256SUMS"), "w") as f:
         f.write("\n".join(sums) + "\n")
 

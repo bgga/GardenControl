@@ -12,6 +12,18 @@
 - Wymagany czujnik nieważny/przedawniony: blokuj start lub zatrzymuj według jawnej polityki. Czujnik opcjonalny brak = funkcja ochrony niedostępna i wyświetlana jako taka. Przepływ i ciśnienie: rozruchowe okno stabilizacji, progi i histereza, kalibracja per zone. Wykrycie przepływu przy zamkniętych sekcjach to alarm, nie dowód konkretnego uszkodzenia.
 - Sprzętowy STOP/odcięcie zasilania zaworów lub niezależny master valve przewidzieć w projekcie instalacji. Programowy STOP, odczyt ekspandera i watchdog nie zastępują fizycznego bezpieczeństwa, w szczególności gdy styk się sklei.
 
+## Realizacja w firmware (stan v0.2.0, UNVERIFIED_HARDWARE)
+- **STOP a kolejka poleceń:** STOP anuluje wszystkie starty i zmiany trybu, które czekały w kolejce przed nim (`cancelled_by_stop`); polecenie, na które klient przestał czekać (timeout), nie wykona się później.
+- **Wejście STOP:** aktywne **albo nieczytelne** wejście STOP zatrzymuje pracę także w trakcie podlewania i blokuje starty (`stop_input_active`).
+- **Czujnik deszczu:** nieczytelny czujnik deszczu = start z harmonogramu pomijany (`rain_unknown`); start ręczny pozostaje możliwy.
+- **Potwierdzenie OFF:** po zapisie OFF wykonywany jest odczyt zwrotny; kanał, który nadal jest ON, przechodzi w UNKNOWN (alarm). Zapis OFF i `all_off` są ponawiane raz po błędzie I2C.
+- **Reset ekspandera:** samoczynny reset ekspandera wykryty przy odczycie daje alarm `output_driver_reset`; sekcja, która powinna być włączona, przechodzi w FAULT (niezgodność odczytu).
+- **UNKNOWN w Home Assistant:** encja „praca” sekcji z nieznanym stanem wyjścia ma stan `unknown`, nigdy `off`.
+- **Zawór główny:** nadzór zaworu głównego bez sekcji liczy czas tylko, gdy zawór jest włączony i żadna sekcja nie pracuje.
+- **Wyjścia zdalne (Modbus RTU):** w v0.2.0 tylko monitor (odczyt), zapis zablokowany w kodzie (`kOutputsLocked`), domyślnie wyłączony. Sekcja na wyjściu zdalnym wymaga włączonego zaworu głównego na wyjściu **lokalnym** (walidacja). Kolejna sekcja startuje dopiero po potwierdzeniu odczytem stanu poprzedniego polecenia zdalnego.
+- **Czas RTC:** PCF85063 uznawany za ważny tylko ze znacznikiem GardenControl, przy działającym oscylatorze i poprawnym BCD — inaczej brak harmonogramu do synchronizacji SNTP.
+- Wszystkie powyższe zachowania mają testy regresji na hoście (`tests/test_audit_regressions.cpp`); żadne nie zostało jeszcze sprawdzone na fizycznym urządzeniu.
+
 ## Security
 - Domyślnie żadnej publicznej ekspozycji, brak cloud/telemetrii i uniwersalnych haseł. Provisioning z ograniczonym czasem, lokalnie i bez automatycznego podlewania. Hasła i klucze nigdy w logach, eksportach domyślnych i Git. Bezpieczne przechowywanie, ocena ryzyka HTTP w LAN; nie wystawiać poza zaufaną sieć. TLS lub zaufany reverse proxy, gdy potrzebny.
 - Walidacja każdego polecenia, konfiguracji i importu; limity rozmiarów, rate limit, CSRF dla sesji przeglądarkowej, escaping HTML, brak dynamicznego eval. Broker MQTT z ACL i odrębnymi credentials; symulator własny namespace i broker. Weryfikuj świeżość i deduplikację poleceń; nie używaj wildcardów pozwalających sterować nieznanymi wyjściami.

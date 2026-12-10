@@ -38,6 +38,7 @@ Json alarm_json(const Alarm& a) {
     jadd_str(o.get(), "severity", to_string(a.severity));
     jadd_bool(o.get(), "active", a.active);
     jadd_bool(o.get(), "acked", a.acked);
+    jadd_bool(o.get(), "latched", a.latched);
     jadd_int(o.get(), "count", a.count);
     jadd_int(o.get(), "raised_utc", a.raised_utc);
     return o;

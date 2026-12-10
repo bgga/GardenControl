@@ -77,7 +77,7 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Konsekwencje: przy przepełnieniu kolejki publikacja stanu jest pomijana (licznik `publish_failures`), następna zmiana stanu publikuje pełny snapshot.
 
 ## ADR-019 — Zapis NVS i flash poza zadaniem silnika
-- Decyzja: zadanie silnika (prio 10, TWDT) nie wykonuje zapisów NVS ani flash. Stan deduplikacji harmonogramu i historia są przekazywane do zadania serwisowego (prio 3), konfiguracja zapisywana w kontekście zadania HTTP. 
+- Decyzja: zadanie silnika (prio 16 od v0.2.0, wcześniej 10 — ADR-023; TWDT) nie wykonuje zapisów NVS ani flash. Stan deduplikacji harmonogramu i historia są przekazywane do zadania serwisowego (prio 3), konfiguracja zapisywana w kontekście zadania HTTP. 
 - Konsekwencje / ryzyko: kasowanie sektora flash (historia co ~30 zdarzeń, NVS) na ESP32-S3 wstrzymuje cache i może opóźnić oba rdzenie o kilkadziesiąt ms (typowo ~45 ms, w najgorszym razie setki ms wg kart katalogowych pamięci). Wpływ na latencję STOP do zmierzenia w HIL-12/HIL-16.
 
 ## ADR-020 — Trwała historia w surowej partycji (log-structured ring)
@@ -95,3 +95,16 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Decyzja: `ModbusMaster` (FC01/03/05, CRC16, timeout ≤ 500 ms, ≤ 2 powtórzenia, wyjątki bez powtórzeń) i `ModbusRelayDriver` w rdzeniu; w symulatorze (`--modbus`) moduły `mb1..mb3` na symulowanej magistrali 9600 bit/s z rzeczywistymi opóźnieniami timeoutów i wstrzykiwaniem awarii. **Na urządzeniu niepodłączone** (brak transportu UART/RS485 w tej wersji).
 - Pomiar w symulatorze (moduł odłączony, timeout 100 ms, 1 powtórzenie): latencja STOP 400–540 ms (przed poprawką `SafeOutputs`: ≥ 2000 ms). Synchroniczne wywołania Modbus w zadaniu silnika nie spełniają celu 250 ms → przed włączeniem na urządzeniu: osobne zadanie Modbus z kolejką poleceń, lokalne wyjścia wyłączane przed magistralą, potwierdzenie stanu asynchronicznie.
 - Warunki użycia z wodą (SAFETY.md): niezależny, normalnie zamknięty zawór główny lub odcięcie zasilania zaworów sterowane z lokalnego przekaźnika; testy HIL-13 (odpięcie A/B, restart MCU, zanik zasilania modułu).
+- Aktualizacja v0.2.0: asynchroniczny worker i transport UART zostały zaimplementowane (ADR-023); synchronicznego `ModbusRelayDriver` nie wolno rejestrować w `SafeOutputs` na urządzeniu (zostaje dla testów i jako referencja protokołu).
+
+## ADR-023 — Asynchroniczny Modbus, blokada wyjść zewnętrznych i utwardzenie po audycie v0.1.0
+- **Modbus:** `AsyncModbusRelayDriver` (implementacja `IOutputDriver`) tylko zapamiętuje polecenia; magistralą zarządza wyłącznie `ModbusWorker` — na urządzeniu w osobnym zadaniu FreeRTOS `gc_modbus` (prio 4, stos 4 KB, poza TWDT), w symulatorze w osobnym wątku. Silnik nigdy nie czeka na RS485, więc STOP lokalnych wyjść nie zależy od magistrali. Wyjście zdalne jest potwierdzone dopiero odczytem FC01 (`pending()` blokuje kolejne starty do potwierdzenia); przekaźnik włączony bez polecenia jest natychmiast wyłączany.
+- **Blokada:** `kOutputsLocked = true` w kodzie platformy: worker tylko odczytuje stan (FC01, wersja 0x8000), nigdy nie zapisuje; moduł nie jest rejestrowany w `SafeOutputs`, więc sekcje na `mb*` nie przejdą walidacji. Domyślnie cały monitor jest wyłączony (`CONFIG_GC_MODBUS_ENABLE=n`). Odblokowanie wymaga zmiany kodu po HIL-13 (echo, adres 0x4000, timeouty, odpięcie A/B, zanik zasilania modułu) i nowego ADR.
+- **Sekcje zdalne:** walidacja konfiguracji wymaga włączonego zaworu głównego na wyjściu **lokalnym**, gdy którakolwiek sekcja jest na wyjściu zdalnym (`remote_requires_local_master`) — moduł Modbus nie ma watchdoga komunikacji, a jego przekaźniki bistabilne pamiętają stan.
+- **STOP a kolejka poleceń:** polecenia uruchamiające i zmiany trybu zakolejkowane przed STOP są anulowane (`cancelled_by_stop`); polecenie, na które wywołujący przestał czekać (timeout), nie wykona się później.
+- **Priorytet silnika 16:** powyżej zadania odbiorczego W5500 (15), poniżej lwIP (18) i esp_timer (22) — burza pakietów w LAN nie może zagłodzić pętli bezpieczeństwa. Do potwierdzenia pomiarem w HIL-12/HIL-16.
+- **API:** nagłówek `Host` musi być adresem IP, `localhost`, nazwą jednoczłonową lub nazwą w domenie lokalnej (`.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain`) — ochrona przed DNS rebinding; `Origin`, jeśli obecny, musi zgadzać się z `Host`; POST/PUT z treścią wymaga `Content-Type: application/json`. Drzewo JSON ograniczone do 4096 węzłów i głębokości 16 (sterta ESP32).
+- **RTC PCF85063:** czas uznawany za ważny tylko ze znacznikiem GardenControl w RAM_byte, przy STOP=0, trybie 24 h i poprawnym BCD; zapis zatrzymuje zegar na czas zapisu.
+- **OTA:** obraz potwierdzany po 30 s tylko, gdy ekspander przekaźników działa, pętla silnika żyje i tryb ≠ FAULT; w przeciwnym razie bootloader wróci do poprzedniego obrazu przy następnym resecie.
+- Konsekwencje: brak zmian formatu konfiguracji; konfiguracje z sekcjami zdalnymi bez lokalnego zaworu głównego są odrzucane (dotyczy tylko symulatora `--modbus`). Klienci API muszą wysyłać `Content-Type: application/json`.
+

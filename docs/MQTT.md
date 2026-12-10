@@ -7,7 +7,7 @@ MQTT jest opcjonalny i domyślnie **wyłączony**. Sterownik działa w pełni lo
 | Pole | Domyślnie | Uwagi |
 |---|---|---|
 | `enabled` | `false` | |
-| `host`, `port` | `""`, `1883` | symulator łączy się wyłącznie z adresami loopback (inaczej stan `refused_non_loopback_broker`) |
+| `host`, `port` | `""`, `1883` | symulator łączy się wyłącznie z brokerem, którego **rozwiązany** adres należy do 127.0.0.0/8 (inaczej stan `refused_non_loopback_broker` lub błąd połączenia) |
 | `username` | `""` | hasło ustawiane osobno: `POST /api/v1/secrets/mqtt` (tylko zapis, NVS) |
 | `client_id` | id urządzenia | |
 | `base_topic` | `gardencontrol` | symulator: `gardencontrol-sim` (oddzielny namespace) |
@@ -24,7 +24,7 @@ Baza: `B = <base_topic>/<device_id>` (np. `gardencontrol/gc-a1b2c3`).
 |---|---|---|---|
 | `B/availability` | publ. | tak | `online` po połączeniu i subskrypcji; LWT `offline` (QoS1, retain) |
 | `B/state` | publ. | tak | JSON: `mode`, `phase`, `armed`, `zone_id`, `zone_name`, `program_id`, `remaining_s`, `alarm`, `alarms`, `rain`, `next_run`, `uptime_s`, `time_valid`, `simulated` — co 1 s w trakcie pracy, co 60 s w spoczynku, natychmiast po zmianie |
-| `B/zone/<id>/state` | publ. | tak | `{"active":bool,"remaining_s":N,…}` |
+| `B/zone/<id>/state` | publ. | tak | `{"active":bool,"output_state":"off"\|"on"\|"unknown","remaining_s":N,"manual_duration_s":N}` |
 | `B/program/<id>/state` | publ. | tak | `{"running":bool,"next_run":…}` |
 | `B/cmd_result` | publ. | nie | `{"command":"zone/1/start","result":"ok"\|kod błędu,"request_id":…}` |
 | `B/cmd/#` | subskr. | — | polecenia (niżej) |
@@ -43,7 +43,11 @@ Baza: `B = <base_topic>/<device_id>` (np. `gardencontrol/gc-a1b2c3`).
 | `zone/<id>/duration` | liczba lub `{"duration_s":N}` | czas ręczny (encja `number`) |
 | `program/<id>/start`, `program/<id>/stop` | dowolny / JSON | |
 
-Opcjonalny JSON: `{"request_id":"…","duration_s":N,"ts":<unix UTC>}`. Powtórzony `request_id` zwraca `duplicate` bez nowej akcji.
+Opcjonalny JSON: `{"request_id":"…","duration_s":N,"ts":<unix UTC>}`. Powtórzony `request_id` dla tego samego polecenia i obiektu zwraca `duplicate` bez nowej akcji (klucz: źródło + typ + id + `request_id`; polecenia zatrzymujące i rozbrojenie nigdy nie są deduplikowane).
+
+Payload bez JSON jest akceptowany ściśle (od v0.2.0): liczba sekund — wyłącznie cyfry, maks. 6 znaków, 1 … twardy limit sekcji; inny tekst — drukowalne ASCII, maks. 16 znaków (np. `PRESS`); wszystko inne → `bad_payload`.
+
+Wynik `timeout` oznacza, że silnik nie podjął polecenia w 3 s — polecenie jest anulowane i nie wykona się później. Wynik `cancelled_by_stop`: polecenie czekało w kolejce, gdy przyszedł STOP.
 
 ### Odrzucane polecenia (bezpieczeństwo)
 
@@ -56,6 +60,7 @@ Opcjonalny JSON: `{"request_id":"…","duration_s":N,"ts":<unix UTC>}`. Powtórz
 | `ts` różni się od czasu urządzenia o > 30 s lub czas urządzenia nieważny | `stale` |
 | payload > 256 B, niepoprawny JSON/liczba | `bad_json`/`bad_payload`/`invalid_duration` |
 | nieznany temat, np. `relay/1/on` | `unknown_command` |
+| więcej niż 5 poleceń/s (pula 10) — poza STOP | brak odpowiedzi; licznik `rejected_rate` (ochrona dziennika zdarzeń i flash przed zalewem) |
 
 Nie ma żadnego polecenia sterującego bezpośrednio przekaźnikiem.
 
@@ -64,7 +69,7 @@ Nie ma żadnego polecenia sterującego bezpośrednio przekaźnikiem.
 Publikowane (retained, QoS1) pod `homeassistant/<component>/<device_id>/<object>/config`, partiami po 8 na cykl (ograniczenie bufora na urządzeniu). Jedno urządzenie HA na sterownik; nazwy encji po polsku lub angielsku (`config.language`).
 
 - `sensor`: tryb, faza, aktywna sekcja, pozostały czas, liczba alarmów, następny start, uptime; per sekcja: pozostały czas; per program: następny start.
-- `binary_sensor`: problem (alarm), deszcz (gdy skonfigurowano wejście `rain`); per sekcja/program: praca.
+- `binary_sensor`: problem (alarm), deszcz (gdy skonfigurowano wejście `rain`); per sekcja/program: praca. Gdy stan wyjścia sekcji jest nieznany (`output_state = unknown`), encja „praca” sekcji ma stan `unknown` w HA — nigdy `off` (SAFETY.md).
 - `button`: STOP ALL, rozbrój, potwierdź alarmy; per sekcja: start, stop; per program: start, stop.
 - `number`: czas ręczny sekcji (1 s … `max_s`).
 - `select`: tryb — **tylko** gdy `allow_arm=true`.

@@ -228,6 +228,7 @@ HttpResponse ApiRouter::get_config() {
         jadd_str(x.get(), "id", d.id);
         jadd_int(x.get(), "channels", d.channels);
         jadd_bool(x.get(), "simulated", d.simulated);
+        jadd_bool(x.get(), "remote", d.remote);
         cJSON_AddItemToArray(outs.get(), x.release());
     }
     cJSON_AddItemToObject(inv.get(), "outputs", outs.release());
