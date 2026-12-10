@@ -8,6 +8,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -263,7 +264,11 @@ int main(int argc, char** argv) {
     gc::ConfigStore store(kv);
     gc::Inventory inv = engine.controller().inventory();
 
-    std::mutex engine_mu;  // held by the engine loop; taken by "reboot"
+    // "reboot" is executed by the engine thread between steps (a mutex taken from the HTTP thread
+    // starved behind the tight engine loop for seconds: std::mutex is not fair).
+    std::mutex reboot_mu;
+    std::condition_variable reboot_cv;
+    uint32_t reboot_req = 0, reboot_done = 0;
     auto boot_engine = [&](const char* reason) {
         gc::BootInfo bi;
         bi.reset_reason = reason;
@@ -513,8 +518,10 @@ int main(int argc, char** argv) {
             }
             gc::jadd_int(out.get(), "offset_s", clock.offset_s());
         } else if (sub == "reboot") {
-            std::lock_guard<std::mutex> lk(engine_mu);
-            boot_engine("sim_reboot");
+            std::unique_lock<std::mutex> lk(reboot_mu);
+            uint32_t want = ++reboot_req;
+            if (!reboot_cv.wait_for(lk, std::chrono::seconds(5), [&] { return reboot_done >= want; }))
+                return gc::ApiRouter::error(503, "timeout");
         } else {
             return gc::ApiRouter::error(404, "not_found");
         }
@@ -527,8 +534,13 @@ int main(int argc, char** argv) {
 
     std::thread engine_th([&] {
         while (g_running) {
-            std::lock_guard<std::mutex> lk(engine_mu);
             engine.step(20);
+            std::lock_guard<std::mutex> lk(reboot_mu);
+            if (reboot_done != reboot_req) {
+                boot_engine("sim_reboot");
+                reboot_done = reboot_req;
+                reboot_cv.notify_all();
+            }
         }
     });
 

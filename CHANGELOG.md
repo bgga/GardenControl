@@ -2,6 +2,37 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantyczne. Wydania przed walidacją HIL mają status UNVERIFIED_HARDWARE.
 
+## [0.2.0] — 2026-12-10 — UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS
+
+Wydanie po kompleksowym audycie v0.1.0 (AUDIT_REPORT.md). Nadal bez jakiejkolwiek walidacji na fizycznym urządzeniu.
+
+### Dodano
+- Nieblokujący Modbus RTU: `AsyncModbusRelayDriver` + `ModbusWorker`; na urządzeniu osobne zadanie FreeRTOS `gc_modbus` z transportem UART RS485 (GPIO17/18), **tylko monitor — zapis wyjść zewnętrznych zablokowany w kodzie**, domyślnie wyłączony (`CONFIG_GC_MODBUS_ENABLE`). ADR-023.
+- Alarm `output_driver_reset` (samoczynny reset ekspandera wyjść), licznik `alloc_failures`, liczniki MQTT `rejected_rate`, `outbox_full`, `enqueue_failed`.
+- Commissioning: `reset_test <n> restart_raw` (reset bez handlera wyłączającego przekaźniki — miarodajny HIL-04/05).
+- `dist/<wersja>/THIRD_PARTY_NOTICES.md` z tekstami licencji z przypiętego toolchaina.
+
+### Zmieniono (bezpieczeństwo)
+- STOP anuluje polecenia zakolejkowane przed nim (`cancelled_by_stop`); polecenie po timeoucie wywołującego nigdy nie wykona się później.
+- Aktywne lub nieczytelne wejście STOP zatrzymuje pracę w trakcie podlewania; nieczytelny czujnik deszczu pomija starty z harmonogramu.
+- OFF potwierdzany odczytem zwrotnym (UNKNOWN, gdy kanał nadal ON); zapis OFF ponawiany raz po błędzie I2C.
+- Nadzór zaworu głównego bez sekcji liczy czas tylko przy włączonym zaworze.
+- Sekcja na wyjściu zdalnym wymaga zaworu głównego na wyjściu lokalnym; kolejny start dopiero po potwierdzeniu poprzedniego polecenia zdalnego.
+- Home Assistant pokazuje `unknown` zamiast `off` dla sekcji z nieznanym stanem wyjścia.
+- RTC PCF85063: czas ważny tylko ze znacznikiem, działającym oscylatorem i poprawnym BCD; zapis z zatrzymaniem zegara; CAP_SEL konfigurowalny.
+- Harmonogram: limit cyklu liczony po korekcie % z przerwami i zaworem głównym; poprawny eksport stanu deduplikacji po przepełnieniu pierścienia; stan DST z ostatniego przejścia (także z sąsiednich lat).
+- Ładowanie konfiguracji przy starcie: rewizja domyślnej konfiguracji kontynuuje numerację po uszkodzonym zapisie.
+
+### Zmieniono (API, MQTT, WWW)
+- API: wymagany `Content-Type: application/json` (415), kontrola `Host` (DNS rebinding) i `Origin` (403), limit body sprawdzany przed odczytem, JSON maks. 4096 wartości / głębokość 16 / bez NUL, `PUT config` objęty limitem częstotliwości, historia `limit` 1–100.
+- MQTT: ścisłe payloady bez JSON, klucz deduplikacji zawiera typ i obiekt, limit 5 poleceń/s (STOP bez limitu), blokada mostu zwalniana na czas oczekiwania na silnik, pełny outbox nie gubi wiadomości.
+- WWW: jeden timer odliczania, odpytywanie bez nakładania się żądań (1 s przy podlewaniu, 3 s w spoczynku), przyciski nie są przebudowywane co sekundę, historia przyrostowa (maks. 1000 wierszy), kontrola struktury importowanej konfiguracji.
+
+### Zmieniono (urządzenie)
+- Stos zadania main 8 KB, watchpoint końca stosu; priorytet zadania silnika 16 (powyżej odbioru W5500).
+- Obraz OTA potwierdzany tylko przy sprawnym ekspanderze, żywej pętli silnika i trybie ≠ FAULT.
+- Mniejsze szczyty sterty: zwalnianie drzewa JSON przed zapisem, metadane slotów konfiguracji w RAM.
+
 ## [0.1.0] — 2026-12-10 — UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS
 
 ### Dodano

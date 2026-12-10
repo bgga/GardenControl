@@ -6,6 +6,7 @@ namespace gc {
 
 SafeOutputs::SafeOutputs(std::vector<IOutputDriver*> drivers) : drivers_(std::move(drivers)) {
     for (IOutputDriver* d : drivers_) reset_seen_.push_back(d->reset_count());
+    readback_ok_.assign(drivers_.size(), true);
     for (IOutputDriver* d : drivers_) {
         for (uint8_t c = 1; c <= d->channel_count(); ++c) {
             if (ch_.size() >= static_cast<size_t>(kMaxOutputs)) break;
@@ -199,6 +200,7 @@ void SafeOutputs::verify_readback(uint64_t now_ms, std::vector<SupervisorViolati
         IOutputDriver* d = drivers_[di];
         uint32_t mask = 0;
         HalStatus st = d->read_back(mask);
+        readback_ok_[di] = st == HalStatus::Ok;
         uint32_t resets = d->reset_count();
         if (resets != reset_seen_[di]) {
             // The hardware lost its state (supply glitch): outputs are OFF now. Any channel we
@@ -225,6 +227,12 @@ void SafeOutputs::verify_readback(uint64_t now_ms, std::vector<SupervisorViolati
             }
         }
     }
+}
+
+bool SafeOutputs::output_healthy(const OutputRef& ref) const {
+    for (size_t i = 0; i < drivers_.size(); ++i)
+        if (ref.driver == drivers_[i]->id()) return readback_ok_[i];
+    return false;
 }
 
 OutState SafeOutputs::state(const OutputRef& ref) const {

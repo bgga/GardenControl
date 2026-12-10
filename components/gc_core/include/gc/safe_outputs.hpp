@@ -57,6 +57,9 @@ public:
     // Compare commanded states with driver readback; mismatch -> UNKNOWN + violation.
     void verify_readback(uint64_t now_ms, std::vector<SupervisorViolation>& out);
 
+    // False while the output's driver fails its periodic readback (bus/I2C fault, module offline):
+    // starting a zone there would only open the master valve and then fault.
+    bool output_healthy(const OutputRef& ref) const;
     OutState state(const OutputRef& ref) const;
     bool all_confirmed_off() const;
     // Some accepted command is not yet confirmed by an asynchronous driver.
@@ -73,6 +76,7 @@ private:
 
     std::vector<IOutputDriver*> drivers_;
     std::vector<uint32_t> reset_seen_;  // last reset_count() per driver
+    std::vector<bool> readback_ok_;     // last read_back() per driver succeeded
     std::vector<OutputChannelState> ch_;
     uint64_t master_idle_since_ms_ = 0;
     uint32_t master_idle_max_ms_ = kMasterIdleMaxMs;

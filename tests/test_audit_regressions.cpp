@@ -529,3 +529,23 @@ TEST("audit HW-6: an output expander reset raises an alarm; a zone believed ON f
     CHECK(r.ctl->mode() == Mode::Fault);
     CHECK_EQ(r.phys(), 0u);
 }
+
+TEST("audit FSIM-1: zones on a driver failing its readback are refused or skipped before the master opens") {
+    Config c = gctest::base_config();
+    c.master.enabled = true;
+    c.master.output = {"local", 8};
+    c.master.lead_s = 1;
+    c.master.lag_s = 1;
+    Rig r(true, c);
+    REQUIRE(r.arm(Mode::Manual).err == Err::Ok);
+    r.local.fail_reads(true);
+    r.run_ms(2000);
+    CHECK(r.start_zone(1, 60).err == Err::OutputUnavailable);
+    CHECK_EQ(r.phys(), 0u);
+    r.local.fail_reads(false);
+    r.run_ms(2000);
+    CHECK(r.start_zone(1, 60).err == Err::Ok);
+    r.run_ms(3000);
+    CHECK(r.phys() != 0u);
+    CHECK(r.ctl->mode() == Mode::Manual);
+}

@@ -14,6 +14,10 @@ Używaj deterministycznego zegara i fake HAL. Testy mają sprawdzać inwarianty,
 - [ ] Test długotrwały/obciążeniowy: kolejki, pamięć, brak blokowania STOP przy historii i sieci; na hoście ASan/UBSan jeśli możliwe.
 - [ ] ESP-IDF build: poprawny target esp32s3, rozmiar binariów i partycji, brak nakładania partycji, commissioning i normalny obraz; wszystkie wyniki zapisane.
 
+## Realizacja (v0.2.0)
+- `scripts/test.sh` uruchamia kolejno: testy jednostkowe `gc_tests` (zwykłe, ASan+UBSan, TSan), `node --check` dla JS, symulacje awarii `tests/integration/test_fault_sim.py` (symulator `--outputs 16 --modbus` na 127.0.0.1:18124: moduł RS485 offline w trakcie podlewania, błędy CRC, moduł potwierdzający zapis bez przełączenia, awaria odczytu lokalnych wyjść, restart w trakcie podlewania) oraz test E2E MQTT z izolowanym brokerem amqtt.
+- Testy regresji ustaleń audytu v0.1.0: `tests/test_audit_regressions.cpp` (każdy test odtwarzał błąd przed poprawką). Wyniki: `AUDIT_REPORT.md` i `docs/STATUS.md`.
+
 ## HIL po dostawie — na odłączonych zaworach
 - [ ] Rewizja PCB, model, zasilanie, Flash/PSRAM, port USB i backup.
 - [ ] Sprawdzenie wszystkich 8 przekaźników (miernik/bezpieczne obciążenie testowe), COM–NO i aktywna polaryzacja; czy OFF na power-on, reset, bootloader, watchdog, brownout, awaria I2C; uwzględnij pozostawiony stan ekspandera. Nie prowokuj awarii elektrycznych przez zwarcia; bezpieczne metody laboratoryjne.

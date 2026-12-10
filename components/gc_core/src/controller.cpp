@@ -191,6 +191,7 @@ CommandResult Controller::start_zone(const Command& c, uint64_t now, const WallT
     if (mode_ == Mode::Service && dur > cfg_->limits.service_max_s) { r.err = Err::InvalidDuration; return r; }
     if (zone_active(z->id)) { r.err = Err::AlreadyActive; return r; }
     if (outs_.state(z->output) == OutState::Unknown) { r.err = Err::OutputUnknown; return r; }
+    if (!outs_.output_healthy(z->output)) { r.err = Err::OutputUnavailable; return r; }
     if (queue_.size() >= static_cast<size_t>(kMaxQueue)) { r.err = Err::QueueFull; return r; }
     if (projected_busy_ms(now, dur * 1000ull, 1) > cfg_->limits.cycle_max_s * 1000ull) {
         r.err = Err::CycleLimit;
@@ -419,9 +420,9 @@ void Controller::after_zone(uint64_t now) {
 
 bool Controller::open_current(uint64_t now, const WallTime& wt) {
     const Zone* z = cfg_->zone(current_.zone_id);
-    if (!z || !z->enabled) {
-        log(EventType::ZoneStopped, current_.origin, current_.zone_id, current_.program_id, 0, "skipped_unavailable", "",
-            now, wt);
+    if (!z || !z->enabled || !outs_.output_healthy(z->output)) {
+        log(EventType::ZoneStopped, current_.origin, current_.zone_id, current_.program_id, 0,
+            !z || !z->enabled ? "skipped_unavailable" : "skipped_output_unavailable", "", now, wt);
         has_current_ = false;
         after_zone(now);
         return true;
@@ -480,6 +481,18 @@ void Controller::advance(uint64_t now, const WallTime& wt) {
                 busy_since_ms_ = now;
                 if (current_.program_id != 0)
                     log(EventType::ProgramStarted, current_.origin, 0, current_.program_id, 0, "started", "", now, wt);
+                {
+                    const Zone* cz = cfg_->zone(current_.zone_id);
+                    if (cz && cz->enabled && !outs_.output_healthy(cz->output)) {
+                        // Driver failing its readback: skip before the master valve is opened.
+                        log(EventType::ZoneStopped, current_.origin, current_.zone_id, current_.program_id, 0,
+                            "skipped_output_unavailable", cz->output.str(), now, wt);
+                        has_current_ = false;
+                        busy_ = false;
+                        bump();
+                        continue;  // nothing was opened: next queued item directly
+                    }
+                }
                 if (cfg_->master.enabled && !master_open_) {
                     Err e = outs_.turn_on(cfg_->master.output, is_armed(mode_), now);
                     if (e != Err::Ok) {

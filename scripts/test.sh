@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Host regression: unit tests (plain, ASan+UBSan, TSan), JS syntax check, MQTT end-to-end test.
+# Host regression: unit tests (plain, ASan+UBSan, TSan), JS syntax check, simulator fault simulations,
+# MQTT end-to-end test.
 # Usage: scripts/test.sh [--quick]   (--quick: plain build only)
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -24,6 +25,9 @@ if command -v node > /dev/null; then
 else
     echo "== node not found: JS syntax check skipped"
 fi
+fsdir="$(mktemp -d)"
+run python3 -I tests/integration/test_fault_sim.py build-host/simulator/gc_simulator "$fsdir" 18124
+rm -rf "$fsdir"
 if [ -x .venv-mqtt/bin/python ]; then
     run .venv-mqtt/bin/python -I tests/integration/test_mqtt_sim.py --sim build-host/simulator/gc_simulator
 else
