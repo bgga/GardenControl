@@ -74,7 +74,8 @@ void run_controller() {
 
     std::string fired;
     if (b.nvs_ok && a.kv.get("sched_fired", fired)) a.engine.controller().scheduler().import_fired(fired);
-    a.engine.set_schedule_persist([](const std::string& s) { app().kv.set("sched_fired", s); });
+    // NVS writes can stall for tens of ms: hand the data to the service task instead.
+    a.engine.set_schedule_persist([](const std::string& s) { net_schedule_persist(s); });
 
     a.engine.boot(cfg, bi);
     if (!b.relays_ok) {

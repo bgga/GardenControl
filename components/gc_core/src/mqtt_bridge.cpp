@@ -92,6 +92,7 @@ void MqttBridge::on_connected(uint64_t now_ms) {
     // Birth only after subscriptions; the device is fully operational at this point.
     pub(base_ + "/availability", online(), true, 1);
     discovery_revision_ = 0xFFFFFFFF;
+    discovery_queue_.clear();
     published_version_ = 0;
     published_ms_ = 0;
     last_zone_state_.clear();
@@ -296,7 +297,7 @@ void MqttBridge::publish_discovery(const Config& c) {
         add_device(o.get());
         std::string t = disc_topic(component, object);
         topics.insert(t);
-        pub(t, o.dump(), true, 1);
+        discovery_queue_.emplace_back(t, o.dump());
     };
     auto sensor = [&](const std::string& object, const std::string& name, const std::string& state_topic,
                       const char* tmpl, const char* unit, const char* dev_class, bool diagnostic) {
@@ -402,7 +403,12 @@ void MqttBridge::publish_discovery(const Config& c) {
 }
 
 void MqttBridge::remove_discovery(const std::set<std::string>& topics) {
-    for (const std::string& t : topics) pub(t, "", true, 1);
+    for (const std::string& t : topics) discovery_queue_.emplace_back(t, std::string());
+}
+
+bool MqttBridge::discovery_pending() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return !discovery_queue_.empty();
 }
 
 static std::string iso_or_empty(int64_t utc) { return utc ? format_utc_iso(utc) : std::string(); }
@@ -475,8 +481,15 @@ void MqttBridge::poll(uint64_t now_ms) {
     auto s = engine_.snapshot();
     if (!s) return;
     if (cfg_.discovery && s->config && discovery_revision_ != s->config->revision) {
+        discovery_queue_.clear();
         publish_discovery(*s->config);
         discovery_revision_ = s->config->revision;
+    }
+    size_t n = 0;
+    while (!discovery_queue_.empty() && n < kDiscoveryPerPoll) {
+        if (!pub(discovery_queue_.front().first, discovery_queue_.front().second, true, 1)) break;
+        discovery_queue_.erase(discovery_queue_.begin());
+        ++n;
     }
     bool watering = s->has_current && s->phase == Phase::Watering;
     uint32_t period = watering ? kActiveStatePeriodMs : kIdleStatePeriodMs;

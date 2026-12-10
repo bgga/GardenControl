@@ -64,7 +64,10 @@ struct MqttRig {
         c.enabled = true;
         b.configure(c);
         b.on_connected(r.clock.mono_ms());
-        b.poll(r.clock.mono_ms());
+        drain();
+    }
+    void drain() {
+        for (int i = 0; i < 100; ++i) b.poll(r.clock.mono_ms());
     }
     std::string cmd(const std::string& sub, const std::string& payload, bool retain = false, bool dup = false) {
         b.on_message(base + "/cmd/" + sub, payload, retain, dup, r.clock.mono_ms());
@@ -89,7 +92,7 @@ TEST("mqtt: birth, subscriptions, discovery and state are published") {
     // HA restart (birth) triggers republication.
     size_t before = m.t.count_prefix("homeassistant/");
     m.b.on_message("homeassistant/status", "online", false, false, m.r.clock.mono_ms());
-    m.b.poll(m.r.clock.mono_ms());
+    m.drain();
     CHECK(m.t.count_prefix("homeassistant/") > before);
 }
 
@@ -158,7 +161,7 @@ TEST("mqtt: allow_arm exposes mode select and permits arming") {
     b.configure(c);
     b.on_connected(r.clock.mono_ms());
     r.advance(3100);
-    b.poll(r.clock.mono_ms());
+    for (int i = 0; i < 100; ++i) b.poll(r.clock.mono_ms());
     CHECK(t.count_prefix("homeassistant/select/gc-test01/mode_select/config", true) == 1u);
     b.on_message("gardencontrol/gc-test01/cmd/mode", "auto", false, false, r.clock.mono_ms());
     CHECK(r.snap()->mode == Mode::Auto);
@@ -175,6 +178,7 @@ TEST("mqtt: removed zone discovery is cleared") {
     ac.expected_revision = 0;
     REQUIRE(m.r.engine.bus().call(ac, 1000).err == Err::Ok);
     m.r.advance(1100);
-    m.b.poll(m.r.clock.mono_ms());
+    m.drain();
     CHECK_EQ(m.t.last("homeassistant/button/gc-test01/zone3_start/config"), std::string(""));
+    CHECK(!m.b.discovery_pending());
 }

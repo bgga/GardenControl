@@ -40,6 +40,7 @@ public:
     static constexpr int64_t kMaxCommandAgeS = 30;        // optional "ts" field freshness
     static constexpr uint32_t kIdleStatePeriodMs = 60000;
     static constexpr uint32_t kActiveStatePeriodMs = 1000;
+    static constexpr size_t kDiscoveryPerPoll = 8;        // bounds the MQTT outbox on the device
 
     MqttBridge(Engine& engine, const DeviceInfo& info, IMqttTransport& t);
 
@@ -58,6 +59,7 @@ public:
     void poll(uint64_t now_ms);
 
     MqttStats stats() const;
+    bool discovery_pending() const;
 
 private:
     void publish_discovery(const Config& c);
@@ -79,8 +81,8 @@ private:
     uint32_t published_version_ = 0;
     uint64_t published_ms_ = 0;
     uint32_t discovery_revision_ = 0xFFFFFFFF;
-    bool discovery_pending_ = false;
     std::set<std::string> discovery_topics_;
+    std::vector<std::pair<std::string, std::string>> discovery_queue_;  // pending retained configs
     std::map<std::string, std::string> last_zone_state_;
     MqttStats stats_;
 };
