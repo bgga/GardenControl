@@ -8,7 +8,7 @@
     lang: localStorage.getItem('gc_lang') || 'pl',
     info: null, status: null, statusAt: 0, tab: 'dash', online: true,
     cfg: null, cfgRev: 0, inventory: null, secrets: null, edit: null, dirty: false,
-    events: [], lastSeq: 0, updaters: [], timer: null, histTimer: null, zoneDur: {},
+    events: [], lastSeq: 0, histLoaded: false, updaters: [], timer: null, histTimer: null, zoneDur: {},
   };
 
   // ---------------------------------------------------------------- helpers
@@ -400,18 +400,42 @@
           h('td', { text: t('ev.' + e.type) }), h('td', { text: t('origin.' + e.origin) }), h('td', { text: what })));
       }
     };
+    const older = h('button', { class: 'btn', type: 'button', text: t('hist.older'), onclick: async () => {
+      if (!S.events.length) return;
+      older.disabled = true;
+      const r = await api('GET', 'history?limit=100&before=' + S.events[0].seq);
+      older.disabled = false;
+      if (!r.ok) return;
+      S.events = r.data.events.concat(S.events);
+      if (S.events.length > 2000) S.events.splice(2000);
+      older.hidden = r.data.events.length < 100;
+      draw();
+    } });
+    const setNote = (persistent) => { note.textContent = t(persistent ? 'hist.persistent' : 'hist.ram'); };
+    const reset = async () => {
+      const r = await api('GET', 'history?limit=100');
+      if (!r.ok) return false;
+      S.events = r.data.events;
+      S.lastSeq = S.events.length ? S.events[S.events.length - 1].seq : r.data.last_seq;
+      older.hidden = r.data.events.length < 100;
+      setNote(r.data.persistent);
+      draw();
+      return true;
+    };
     const load = async () => {
+      if (!S.histLoaded) { S.histLoaded = await reset(); return; }
       const r = await api('GET', 'history?since=' + S.lastSeq + '&limit=200');
       if (!r.ok) return;
+      if (r.data.last_seq < S.lastSeq) { S.histLoaded = await reset(); return; }  // device history reset
       for (const e of r.data.events) { S.events.push(e); S.lastSeq = Math.max(S.lastSeq, e.seq); }
-      if (S.events.length > 500) S.events.splice(0, S.events.length - 500);
-      if (S.events.length && S.events[0].seq > 1) note.textContent = t('hist.more');
-      draw();
+      if (S.events.length > 2000) S.events.splice(0, S.events.length - 2000);
+      setNote(r.data.persistent);
+      if (r.data.events.length) draw();
       if (r.data.events.length === 200) load();
     };
     main.append(h('section', { class: 'card' }, note, h('table', null, h('thead', null, h('tr', null,
       h('th', { text: t('hist.time') }), h('th', { text: t('hist.event') }), h('th', { text: t('hist.origin') }),
-      h('th', { text: t('hist.detail') }))), tbody)));
+      h('th', { text: t('hist.detail') }))), tbody), h('div', { class: 'row' }, older)));
     draw();
     load();
     clearInterval(S.histTimer);

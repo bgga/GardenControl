@@ -359,6 +359,7 @@ static void service_task(void*) {
             }
             last_rtc = now;
         }
+        if (s_net.app->history_ok) s_net.app->history.pump(8);
         if (s_net.mqtt_restart.exchange(false)) mqtt_start(s_net.app->engine.snapshot()->config->mqtt);
         {
             std::lock_guard<std::mutex> lk(s_net.mqtt_mu);
@@ -413,7 +414,21 @@ void net_start(App& a) {
         std::string s;
         return a.kv.get("mqtt_pw", s) && !s.empty();
     };
+    if (a.history_ok)
+        hooks.history_query = [&a](uint32_t after, uint32_t before, size_t limit, bool tail) {
+            return a.history.query(after, before, limit, tail);
+        };
     hooks.diagnostics = [&a](cJSON* o) {
+        gc::HistoryStats hs = a.history.stats();
+        cJSON* hj = cJSON_AddObjectToObject(o, "history");
+        gc::jadd_bool(hj, "persistent", hs.mounted);
+        gc::jadd_int(hj, "capacity_events", static_cast<int64_t>(hs.capacity_records));
+        gc::jadd_int(hj, "oldest_seq", hs.oldest_seq);
+        gc::jadd_int(hj, "newest_seq", hs.newest_seq);
+        gc::jadd_int(hj, "queued", hs.queued);
+        gc::jadd_int(hj, "dropped", hs.dropped);
+        gc::jadd_int(hj, "write_errors", hs.write_errors);
+        gc::jadd_int(hj, "torn_records", hs.skipped_records);
         cJSON* m = cJSON_AddObjectToObject(o, "memory");
         gc::jadd_int(m, "heap_free", esp_get_free_heap_size());
         gc::jadd_int(m, "heap_min_free", esp_get_minimum_free_heap_size());

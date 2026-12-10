@@ -1,5 +1,7 @@
 #include "gc/api.hpp"
 
+#include <algorithm>
+
 #include <cstdlib>
 #include <cstring>
 
@@ -285,16 +287,44 @@ HttpResponse ApiRouter::reset_config(const HttpRequest& r, uint64_t) {
     return apply(next, static_cast<uint32_t>(expected), Origin::Web);
 }
 
+// GET history?since=<seq>  -> events after seq, oldest first (polling)
+// GET history?before=<seq> -> the newest `limit` events older than seq (paging back)
+// GET history              -> the newest `limit` events
+// Sequence numbers are monotonic across reboots but may have gaps.
 HttpResponse ApiRouter::history(const HttpRequest& r) {
-    uint32_t since = 0, limit = 100;
-    std::string s = query_param(r.query, "since"), l = query_param(r.query, "limit");
+    uint32_t since = 0, before = 0xFFFFFFFFu, limit = 100;
+    std::string s = query_param(r.query, "since"), b = query_param(r.query, "before"),
+                l = query_param(r.query, "limit");
     if (!s.empty() && !parse_uint(s, 0xFFFFFFFF, since)) return error(400, "bad_request", "since");
+    if (!b.empty() && (!parse_uint(b, 0xFFFFFFFF, before) || before == 0)) return error(400, "bad_request", "before");
+    if (!s.empty() && !b.empty()) return error(400, "bad_request", "since and before are exclusive");
     if (!l.empty() && (!parse_uint(l, 200, limit) || limit == 0)) return error(400, "bad_request", "limit 1-200");
+    const bool tail = s.empty();
+    // RAM holds the newest events; older ones come from flash (bounded by the oldest RAM seq to avoid duplicates).
+    uint32_t ram_first = log_.first_seq();
+    std::vector<Event> ram = log_.range(since, before, limit, tail);
+    std::vector<Event> out;
+    if (hooks_.history_query && (ram_first == 0 || ram_first > since + 1)) {
+        uint32_t store_before = ram_first == 0 ? before : std::min(before, ram_first);
+        if (tail) {
+            if (ram.size() < limit) out = hooks_.history_query(since, store_before, limit - ram.size(), true);
+            out.insert(out.end(), ram.begin(), ram.end());
+        } else {
+            out = hooks_.history_query(since, store_before, limit, false);
+            for (const Event& e : ram) {
+                if (out.size() >= limit) break;
+                out.push_back(e);
+            }
+        }
+    } else {
+        out = std::move(ram);
+    }
     Json o = Json::object();
     jadd_int(o.get(), "last_seq", log_.last_seq());
     jadd_int(o.get(), "capacity", static_cast<int64_t>(log_.capacity()));
+    jadd_bool(o.get(), "persistent", static_cast<bool>(hooks_.history_query));
     Json arr = Json::array();
-    for (const Event& e : log_.since(since, limit)) cJSON_AddItemToArray(arr.get(), event_json(e).release());
+    for (const Event& e : out) cJSON_AddItemToArray(arr.get(), event_json(e).release());
     cJSON_AddItemToObject(o.get(), "events", arr.release());
     return ok_json(std::move(o));
 }

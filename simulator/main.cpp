@@ -1,5 +1,6 @@
 // GardenControl SIMULATOR: the real portable core + API + web UI on a Linux host, with simulated
 // outputs/inputs/time. Binds to 127.0.0.1 by default and never talks to hardware.
+#include <fcntl.h>
 #include <signal.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -20,6 +21,7 @@
 #include "gc/auth.hpp"
 #include "gc/engine.hpp"
 #include "gc/fake_hal.hpp"
+#include "gc/history_store.hpp"
 #include "gc/mqtt_bridge.hpp"
 #include "gc/storage.hpp"
 #include "http_server.hpp"
@@ -94,6 +96,57 @@ void usage() {
         GC_VERSION, GC_WEB_DIR);
 }
 
+// History "flash" for the simulator: a file with NOR semantics (erase -> 0xFF, programming clears bits),
+// so the same HistoryStore code path as on the device is exercised.
+class FileFlash : public gc::IFlashRegion {
+public:
+    FileFlash(const std::string& path, size_t sectors, size_t sector_size) : ss_(sector_size), size_(sectors * sector_size) {
+        fd_ = open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+        if (fd_ < 0) return;
+        struct stat st;
+        if (fstat(fd_, &st) == 0 && static_cast<size_t>(st.st_size) != size_) {
+            if (st.st_size != 0) fprintf(stderr, "history file size changed - reinitialising %s\n", path.c_str());
+            std::vector<uint8_t> ff(ss_, 0xFF);
+            if (ftruncate(fd_, 0) != 0) {
+                close(fd_);
+                fd_ = -1;
+                return;
+            }
+            for (size_t i = 0; i < sectors; ++i)
+                if (pwrite(fd_, ff.data(), ss_, static_cast<off_t>(i * ss_)) != static_cast<ssize_t>(ss_)) {
+                    close(fd_);
+                    fd_ = -1;
+                    return;
+                }
+        }
+    }
+    ~FileFlash() override {
+        if (fd_ >= 0) close(fd_);
+    }
+    size_t size() const override { return fd_ >= 0 ? size_ : 0; }
+    size_t sector_size() const override { return ss_; }
+    bool read(size_t off, void* buf, size_t len) override {
+        return fd_ >= 0 && off + len <= size_ && pread(fd_, buf, len, static_cast<off_t>(off)) == static_cast<ssize_t>(len);
+    }
+    bool write(size_t off, const void* buf, size_t len) override {
+        if (fd_ < 0 || off + len > size_) return false;
+        std::vector<uint8_t> cur(len);
+        if (pread(fd_, cur.data(), len, static_cast<off_t>(off)) != static_cast<ssize_t>(len)) return false;
+        const uint8_t* p = static_cast<const uint8_t*>(buf);
+        for (size_t i = 0; i < len; ++i) cur[i] &= p[i];
+        return pwrite(fd_, cur.data(), len, static_cast<off_t>(off)) == static_cast<ssize_t>(len);
+    }
+    bool erase_sector(size_t idx) override {
+        if (fd_ < 0 || (idx + 1) * ss_ > size_) return false;
+        std::vector<uint8_t> ff(ss_, 0xFF);
+        return pwrite(fd_, ff.data(), ss_, static_cast<off_t>(idx * ss_)) == static_cast<ssize_t>(ss_);
+    }
+
+private:
+    int fd_ = -1;
+    size_t ss_, size_;
+};
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -151,6 +204,17 @@ int main(int argc, char** argv) {
     gc::FakeInputDriver di(static_cast<uint8_t>(n_in));
     gc::SafeOutputs outs(drivers);
     gc::EventLog log(512);
+    // Persistent history: 64 x 4 KB "sectors" (~1900 events) in <data>/history.bin.
+    FileFlash hist_flash(data_dir + "/history.bin", 64, 4096);
+    gc::HistoryStore history(hist_flash);
+    const bool history_ok = history.mount();
+    if (history_ok) {
+        // Continue numbering after persisted events; the gap covers events lost in the write queue.
+        log.set_next_seq(history.max_seq() + 1 + static_cast<uint32_t>(gc::HistoryStore::kQueueMax));
+        log.set_listener([&history](const gc::Event& e) { history.enqueue(e); });
+    } else {
+        fprintf(stderr, "history storage unavailable - history is RAM only\n");
+    }
     gc::Engine engine(clock, outs, &di, log, static_cast<uint8_t>(n_in));
     gc::ConfigStore store(kv);
     gc::Inventory inv = engine.controller().inventory();
@@ -273,7 +337,19 @@ int main(int argc, char** argv) {
         std::string s;
         return kv.get("mqtt_pw", s) && !s.empty();
     };
+    if (history_ok)
+        hooks.history_query = [&history](uint32_t a, uint32_t b, size_t l, bool t) { return history.query(a, b, l, t); };
     hooks.diagnostics = [&](cJSON* o) {
+        gc::HistoryStats hs = history.stats();
+        cJSON* h = cJSON_AddObjectToObject(o, "history");
+        gc::jadd_bool(h, "persistent", hs.mounted);
+        gc::jadd_int(h, "capacity_events", static_cast<int64_t>(hs.capacity_records));
+        gc::jadd_int(h, "oldest_seq", hs.oldest_seq);
+        gc::jadd_int(h, "newest_seq", hs.newest_seq);
+        gc::jadd_int(h, "queued", hs.queued);
+        gc::jadd_int(h, "dropped", hs.dropped);
+        gc::jadd_int(h, "write_errors", hs.write_errors);
+        gc::jadd_int(h, "torn_records", hs.skipped_records);
         cJSON* s = cJSON_AddObjectToObject(o, "simulator");
         gc::jadd_int(s, "outputs", n_out);
         gc::jadd_int(s, "inputs", n_in);
@@ -389,6 +465,7 @@ int main(int argc, char** argv) {
     while (g_running) {
         usleep(100000);
         if (mqtt_restart.exchange(false)) start_mqtt(engine.snapshot()->config->mqtt);
+        history.pump(64);
     }
     printf("shutting down\n");
     http.stop();
@@ -400,5 +477,7 @@ int main(int argc, char** argv) {
     engine_th.join();
     // Leave every simulated output off, as the device would on shutdown.
     outs.all_off(clock.mono_ms());
+    while (history.pump(64)) {
+    }
     return 0;
 }

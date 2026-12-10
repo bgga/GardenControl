@@ -55,9 +55,15 @@ public:
     void add(Event e);
     // Events with seq > since, oldest first, at most limit.
     std::vector<Event> since(uint32_t since_seq, size_t limit) const;
+    // Events with after < seq < before, ascending; tail=true: the newest `limit` of them.
+    std::vector<Event> range(uint32_t after, uint32_t before, size_t limit, bool tail) const;
     uint32_t last_seq() const;
+    uint32_t first_seq() const;  // oldest event still in RAM (0 = empty)
     size_t capacity() const { return cap_; }
-    // Optional observer (called without holding the log lock). Must be fast and non-blocking.
+    // Continue numbering after persisted history (call before the first add()).
+    void set_next_seq(uint32_t next);
+    // Optional sink, called with the log lock held and therefore strictly in seq order.
+    // Must be fast, non-blocking and must not call back into the EventLog.
     void set_listener(std::function<void(const Event&)> fn);
 
 private:

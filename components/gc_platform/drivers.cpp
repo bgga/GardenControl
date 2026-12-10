@@ -309,4 +309,23 @@ bool NvsKv::erase(const std::string& key) {
     return ok;
 }
 
+// ---------------------------------------------------------------- PartitionFlash
+PartitionFlash::PartitionFlash(const char* label)
+    : p_(esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, label)) {
+    if (!p_) ESP_LOGW("gc.flash", "partition '%s' not found", label);
+}
+
+bool PartitionFlash::read(size_t offset, void* buf, size_t len) {
+    return p_ && esp_partition_read(p_, offset, buf, len) == ESP_OK;
+}
+
+bool PartitionFlash::write(size_t offset, const void* buf, size_t len) {
+    return p_ && esp_partition_write(p_, offset, buf, len) == ESP_OK;
+}
+
+bool PartitionFlash::erase_sector(size_t index) {
+    return p_ && (index + 1) * sector_size() <= p_->size &&
+           esp_partition_erase_range(p_, index * sector_size(), sector_size()) == ESP_OK;
+}
+
 }  // namespace gcp

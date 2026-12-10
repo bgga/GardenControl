@@ -17,6 +17,7 @@ set(GC_CORE_SRCS
     src/auth.cpp
     src/api.cpp
     src/mqtt_bridge.cpp
+    src/history_store.cpp
 )
 
 # Allow incremental bring-up: skip modules not yet present.

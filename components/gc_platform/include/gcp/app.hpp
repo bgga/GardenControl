@@ -4,9 +4,11 @@
 
 #include "gc/engine.hpp"
 #include "gc/events.hpp"
+#include "gc/history_store.hpp"
 #include "gc/safe_outputs.hpp"
 #include "gc/storage.hpp"
 #include "gcp/board.hpp"
+#include "gcp/drivers.hpp"
 
 namespace gcp {
 
@@ -20,6 +22,9 @@ struct App {
     NvsKv kv;
     gc::ConfigStore store;
     gc::Inventory inv;
+    PartitionFlash hist_flash;
+    gc::HistoryStore history;
+    bool history_ok = false;
 };
 
 App& app();

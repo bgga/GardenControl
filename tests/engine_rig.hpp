@@ -2,6 +2,7 @@
 #pragma once
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <thread>
 
@@ -18,7 +19,7 @@ struct EngineRig {
     gc::FakeOutputDriver local{"local", 8, false};
     gc::FakeInputDriver di{8};
     gc::SafeOutputs outs{{&local}};
-    gc::EventLog log{512};
+    gc::EventLog log;
     gc::Engine engine{clock, outs, &di, log, 8};
     gc::MemKv auth_kv;
     gc::MemKv cfg_kv;
@@ -32,17 +33,21 @@ struct EngineRig {
     std::thread th;
     std::string token;
 
-    explicit EngineRig(gc::Config c = base_config(), bool with_password = true) {
+    // `setup` runs before the engine boots (e.g. to continue event numbering or add API hooks).
+    explicit EngineRig(gc::Config c = base_config(), bool with_password = true, size_t log_capacity = 512,
+                       std::function<void(EngineRig&, gc::ApiHooks&)> setup = nullptr)
+        : log(log_capacity) {
         clock.set_wall(kMonday0500Local);
         info.device_id = "gc-test01";
         info.fw_version = "0.0.0-test";
         info.board = "test";
         info.simulated = true;
+        gc::ApiHooks hooks;
+        hooks.persist_config = [this](const std::string& p, uint32_t rev) { return store.save(p, rev); };
+        if (setup) setup(*this, hooks);
         engine.boot(std::make_shared<gc::Config>(c));
         inv = engine.controller().inventory();
         auth.init(clock.mono_ms());
-        gc::ApiHooks hooks;
-        hooks.persist_config = [this](const std::string& p, uint32_t rev) { return store.save(p, rev); };
         api.reset(new gc::ApiRouter(engine, log, auth, info, inv, hooks));
         th = std::thread([this] {
             while (run) engine.step(2);

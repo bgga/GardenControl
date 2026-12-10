@@ -21,7 +21,9 @@ App::App(Board& b)
       engine(b.clock, outs, &b.inputs, log, 8),
       kv("gc"),
       store(kv),
-      inv(board_inventory()) {}
+      inv(board_inventory()),
+      hist_flash("history"),
+      history(hist_flash) {}
 
 App& app() { return *s_app; }
 
@@ -76,6 +78,20 @@ void run_controller() {
     if (b.nvs_ok && a.kv.get("sched_fired", fired)) a.engine.controller().scheduler().import_fired(fired);
     // NVS writes can stall for tens of ms: hand the data to the service task instead.
     a.engine.set_schedule_persist([](const std::string& s) { net_schedule_persist(s); });
+
+    // Persistent history (partition "history"): numbering continues after the stored events; the gap covers
+    // events that were still in the write queue when power was lost. Writes happen in the service task.
+    a.history_ok = a.history.mount();
+    if (a.history_ok) {
+        a.log.set_next_seq(a.history.max_seq() + 1 + static_cast<uint32_t>(gc::HistoryStore::kQueueMax));
+        a.log.set_listener([](const gc::Event& e) { app().history.enqueue(e); });
+        gc::HistoryStats hs = a.history.stats();
+        ESP_LOGI(TAG, "history: %u..%u, capacity ~%u events, torn records %u", static_cast<unsigned>(hs.oldest_seq),
+                 static_cast<unsigned>(hs.newest_seq), static_cast<unsigned>(hs.capacity_records),
+                 static_cast<unsigned>(hs.skipped_records));
+    } else {
+        ESP_LOGE(TAG, "history partition unusable - history kept in RAM only");
+    }
 
     a.engine.boot(cfg, bi);
     if (!b.relays_ok) {

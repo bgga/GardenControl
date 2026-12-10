@@ -9,6 +9,7 @@ add_executable(gc_tests
     test_storage.cpp
     test_api.cpp
     test_mqtt.cpp
+    test_history.cpp
 )
 target_link_libraries(gc_tests PRIVATE gc_core gc_fake)
 target_compile_options(gc_tests PRIVATE -Wall -Wextra -fno-exceptions -fno-rtti)

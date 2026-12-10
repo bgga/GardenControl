@@ -38,6 +38,8 @@ struct ApiHooks {
     std::function<bool()> mqtt_password_set;
     // Adds platform diagnostics (memory, network, MQTT, storage) to the object.
     std::function<void(cJSON* obj)> diagnostics;
+    // Persistent history (optional): events with after < seq < before, ascending; tail=true: newest `limit`.
+    std::function<std::vector<Event>(uint32_t after, uint32_t before, size_t limit, bool tail)> history_query;
     // Simulator-only endpoints under /api/v1/sim/ (nullptr on the device => 404).
     std::function<HttpResponse(const HttpRequest& r, const std::string& subpath)> sim;
 };

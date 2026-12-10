@@ -31,39 +31,56 @@ const char* to_string(EventType t) {
 }
 
 void EventLog::add(Event e) {
-    std::function<void(const Event&)> listener;
-    Event copy;
-    {
-        std::lock_guard<std::mutex> lk(mu_);
-        e.seq = next_seq_++;
-        if (e.code.size() > 32) e.code.resize(32);
-        if (e.detail.size() > 64) e.detail.resize(64);
-        if (buf_.size() < cap_) {
-            buf_.push_back(e);
-        } else {
-            buf_[head_] = e;
-            head_ = (head_ + 1) % cap_;
-        }
-        listener = listener_;
-        if (listener) copy = e;
+    std::lock_guard<std::mutex> lk(mu_);
+    e.seq = next_seq_++;
+    if (e.code.size() > 32) e.code.resize(32);
+    if (e.detail.size() > 64) e.detail.resize(64);
+    if (listener_) listener_(e);
+    if (buf_.size() < cap_) {
+        buf_.push_back(std::move(e));
+    } else {
+        buf_[head_] = std::move(e);
+        head_ = (head_ + 1) % cap_;
     }
-    if (listener) listener(copy);
 }
 
-std::vector<Event> EventLog::since(uint32_t since_seq, size_t limit) const {
+std::vector<Event> EventLog::range(uint32_t after, uint32_t before, size_t limit, bool tail) const {
     std::lock_guard<std::mutex> lk(mu_);
     std::vector<Event> out;
     size_t n = buf_.size();
-    for (size_t i = 0; i < n && out.size() < limit; ++i) {
-        const Event& e = buf_[(head_ + i) % n];
-        if (e.seq > since_seq) out.push_back(e);
+    if (tail) {
+        for (size_t i = n; i-- > 0 && out.size() < limit;) {
+            const Event& e = buf_[(head_ + i) % n];
+            if (e.seq > after && e.seq < before) out.push_back(e);
+        }
+        std::reverse(out.begin(), out.end());
+    } else {
+        for (size_t i = 0; i < n && out.size() < limit; ++i) {
+            const Event& e = buf_[(head_ + i) % n];
+            if (e.seq > after && e.seq < before) out.push_back(e);
+        }
     }
     return out;
+}
+
+std::vector<Event> EventLog::since(uint32_t since_seq, size_t limit) const {
+    return range(since_seq, 0xFFFFFFFFu, limit, false);
 }
 
 uint32_t EventLog::last_seq() const {
     std::lock_guard<std::mutex> lk(mu_);
     return next_seq_ - 1;
+}
+
+uint32_t EventLog::first_seq() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (buf_.empty()) return 0;
+    return buf_[buf_.size() < cap_ ? 0 : head_].seq;
+}
+
+void EventLog::set_next_seq(uint32_t next) {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (next > next_seq_) next_seq_ = next;
 }
 
 void EventLog::set_listener(std::function<void(const Event&)> fn) {

@@ -6,8 +6,10 @@
 #include <string>
 
 #include "driver/i2c_master.h"
+#include "esp_partition.h"
 #include "gc/crypto.hpp"
 #include "gc/hal.hpp"
+#include "gc/history_store.hpp"
 #include "gc/storage.hpp"
 
 namespace gcp {
@@ -120,6 +122,21 @@ public:
 
 private:
     const char* ns_;
+};
+
+// Raw data partition used by gc::HistoryStore (NOR semantics are those of the SPI flash itself).
+// Note: erase/write briefly disable the flash cache; callers must not be time-critical tasks.
+class PartitionFlash : public gc::IFlashRegion {
+public:
+    explicit PartitionFlash(const char* label);
+    size_t size() const override { return p_ ? p_->size : 0; }
+    size_t sector_size() const override { return 4096; }
+    bool read(size_t offset, void* buf, size_t len) override;
+    bool write(size_t offset, const void* buf, size_t len) override;
+    bool erase_sector(size_t index) override;
+
+private:
+    const esp_partition_t* p_;
 };
 
 }  // namespace gcp
