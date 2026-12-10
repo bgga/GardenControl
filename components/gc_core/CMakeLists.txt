@@ -18,6 +18,7 @@ set(GC_CORE_SRCS
     src/api.cpp
     src/mqtt_bridge.cpp
     src/history_store.cpp
+    src/modbus.cpp
 )
 
 # Allow incremental bring-up: skip modules not yet present.
@@ -41,7 +42,7 @@ else()
     target_compile_features(gc_core PUBLIC cxx_std_17)
 
     # Host-only fakes (tests, simulator). Never part of the firmware.
-    add_library(gc_fake STATIC host/fake_hal.cpp)
+    add_library(gc_fake STATIC host/fake_hal.cpp host/fake_modbus.cpp)
     target_include_directories(gc_fake PUBLIC host)
     target_link_libraries(gc_fake PUBLIC gc_core)
 endif()

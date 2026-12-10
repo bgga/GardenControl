@@ -87,8 +87,9 @@ bool SafeOutputs::all_off(uint64_t now_ms) {
                 c.state = OutState::Off;
                 continue;
             }
-            // Bulk write failed: try channel by channel; failures remain UNKNOWN.
-            if (d->set(c.ref.channel, false) == HalStatus::Ok) {
+            // Bulk write failed: try channel by channel; failures remain UNKNOWN. A timeout means the device
+            // is unreachable - per-channel retries would only multiply the blocking time (e.g. Modbus).
+            if (st != HalStatus::Timeout && d->set(c.ref.channel, false) == HalStatus::Ok) {
                 c.state = OutState::Off;
             } else {
                 c.state = OutState::Unknown;

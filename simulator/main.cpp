@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -21,7 +22,9 @@
 #include "gc/auth.hpp"
 #include "gc/engine.hpp"
 #include "gc/fake_hal.hpp"
+#include "gc/fake_modbus.hpp"
 #include "gc/history_store.hpp"
+#include "gc/modbus.hpp"
 #include "gc/mqtt_bridge.hpp"
 #include "gc/storage.hpp"
 #include "http_server.hpp"
@@ -89,6 +92,8 @@ void usage() {
         "  --bind ADDR        bind address (default 127.0.0.1)\n"
         "  --allow-remote     required to bind to a non-loopback address (exposes the simulator on the LAN)\n"
         "  --outputs N        simulated outputs 8-32 (default 8; >8 adds driver 'ext')\n"
+        "  --modbus           outputs >8 come from simulated Waveshare Modbus RTU relay modules\n"
+        "                     mb1..mb3 (addresses 1..3) on a simulated RS485 bus\n"
         "  --inputs N         simulated inputs 1-16 (default 8)\n"
         "  --data DIR         persistent state directory (default ./sim-data)\n"
         "  --web DIR          web UI directory (default %s)\n"
@@ -153,6 +158,7 @@ int main(int argc, char** argv) {
     sim::HttpServerConfig hc;
     hc.web_dir = GC_WEB_DIR;
     int n_out = 8, n_in = 8;
+    bool use_modbus = false;
     bool allow_remote = false;
     std::string data_dir = "sim-data";
     for (int i = 1; i < argc; ++i) {
@@ -167,6 +173,7 @@ int main(int argc, char** argv) {
         if (a == "--port") hc.port = static_cast<uint16_t>(atoi(next()));
         else if (a == "--bind") hc.bind = next();
         else if (a == "--allow-remote") allow_remote = true;
+        else if (a == "--modbus") use_modbus = true;
         else if (a == "--outputs") n_out = atoi(next());
         else if (a == "--inputs") n_in = atoi(next());
         else if (a == "--data") data_dir = next();
@@ -197,7 +204,34 @@ int main(int argc, char** argv) {
     gc::FakeOutputDriver local("local", 8, true);
     std::unique_ptr<gc::FakeOutputDriver> ext;
     std::vector<gc::IOutputDriver*> drivers{&local};
-    if (n_out > 8) {
+    // Simulated RS485 bus: every frame is offered to each fake slave; only the addressed one answers.
+    struct SimBus : gc::IModbusTransport {
+        std::vector<std::unique_ptr<gc::FakeModbusRelaySlave>> slaves;
+        // Realistic timing: 9600 baud 8N1 = ~1.04 ms per byte; no reply costs the full timeout.
+        size_t transact(const uint8_t* q, size_t n, uint8_t* r, size_t cap, uint32_t t) override {
+            for (auto& sl : slaves) {
+                if (size_t got = sl->transact(q, n, r, cap, t)) {
+                    std::this_thread::sleep_for(std::chrono::microseconds(1042 * (n + got) + 4000));
+                    return got;
+                }
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(t));
+            return 0;
+        }
+    } sim_bus;
+    gc::ModbusMaster mb_master(sim_bus, 100, 1);
+    std::vector<std::unique_ptr<gc::ModbusRelayDriver>> mb_drivers;
+    if (n_out > 8 && use_modbus) {
+        int left = n_out - 8;
+        for (uint8_t a = 1; left > 0; ++a) {
+            uint8_t chans = static_cast<uint8_t>(left > 8 ? 8 : left);
+            sim_bus.slaves.emplace_back(new gc::FakeModbusRelaySlave(a, chans));
+            mb_drivers.emplace_back(
+                new gc::ModbusRelayDriver("mb" + std::to_string(a), mb_master, a, chans, /*simulated=*/true));
+            drivers.push_back(mb_drivers.back().get());
+            left -= chans;
+        }
+    } else if (n_out > 8) {
         ext.reset(new gc::FakeOutputDriver("ext", static_cast<uint8_t>(n_out - 8), true));
         drivers.push_back(ext.get());
     }
@@ -356,6 +390,20 @@ int main(int argc, char** argv) {
         gc::jadd_int(s, "time_offset_s", clock.offset_s());
         gc::jadd_int(s, "physical_local", local.physical());
         if (ext) gc::jadd_int(s, "physical_ext", ext->physical());
+        if (!sim_bus.slaves.empty()) {
+            cJSON* mb = cJSON_AddObjectToObject(o, "modbus");
+            gc::ModbusStats ms = mb_master.stats();
+            gc::jadd_bool(mb, "simulated", true);
+            gc::jadd_int(mb, "modules", static_cast<int64_t>(sim_bus.slaves.size()));
+            gc::jadd_int(mb, "requests", ms.requests);
+            gc::jadd_int(mb, "ok", ms.ok);
+            gc::jadd_int(mb, "timeouts", ms.timeouts);
+            gc::jadd_int(mb, "crc_errors", ms.crc_errors);
+            gc::jadd_int(mb, "exceptions", ms.exceptions);
+            gc::jadd_int(mb, "retries", ms.retries);
+            cJSON* coils = cJSON_AddArrayToObject(mb, "coils");
+            for (auto& sl : sim_bus.slaves) cJSON_AddItemToArray(coils, cJSON_CreateNumber(sl->coils()));
+        }
         gc::jadd_int(s, "max_simultaneous_local", local.max_simultaneous());
         cJSON* m = cJSON_AddObjectToObject(o, "mqtt");
         std::lock_guard<std::mutex> lk(mqtt_mu);
@@ -402,18 +450,33 @@ int main(int argc, char** argv) {
                     }
                 }
                 di.fail(false);
+                for (auto& sl : sim_bus.slaves) {
+                    sl->set_offline(false);
+                    sl->corrupt_replies(0);
+                    sl->ignore_writes(false);
+                }
             } else if (f == "inputs") {
                 di.fail(true);
             } else {
                 if (!gc::jget_int(body.get(), "channel", 1, n_out, ch, errs, "", true))
                     return gc::ApiRouter::error(400, "bad_request");
-                gc::FakeOutputDriver* d = ch <= 8 ? &local : ext.get();
-                uint8_t c = static_cast<uint8_t>(ch <= 8 ? ch : ch - 8);
-                if (f == "write") d->fail_writes(true);
-                else if (f == "read") d->fail_reads(true);
-                else if (f == "stick") d->stick_on(c, true);
-                else if (f == "register") d->corrupt_register(c, true);
-                else return gc::ApiRouter::error(400, "bad_request", "fault: write|read|stick|register|inputs|clear");
+                if (ch > 8 && !sim_bus.slaves.empty()) {
+                    // Modbus module faults apply to the whole module that owns the channel.
+                    gc::FakeModbusRelaySlave& sl = *sim_bus.slaves[static_cast<size_t>((ch - 9) / 8)];
+                    if (f == "write") sl.set_offline(true);          // bus/module lost: timeouts
+                    else if (f == "read") sl.corrupt_replies(1000000);  // noisy bus: CRC errors
+                    else if (f == "stick" || f == "register") sl.ignore_writes(true);  // ACK without switching
+                    else return gc::ApiRouter::error(400, "bad_request", "fault: write|read|stick|register|inputs|clear");
+                    gc::jadd_str(out.get(), "modbus_fault", f);
+                } else {
+                    gc::FakeOutputDriver* d = ch <= 8 ? &local : ext.get();
+                    uint8_t c = static_cast<uint8_t>(ch <= 8 ? ch : ch - 8);
+                    if (f == "write") d->fail_writes(true);
+                    else if (f == "read") d->fail_reads(true);
+                    else if (f == "stick") d->stick_on(c, true);
+                    else if (f == "register") d->corrupt_register(c, true);
+                    else return gc::ApiRouter::error(400, "bad_request", "fault: write|read|stick|register|inputs|clear");
+                }
             }
         } else if (sub == "time") {
             int64_t adv = 0;
