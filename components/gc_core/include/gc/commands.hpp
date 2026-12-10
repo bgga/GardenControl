@@ -76,7 +76,8 @@ public:
     bool take_stop(uint32_t& gen, Origin& origin, uint64_t& requested_ms);
     void stop_processed(uint32_t gen);
     struct Pending;
-    bool pop(Command& c, std::shared_ptr<Pending>& slot);
+    // `stop_gen` = STOP generation requested when the command was enqueued (STOP cancels older starts).
+    bool pop(Command& c, std::shared_ptr<Pending>& slot, uint32_t& stop_gen);
     void complete(const std::shared_ptr<Pending>& slot, const CommandResult& r);
     size_t depth() const;
     uint32_t dropped() const { return dropped_.load(); }
@@ -90,6 +91,7 @@ private:
     struct Item {
         Command cmd;
         std::shared_ptr<Pending> slot;
+        uint32_t stop_gen;
     };
     size_t cap_;
     mutable std::mutex mu_;

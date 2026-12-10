@@ -24,6 +24,7 @@
 #include "gc/fake_hal.hpp"
 #include "gc/fake_modbus.hpp"
 #include "gc/history_store.hpp"
+#include "gc/config_boot.hpp"
 #include "gc/modbus.hpp"
 #include "gc/modbus_async.hpp"
 #include "gc/mqtt_bridge.hpp"
@@ -262,25 +263,11 @@ int main(int argc, char** argv) {
     auto boot_engine = [&](const char* reason) {
         gc::BootInfo bi;
         bi.reset_reason = reason;
-        std::string payload;
-        uint32_t rev = 0;
-        gc::ConfigPtr cfg;
-        gc::ConfigStore::Load l = store.load(payload, rev);
-        if (l == gc::ConfigStore::Load::Ok || l == gc::ConfigStore::Load::Recovered) {
-            auto c = std::make_shared<gc::Config>();
-            gc::Errors errs;
-            if (gc::config_from_text(payload, *c, errs) && gc::validate_config(*c, inv, errs)) {
-                c->revision = rev;
-                cfg = c;
-                bi.config_loaded = true;
-            } else {
-                bi.config_corrupt = true;
-            }
-        } else if (l == gc::ConfigStore::Load::Corrupt) {
-            bi.config_corrupt = true;
-        }
-        if (!cfg) {
-            auto d = std::make_shared<gc::Config>(gc::default_config(inv));
+        gc::ConfigBootResult lr = gc::load_boot_config(store, inv, bi);
+        if (!lr.error.empty()) fprintf(stderr, "stored config rejected: %s\n", lr.error.c_str());
+        gc::ConfigPtr cfg = lr.cfg;
+        if (!bi.config_loaded) {
+            auto d = std::make_shared<gc::Config>(*cfg);
             d->mqtt.base_topic = "gardencontrol-sim";  // own namespace, never the real device's
             d->mqtt.host = "127.0.0.1";
             d->mqtt.port = 18883;

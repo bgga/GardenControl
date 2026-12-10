@@ -74,6 +74,11 @@ HalStatus AsyncModbusRelayDriver::read_back(uint32_t& mask) {
     return HalStatus::Ok;
 }
 
+bool AsyncModbusRelayDriver::pending() {
+    std::lock_guard<std::mutex> lk(mu_);
+    return !(desired_ == confirmed_ && applied_seq_ == seq_);
+}
+
 ModbusModuleStatus AsyncModbusRelayDriver::status() const {
     const uint64_t now = clock_.mono_ms();
     std::lock_guard<std::mutex> lk(mu_);

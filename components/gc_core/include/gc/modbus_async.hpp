@@ -58,6 +58,7 @@ public:
     HalStatus set(uint8_t channel, bool on) override;
     HalStatus all_off() override;
     HalStatus read_back(uint32_t& mask) override;
+    bool pending() override;
     ModbusModuleStatus status() const;
 
 private:

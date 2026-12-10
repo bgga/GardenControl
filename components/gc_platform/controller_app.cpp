@@ -5,6 +5,7 @@
 #include "esp_task_wdt.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "gc/config_boot.hpp"
 #include "gcp/app.hpp"
 #include "gcp/modbus_rtu.hpp"
 #include "gcp/net.hpp"
@@ -42,26 +43,10 @@ static gc::ConfigPtr load_config(App& a, gc::BootInfo& bi) {
         bi.config_corrupt = true;
         return nullptr;
     }
-    std::string payload;
-    uint32_t rev = 0;
-    gc::ConfigStore::Load l = a.store.load(payload, rev);
-    ESP_LOGI(TAG, "config load: %s rev=%u", gc::to_string(l), static_cast<unsigned>(rev));
-    if (l == gc::ConfigStore::Load::Empty) return nullptr;
-    if (l == gc::ConfigStore::Load::Corrupt) {
-        bi.config_corrupt = true;
-        return nullptr;
-    }
-    auto c = std::make_shared<gc::Config>();
-    gc::Errors errs;
-    if (!gc::config_from_text(payload, *c, errs) || !gc::validate_config(*c, a.inv, errs)) {
-        ESP_LOGE(TAG, "stored config invalid: %s %s", errs.empty() ? "" : errs[0].path.c_str(),
-                 errs.empty() ? "" : errs[0].code.c_str());
-        bi.config_corrupt = true;
-        return nullptr;
-    }
-    c->revision = rev;
-    bi.config_loaded = true;
-    return c;
+    gc::ConfigBootResult r = gc::load_boot_config(a.store, a.inv, bi);
+    ESP_LOGI(TAG, "config load: %s rev=%u%s%s", gc::to_string(r.load), static_cast<unsigned>(r.cfg->revision),
+             r.error.empty() ? "" : " rejected: ", r.error.c_str());
+    return r.cfg;
 }
 
 void run_controller() {

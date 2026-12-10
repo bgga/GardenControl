@@ -3,6 +3,8 @@
 namespace gc {
 
 void InputProcessor::configure(const std::vector<InputCfg>& cfg, uint8_t channels, uint64_t now_ms) {
+    std::vector<InputState> old_st = std::move(st_);
+    std::vector<Track> old_tr = std::move(tr_);
     st_.assign(channels, InputState{});
     tr_.assign(channels, Track{});
     for (uint8_t i = 0; i < channels; ++i) {
@@ -17,6 +19,18 @@ void InputProcessor::configure(const std::vector<InputCfg>& cfg, uint8_t channel
         s.function = c.function;
         tr_[c.channel - 1].debounce_ms = c.debounce_ms;
         tr_[c.channel - 1].invert = c.invert;
+    }
+    // A reconfiguration does not make a stable input unknown again: keep the debounced state of channels
+    // whose polarity did not change (a STOP function assigned to an already active input is active at once).
+    for (size_t i = 0; i < st_.size() && i < old_st.size(); ++i) {
+        if (!old_st[i].valid || old_tr[i].invert != tr_[i].invert) continue;
+        st_[i].valid = true;
+        st_[i].active = old_st[i].active;
+        st_[i].raw = old_st[i].raw;
+        st_[i].changed_ms = old_st[i].changed_ms;
+        tr_[i].candidate = old_tr[i].candidate;
+        tr_[i].since_ms = old_tr[i].since_ms;
+        tr_[i].started = old_tr[i].started;
     }
 }
 

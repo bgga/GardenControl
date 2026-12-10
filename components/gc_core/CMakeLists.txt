@@ -5,6 +5,7 @@ set(GC_CORE_SRCS
     src/crypto.cpp
     src/json.cpp
     src/config.cpp
+    src/config_boot.cpp
     src/safe_outputs.cpp
     src/events.cpp
     src/scheduler.cpp

@@ -31,7 +31,7 @@ CommandResult CommandBus::call(const Command& c, uint32_t timeout_ms) {
         r.err = Err::Busy;
         return r;
     }
-    q_.push_back({c, slot});
+    q_.push_back({c, slot, stop_req_.load()});
     work_cv_.notify_all();
     bool ok = done_cv_.wait_for(lk, std::chrono::milliseconds(timeout_ms), [&] { return slot->done; });
     if (!ok) {
@@ -48,7 +48,7 @@ bool CommandBus::post(const Command& c) {
         dropped_++;
         return false;
     }
-    q_.push_back({c, nullptr});
+    q_.push_back({c, nullptr, stop_req_.load()});
     work_cv_.notify_all();
     return true;
 }
@@ -92,11 +92,12 @@ void CommandBus::stop_processed(uint32_t gen) {
     done_cv_.notify_all();
 }
 
-bool CommandBus::pop(Command& c, std::shared_ptr<Pending>& slot) {
+bool CommandBus::pop(Command& c, std::shared_ptr<Pending>& slot, uint32_t& stop_gen) {
     std::lock_guard<std::mutex> lk(mu_);
     if (q_.empty()) return false;
     c = std::move(q_.front().cmd);
     slot = std::move(q_.front().slot);
+    stop_gen = q_.front().stop_gen;
     q_.pop_front();
     return true;
 }

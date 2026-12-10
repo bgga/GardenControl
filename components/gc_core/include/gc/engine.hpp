@@ -40,6 +40,7 @@ private:
     mutable std::mutex snap_mu_;
     std::shared_ptr<const StatusSnapshot> snap_;
     uint32_t published_version_ = 0;
+    uint32_t stopped_gen_ = 0;  // last STOP generation processed
     uint64_t published_ms_ = 0;
     std::function<void(const std::string&)> persist_;
 };

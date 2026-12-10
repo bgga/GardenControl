@@ -169,6 +169,7 @@ CommandResult Controller::start_zone(const Command& c, uint64_t now, const WallT
     CommandResult r;
     if (mode_ == Mode::Fault) { r.err = Err::Fault; return r; }
     if (!is_armed(mode_)) { r.err = Err::Disarmed; return r; }
+    if (inputs_.function_active_or_unknown(InputFunction::Stop)) { r.err = Err::StopInputActive; return r; }
     const Zone* z = cfg_->zone(c.id);
     if (!z) { r.err = Err::NotFound; return r; }
     if (!z->enabled) { r.err = Err::ZoneDisabled; return r; }
@@ -205,6 +206,7 @@ CommandResult Controller::start_program(uint16_t id, Origin origin, uint64_t now
     if (mode_ == Mode::Fault) { r.err = Err::Fault; return r; }
     if (!is_armed(mode_)) { r.err = Err::Disarmed; return r; }
     if (mode_ == Mode::Service) { r.err = Err::NotAllowed; return r; }
+    if (inputs_.function_active_or_unknown(InputFunction::Stop)) { r.err = Err::StopInputActive; return r; }
     const Program* p = cfg_->program(id);
     if (!p) { r.err = Err::NotFound; return r; }
     if (!p->enabled) { r.err = Err::ProgramDisabled; return r; }
@@ -448,6 +450,7 @@ void Controller::advance(uint64_t now, const WallTime& wt) {
         switch (phase_) {
             case Phase::Idle: {
                 if (queue_.empty()) return;
+                if (is_armed(mode_) && outs_.pending()) return;  // wait for confirmation (async outputs)
                 if (!is_armed(mode_)) {
                     log(EventType::Info, Origin::System, 0, 0, static_cast<uint32_t>(queue_.size()), "queue_dropped",
                         to_string(mode_), now, wt);
@@ -479,6 +482,7 @@ void Controller::advance(uint64_t now, const WallTime& wt) {
             }
             case Phase::PreOpen:
                 if (now < phase_deadline_ms_) return;
+                if (outs_.pending()) return;  // break-before-make across asynchronous outputs
                 if (!open_current(now, wt)) return;
                 continue;
             case Phase::Watering:
@@ -487,6 +491,7 @@ void Controller::advance(uint64_t now, const WallTime& wt) {
                 continue;
             case Phase::Gap: {
                 if (now < phase_deadline_ms_) return;
+                if (!queue_.empty() && is_armed(mode_) && outs_.pending()) return;  // previous OFF unconfirmed
                 if (queue_.empty() || !is_armed(mode_)) {
                     queue_.clear();
                     if (master_open_) {
@@ -587,6 +592,11 @@ void Controller::run_scheduler(uint64_t now, const WallTime& wt) {
             log(EventType::ProgramSkipped, Origin::Schedule, 0, d.program_id, d.minute, "rain", "", now, wt);
             continue;
         }
+        if (inputs_.function_active_or_unknown(InputFunction::Rain)) {
+            // Configured rain sensor that cannot be read: do not water automatically (conservative policy).
+            log(EventType::ProgramSkipped, Origin::Schedule, 0, d.program_id, d.minute, "rain_unknown", "", now, wt);
+            continue;
+        }
         CommandResult r = start_program(d.program_id, Origin::Schedule, now, wt, d.utc);
         if (r.err != Err::Ok) {
             log(EventType::ProgramSkipped, Origin::Schedule, 0, d.program_id, d.minute, to_string(r.err), "", now, wt);
@@ -615,6 +625,9 @@ void Controller::update_inputs(uint32_t raw_mask, bool ok, uint64_t now, const W
         const InputState& s = inputs_.states()[c.channel - 1];
         if (c.active && s.enabled && s.function == InputFunction::Stop) stop = true;
     }
+    // A STOP input that is active - or unreadable - while armed or watering always stops, also when it
+    // became active without an edge (assigned while already pressed, first valid sample after an error).
+    if (!stop && (is_armed(mode_) || busy_) && inputs_.function_active_or_unknown(InputFunction::Stop)) stop = true;
     if (stop) stop_all(Origin::Input, "input_stop", now, wt);  // always: also re-asserts outputs off
     if (!changes.empty()) bump();
 }

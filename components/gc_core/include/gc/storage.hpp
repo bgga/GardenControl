@@ -44,6 +44,8 @@ public:
     // Loads the newest valid slot. Recovered = newest slot was damaged, older valid copy used.
     Load load(std::string& payload, uint32_t& revision);
     bool save(const std::string& payload, uint32_t revision);
+    // Highest revision among CRC-valid slots (0 = none).
+    uint32_t max_revision();
 
     static std::string encode(const std::string& payload, uint32_t revision);
     static bool decode(const std::string& rec, std::string& payload, uint32_t& revision);

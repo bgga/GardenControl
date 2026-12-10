@@ -95,6 +95,16 @@ ConfigStore::Load ConfigStore::load(std::string& payload, uint32_t& revision) {
     return other_bad ? Load::Recovered : Load::Ok;
 }
 
+uint32_t ConfigStore::max_revision() {
+    uint32_t best = 0;
+    for (int i = 0; i < 2; ++i) {
+        std::string raw, pl;
+        uint32_t rev = 0;
+        if (kv_.get(prefix_ + (i ? "_b" : "_a"), raw) && decode(raw, pl, rev) && rev > best) best = rev;
+    }
+    return best;
+}
+
 bool ConfigStore::save(const std::string& payload, uint32_t revision) {
     if (payload.size() > kMaxPayload) return false;
     std::string raw[2], pl;

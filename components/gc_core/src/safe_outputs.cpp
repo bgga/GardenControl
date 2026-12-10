@@ -76,26 +76,48 @@ void SafeOutputs::configure(const Config& cfg) {
     master_idle_since_ms_ = 0;
 }
 
+// After OFF writes: a channel whose readback still shows ON is not off (write ACKed without switching,
+// stuck register). Unreadable drivers keep the write result; readback failures are handled by
+// verify_readback(). Returns false when any channel of `d` (or only `channel`) is still on.
+bool SafeOutputs::confirm_off(IOutputDriver* d, uint8_t channel) {
+    uint32_t mask = 0;
+    if (d->read_back(mask) != HalStatus::Ok) return true;
+    bool ok = true;
+    for (auto& c : ch_) {
+        if (c.ref.driver != d->id() || c.state != OutState::Off) continue;
+        if (channel && c.ref.channel != channel) continue;
+        if ((mask >> (c.ref.channel - 1)) & 1u) {
+            c.state = OutState::Unknown;
+            ok = false;
+        }
+    }
+    return ok;
+}
+
 bool SafeOutputs::all_off(uint64_t now_ms) {
     (void)now_ms;
     bool ok = true;
     for (IOutputDriver* d : drivers_) {
         HalStatus st = d->all_off();
+        bool any_written = false;
         for (auto& c : ch_) {
             if (c.ref.driver != d->id()) continue;
             if (st == HalStatus::Ok) {
                 c.state = OutState::Off;
+                any_written = true;
                 continue;
             }
             // Bulk write failed: try channel by channel; failures remain UNKNOWN. A timeout means the device
             // is unreachable - per-channel retries would only multiply the blocking time (e.g. Modbus).
             if (st != HalStatus::Timeout && d->set(c.ref.channel, false) == HalStatus::Ok) {
                 c.state = OutState::Off;
+                any_written = true;
             } else {
                 c.state = OutState::Unknown;
                 ok = false;
             }
         }
+        if (any_written && !confirm_off(d, 0)) ok = false;
     }
     master_idle_since_ms_ = 0;
     return ok;
@@ -109,6 +131,7 @@ Err SafeOutputs::turn_on(const OutputRef& ref, bool armed, uint64_t now_ms) {
     if (c->role == OutRole::Unassigned) return Err::NotAllowed;
     if (c->state == OutState::Unknown) return Err::OutputUnknown;
     if (c->state == OutState::On) return Err::Ok;  // idempotent: never resets on_since
+    if (pending()) return Err::Busy;                // previous switching not confirmed yet
     for (const auto& o : ch_) {
         if (&o == c) continue;
         if (o.state == OutState::Unknown) return Err::OutputUnknown;
@@ -134,7 +157,7 @@ Err SafeOutputs::turn_off(const OutputRef& ref, uint64_t now_ms) {
     for (int attempt = 0; attempt < 2; ++attempt) {
         if (d->set(ref.channel, false) == HalStatus::Ok) {
             c->state = OutState::Off;
-            return Err::Ok;
+            if (confirm_off(d, ref.channel)) return Err::Ok;
         }
     }
     c->state = OutState::Unknown;
@@ -142,9 +165,14 @@ Err SafeOutputs::turn_off(const OutputRef& ref, uint64_t now_ms) {
 }
 
 void SafeOutputs::supervise(uint64_t now_ms, std::vector<SupervisorViolation>& out) {
-    bool zone_on = false;
-    for (const auto& c : ch_)
+    bool zone_on = false, master_on = false;
+    for (const auto& c : ch_) {
         if (c.state == OutState::On && c.role == OutRole::Zone) zone_on = true;
+        if (c.state == OutState::On && c.role == OutRole::Master) master_on = true;
+    }
+    // The idle timer runs only while the master is on without a zone; any other state restarts it
+    // (a stale value from the previous cycle must not fault the next one).
+    if (!master_on || zone_on) master_idle_since_ms_ = 0;
     for (auto& c : ch_) {
         if (c.state != OutState::On) continue;
         const char* code = nullptr;
@@ -192,8 +220,13 @@ OutState SafeOutputs::state(const OutputRef& ref) const {
     return c ? c->state : OutState::Unknown;
 }
 
+bool SafeOutputs::pending() const {
+    return std::any_of(drivers_.begin(), drivers_.end(), [](IOutputDriver* d) { return d->pending(); });
+}
+
 bool SafeOutputs::all_confirmed_off() const {
-    return std::all_of(ch_.begin(), ch_.end(), [](const OutputChannelState& c) { return c.state == OutState::Off; });
+    return !pending() &&
+           std::all_of(ch_.begin(), ch_.end(), [](const OutputChannelState& c) { return c.state == OutState::Off; });
 }
 
 bool SafeOutputs::any_unknown() const {

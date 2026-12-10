@@ -59,11 +59,14 @@ public:
 
     OutState state(const OutputRef& ref) const;
     bool all_confirmed_off() const;
+    // Some accepted command is not yet confirmed by an asynchronous driver.
+    bool pending() const;
     bool any_unknown() const;
     bool any_zone_on() const;
     const std::vector<OutputChannelState>& channels() const { return ch_; }
 
 private:
+    bool confirm_off(IOutputDriver* d, uint8_t channel);
     OutputChannelState* find(const OutputRef& ref);
     const OutputChannelState* find(const OutputRef& ref) const;
     IOutputDriver* driver(const std::string& id) const;

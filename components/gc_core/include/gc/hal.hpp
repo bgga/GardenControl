@@ -21,6 +21,9 @@ public:
     // Read back the driver's latched output register (bit i = channel i+1).
     // NOTE: a register readback is logical confirmation only, never proof of physical contact state.
     virtual HalStatus read_back(uint32_t& mask) = 0;
+    // Asynchronous drivers (Modbus worker): true while an accepted command is not yet applied and
+    // verified on the device. Until then nothing else may be switched on (break-before-make).
+    virtual bool pending() { return false; }
 };
 
 class IInputDriver {

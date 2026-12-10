@@ -20,6 +20,7 @@ void Engine::process_stop(uint64_t now, const WallTime& wt) {
     uint64_t req_ms = 0;
     if (bus_.take_stop(gen, origin, req_ms)) {
         ctl_.stop_all(origin, "stop_all", now, wt, req_ms);
+        stopped_gen_ = gen;
         publish(now, wt, true);  // readers see the stopped state before the caller is released
         bus_.stop_processed(gen);
     }
@@ -41,9 +42,19 @@ void Engine::step(uint32_t max_wait_ms) {
     for (int i = 0; i < 8; ++i) {
         Command c;
         std::shared_ptr<CommandBus::Pending> slot;
-        if (!bus_.pop(c, slot)) break;
+        uint32_t gen = 0;
+        if (!bus_.pop(c, slot, gen)) break;
         process_stop(now, wt);  // STOP keeps priority between queued commands
-        CommandResult r = ctl_.handle(c, now, wt);
+        CommandResult r;
+        // STOP clears the queue: anything that could arm or start watering and was enqueued before the
+        // last processed STOP is cancelled (alarms, acks, stops and config still go through).
+        const bool actuating = c.type == CmdType::StartZone || c.type == CmdType::StartProgram ||
+                               (c.type == CmdType::SetMode && c.mode != Mode::Disarmed);
+        if (actuating && static_cast<int32_t>(gen - stopped_gen_) < 0) {
+            r.err = Err::CancelledByStop;
+        } else {
+            r = ctl_.handle(c, now, wt);
+        }
         publish(now, wt, false);  // snapshot reflects the command before the caller gets the result
         bus_.complete(slot, r);
     }

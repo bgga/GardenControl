@@ -1,0 +1,299 @@
+// Regression tests for findings of the v0.1.0 audit (AUDIT_REPORT.md). Each test reproduced the defect
+// before the fix.
+#include "gc/config_boot.hpp"
+#include "gc/engine.hpp"
+#include "gc/fake_modbus.hpp"
+#include "gc/modbus_async.hpp"
+#include "gc/storage.hpp"
+#include "rig.hpp"
+#include "testing.hpp"
+
+using namespace gc;
+using gctest::Rig;
+
+namespace {
+
+Command mode_cmd(Mode m) {
+    Command c;
+    c.type = CmdType::SetMode;
+    c.mode = m;
+    c.origin = Origin::Web;
+    return c;
+}
+
+// Output driver whose register ignores OFF writes for one channel (ACK without switching).
+struct StickyRegisterDriver : IOutputDriver {
+    uint32_t reg = 0;
+    uint32_t sticky = 0;
+    const char* id() const override { return "local"; }
+    uint8_t channel_count() const override { return 8; }
+    bool simulated() const override { return false; }
+    HalStatus set(uint8_t ch, bool on) override {
+        uint32_t bit = 1u << (ch - 1);
+        if (on) reg |= bit;
+        else if (!(sticky & bit)) reg &= ~bit;
+        return HalStatus::Ok;
+    }
+    HalStatus all_off() override {
+        reg &= sticky;
+        return HalStatus::Ok;
+    }
+    HalStatus read_back(uint32_t& m) override {
+        m = reg;
+        return HalStatus::Ok;
+    }
+};
+
+}  // namespace
+
+TEST("audit SAFE-1: master valve - second cycle after a pause does not fault") {
+    Config c = gctest::base_config();
+    c.master.enabled = true;
+    c.master.output = {"local", 8};
+    c.master.lead_s = 2;
+    c.master.lag_s = 3;
+    Rig r(true, c);
+    REQUIRE(r.arm().err == Err::Ok);
+    REQUIRE(r.start_zone(1, 10).err == Err::Ok);
+    r.run_ms(2000 + 10000 + 3100);
+    REQUIRE(r.phys() == 0u);
+    REQUIRE(r.ctl->mode() == Mode::Manual);
+    r.run_ms(60000);  // pause between cycles
+    REQUIRE(r.start_zone(1, 10).err == Err::Ok);
+    CHECK(r.on(8));
+    r.run_ms(100);
+    CHECK(r.ctl->mode() == Mode::Manual);
+    CHECK(!r.ctl->alarms().has("supervisor_master_without_zone"));
+    r.run_ms(2000);
+    CHECK(r.on(1));
+    // The idle supervision itself still works: master on without a zone for too long -> fault.
+    r.run_ms(10000 + 3100);
+    CHECK_EQ(r.phys(), 0u);
+}
+
+TEST("audit SAFE-2: STOP function assigned to an already active input stops and blocks starts") {
+    Rig r;
+    auto feed = [&](uint32_t mask, uint64_t ms = 10) {
+        r.clock.advance_ms(ms);
+        r.ctl->update_inputs(mask, true, r.clock.mono_ms(), r.clock.wall());
+        r.tick();
+    };
+    for (int i = 0; i < 10; ++i) feed(1u << 2);  // DI3 active (no function yet)
+    REQUIRE(r.arm(Mode::Auto).err == Err::Ok);
+    auto next = std::make_shared<Config>(r.ctl->config());
+    next->inputs[2].function = InputFunction::Stop;
+    next->revision = r.ctl->config().revision + 1;
+    Command ac;
+    ac.type = CmdType::ApplyConfig;
+    ac.config = next;
+    ac.expected_revision = r.ctl->config().revision;
+    REQUIRE(r.cmd(ac).err == Err::Ok);
+    feed(1u << 2);
+    CHECK(r.ctl->mode() == Mode::Disarmed);
+    CHECK(r.arm().err == Err::StopInputActive);
+    feed(1u << 2);
+    CHECK_EQ(r.phys(), 0u);
+}
+
+TEST("audit SAFE-2: STOP pressed during an input read error is honoured") {
+    Config c = gctest::base_config();
+    c.inputs[2].function = InputFunction::Stop;
+    Rig r(true, c);
+    auto feed = [&](uint32_t mask, bool ok) {
+        r.clock.advance_ms(10);
+        r.ctl->update_inputs(mask, ok, r.clock.mono_ms(), r.clock.wall());
+        r.tick();
+    };
+    for (int i = 0; i < 10; ++i) feed(0, true);
+    REQUIRE(r.arm().err == Err::Ok);
+    REQUIRE(r.start_zone(1, 120).err == Err::Ok);
+    REQUIRE(r.on(1));
+    feed(0, false);  // read error: STOP input unknown -> stop (fail-safe)
+    CHECK_EQ(r.phys(), 0u);
+    CHECK(r.ctl->mode() == Mode::Disarmed);
+    for (int i = 0; i < 20; ++i) feed(1u << 2, true);  // pressed and held
+    CHECK(r.start_zone(1, 60).err != Err::Ok);
+    CHECK_EQ(r.phys(), 0u);
+}
+
+TEST("audit SAFE-6: unreadable rain sensor skips scheduled runs") {
+    Config c = gctest::base_config();
+    c.inputs[1].function = InputFunction::Rain;
+    Rig r(true, c);
+    REQUIRE(r.arm(Mode::Auto).err == Err::Ok);
+    // Inputs fail from 05:59 to past 06:00 (program start).
+    for (int i = 0; i < 3 * 60 * 10; ++i) {
+        r.clock.advance_ms(100);
+        r.ctl->update_inputs(0, false, r.clock.mono_ms(), r.clock.wall());
+        r.tick();
+        if (r.clock.wall().utc >= gctest::kMonday0500Local + 3600 + 60) break;
+        if (r.clock.wall().utc < gctest::kMonday0500Local + 3600 - 60) r.clock.set_wall(gctest::kMonday0500Local + 3600 - 60);
+    }
+    CHECK_EQ(r.phys(), 0u);
+    CHECK(r.count_events(EventType::ProgramSkipped, "rain_unknown") == 1);
+}
+
+TEST("audit SAFE-3: commands queued before STOP are cancelled, alarms still processed") {
+    FakeClock clock;
+    clock.set_wall(gctest::kMonday0500Local);
+    FakeOutputDriver d{"local", 8, false};
+    FakeInputDriver di{8};
+    SafeOutputs so{{&d}};
+    EventLog log;
+    Engine e(clock, so, &di, log, 8);
+    e.boot(std::make_shared<Config>(gctest::base_config()));
+    e.bus().post(mode_cmd(Mode::Manual));
+    Command s;
+    s.type = CmdType::StartZone;
+    s.id = 1;
+    s.duration_s = 300;
+    e.bus().post(s);
+    Command al;
+    al.type = CmdType::ReportAlarm;
+    al.code = "test_alarm";
+    al.severity = Severity::Warning;
+    e.bus().post(al);
+    e.bus().request_stop(Origin::Web, clock.mono_ms());
+    clock.advance_ms(20);
+    e.step(0);
+    CHECK_EQ(d.physical(), 0u);
+    CHECK(e.snapshot()->mode == Mode::Disarmed);
+    CHECK(e.controller().alarms().has("test_alarm"));
+    // Commands enqueued after the STOP request are executed normally.
+    e.bus().post(mode_cmd(Mode::Manual));
+    e.bus().post(s);
+    clock.advance_ms(20);
+    e.step(0);
+    CHECK(e.snapshot()->mode == Mode::Manual);
+    CHECK_EQ(d.physical(), 1u);
+}
+
+TEST("audit ARCH-3: OFF acknowledged but still on in readback stays UNKNOWN, nothing else starts") {
+    FakeClock clock;
+    clock.set_wall(gctest::kMonday0500Local);
+    StickyRegisterDriver d;
+    SafeOutputs outs({&d});
+    EventLog log(256);
+    Controller ctl(outs, log, 8);
+    BootInfo bi;
+    bi.config_loaded = true;
+    ctl.boot(std::make_shared<Config>(gctest::base_config()), bi, clock.mono_ms(), clock.wall());
+    auto cmd = [&](Command c) { return ctl.handle(c, clock.mono_ms(), clock.wall()); };
+    REQUIRE(cmd(mode_cmd(Mode::Manual)).err == Err::Ok);
+    Command z;
+    z.type = CmdType::StartZone;
+    z.id = 1;
+    z.duration_s = 60;
+    z.origin = Origin::Web;
+    REQUIRE(cmd(z).err == Err::Ok);
+    REQUIRE(d.reg == 1u);
+    d.sticky = 1;  // zone 1 register no longer switches off
+    Command st;
+    st.type = CmdType::StopZone;
+    st.id = 1;
+    st.origin = Origin::Web;
+    cmd(st);
+    CHECK(outs.state({"local", 1}) == OutState::Unknown);
+    CHECK(!outs.all_confirmed_off());
+    for (int i = 0; i < 50; ++i) {
+        clock.advance_ms(100);
+        ctl.tick(clock.mono_ms(), clock.wall());
+    }
+    StatusSnapshot s;
+    ctl.fill(s, clock.mono_ms(), clock.wall());
+    CHECK(s.mode == Mode::Fault);
+    Command ack;
+    ack.type = CmdType::AckAllAlarms;
+    ack.origin = Origin::Web;
+    cmd(ack);
+    for (int i = 0; i < 20; ++i) {
+        clock.advance_ms(100);
+        ctl.tick(clock.mono_ms(), clock.wall());
+    }
+    CHECK(cmd(mode_cmd(Mode::Manual)).err != Err::Ok);  // cannot re-arm while the register is on
+    z.id = 2;
+    CHECK(cmd(z).err != Err::Ok);
+    CHECK_EQ(d.reg, 1u);
+}
+
+TEST("audit RS485-2: async output OFF must be confirmed before another output switches on") {
+    FakeClock clock;
+    clock.set_wall(gctest::kMonday0500Local);
+    FakeModbusRelaySlave slave(1);
+    ModbusMaster master(slave, 50, 1);
+    ModbusWorker worker(master, clock, false);
+    AsyncModbusRelayDriver mb("mb1", worker, clock, 1, 8, true);
+    worker.add(&mb);
+    worker.run_once();
+    FakeOutputDriver local("local", 8, false);
+    SafeOutputs outs({&local, &mb});
+    EventLog log(256);
+    Controller ctl(outs, log, 8);
+    Config cfg = gctest::base_config();
+    cfg.zones[0].output = {"mb1", 1};
+    cfg.limits.gap_s = 0;
+    Errors errs;
+    REQUIRE(validate_config(cfg, outs.inventory(8), errs));
+    BootInfo bi;
+    bi.config_loaded = true;
+    ctl.boot(std::make_shared<Config>(cfg), bi, clock.mono_ms(), clock.wall());
+    worker.run_once();
+    auto cmd = [&](Command c) { return ctl.handle(c, clock.mono_ms(), clock.wall()); };
+    REQUIRE(cmd(mode_cmd(Mode::Manual)).err == Err::Ok);
+    Command z;
+    z.type = CmdType::StartZone;
+    z.id = 1;
+    z.duration_s = 2;
+    z.origin = Origin::Web;
+    REQUIRE(cmd(z).err == Err::Ok);
+    z.id = 2;
+    z.duration_s = 30;
+    REQUIRE(cmd(z).err == Err::Ok);  // queued behind zone 1
+    worker.run_once();
+    REQUIRE(slave.coils() == 1u);
+    // Zone 1 ends; the worker is stalled, so its OFF is not confirmed yet.
+    for (int i = 0; i < 25; ++i) {
+        clock.advance_ms(100);
+        ctl.tick(clock.mono_ms(), clock.wall());
+    }
+    CHECK(outs.pending());
+    CHECK_EQ(local.physical(), 0u);   // zone 2 (local) waits for the confirmation
+    CHECK(!outs.all_confirmed_off());
+    worker.run_once();                // OFF applied and verified
+    CHECK_EQ(slave.coils(), 0u);
+    clock.advance_ms(100);
+    ctl.tick(clock.mono_ms(), clock.wall());
+    CHECK_EQ(local.physical(), 2u);   // now zone 2 starts
+    CHECK(ctl.mode() == Mode::Manual);
+}
+
+TEST("audit RST-1: config saved after a fallback to defaults survives the next reboot") {
+    MemKv kv;
+    ConfigStore store(kv);
+    Inventory inv;
+    OutputDriverInfo odi;
+    odi.id = "local";
+    odi.channels = 8;
+    inv.outputs.push_back(odi);
+    inv.inputs = 8;
+    Config bad = gctest::base_config();
+    bad.zones[0].output = {"ext", 1};  // valid elsewhere, invalid with this inventory
+    REQUIRE(store.save(config_to_json(bad).dump(), 7));
+    Config older = gctest::base_config();
+    REQUIRE(store.save(config_to_json(older).dump(), 6));
+    BootInfo bi;
+    ConfigBootResult r = load_boot_config(store, inv, bi);
+    CHECK(bi.config_corrupt);
+    CHECK(!bi.config_loaded);
+    CHECK(!r.error.empty());
+    CHECK_EQ(r.cfg->revision, 7u);  // defaults continue after the highest stored revision
+    // The operator saves a new configuration (revision + 1); it must win on the next boot.
+    Config fixed = gctest::base_config();
+    fixed.zones[0].name = "fixed";
+    REQUIRE(store.save(config_to_json(fixed).dump(), r.cfg->revision + 1));
+    BootInfo bi2;
+    ConfigBootResult r2 = load_boot_config(store, inv, bi2);
+    CHECK(bi2.config_loaded);
+    CHECK_EQ(r2.cfg->revision, 8u);
+    CHECK(r2.cfg->zones[0].name == "fixed");
+}
