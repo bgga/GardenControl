@@ -109,7 +109,12 @@ def main():
         shutil.rmtree(out_dir)
     os.makedirs(out_dir)
     commit = git("rev-parse", "HEAD")
-    dirty = git("status", "--porcelain") not in ("", "unknown")
+    # Dirty = any change to a tracked file, or an untracked file among the build inputs (untracked
+    # files elsewhere, e.g. editor/agent work directories, cannot reach the images).
+    inputs = ["CMakeLists.txt", "main", "components", "web", "third_party", "partitions.csv", "VERSION",
+              "sdkconfig.defaults", "sdkconfig.defaults.commissioning", "scripts"]
+    dirty = (git("status", "--porcelain", "--untracked-files=no") not in ("", "unknown")
+             or git("status", "--porcelain", "--", *inputs) not in ("", "unknown"))
     idf_commit = subprocess.check_output(["git", "-C", os.path.join(root, ".toolchain", "esp-idf"), "rev-parse", "HEAD"], text=True).strip()
     tools = sorted(os.listdir(os.path.join(root, ".toolchain", "espressif", "tools", "xtensa-esp-elf")))
     manifest = {
