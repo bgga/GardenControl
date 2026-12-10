@@ -358,3 +358,42 @@ TEST("inputs: debounce and NC inversion") {
     CHECK(!s.inputs[0].valid);
     CHECK(r.ctl->alarms().has("input_read_failed"));
 }
+
+TEST("inputs: STOP input stops watering, disarms and blocks arming while active or unknown") {
+    gc::Config c = gctest::base_config();
+    c.inputs[2].function = InputFunction::Stop;
+    c.inputs[2].debounce_ms = 0;
+    Rig r(true, c);
+    auto feed = [&](uint32_t mask) {
+        r.clock.advance_ms(10);
+        r.ctl->update_inputs(mask, true, r.clock.mono_ms(), r.clock.wall());
+    };
+    // Before the first valid sample the STOP input is unknown => arming refused (fail-safe).
+    CHECK(r.arm().err == Err::StopInputActive);
+    feed(0);
+    feed(0);
+    REQUIRE(r.arm().err == Err::Ok);
+    REQUIRE(r.start_zone(1, 120).err == Err::Ok);
+    r.tick();
+    CHECK(r.phys() != 0u);
+    feed(1u << 2);  // button pressed
+    feed(1u << 2);
+    CHECK_EQ(r.phys(), 0u);
+    StatusSnapshot s;
+    r.ctl->fill(s, r.clock.mono_ms(), r.clock.wall());
+    CHECK(s.mode == Mode::Disarmed);
+    CHECK_EQ(r.count_events(EventType::StopAll, "input_stop"), 1);
+    CHECK(r.arm().err == Err::StopInputActive);  // still held
+    feed(0);
+    feed(0);
+    CHECK(r.arm().err == Err::Ok);
+    // Read failure makes the STOP input unknown again.
+    r.ctl->update_inputs(0, false, r.clock.mono_ms(), r.clock.wall());
+    CHECK(r.ctl->handle([] {
+        gc::Command x;
+        x.type = gc::CmdType::SetMode;
+        x.mode = Mode::Disarmed;
+        return x;
+    }(), r.clock.mono_ms(), r.clock.wall()).err == Err::Ok);
+    CHECK(r.arm().err == Err::StopInputActive);
+}

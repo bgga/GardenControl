@@ -73,6 +73,7 @@ enum class Err : uint8_t {
     BadRequest,
     StorageError,
     ConfigInvalidState,
+    StopInputActive,
 };
 
 const char* to_string(Mode m);

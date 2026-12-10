@@ -294,6 +294,7 @@ CommandResult Controller::set_mode(Mode m, Origin origin, uint64_t now, const Wa
     if (mode_ == Mode::Fault) { r.err = Err::Fault; return r; }
     if (origin == Origin::Mqtt && !cfg_->mqtt.allow_arm) { r.err = Err::NotAllowed; return r; }
     if (alarms_.blocking()) { r.err = Err::AlarmsPending; return r; }
+    if (inputs_.function_active_or_unknown(InputFunction::Stop)) { r.err = Err::StopInputActive; return r; }
     if (is_armed(mode_)) {
         bool active = has_current_ || !queue_.empty() || phase_ != Phase::Idle;
         if ((m == Mode::Service || mode_ == Mode::Service) && active) { r.err = Err::Busy; return r; }
@@ -607,10 +608,14 @@ void Controller::update_inputs(uint32_t raw_mask, bool ok, uint64_t now, const W
     inputs_.update(raw_mask, ok, now, changes);
     if (!ok) raise("input_read_failed", Severity::Warning, "", now, wt);
     else if (alarms_.has("input_read_failed")) clear_alarm("input_read_failed", now, wt);
+    bool stop = false;
     for (const auto& c : changes) {
         log(EventType::InputChanged, Origin::Input, 0, 0, c.active ? 1 : 0, "di" + std::to_string(c.channel), "", now,
             wt);
+        const InputState& s = inputs_.states()[c.channel - 1];
+        if (c.active && s.enabled && s.function == InputFunction::Stop) stop = true;
     }
+    if (stop) stop_all(Origin::Input, "input_stop", now, wt);  // always: also re-asserts outputs off
     if (!changes.empty()) bump();
 }
 

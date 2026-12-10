@@ -16,7 +16,8 @@ namespace gc {
 constexpr uint32_t kSchemaVersion = 1;
 
 enum class ZoneType : uint8_t { Sprinkler, Drip, Other };
-enum class InputFunction : uint8_t { None, Rain };
+// Stop: a (debounced) activation triggers STOP ALL; arming is refused while it is active or unreadable.
+enum class InputFunction : uint8_t { None, Rain, Stop };
 
 const char* to_string(ZoneType t);
 const char* to_string(InputFunction f);

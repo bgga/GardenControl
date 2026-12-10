@@ -598,7 +598,7 @@
     for (const inp of c.inputs) {
       inputs.append(h('div', { class: 'sub' }, h('strong', { text: 'DI' + inp.channel }), h('div', { class: 'fields' },
         F(t('cfg.name'), bindText(inp, 'name', { maxlength: 32 })),
-        F(t('cfg.function'), bindSelect(inp, 'function', [['none', t('fn.none')], ['rain', t('fn.rain')]])),
+        F(t('cfg.function'), bindSelect(inp, 'function', [['none', t('fn.none')], ['rain', t('fn.rain')], ['stop', t('fn.stop')]])),
         F(t('cfg.debounce'), bindNum(inp, 'debounce_ms', { min: 0, max: 5000 })),
         bindBool(inp, 'invert', t('cfg.invert')), bindBool(inp, 'enabled', t('cfg.enabled')))));
     }

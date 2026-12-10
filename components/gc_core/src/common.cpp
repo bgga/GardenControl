@@ -95,6 +95,7 @@ const char* to_string(Err e) {
         case Err::BadRequest: return "bad_request";
         case Err::StorageError: return "storage_error";
         case Err::ConfigInvalidState: return "config_invalid_state";
+        case Err::StopInputActive: return "stop_input_active";
     }
     return "unknown";
 }

@@ -20,6 +20,7 @@ const char* to_string(InputFunction f) {
     switch (f) {
         case InputFunction::None: return "none";
         case InputFunction::Rain: return "rain";
+        case InputFunction::Stop: return "stop";
     }
     return "none";
 }
@@ -335,6 +336,7 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
             if (jget_str(ij, "function", 16, s, errs, p, false)) {
                 if (s == "none") in.function = InputFunction::None;
                 else if (s == "rain") in.function = InputFunction::Rain;
+                else if (s == "stop") in.function = InputFunction::Stop;
                 else errs.push_back({p + ".function", "unsupported"});
             }
             c.inputs.push_back(in);
