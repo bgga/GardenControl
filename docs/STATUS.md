@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-10 (sesja 2: audyt v0.1.0 i wydanie 0.2.0, nadal przed dostawą płytki)
+Ostatnia aktualizacja: 2026-12-11 (sesja 3: domknięcie 0.2.0; nadal przed dostawą płytki)
 Status wydania **0.2.0**: **UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS** — oba obrazy ESP32-S3 zbudowane z commitu `f32efde`, testy hosta i symulacje awarii zaliczone; **żaden** element nie był uruchomiony na fizycznej płytce. To nie jest wydanie produkcyjne. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md). Wyniki audytu: `AUDIT_REPORT.md`.
 
 ## Fazy sesji 1
@@ -107,11 +107,8 @@ Bez sprzętu (kolejna sesja programistyczna):
 3. Przepływomierz (zliczanie impulsów DI) w symulatorze.
 4. Pomiar czasu PBKDF2 i obciążenia HTTP na urządzeniu (po HIL-17).
 
-## W toku: domknięcie wydania 0.2.0 (przerwa 2026-12-10, czekamy na nowe okno czasowe)
-Zrobione: audyt (6 subagentów), poprawki (commity `5f3ea4a`…`f32efde`), dokumentacja (ADR-023, API, MQTT, SAFETY, HIL, TESTING, CHANGELOG), symulacje awarii, czysty build i `dist/0.2.0`, wypchnięcie do `origin` (https://github.com/bgga/GardenControl, gałąź `master`). `AUDIT_REPORT.md` jest w wersji roboczej (ustalenia, poprawki i ryzyka kompletne).
-Pozostało (bez zmian w kodzie, o ile testy przejdą):
-1. `scripts/test.sh` na `HEAD` (pierwszy przebieg z symulacjami awarii włączonymi do skryptu).
-2. Kontrolna przebudowa (`scripts/build.sh --clean` do osobnego katalogu lub ponownie) i porównanie bajtowe `.bin` z `dist/0.2.0` (build odtwarzalny).
-3. RELEASE_NOTES.md dla 0.2.0 (artefakty, SHA-256, wyniki), linia statusu w README.md, usunięcie oznaczenia „WERSJA ROBOCZA” z `AUDIT_REPORT.md`.
-4. Commit i push (`git push origin master`).
-
+## Domknięcie wydania 0.2.0 (2026-12-11) — zakończone
+1. `scripts/test.sh` na `0a7705a`: `gc_tests` 112/112 (Debug, ASan+UBSan, TSan), `node --check` OK, symulacje awarii 22/22 PASS, E2E MQTT PASS.
+2. Kontrolna przebudowa `scripts/build.sh --clean` na `0a7705a`: 10/10 plików `.bin`/`.elf` bajtowo identycznych z `dist/0.2.0`, 0 ostrzeżeń; oryginalny `dist/0.2.0` zachowany (`sha256sum -c` 12/12).
+3. `RELEASE_NOTES.md` dla 0.2.0, `AUDIT_REPORT.md` w wersji końcowej.
+4. Lokalny tag `v0.2.0` — wersja do testów sprzętowych. Push wyłącznie za zgodą właściciela.

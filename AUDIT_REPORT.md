@@ -1,6 +1,6 @@
 # Raport audytu GardenControl v0.1.0 (wydanie poprawkowe 0.2.0)
 
-> **WERSJA ROBOCZA (przerwa w pracy 2026-12-10).** Ustalenia i poprawki (rozdz. 1–4, 7–8) są kompletne. Rozdziały 5–6 zawierają wyniki uzyskane do chwili przerwy; końcowa regresja na ostatnim commicie i weryfikacja artefaktów `dist/0.2.0` są w toku (docs/STATUS.md, „W toku”).
+> Wersja końcowa (2026-12-11). Końcowa regresja na ostatnim commicie (rozdz. 5.1) i kontrolna przebudowa z porównaniem bajtowym artefaktów `dist/0.2.0` (rozdz. 6) zakończone.
 
 Data: 2026-12-10. Audytowane wydanie: **0.1.0** (commit `1898def`, build `ecb88fc`). Wydanie po poprawkach: **0.2.0**, kod końcowy `f32efde`.
 
@@ -204,6 +204,7 @@ Zrealizowano zgodnie ze zleceniem (commit 5f3ea4a, poprawki RS485 w f2cba32 i ea
 | `node --check` web/app.js, web/i18n.js | `c9053cc` | OK |
 | `tests/integration/test_mqtt_sim.py` (amqtt 0.12.2, 127.0.0.1) | `c9053cc` | PASS |
 | `gc_tests` Debug po dodaniu testu FSIM-1 | `87ffc1a`, `493ea46` | 112 przypadków, 0 błędów |
+| **Końcowy przebieg `scripts/test.sh`** (gc_tests Debug, ASan+UBSan, TSan; `node --check`; symulacje awarii; E2E MQTT) | `0a7705a` (2026-12-11) | 112/112 w każdym wariancie, brak raportów sanitizerów; symulacje awarii 22/22 PASS; E2E MQTT PASS; `ALL HOST TESTS PASSED` |
 
 Commit `f32efde` zmienia wyłącznie kod urządzenia (`gc_platform/net.cpp`), który nie jest kompilowany na hoście.
 
@@ -255,7 +256,7 @@ API symulatora (curl):
 - Ostrzeżenia kompilacji: 0 (cały log builda, oba obrazy i wariant Modbus).
 - `dist/0.2.0/`: `sha256sum -c SHA256SUMS` → 12/12 OK; `manifest.json`: `version 0.2.0`, `git_commit f32efde7fde568eac384eb41cf54afbd3ef74c58`, `git_dirty false`, `status UNVERIFIED_HARDWARE`; dołączony `THIRD_PARTY_NOTICES.md`.
 - Zgodność z końcowym commitem: commity po `f32efde` zmieniają wyłącznie dokumentację (`git diff --name-only f32efde HEAD`), więc obrazy odpowiadają kodowi na `HEAD`.
-- **W toku (następna sesja):** kontrolna przebudowa na końcowym commicie i porównanie bajtowe z `dist/0.2.0` oraz końcowy przebieg `scripts/test.sh` (z symulacjami awarii włączonymi do skryptu).
+- **Kontrolna przebudowa (2026-12-11):** `scripts/build.sh --clean` na commicie `0a7705a` (drzewo czyste poza nieśledzonym `.claude/`). Wszystkie 10 plików `.bin` i `.elf` obu obrazów jest **bajtowo identycznych** z `dist/0.2.0` (`cmp`), 0 ostrzeżeń. Build jest odtwarzalny; oryginalny katalog `dist/0.2.0` (manifest z commitem kodu `f32efde`) został zachowany bez zmian, `sha256sum -c SHA256SUMS` → 12/12 OK.
 
 
 ## 7. Ryzyka pozostałe
