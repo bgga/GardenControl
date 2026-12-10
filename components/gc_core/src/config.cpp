@@ -1,0 +1,570 @@
+#include "gc/config.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <set>
+
+namespace gc {
+
+const char* to_string(ZoneType t) {
+    switch (t) {
+        case ZoneType::Sprinkler: return "sprinkler";
+        case ZoneType::Drip: return "drip";
+        case ZoneType::Other: return "other";
+    }
+    return "other";
+}
+
+const char* to_string(InputFunction f) {
+    switch (f) {
+        case InputFunction::None: return "none";
+        case InputFunction::Rain: return "rain";
+    }
+    return "none";
+}
+
+const Zone* Config::zone(uint16_t id) const {
+    for (const auto& z : zones)
+        if (z.id == id) return &z;
+    return nullptr;
+}
+
+const Program* Config::program(uint16_t id) const {
+    for (const auto& p : programs)
+        if (p.id == id) return &p;
+    return nullptr;
+}
+
+bool Inventory::has_output(const OutputRef& r) const {
+    for (const auto& d : outputs)
+        if (d.id == r.driver) return r.channel >= 1 && r.channel <= d.channels;
+    return false;
+}
+
+Config default_config(const Inventory& inv) {
+    Config c;
+    for (uint8_t i = 1; i <= inv.inputs && i <= kMaxInputs; ++i) {
+        InputCfg in;
+        in.channel = i;
+        in.name = "DI" + std::to_string(i);
+        in.enabled = true;
+        c.inputs.push_back(in);
+    }
+    return c;
+}
+
+std::string weekdays_to_string(uint8_t mask) {
+    std::string s;
+    for (int i = 0; i < 7; ++i) s.push_back((mask >> i) & 1 ? '1' : '0');
+    return s;
+}
+
+namespace {
+
+std::string idx(const std::string& base, size_t i) { return base + "[" + std::to_string(i) + "]"; }
+
+bool parse_output_ref(const cJSON* parent, const char* key, OutputRef& out, Errors& errs, const std::string& path,
+                      bool required) {
+    const cJSON* o = cJSON_GetObjectItemCaseSensitive(parent, key);
+    std::string p = path + "." + key;
+    if (!o || cJSON_IsNull(o)) {
+        if (required) errs.push_back({p, "required"});
+        out = OutputRef{};
+        return !required;
+    }
+    if (!cJSON_IsObject(o)) {
+        errs.push_back({p, "type"});
+        return false;
+    }
+    std::string drv;
+    int64_t ch = 0;
+    bool ok = jget_str(o, "driver", 16, drv, errs, p, true, false);
+    ok = jget_int(o, "channel", 1, kMaxOutputs, ch, errs, p, true) && ok;
+    if (ok) {
+        out.driver = drv;
+        out.channel = static_cast<uint8_t>(ch);
+    }
+    return ok;
+}
+
+bool parse_hhmm(const std::string& s, uint16_t& minutes) {
+    if (s.size() != 5 || s[2] != ':') return false;
+    for (int i : {0, 1, 3, 4})
+        if (!std::isdigit(static_cast<unsigned char>(s[i]))) return false;
+    int h = (s[0] - '0') * 10 + (s[1] - '0');
+    int m = (s[3] - '0') * 10 + (s[4] - '0');
+    if (h > 23 || m > 59) return false;
+    minutes = static_cast<uint16_t>(h * 60 + m);
+    return true;
+}
+
+std::string hhmm(uint16_t minutes) {
+    char buf[8];
+    std::snprintf(buf, sizeof buf, "%02u:%02u", static_cast<unsigned>(minutes / 60), static_cast<unsigned>(minutes % 60));
+    return buf;
+}
+
+const cJSON* section(const cJSON* root, const char* key, Errors& errs) {
+    const cJSON* s = cJSON_GetObjectItemCaseSensitive(root, key);
+    if (s && !cJSON_IsObject(s)) {
+        errs.push_back({key, "type"});
+        return nullptr;
+    }
+    return s;
+}
+
+bool valid_hostname(const std::string& h) {
+    if (h.empty() || h.size() > 32) return false;
+    if (h.front() == '-' || h.back() == '-') return false;
+    for (char c : h)
+        if (!(std::islower(static_cast<unsigned char>(c)) || std::isdigit(static_cast<unsigned char>(c)) || c == '-'))
+            return false;
+    return true;
+}
+
+bool valid_ipv4(const std::string& s) {
+    int parts = 0;
+    size_t i = 0;
+    while (i <= s.size()) {
+        size_t j = s.find('.', i);
+        if (j == std::string::npos) j = s.size();
+        std::string p = s.substr(i, j - i);
+        if (p.empty() || p.size() > 3) return false;
+        for (char c : p)
+            if (!std::isdigit(static_cast<unsigned char>(c))) return false;
+        if (p.size() > 1 && p[0] == '0') return false;
+        if (std::stoi(p) > 255) return false;
+        ++parts;
+        i = j + 1;
+        if (j == s.size()) break;
+    }
+    return parts == 4;
+}
+
+bool valid_topic_segment_path(const std::string& t) {
+    if (t.empty() || t.size() > 64) return false;
+    if (t.front() == '/' || t.back() == '/') return false;
+    for (char c : t) {
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '/')) return false;
+    }
+    return t.find("//") == std::string::npos;
+}
+
+bool valid_mqtt_host(const std::string& h) {
+    if (h.empty() || h.size() > 64) return false;
+    for (char c : h)
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' || c == ':')) return false;
+    return true;
+}
+
+}  // namespace
+
+bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
+    size_t before = errs.size();
+    if (!cJSON_IsObject(root)) {
+        errs.push_back({"", "type"});
+        return false;
+    }
+    Config c;
+    int64_t v = 0;
+    bool b = false;
+    std::string s;
+
+    if (jget_int(root, "schema_version", 1, 1000, v, errs, "", true)) {
+        if (v != kSchemaVersion) errs.push_back({"schema_version", "unsupported"});
+        c.schema_version = static_cast<uint32_t>(v);
+    }
+    if (jget_int(root, "revision", 0, 0x7FFFFFFF, v, errs, "", false)) c.revision = static_cast<uint32_t>(v);
+    jget_str(root, "device_name", kMaxNameLen, c.device_name, errs, "", false, false);
+    if (jget_str(root, "language", 5, s, errs, "", false)) {
+        if (s != "pl" && s != "en") errs.push_back({"language", "unsupported"});
+        else c.language = s;
+    }
+    if (jget_int(root, "adjust_pct", 0, 200, v, errs, "", false)) c.adjust_pct = static_cast<int32_t>(v);
+
+    if (const cJSON* t = section(root, "time", errs)) {
+        jget_str(t, "tz_name", 48, c.time.tz_name, errs, "time", false);
+        jget_str(t, "tz_posix", 64, c.time.tz_posix, errs, "time", false, false);
+        jget_bool(t, "sntp_enabled", c.time.sntp_enabled, errs, "time", false);
+        jget_str(t, "sntp_server", 64, c.time.sntp_server, errs, "time", false);
+    }
+    if (const cJSON* n = section(root, "network", errs)) {
+        jget_str(n, "hostname", 32, c.network.hostname, errs, "network", false, false);
+        jget_bool(n, "dhcp", c.network.dhcp, errs, "network", false);
+        jget_str(n, "ip", 15, c.network.ip, errs, "network", false);
+        jget_str(n, "netmask", 15, c.network.netmask, errs, "network", false);
+        jget_str(n, "gateway", 15, c.network.gateway, errs, "network", false);
+        jget_str(n, "dns", 15, c.network.dns, errs, "network", false);
+    }
+    if (const cJSON* m = section(root, "mqtt", errs)) {
+        jget_bool(m, "enabled", c.mqtt.enabled, errs, "mqtt", false);
+        jget_str(m, "host", 64, c.mqtt.host, errs, "mqtt", false);
+        if (jget_int(m, "port", 1, 65535, v, errs, "mqtt", false)) c.mqtt.port = static_cast<uint16_t>(v);
+        jget_str(m, "username", 64, c.mqtt.username, errs, "mqtt", false);
+        jget_str(m, "client_id", 64, c.mqtt.client_id, errs, "mqtt", false);
+        jget_str(m, "base_topic", 64, c.mqtt.base_topic, errs, "mqtt", false, false);
+        jget_bool(m, "discovery", c.mqtt.discovery, errs, "mqtt", false);
+        jget_str(m, "discovery_prefix", 64, c.mqtt.discovery_prefix, errs, "mqtt", false, false);
+        jget_bool(m, "allow_arm", c.mqtt.allow_arm, errs, "mqtt", false);
+    }
+    if (const cJSON* l = section(root, "limits", errs)) {
+        if (jget_int(l, "zone_max_s", 60, kHardZoneMaxS, v, errs, "limits", false)) c.limits.zone_max_s = uint32_t(v);
+        if (jget_int(l, "cycle_max_s", 60, kHardCycleMaxS, v, errs, "limits", false)) c.limits.cycle_max_s = uint32_t(v);
+        if (jget_int(l, "gap_s", 0, kHardGapMaxS, v, errs, "limits", false)) c.limits.gap_s = uint32_t(v);
+        if (jget_int(l, "service_max_s", 5, kHardServiceMaxS, v, errs, "limits", false))
+            c.limits.service_max_s = uint32_t(v);
+    }
+    if (const cJSON* mv = section(root, "master", errs)) {
+        jget_bool(mv, "enabled", c.master.enabled, errs, "master", false);
+        parse_output_ref(mv, "output", c.master.output, errs, "master", c.master.enabled);
+        if (jget_int(mv, "lead_s", 0, kHardMasterDelayMaxS, v, errs, "master", false)) c.master.lead_s = uint32_t(v);
+        if (jget_int(mv, "lag_s", 0, kHardMasterDelayMaxS, v, errs, "master", false)) c.master.lag_s = uint32_t(v);
+    }
+
+    const cJSON* zones = cJSON_GetObjectItemCaseSensitive(root, "zones");
+    if (zones && !cJSON_IsArray(zones)) errs.push_back({"zones", "type"});
+    else if (zones) {
+        if (cJSON_GetArraySize(zones) > kMaxZones) errs.push_back({"zones", "too_many"});
+        size_t i = 0;
+        const cJSON* zj;
+        cJSON_ArrayForEach(zj, zones) {
+            std::string p = idx("zones", i++);
+            if (i > static_cast<size_t>(kMaxZones)) break;
+            if (!cJSON_IsObject(zj)) { errs.push_back({p, "type"}); continue; }
+            Zone z;
+            if (jget_int(zj, "id", 1, kMaxId, v, errs, p, true)) z.id = uint16_t(v);
+            jget_str(zj, "name", kMaxNameLen, z.name, errs, p, true, false);
+            jget_str(zj, "description", kMaxDescLen, z.description, errs, p, false);
+            if (jget_str(zj, "type", 16, s, errs, p, false)) {
+                if (s == "sprinkler") z.type = ZoneType::Sprinkler;
+                else if (s == "drip") z.type = ZoneType::Drip;
+                else if (s == "other") z.type = ZoneType::Other;
+                else errs.push_back({p + ".type", "unsupported"});
+            }
+            parse_output_ref(zj, "output", z.output, errs, p, true);
+            jget_bool(zj, "enabled", z.enabled, errs, p, false);
+            if (jget_int(zj, "default_s", 1, kHardZoneMaxS, v, errs, p, false)) z.default_s = uint32_t(v);
+            if (jget_int(zj, "max_s", 1, kHardZoneMaxS, v, errs, p, false)) z.max_s = uint32_t(v);
+            c.zones.push_back(z);
+        }
+    }
+
+    const cJSON* progs = cJSON_GetObjectItemCaseSensitive(root, "programs");
+    if (progs && !cJSON_IsArray(progs)) errs.push_back({"programs", "type"});
+    else if (progs) {
+        if (cJSON_GetArraySize(progs) > kMaxPrograms) errs.push_back({"programs", "too_many"});
+        size_t i = 0;
+        const cJSON* pj;
+        cJSON_ArrayForEach(pj, progs) {
+            std::string p = idx("programs", i++);
+            if (i > static_cast<size_t>(kMaxPrograms)) break;
+            if (!cJSON_IsObject(pj)) { errs.push_back({p, "type"}); continue; }
+            Program pr;
+            if (jget_int(pj, "id", 1, kMaxId, v, errs, p, true)) pr.id = uint16_t(v);
+            jget_str(pj, "name", kMaxNameLen, pr.name, errs, p, true, false);
+            jget_bool(pj, "enabled", pr.enabled, errs, p, false);
+            const cJSON* steps = cJSON_GetObjectItemCaseSensitive(pj, "steps");
+            if (!steps || !cJSON_IsArray(steps)) errs.push_back({p + ".steps", steps ? "type" : "required"});
+            else {
+                if (cJSON_GetArraySize(steps) > kMaxStepsPerProgram) errs.push_back({p + ".steps", "too_many"});
+                size_t k = 0;
+                const cJSON* sj;
+                cJSON_ArrayForEach(sj, steps) {
+                    std::string sp = idx(p + ".steps", k++);
+                    if (k > static_cast<size_t>(kMaxStepsPerProgram)) break;
+                    if (!cJSON_IsObject(sj)) { errs.push_back({sp, "type"}); continue; }
+                    ProgramStep st;
+                    if (jget_int(sj, "zone_id", 1, kMaxId, v, errs, sp, true)) st.zone_id = uint16_t(v);
+                    if (jget_int(sj, "duration_s", 1, kHardZoneMaxS, v, errs, sp, true)) st.duration_s = uint32_t(v);
+                    pr.steps.push_back(st);
+                }
+            }
+            const cJSON* wd = cJSON_GetObjectItemCaseSensitive(pj, "weekdays");
+            if (wd && !cJSON_IsArray(wd)) errs.push_back({p + ".weekdays", "type"});
+            else if (wd) {
+                const cJSON* d;
+                cJSON_ArrayForEach(d, wd) {
+                    if (!cJSON_IsNumber(d) || d->valuedouble < 1 || d->valuedouble > 7 ||
+                        d->valuedouble != static_cast<int>(d->valuedouble)) {
+                        errs.push_back({p + ".weekdays", "range"});
+                        break;
+                    }
+                    pr.weekdays |= uint8_t(1u << (static_cast<int>(d->valuedouble) - 1));
+                }
+            }
+            const cJSON* st = cJSON_GetObjectItemCaseSensitive(pj, "start_times");
+            if (st && !cJSON_IsArray(st)) errs.push_back({p + ".start_times", "type"});
+            else if (st) {
+                if (cJSON_GetArraySize(st) > kMaxStartTimes) errs.push_back({p + ".start_times", "too_many"});
+                const cJSON* t;
+                cJSON_ArrayForEach(t, st) {
+                    uint16_t mins = 0;
+                    if (!cJSON_IsString(t) || !parse_hhmm(t->valuestring, mins)) {
+                        errs.push_back({p + ".start_times", "format"});
+                        break;
+                    }
+                    if (std::find(pr.start_minutes.begin(), pr.start_minutes.end(), mins) != pr.start_minutes.end()) {
+                        errs.push_back({p + ".start_times", "duplicate"});
+                        break;
+                    }
+                    pr.start_minutes.push_back(mins);
+                    if (pr.start_minutes.size() > static_cast<size_t>(kMaxStartTimes)) break;
+                }
+                std::sort(pr.start_minutes.begin(), pr.start_minutes.end());
+            }
+            c.programs.push_back(pr);
+        }
+    }
+
+    const cJSON* inputs = cJSON_GetObjectItemCaseSensitive(root, "inputs");
+    if (inputs && !cJSON_IsArray(inputs)) errs.push_back({"inputs", "type"});
+    else if (inputs) {
+        size_t i = 0;
+        const cJSON* ij;
+        cJSON_ArrayForEach(ij, inputs) {
+            std::string p = idx("inputs", i++);
+            if (i > static_cast<size_t>(kMaxInputs)) { errs.push_back({"inputs", "too_many"}); break; }
+            if (!cJSON_IsObject(ij)) { errs.push_back({p, "type"}); continue; }
+            InputCfg in;
+            if (jget_int(ij, "channel", 1, kMaxInputs, v, errs, p, true)) in.channel = uint8_t(v);
+            jget_str(ij, "name", kMaxNameLen, in.name, errs, p, false);
+            jget_bool(ij, "enabled", in.enabled, errs, p, false);
+            jget_bool(ij, "invert", in.invert, errs, p, false);
+            if (jget_int(ij, "debounce_ms", 0, 10000, v, errs, p, false)) in.debounce_ms = uint16_t(v);
+            if (jget_str(ij, "function", 16, s, errs, p, false)) {
+                if (s == "none") in.function = InputFunction::None;
+                else if (s == "rain") in.function = InputFunction::Rain;
+                else errs.push_back({p + ".function", "unsupported"});
+            }
+            c.inputs.push_back(in);
+        }
+    }
+    (void)b;
+    if (errs.size() != before) return false;
+    out = c;
+    return true;
+}
+
+bool config_from_text(const std::string& text, Config& out, Errors& errs) {
+    if (text.size() > static_cast<size_t>(kMaxConfigJson)) {
+        errs.push_back({"", "too_large"});
+        return false;
+    }
+    Json j = Json::parse(text);
+    if (!j) {
+        errs.push_back({"", "json"});
+        return false;
+    }
+    return config_from_json(j.get(), out, errs);
+}
+
+bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
+    size_t before = errs.size();
+    if (c.schema_version != kSchemaVersion) errs.push_back({"schema_version", "unsupported"});
+    if (c.device_name.empty() || c.device_name.size() > static_cast<size_t>(kMaxNameLen))
+        errs.push_back({"device_name", "length"});
+    if (c.adjust_pct < 0 || c.adjust_pct > 200) errs.push_back({"adjust_pct", "range"});
+
+    PosixTz tz;
+    if (!parse_posix_tz(c.time.tz_posix, tz)) errs.push_back({"time.tz_posix", "format"});
+    if (c.time.sntp_enabled && !valid_mqtt_host(c.time.sntp_server)) errs.push_back({"time.sntp_server", "format"});
+
+    if (!valid_hostname(c.network.hostname)) errs.push_back({"network.hostname", "format"});
+    if (!c.network.dhcp) {
+        if (!valid_ipv4(c.network.ip)) errs.push_back({"network.ip", "format"});
+        if (!valid_ipv4(c.network.netmask)) errs.push_back({"network.netmask", "format"});
+        if (!c.network.gateway.empty() && !valid_ipv4(c.network.gateway)) errs.push_back({"network.gateway", "format"});
+        if (!c.network.dns.empty() && !valid_ipv4(c.network.dns)) errs.push_back({"network.dns", "format"});
+    }
+
+    if (c.mqtt.enabled && !valid_mqtt_host(c.mqtt.host)) errs.push_back({"mqtt.host", "format"});
+    if (!valid_topic_segment_path(c.mqtt.base_topic)) errs.push_back({"mqtt.base_topic", "format"});
+    if (!valid_topic_segment_path(c.mqtt.discovery_prefix)) errs.push_back({"mqtt.discovery_prefix", "format"});
+    for (char ch : c.mqtt.client_id)
+        if (!(std::isalnum(static_cast<unsigned char>(ch)) || ch == '_' || ch == '-')) {
+            errs.push_back({"mqtt.client_id", "format"});
+            break;
+        }
+
+    const Limits& L = c.limits;
+    if (L.zone_max_s < 60 || L.zone_max_s > kHardZoneMaxS) errs.push_back({"limits.zone_max_s", "range"});
+    if (L.cycle_max_s < 60 || L.cycle_max_s > kHardCycleMaxS) errs.push_back({"limits.cycle_max_s", "range"});
+    if (L.cycle_max_s < L.zone_max_s) errs.push_back({"limits.cycle_max_s", "less_than_zone_max"});
+    if (L.gap_s > kHardGapMaxS) errs.push_back({"limits.gap_s", "range"});
+    if (L.service_max_s < 5 || L.service_max_s > kHardServiceMaxS) errs.push_back({"limits.service_max_s", "range"});
+
+    std::set<std::string> used_outputs;
+    if (c.master.enabled) {
+        if (c.master.output.empty() || !inv.has_output(c.master.output)) errs.push_back({"master.output", "unknown_ref"});
+        else used_outputs.insert(c.master.output.str());
+        if (c.master.lead_s > kHardMasterDelayMaxS) errs.push_back({"master.lead_s", "range"});
+        if (c.master.lag_s > kHardMasterDelayMaxS) errs.push_back({"master.lag_s", "range"});
+    }
+
+    std::set<uint16_t> zone_ids;
+    if (c.zones.size() > static_cast<size_t>(kMaxZones)) errs.push_back({"zones", "too_many"});
+    for (size_t i = 0; i < c.zones.size(); ++i) {
+        const Zone& z = c.zones[i];
+        std::string p = idx("zones", i);
+        if (z.id < 1 || z.id > kMaxId) errs.push_back({p + ".id", "range"});
+        if (!zone_ids.insert(z.id).second) errs.push_back({p + ".id", "duplicate"});
+        if (z.name.empty() || z.name.size() > static_cast<size_t>(kMaxNameLen)) errs.push_back({p + ".name", "length"});
+        if (z.output.empty() || !inv.has_output(z.output)) errs.push_back({p + ".output", "unknown_ref"});
+        else if (!used_outputs.insert(z.output.str()).second) errs.push_back({p + ".output", "duplicate"});
+        if (z.max_s < 1 || z.max_s > L.zone_max_s) errs.push_back({p + ".max_s", "range"});
+        if (z.default_s < 1 || z.default_s > z.max_s) errs.push_back({p + ".default_s", "range"});
+    }
+
+    std::set<uint16_t> prog_ids;
+    if (c.programs.size() > static_cast<size_t>(kMaxPrograms)) errs.push_back({"programs", "too_many"});
+    for (size_t i = 0; i < c.programs.size(); ++i) {
+        const Program& pr = c.programs[i];
+        std::string p = idx("programs", i);
+        if (pr.id < 1 || pr.id > kMaxId) errs.push_back({p + ".id", "range"});
+        if (!prog_ids.insert(pr.id).second) errs.push_back({p + ".id", "duplicate"});
+        if (pr.name.empty() || pr.name.size() > static_cast<size_t>(kMaxNameLen)) errs.push_back({p + ".name", "length"});
+        if (pr.steps.empty()) errs.push_back({p + ".steps", "empty"});
+        if (pr.steps.size() > static_cast<size_t>(kMaxStepsPerProgram)) errs.push_back({p + ".steps", "too_many"});
+        if (pr.weekdays > 0x7F) errs.push_back({p + ".weekdays", "range"});
+        if (pr.start_minutes.size() > static_cast<size_t>(kMaxStartTimes)) errs.push_back({p + ".start_times", "too_many"});
+        std::set<uint16_t> mins;
+        for (uint16_t m : pr.start_minutes) {
+            if (m >= 1440) errs.push_back({p + ".start_times", "range"});
+            if (!mins.insert(m).second) errs.push_back({p + ".start_times", "duplicate"});
+        }
+        uint64_t total = 0;
+        std::set<uint16_t> seen_zones;
+        for (size_t k = 0; k < pr.steps.size(); ++k) {
+            const ProgramStep& st = pr.steps[k];
+            std::string sp = idx(p + ".steps", k);
+            const Zone* z = c.zone(st.zone_id);
+            if (!z) {
+                errs.push_back({sp + ".zone_id", "unknown_ref"});
+                continue;
+            }
+            if (!seen_zones.insert(st.zone_id).second) errs.push_back({sp + ".zone_id", "duplicate"});
+            if (st.duration_s < 1 || st.duration_s > z->max_s) errs.push_back({sp + ".duration_s", "range"});
+            total += st.duration_s;
+            if (k + 1 < pr.steps.size()) total += L.gap_s;
+        }
+        if (total > L.cycle_max_s) errs.push_back({p + ".steps", "exceeds_cycle_limit"});
+    }
+
+    std::set<uint8_t> in_ch;
+    for (size_t i = 0; i < c.inputs.size(); ++i) {
+        const InputCfg& in = c.inputs[i];
+        std::string p = idx("inputs", i);
+        if (in.channel < 1 || in.channel > inv.inputs) errs.push_back({p + ".channel", "unknown_ref"});
+        if (!in_ch.insert(in.channel).second) errs.push_back({p + ".channel", "duplicate"});
+        if (in.debounce_ms > 10000) errs.push_back({p + ".debounce_ms", "range"});
+    }
+    return errs.size() == before;
+}
+
+Json config_to_json(const Config& c) {
+    Json root = Json::object();
+    cJSON* r = root.get();
+    jadd_int(r, "schema_version", c.schema_version);
+    jadd_int(r, "revision", c.revision);
+    jadd_str(r, "device_name", c.device_name);
+    jadd_str(r, "language", c.language);
+    jadd_int(r, "adjust_pct", c.adjust_pct);
+
+    cJSON* t = cJSON_AddObjectToObject(r, "time");
+    jadd_str(t, "tz_name", c.time.tz_name);
+    jadd_str(t, "tz_posix", c.time.tz_posix);
+    jadd_bool(t, "sntp_enabled", c.time.sntp_enabled);
+    jadd_str(t, "sntp_server", c.time.sntp_server);
+
+    cJSON* n = cJSON_AddObjectToObject(r, "network");
+    jadd_str(n, "hostname", c.network.hostname);
+    jadd_bool(n, "dhcp", c.network.dhcp);
+    jadd_str(n, "ip", c.network.ip);
+    jadd_str(n, "netmask", c.network.netmask);
+    jadd_str(n, "gateway", c.network.gateway);
+    jadd_str(n, "dns", c.network.dns);
+
+    cJSON* m = cJSON_AddObjectToObject(r, "mqtt");
+    jadd_bool(m, "enabled", c.mqtt.enabled);
+    jadd_str(m, "host", c.mqtt.host);
+    jadd_int(m, "port", c.mqtt.port);
+    jadd_str(m, "username", c.mqtt.username);
+    jadd_str(m, "client_id", c.mqtt.client_id);
+    jadd_str(m, "base_topic", c.mqtt.base_topic);
+    jadd_bool(m, "discovery", c.mqtt.discovery);
+    jadd_str(m, "discovery_prefix", c.mqtt.discovery_prefix);
+    jadd_bool(m, "allow_arm", c.mqtt.allow_arm);
+
+    cJSON* l = cJSON_AddObjectToObject(r, "limits");
+    jadd_int(l, "zone_max_s", c.limits.zone_max_s);
+    jadd_int(l, "cycle_max_s", c.limits.cycle_max_s);
+    jadd_int(l, "gap_s", c.limits.gap_s);
+    jadd_int(l, "service_max_s", c.limits.service_max_s);
+
+    auto add_ref = [](cJSON* parent, const char* key, const OutputRef& ref) {
+        if (ref.empty()) {
+            cJSON_AddNullToObject(parent, key);
+            return;
+        }
+        cJSON* o = cJSON_AddObjectToObject(parent, key);
+        jadd_str(o, "driver", ref.driver);
+        jadd_int(o, "channel", ref.channel);
+    };
+
+    cJSON* mv = cJSON_AddObjectToObject(r, "master");
+    jadd_bool(mv, "enabled", c.master.enabled);
+    add_ref(mv, "output", c.master.output);
+    jadd_int(mv, "lead_s", c.master.lead_s);
+    jadd_int(mv, "lag_s", c.master.lag_s);
+
+    cJSON* zs = cJSON_AddArrayToObject(r, "zones");
+    for (const auto& z : c.zones) {
+        cJSON* o = cJSON_CreateObject();
+        jadd_int(o, "id", z.id);
+        jadd_str(o, "name", z.name);
+        jadd_str(o, "description", z.description);
+        jadd_str(o, "type", to_string(z.type));
+        add_ref(o, "output", z.output);
+        jadd_bool(o, "enabled", z.enabled);
+        jadd_int(o, "default_s", z.default_s);
+        jadd_int(o, "max_s", z.max_s);
+        cJSON_AddItemToArray(zs, o);
+    }
+
+    cJSON* ps = cJSON_AddArrayToObject(r, "programs");
+    for (const auto& p : c.programs) {
+        cJSON* o = cJSON_CreateObject();
+        jadd_int(o, "id", p.id);
+        jadd_str(o, "name", p.name);
+        jadd_bool(o, "enabled", p.enabled);
+        cJSON* steps = cJSON_AddArrayToObject(o, "steps");
+        for (const auto& st : p.steps) {
+            cJSON* so = cJSON_CreateObject();
+            jadd_int(so, "zone_id", st.zone_id);
+            jadd_int(so, "duration_s", st.duration_s);
+            cJSON_AddItemToArray(steps, so);
+        }
+        cJSON* wd = cJSON_AddArrayToObject(o, "weekdays");
+        for (int d = 0; d < 7; ++d)
+            if ((p.weekdays >> d) & 1) cJSON_AddItemToArray(wd, cJSON_CreateNumber(d + 1));
+        cJSON* st = cJSON_AddArrayToObject(o, "start_times");
+        for (uint16_t mins : p.start_minutes) cJSON_AddItemToArray(st, cJSON_CreateString(hhmm(mins).c_str()));
+        cJSON_AddItemToArray(ps, o);
+    }
+
+    cJSON* is = cJSON_AddArrayToObject(r, "inputs");
+    for (const auto& in : c.inputs) {
+        cJSON* o = cJSON_CreateObject();
+        jadd_int(o, "channel", in.channel);
+        jadd_str(o, "name", in.name);
+        jadd_bool(o, "enabled", in.enabled);
+        jadd_bool(o, "invert", in.invert);
+        jadd_int(o, "debounce_ms", in.debounce_ms);
+        jadd_str(o, "function", to_string(in.function));
+        cJSON_AddItemToArray(is, o);
+    }
+    return root;
+}
+
+}  // namespace gc

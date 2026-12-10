@@ -1,0 +1,12 @@
+add_executable(gc_tests
+    test_main.cpp
+    test_tz_crypto.cpp
+    test_config.cpp
+    test_safe_outputs.cpp
+    test_controller.cpp
+    test_scheduler.cpp
+    test_engine.cpp
+)
+target_link_libraries(gc_tests PRIVATE gc_core gc_fake)
+target_compile_options(gc_tests PRIVATE -Wall -Wextra -fno-exceptions -fno-rtti)
+add_test(NAME gc_tests COMMAND gc_tests)

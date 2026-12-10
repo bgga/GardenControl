@@ -1,0 +1,105 @@
+// Common types, limits and stable string codes for the portable GardenControl core.
+// This header must not depend on ESP-IDF.
+#pragma once
+
+#include <cstdint>
+#include <cstddef>
+#include <string>
+
+namespace gc {
+
+// ---- Capacity limits (compile-time, bounded memory) ----
+constexpr int kMaxOutputs = 32;          // addressable outputs across all drivers
+constexpr int kMaxInputs = 16;           // digital inputs
+constexpr int kMaxZones = 32;
+constexpr int kMaxPrograms = 16;
+constexpr int kMaxStepsPerProgram = 32;
+constexpr int kMaxStartTimes = 8;
+constexpr int kMaxQueue = 32;            // queued run items (zone steps)
+constexpr int kMaxNameLen = 32;          // bytes (UTF-8)
+constexpr int kMaxDescLen = 96;          // bytes (UTF-8)
+constexpr int kMaxConfigJson = 24 * 1024;
+constexpr int kMaxId = 999;
+
+// ---- Hard safety bounds for configurable limits (seconds) ----
+constexpr uint32_t kHardZoneMaxS = 7200;      // no zone may ever exceed 2 h
+constexpr uint32_t kHardCycleMaxS = 14400;    // no busy period may exceed 4 h
+constexpr uint32_t kHardGapMaxS = 600;
+constexpr uint32_t kHardServiceMaxS = 600;
+constexpr uint32_t kHardMasterDelayMaxS = 30;
+
+// Conservative defaults (SAFETY.md).
+constexpr uint32_t kDefaultZoneS = 900;       // 15 min
+constexpr uint32_t kDefaultZoneMaxS = 1800;   // 30 min
+constexpr uint32_t kDefaultCycleMaxS = 7200;  // 120 min
+constexpr uint32_t kDefaultGapS = 2;
+constexpr uint32_t kDefaultServiceMaxS = 120;
+
+enum class Mode : uint8_t { Disarmed, Auto, Manual, Service, Fault };
+enum class Phase : uint8_t { Idle, PreOpen, Watering, Gap, PostClose };
+enum class OutState : uint8_t { Off, On, Unknown };
+enum class Origin : uint8_t { Web, Mqtt, Schedule, Input, Console, System };
+enum class HalStatus : uint8_t { Ok, Error, Timeout, NotAvailable };
+enum class Severity : uint8_t { Info, Warning, Critical };
+
+// Stable error codes used by API/MQTT/UI (UI translates the string code).
+enum class Err : uint8_t {
+    Ok,
+    Disarmed,
+    Fault,
+    Busy,
+    NotFound,
+    ZoneDisabled,
+    ProgramDisabled,
+    InvalidDuration,
+    AlreadyActive,
+    QueueFull,
+    CycleLimit,
+    OutputUnavailable,
+    OutputUnknown,
+    HalError,
+    InvalidMode,
+    AlarmsPending,
+    OutputsNotOff,
+    InvalidConfig,
+    RevisionConflict,
+    NotAllowed,
+    Timeout,
+    Internal,
+    ProgramEmpty,
+    StaleCommand,
+    RateLimited,
+    Unauthorized,
+    BadRequest,
+    StorageError,
+    ConfigInvalidState,
+};
+
+const char* to_string(Mode m);
+const char* to_string(Phase p);
+const char* to_string(OutState s);
+const char* to_string(Origin o);
+const char* to_string(HalStatus s);
+const char* to_string(Severity s);
+const char* to_string(Err e);
+bool parse_mode(const std::string& s, Mode& out);
+
+inline bool is_armed(Mode m) { return m == Mode::Auto || m == Mode::Manual || m == Mode::Service; }
+
+// Wall-clock (calendar) time. Only used for scheduling and history, never for deadlines.
+struct WallTime {
+    bool valid = false;
+    int64_t utc = 0;  // unix seconds
+};
+
+// Reference to a physical or simulated output channel. Channel is 1-based (matches labels).
+struct OutputRef {
+    std::string driver;
+    uint8_t channel = 0;
+    bool empty() const { return driver.empty() || channel == 0; }
+    bool operator==(const OutputRef& o) const { return driver == o.driver && channel == o.channel; }
+    bool operator!=(const OutputRef& o) const { return !(*this == o); }
+    std::string str() const;
+};
+
+}  // namespace gc

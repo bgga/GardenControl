@@ -1,0 +1,144 @@
+// Configuration model, defaults, JSON (de)serialization and validation.
+// Secrets (passwords) are never part of Config.
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "gc/common.hpp"
+#include "gc/json.hpp"
+#include "gc/tz.hpp"
+
+namespace gc {
+
+constexpr uint32_t kSchemaVersion = 1;
+
+enum class ZoneType : uint8_t { Sprinkler, Drip, Other };
+enum class InputFunction : uint8_t { None, Rain };
+
+const char* to_string(ZoneType t);
+const char* to_string(InputFunction f);
+
+struct Zone {
+    uint16_t id = 0;
+    std::string name;
+    std::string description;
+    ZoneType type = ZoneType::Sprinkler;
+    OutputRef output;
+    bool enabled = true;
+    uint32_t default_s = kDefaultZoneS;
+    uint32_t max_s = kDefaultZoneMaxS;
+};
+
+struct ProgramStep {
+    uint16_t zone_id = 0;
+    uint32_t duration_s = 0;
+};
+
+struct Program {
+    uint16_t id = 0;
+    std::string name;
+    bool enabled = false;
+    std::vector<ProgramStep> steps;
+    uint8_t weekdays = 0;                // bit0 = Monday .. bit6 = Sunday
+    std::vector<uint16_t> start_minutes;  // minutes after local midnight, sorted, unique
+};
+
+struct Limits {
+    uint32_t zone_max_s = kDefaultZoneMaxS;     // upper bound for every zone's max_s
+    uint32_t cycle_max_s = kDefaultCycleMaxS;   // continuous busy period limit
+    uint32_t gap_s = kDefaultGapS;              // pause between zones (break-before-make)
+    uint32_t service_max_s = kDefaultServiceMaxS;
+};
+
+struct MasterValve {
+    bool enabled = false;
+    OutputRef output;
+    uint32_t lead_s = 1;  // master opens this long before the zone
+    uint32_t lag_s = 1;   // master closes this long after the last zone
+};
+
+struct InputCfg {
+    uint8_t channel = 0;  // 1-based
+    std::string name;
+    bool enabled = true;
+    bool invert = false;  // true for NC contacts
+    uint16_t debounce_ms = 50;
+    InputFunction function = InputFunction::None;
+};
+
+struct NetworkCfg {
+    std::string hostname = "gardencontrol";
+    bool dhcp = true;
+    std::string ip, netmask, gateway, dns;
+};
+
+struct MqttCfg {
+    bool enabled = false;
+    std::string host;
+    uint16_t port = 1883;
+    std::string username;
+    std::string client_id;           // empty = derived from device id
+    std::string base_topic = "gardencontrol";
+    bool discovery = true;
+    std::string discovery_prefix = "homeassistant";
+    bool allow_arm = false;          // arming via MQTT disabled by default (ADR-010)
+};
+
+struct TimeCfg {
+    std::string tz_name = "Europe/Warsaw";
+    std::string tz_posix = "CET-1CEST,M3.5.0,M10.5.0/3";
+    bool sntp_enabled = true;
+    std::string sntp_server = "pool.ntp.org";
+};
+
+struct Config {
+    uint32_t schema_version = kSchemaVersion;
+    uint32_t revision = 0;
+    std::string device_name = "GardenControl";
+    std::string language = "pl";
+    int32_t adjust_pct = 100;  // global seasonal adjustment 0..200 %
+    TimeCfg time;
+    NetworkCfg network;
+    MqttCfg mqtt;
+    Limits limits;
+    MasterValve master;
+    std::vector<Zone> zones;
+    std::vector<Program> programs;
+    std::vector<InputCfg> inputs;
+
+    const Zone* zone(uint16_t id) const;
+    const Program* program(uint16_t id) const;
+};
+
+using ConfigPtr = std::shared_ptr<const Config>;
+
+// What the platform can actually drive. Validation rejects references to anything else.
+struct OutputDriverInfo {
+    std::string id;
+    uint8_t channels = 0;
+    bool simulated = false;
+};
+
+struct Inventory {
+    std::vector<OutputDriverInfo> outputs;
+    uint8_t inputs = 0;
+    bool has_output(const OutputRef& r) const;
+};
+
+// Safe factory defaults: no zones, no programs (nothing can water), inputs listed but inert.
+Config default_config(const Inventory& inv);
+
+// Parse JSON text into a Config (structural checks). Returns false and fills errs on failure.
+bool config_from_json(const cJSON* root, Config& out, Errors& errs);
+bool config_from_text(const std::string& text, Config& out, Errors& errs);
+// Semantic validation against hardware inventory and safety bounds.
+bool validate_config(const Config& c, const Inventory& inv, Errors& errs);
+// Serialize (never contains secrets).
+Json config_to_json(const Config& c);
+
+std::string weekdays_to_string(uint8_t mask);  // e.g. "1111100"
+
+}  // namespace gc
