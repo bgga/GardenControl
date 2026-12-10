@@ -108,7 +108,9 @@ uint32_t AlarmTable::raise(const std::string& code, Severity sev, const std::str
     }
     prune();
     if (a_.size() >= kMax) {
-        // Drop the oldest non-critical alarm to keep the table bounded; criticals are never dropped.
+        // Drop the oldest non-critical alarm to keep the table bounded. Only a table holding nothing but
+        // criticals loses its oldest critical entry; the remaining criticals keep the system blocked, and
+        // every critical alarm is also recorded in the event history.
         auto it = std::find_if(a_.begin(), a_.end(), [](const Alarm& x) { return x.severity != Severity::Critical; });
         if (it != a_.end()) a_.erase(it);
         else a_.erase(a_.begin());

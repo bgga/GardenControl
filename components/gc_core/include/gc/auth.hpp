@@ -1,5 +1,5 @@
 // Local authentication: one admin password (PBKDF2-HMAC-SHA256), bearer session tokens in RAM,
-// time-limited setup code for first provisioning, global login backoff (ADR-009).
+// time-limited setup code for first provisioning, global login backoff (ADR-007).
 #pragma once
 
 #include <cstdint>
