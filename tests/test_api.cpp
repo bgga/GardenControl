@@ -1,0 +1,187 @@
+#include "engine_rig.hpp"
+#include "testing.hpp"
+
+using namespace gc;
+using gctest::EngineRig;
+using gctest::jstr;
+
+TEST("auth: setup code, weak password, single use") {
+    EngineRig r(gctest::base_config(), false);
+    CHECK_EQ(jstr(r.get("/api/v1/info", false).body, "password_set"), std::string("false"));
+    CHECK_EQ(jstr(r.get("/api/v1/info", false).body, "setup_active"), std::string("true"));
+    CHECK_EQ(r.get("/api/v1/status").status, 401);
+    std::string code = r.auth.setup_code();
+    REQUIRE(code.size() == 11u);
+    CHECK_EQ(r.post("/api/v1/auth/setup", "{\"code\":\"AAAAA-AAAAA\",\"password\":\"correct horse battery\"}", false).status, 401);
+    CHECK_EQ(r.post("/api/v1/auth/setup", "{\"code\":\"" + code + "\",\"password\":\"short\"}", false).status, 422);
+    HttpResponse ok = r.post("/api/v1/auth/setup", "{\"code\":\"" + code + "\",\"password\":\"correct horse battery\"}", false);
+    REQUIRE(ok.status == 200);
+    r.token = jstr(ok.body, "token");
+    CHECK_EQ(r.token.size(), 64u);
+    CHECK_EQ(r.get("/api/v1/status").status, 200);
+    CHECK_EQ(r.post("/api/v1/auth/setup", "{\"code\":\"" + code + "\",\"password\":\"another password\"}", false).status, 403);
+    // Credential persisted in a form that does not contain the password.
+    std::string rec;
+    REQUIRE(r.auth_kv.get("auth", rec));
+    CHECK(rec.find("correct horse") == std::string::npos);
+    CHECK(rec.compare(0, 3, "v1:") == 0);
+}
+
+TEST("auth: setup attempts limited and window expires") {
+    MemKv kv;
+    SeqRandom rng;
+    Auth a(kv, rng, 1000);
+    a.init(0);
+    std::string tok;
+    for (int i = 0; i < 5; ++i) CHECK(a.setup("WRONG-CODE0", "correct horse battery", 1000, tok) == Err::Unauthorized);
+    CHECK(a.setup(a.setup_code(), "correct horse battery", 1000, tok) == Err::StaleCommand);
+    Auth b(kv, rng, 1000);
+    b.init(0);
+    CHECK(b.setup(b.setup_code(), "correct horse battery", Auth::kSetupWindowMs + 1, tok) == Err::StaleCommand);
+}
+
+TEST("auth: login, backoff, logout, sessions expire, password change revokes") {
+    EngineRig r;
+    REQUIRE(!r.token.empty());
+    for (int i = 0; i < 5; ++i) CHECK_EQ(r.post("/api/v1/auth/login", "{\"password\":\"wrong password!\"}", false).status, 401);
+    HttpResponse lim = r.post("/api/v1/auth/login", "{\"password\":\"correct horse battery\"}", false);
+    CHECK_EQ(lim.status, 429);
+    CHECK(lim.retry_after_s >= 1u);
+    r.advance(2000);
+    HttpResponse in = r.post("/api/v1/auth/login", "{\"password\":\"correct horse battery\"}", false);
+    REQUIRE(in.status == 200);
+    std::string t2 = jstr(in.body, "token");
+    CHECK(r.auth.check(t2, r.clock.mono_ms()));
+    r.post("/api/v1/auth/logout", "{}", false);  // without token: no effect
+    CHECK(r.auth.check(t2, r.clock.mono_ms()));
+    r.auth.logout(t2);
+    CHECK(!r.auth.check(t2, r.clock.mono_ms()));
+    // Idle expiry.
+    r.advance(Auth::kIdleMs + 1000);
+    CHECK_EQ(r.get("/api/v1/status").status, 401);
+    in = r.post("/api/v1/auth/login", "{\"password\":\"correct horse battery\"}", false);
+    REQUIRE(in.status == 200);
+    r.token = jstr(in.body, "token");
+    HttpResponse pw = r.post("/api/v1/auth/password", "{\"current\":\"correct horse battery\",\"new\":\"new long password\"}");
+    REQUIRE(pw.status == 200);
+    CHECK_EQ(r.get("/api/v1/status").status, 401);  // old token revoked
+    r.token = jstr(pw.body, "token");
+    CHECK_EQ(r.get("/api/v1/status").status, 200);
+}
+
+TEST("api: manual zone run, request id, duplicate replay, STOP ALL") {
+    EngineRig r;
+    CHECK_EQ(r.post("/api/v1/zones/1/start", "{\"duration_s\":30}").status, 400);  // request_id required
+    HttpResponse dis = r.post("/api/v1/zones/1/start", "{\"duration_s\":30,\"request_id\":\"a1\"}");
+    CHECK_EQ(dis.status, 409);
+    CHECK_EQ(jstr(dis.body, "error"), std::string("disarmed"));
+    CHECK_EQ(r.post("/api/v1/arm", "{\"mode\":\"manual\"}").status, 200);
+    CHECK_EQ(r.post("/api/v1/zones/1/start", "{\"duration_s\":99999,\"request_id\":\"a2\"}").status, 422);
+    HttpResponse st = r.post("/api/v1/zones/1/start", "{\"duration_s\":30,\"request_id\":\"a3\"}");
+    CHECK_EQ(st.status, 200);
+    HttpResponse dup = r.post("/api/v1/zones/1/start", "{\"duration_s\":30,\"request_id\":\"a3\"}");
+    CHECK_EQ(dup.status, 200);
+    CHECK_EQ(jstr(dup.body, "duplicate"), std::string("true"));
+    r.advance(10);
+    auto s = r.snap();
+    CHECK(s->has_current);
+    CHECK(r.local.physical() & 1u);
+    HttpResponse status = r.get("/api/v1/status");
+    CHECK(status.body.find("\"remaining_s\":30") != std::string::npos);
+    CHECK(status.body.find("register_only") != std::string::npos);
+    HttpResponse stop = r.post("/api/v1/stop");
+    CHECK_EQ(stop.status, 200);
+    CHECK_EQ(r.local.physical(), 0u);
+    CHECK_EQ(jstr(r.get("/api/v1/status").body, "mode"), std::string("disarmed"));
+}
+
+TEST("api: config get/put with revision control and field errors") {
+    EngineRig r;
+    HttpResponse g = r.get("/api/v1/config");
+    REQUIRE(g.status == 200);
+    Json j = Json::parse(g.body);
+    REQUIRE(j);
+    const cJSON* cfg = cJSON_GetObjectItemCaseSensitive(j.get(), "config");
+    REQUIRE(cJSON_IsObject(cfg));
+    CHECK(g.body.find("\"password\"") == std::string::npos);  // only the mqtt_password_set flag
+    std::string cfg_text = json_dump(cfg);
+    // Stale revision.
+    HttpResponse conflict = r.req("PUT", "/api/v1/config", "{\"expected_revision\":7,\"config\":" + cfg_text + "}");
+    CHECK_EQ(conflict.status, 409);
+    CHECK_EQ(jstr(conflict.body, "error"), std::string("revision_conflict"));
+    // Duplicate output => 422 with field path.
+    std::string bad = cfg_text;
+    size_t p = bad.find("\"channel\":2");
+    REQUIRE(p != std::string::npos);
+    bad.replace(p, 11, "\"channel\":1");
+    HttpResponse inv = r.req("PUT", "/api/v1/config", "{\"expected_revision\":0,\"config\":" + bad + "}");
+    CHECK_EQ(inv.status, 422);
+    CHECK(inv.body.find("\"fields\"") != std::string::npos);
+    // Valid update.
+    std::string good = cfg_text;
+    size_t q = good.find("Zone 1");
+    REQUIRE(q != std::string::npos);
+    good.replace(q, 6, "Trawnik");
+    HttpResponse ok = r.req("PUT", "/api/v1/config", "{\"expected_revision\":0,\"config\":" + good + "}");
+    CHECK_EQ(ok.status, 200);
+    CHECK_EQ(jstr(ok.body, "revision"), std::string("1"));
+    CHECK_EQ(jstr(ok.body, "persisted"), std::string("true"));
+    std::string payload;
+    uint32_t rev = 0;
+    CHECK(r.store.load(payload, rev) == ConfigStore::Load::Ok);
+    CHECK_EQ(rev, 1u);
+    CHECK(payload.find("Trawnik") != std::string::npos);
+    // Busy while watering.
+    r.post("/api/v1/arm", "{\"mode\":\"manual\"}");
+    CHECK_EQ(r.post("/api/v1/zones/2/start", "{\"request_id\":\"b1\"}").status, 200);
+    HttpResponse busy = r.req("PUT", "/api/v1/config", "{\"expected_revision\":1,\"config\":" + good + "}");
+    CHECK_EQ(busy.status, 409);
+    CHECK_EQ(jstr(busy.body, "error"), std::string("busy"));
+    // Reset requires explicit confirmation.
+    r.post("/api/v1/stop");
+    CHECK_EQ(r.post("/api/v1/config/reset", "{\"expected_revision\":1}").status, 400);
+    CHECK_EQ(r.post("/api/v1/config/reset", "{\"expected_revision\":1,\"confirm\":\"RESET\"}").status, 200);
+    CHECK_EQ(r.snap()->config->zones.size(), 0u);
+}
+
+TEST("api: routing errors, body limits, rate limit, history") {
+    EngineRig r;
+    CHECK_EQ(r.get("/api/v1/nothing").status, 404);
+    CHECK_EQ(r.get("/api/v1/zones/1/start").status, 404);
+    CHECK_EQ(r.req("DELETE", "/api/v1/status").status, 405);
+    CHECK_EQ(r.get("/other").status, 404);
+    CHECK_EQ(r.post("/api/v1/zones/abc/stop").status, 404);
+    CHECK_EQ(r.post("/api/v1/zones/1/stop", std::string(3000, ' ')).status, 413);
+    CHECK_EQ(r.post("/api/v1/zones/1/stop", "{not json").status, 400);
+    CHECK_EQ(r.get("/api/v1/sim/time").status, 404);  // simulator endpoints absent on device
+    int limited = 0;
+    for (int i = 0; i < 40; ++i) {
+        if (r.post("/api/v1/zones/1/stop").status == 429) ++limited;
+    }
+    CHECK(limited > 0);
+    CHECK_EQ(r.post("/api/v1/stop").status, 200);  // STOP is never rate limited
+    HttpResponse h = r.get("/api/v1/history?since=0&limit=5");
+    CHECK_EQ(h.status, 200);
+    CHECK(h.body.find("\"events\"") != std::string::npos);
+    CHECK_EQ(r.get("/api/v1/history?limit=0").status, 400);
+    CHECK_EQ(r.get("/api/v1/history?since=-1").status, 400);
+}
+
+TEST("api: alarms list and acknowledge") {
+    EngineRig r;
+    r.post("/api/v1/arm", "{\"mode\":\"manual\"}");
+    r.local.fail_writes(true);
+    r.post("/api/v1/zones/1/start", "{\"request_id\":\"f1\"}");
+    r.advance(100);
+    r.local.fail_writes(false);
+    r.advance(1500);
+    auto s = r.snap();
+    CHECK(s->mode == Mode::Fault);
+    HttpResponse al = r.get("/api/v1/alarms");
+    CHECK(al.body.find("critical") != std::string::npos);
+    CHECK_EQ(r.post("/api/v1/arm", "{\"mode\":\"manual\"}").status, 409);
+    CHECK_EQ(r.post("/api/v1/alarms/ack_all").status, 200);
+    r.advance(1500);
+    CHECK(r.snap()->mode == Mode::Disarmed);
+    CHECK_EQ(r.post("/api/v1/arm", "{\"mode\":\"manual\"}").status, 200);
+}

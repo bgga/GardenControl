@@ -1,0 +1,460 @@
+#include "gc/api.hpp"
+
+#include <cstdlib>
+#include <cstring>
+
+namespace gc {
+
+static const char* kPrefix = "/api/v1/";
+
+ApiRouter::ApiRouter(Engine& engine, EventLog& log, Auth& auth, const DeviceInfo& info, const Inventory& inv,
+                     ApiHooks hooks)
+    : engine_(engine), log_(log), auth_(auth), info_(info), inv_(inv), hooks_(std::move(hooks)) {}
+
+std::string query_param(const std::string& query, const char* key) {
+    size_t klen = std::strlen(key);
+    size_t pos = 0;
+    while (pos <= query.size()) {
+        size_t amp = query.find('&', pos);
+        if (amp == std::string::npos) amp = query.size();
+        if (amp - pos > klen && query.compare(pos, klen, key) == 0 && query[pos + klen] == '=')
+            return query.substr(pos + klen + 1, amp - pos - klen - 1);
+        pos = amp + 1;
+    }
+    return std::string();
+}
+
+bool valid_request_id(const std::string& id) {
+    if (id.empty() || id.size() > 40) return false;
+    for (char c : id) {
+        bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+        if (!ok) return false;
+    }
+    return true;
+}
+
+static bool parse_uint(const std::string& s, uint32_t max, uint32_t& out) {
+    if (s.empty() || s.size() > 10) return false;
+    uint64_t v = 0;
+    for (char c : s) {
+        if (c < '0' || c > '9') return false;
+        v = v * 10 + static_cast<uint64_t>(c - '0');
+    }
+    if (v > max) return false;
+    out = static_cast<uint32_t>(v);
+    return true;
+}
+
+int ApiRouter::http_status(Err e) {
+    switch (e) {
+        case Err::Ok: return 200;
+        case Err::BadRequest: return 400;
+        case Err::InvalidDuration:
+        case Err::InvalidConfig:
+        case Err::InvalidMode:
+        case Err::ProgramEmpty: return 422;
+        case Err::Unauthorized: return 401;
+        case Err::NotAllowed: return 403;
+        case Err::NotFound: return 404;
+        case Err::RateLimited: return 429;
+        case Err::Timeout: return 503;
+        case Err::HalError:
+        case Err::StorageError:
+        case Err::Internal: return 500;
+        default: return 409;
+    }
+}
+
+HttpResponse ApiRouter::json(int status, const Json& j) {
+    HttpResponse r;
+    r.status = status;
+    r.body = j.dump();
+    return r;
+}
+
+HttpResponse ApiRouter::error(int status, const char* code, const std::string& message) {
+    Json o = Json::object();
+    jadd_str(o.get(), "error", code);
+    if (!message.empty()) jadd_str(o.get(), "message", message);
+    return json(status, o);
+}
+
+HttpResponse ApiRouter::error(Err e) { return error(http_status(e), to_string(e)); }
+
+static HttpResponse ok_json(Json j) { return ApiRouter::json(200, j); }
+
+static HttpResponse ok_result(const CommandResult& cr) {
+    Json o = Json::object();
+    jadd_bool(o.get(), "ok", true);
+    jadd_int(o.get(), "value", cr.value);
+    jadd_bool(o.get(), "duplicate", cr.duplicate);
+    return ApiRouter::json(200, o);
+}
+
+bool ApiRouter::authorized(const HttpRequest& r, uint64_t now) {
+    static const char kBearer[] = "Bearer ";
+    if (r.authorization.compare(0, sizeof kBearer - 1, kBearer) != 0) return false;
+    return auth_.check(r.authorization.substr(sizeof kBearer - 1), now);
+}
+
+bool ApiRouter::take_token(uint64_t now) {
+    std::lock_guard<std::mutex> lk(rl_mu_);
+    if (tokens_ms_ == 0) tokens_ms_ = now;
+    tokens_ += static_cast<double>(now - tokens_ms_) * 0.005;  // 5 commands per second sustained
+    if (tokens_ > 20) tokens_ = 20;
+    tokens_ms_ = now;
+    if (tokens_ < 1) return false;
+    tokens_ -= 1;
+    return true;
+}
+
+HttpResponse ApiRouter::command(Command c) {
+    CommandResult cr = engine_.bus().call(c, kCallTimeoutMs);
+    if (cr.err != Err::Ok) return error(cr.err);
+    return ok_result(cr);
+}
+
+HttpResponse ApiRouter::handle(const HttpRequest& r) {
+    uint64_t now = engine_.clock().mono_ms();
+    if (r.path.compare(0, std::strlen(kPrefix), kPrefix) != 0) return error(404, "not_found");
+    size_t limit = (r.method == "PUT" && r.path == "/api/v1/config") ? kMaxBody : kMaxSmallBody;
+    if (r.body.size() > limit) return error(413, "payload_too_large");
+    return route(r, now);
+}
+
+HttpResponse ApiRouter::auth_routes(const HttpRequest& r, const std::string& sub, uint64_t now) {
+    if (r.method != "POST") return error(405, "method_not_allowed");
+    Json body = Json::parse(r.body.empty() ? std::string("{}") : r.body);
+    if (!body || !cJSON_IsObject(body.get())) return error(400, "bad_json");
+    Errors errs;
+    std::string token;
+    if (sub == "setup") {
+        std::string code, pw;
+        if (!jget_str(body.get(), "code", 16, code, errs, "", true) ||
+            !jget_str(body.get(), "password", Auth::kPwMax * 4, pw, errs, "", true))
+            return error(400, "bad_request");
+        Err e = auth_.setup(code, pw, now, token);
+        if (e == Err::BadRequest) return error(422, "weak_password", "password must be 10-64 characters");
+        if (e == Err::StaleCommand) return error(403, "setup_closed", "restart the device to get a new setup code");
+        if (e != Err::Ok) return error(e);
+        log_.add(Event{0, now, engine_.clock().wall().utc, EventType::Auth, Origin::Web, 0, 0, 0, "password_set", ""});
+    } else if (sub == "login") {
+        std::string pw;
+        if (!jget_str(body.get(), "password", Auth::kPwMax * 4, pw, errs, "", true)) return error(400, "bad_request");
+        uint32_t retry = 0;
+        Err e = auth_.login(pw, now, token, retry);
+        if (e != Err::Ok) {
+            HttpResponse resp = error(e);
+            resp.retry_after_s = retry;
+            if (e == Err::Unauthorized) {
+                log_.add(Event{0, now, engine_.clock().wall().utc, EventType::Auth, Origin::Web, 0, 0, 0,
+                               "login_failed", ""});
+            }
+            return resp;
+        }
+    } else if (sub == "logout") {
+        static const char kBearer[] = "Bearer ";
+        if (r.authorization.compare(0, sizeof kBearer - 1, kBearer) == 0)
+            auth_.logout(r.authorization.substr(sizeof kBearer - 1));
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", true);
+        return ok_json(std::move(o));
+    } else if (sub == "password") {
+        if (!authorized(r, now)) return error(401, "unauthorized");
+        std::string cur, next;
+        if (!jget_str(body.get(), "current", Auth::kPwMax * 4, cur, errs, "", true) ||
+            !jget_str(body.get(), "new", Auth::kPwMax * 4, next, errs, "", true))
+            return error(400, "bad_request");
+        Err e = auth_.change_password(cur, next, now, token);
+        if (e == Err::BadRequest) return error(422, "weak_password", "password must be 10-64 characters");
+        if (e != Err::Ok) return error(e);
+        log_.add(Event{0, now, engine_.clock().wall().utc, EventType::Auth, Origin::Web, 0, 0, 0, "password_changed", ""});
+    } else {
+        return error(404, "not_found");
+    }
+    Json o = Json::object();
+    jadd_str(o.get(), "token", token);
+    jadd_int(o.get(), "idle_timeout_s", static_cast<int64_t>(Auth::kIdleMs / 1000));
+    return ok_json(std::move(o));
+}
+
+HttpResponse ApiRouter::get_config() {
+    auto s = engine_.snapshot();
+    Json o = Json::object();
+    jadd_int(o.get(), "revision", s->config ? s->config->revision : 0);
+    if (s->config) cJSON_AddItemToObject(o.get(), "config", config_to_json(*s->config).release());
+    Json sec = Json::object();
+    jadd_bool(sec.get(), "mqtt_password_set", hooks_.mqtt_password_set ? hooks_.mqtt_password_set() : false);
+    cJSON_AddItemToObject(o.get(), "secrets", sec.release());
+    Json inv = Json::object();
+    Json outs = Json::array();
+    for (const OutputDriverInfo& d : inv_.outputs) {
+        Json x = Json::object();
+        jadd_str(x.get(), "id", d.id);
+        jadd_int(x.get(), "channels", d.channels);
+        jadd_bool(x.get(), "simulated", d.simulated);
+        cJSON_AddItemToArray(outs.get(), x.release());
+    }
+    cJSON_AddItemToObject(inv.get(), "outputs", outs.release());
+    jadd_int(inv.get(), "inputs", inv_.inputs);
+    cJSON_AddItemToObject(o.get(), "inventory", inv.release());
+    Json lim = Json::object();
+    jadd_int(lim.get(), "hard_zone_max_s", kHardZoneMaxS);
+    jadd_int(lim.get(), "hard_cycle_max_s", kHardCycleMaxS);
+    jadd_int(lim.get(), "hard_gap_max_s", kHardGapMaxS);
+    jadd_int(lim.get(), "hard_service_max_s", kHardServiceMaxS);
+    jadd_int(lim.get(), "max_zones", kMaxZones);
+    jadd_int(lim.get(), "max_programs", kMaxPrograms);
+    jadd_int(lim.get(), "max_steps", kMaxStepsPerProgram);
+    jadd_int(lim.get(), "max_start_times", kMaxStartTimes);
+    cJSON_AddItemToObject(o.get(), "hard_limits", lim.release());
+    return ok_json(std::move(o));
+}
+
+static HttpResponse validation_error(const Errors& errs) {
+    Json o = Json::object();
+    jadd_str(o.get(), "error", "invalid_config");
+    Json f = Json::array();
+    for (size_t i = 0; i < errs.size() && i < 32; ++i) {
+        Json x = Json::object();
+        jadd_str(x.get(), "path", errs[i].path);
+        jadd_str(x.get(), "code", errs[i].code);
+        cJSON_AddItemToArray(f.get(), x.release());
+    }
+    cJSON_AddItemToObject(o.get(), "fields", f.release());
+    return ApiRouter::json(422, o);
+}
+
+HttpResponse ApiRouter::apply(ConfigPtr next, uint32_t expected, Origin origin) {
+    ConfigPtr before = engine_.snapshot()->config;
+    Command c;
+    c.type = CmdType::ApplyConfig;
+    c.origin = origin;
+    c.config = next;
+    c.expected_revision = expected;
+    CommandResult cr = engine_.bus().call(c, kCallTimeoutMs);
+    if (cr.err != Err::Ok) return error(cr.err);
+    bool persisted = true;
+    if (hooks_.persist_config) persisted = hooks_.persist_config(config_to_json(*next).dump(), next->revision);
+    if (!persisted) {
+        Command a;
+        a.type = CmdType::ReportAlarm;
+        a.code = "config_persist_failed";
+        a.severity = Severity::Warning;
+        a.detail = "applied_in_ram_only";
+        engine_.bus().post(a);
+    }
+    if (hooks_.config_applied && before) hooks_.config_applied(*before, *next);
+    Json o = Json::object();
+    jadd_bool(o.get(), "ok", true);
+    jadd_int(o.get(), "revision", next->revision);
+    jadd_bool(o.get(), "persisted", persisted);
+    return ok_json(std::move(o));
+}
+
+HttpResponse ApiRouter::put_config(const HttpRequest& r, uint64_t) {
+    std::lock_guard<std::mutex> lk(cfg_mu_);
+    Json body = Json::parse(r.body);
+    if (!body || !cJSON_IsObject(body.get())) return error(400, "bad_json");
+    Errors errs;
+    int64_t expected = 0;
+    if (!jget_int(body.get(), "expected_revision", 0, 0xFFFFFFFELL, expected, errs, "", true))
+        return validation_error(errs);
+    const cJSON* cj = cJSON_GetObjectItemCaseSensitive(body.get(), "config");
+    if (!cJSON_IsObject(cj)) return error(400, "bad_request", "config object required");
+    auto next = std::make_shared<Config>();
+    if (!config_from_json(cj, *next, errs)) return validation_error(errs);
+    next->revision = static_cast<uint32_t>(expected) + 1;
+    if (!validate_config(*next, inv_, errs)) return validation_error(errs);
+    return apply(next, static_cast<uint32_t>(expected), Origin::Web);
+}
+
+HttpResponse ApiRouter::reset_config(const HttpRequest& r, uint64_t) {
+    std::lock_guard<std::mutex> lk(cfg_mu_);
+    Json body = Json::parse(r.body);
+    if (!body || !cJSON_IsObject(body.get())) return error(400, "bad_json");
+    Errors errs;
+    std::string confirm;
+    int64_t expected = 0;
+    if (!jget_str(body.get(), "confirm", 16, confirm, errs, "", true) || confirm != "RESET")
+        return error(400, "confirmation_required", "send {\"confirm\":\"RESET\"}");
+    if (!jget_int(body.get(), "expected_revision", 0, 0xFFFFFFFELL, expected, errs, "", true))
+        return validation_error(errs);
+    auto next = std::make_shared<Config>(default_config(inv_));
+    next->revision = static_cast<uint32_t>(expected) + 1;
+    return apply(next, static_cast<uint32_t>(expected), Origin::Web);
+}
+
+HttpResponse ApiRouter::history(const HttpRequest& r) {
+    uint32_t since = 0, limit = 100;
+    std::string s = query_param(r.query, "since"), l = query_param(r.query, "limit");
+    if (!s.empty() && !parse_uint(s, 0xFFFFFFFF, since)) return error(400, "bad_request", "since");
+    if (!l.empty() && (!parse_uint(l, 200, limit) || limit == 0)) return error(400, "bad_request", "limit 1-200");
+    Json o = Json::object();
+    jadd_int(o.get(), "last_seq", log_.last_seq());
+    jadd_int(o.get(), "capacity", static_cast<int64_t>(log_.capacity()));
+    Json arr = Json::array();
+    for (const Event& e : log_.since(since, limit)) cJSON_AddItemToArray(arr.get(), event_json(e).release());
+    cJSON_AddItemToObject(o.get(), "events", arr.release());
+    return ok_json(std::move(o));
+}
+
+HttpResponse ApiRouter::diagnostics(uint64_t now) {
+    Json o = Json::object();
+    cJSON_AddItemToObject(o.get(), "device", device_json(info_).release());
+    jadd_int(o.get(), "uptime_s", static_cast<int64_t>(now / 1000));
+    jadd_int(o.get(), "command_queue_depth", static_cast<int64_t>(engine_.bus().depth()));
+    jadd_int(o.get(), "command_queue_dropped", engine_.bus().dropped());
+    jadd_int(o.get(), "event_last_seq", log_.last_seq());
+    jadd_int(o.get(), "sessions", static_cast<int64_t>(auth_.session_count()));
+    auto s = engine_.snapshot();
+    jadd_int(o.get(), "last_stop_latency_ms", s->last_stop_latency_ms);
+    jadd_str(o.get(), "reset_reason", s->boot.reset_reason);
+    if (hooks_.diagnostics) hooks_.diagnostics(o.get());
+    return ok_json(std::move(o));
+}
+
+// Splits "zones/12/start" into parts.
+static size_t split(const std::string& p, std::string out[4]) {
+    size_t n = 0, pos = 0;
+    while (pos <= p.size() && n < 4) {
+        size_t sl = p.find('/', pos);
+        if (sl == std::string::npos) sl = p.size();
+        out[n++] = p.substr(pos, sl - pos);
+        pos = sl + 1;
+    }
+    return pos <= p.size() ? 5 : n;  // 5 => too many segments
+}
+
+HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
+    std::string sub = r.path.substr(std::strlen(kPrefix));
+    std::string seg[4];
+    size_t n = split(sub, seg);
+    if (n == 0 || n > 4) return error(404, "not_found");
+    const bool get = r.method == "GET";
+    const bool post = r.method == "POST";
+
+    if (n == 1 && seg[0] == "info") {
+        if (!get) return error(405, "method_not_allowed");
+        Json o = Json::object();
+        cJSON_AddItemToObject(o.get(), "device", device_json(info_).release());
+        jadd_bool(o.get(), "password_set", auth_.has_password());
+        jadd_bool(o.get(), "setup_active", auth_.setup_active(now));
+        jadd_str(o.get(), "api", "v1");
+        auto s = engine_.snapshot();
+        jadd_str(o.get(), "language", s->config ? s->config->language : std::string("pl"));
+        return ok_json(std::move(o));
+    }
+    if (n == 2 && seg[0] == "auth") return auth_routes(r, seg[1], now);
+
+    if (seg[0] == "sim") {
+        if (!hooks_.sim) return error(404, "not_found");
+        if (!authorized(r, now)) return error(401, "unauthorized");
+        return hooks_.sim(r, sub.substr(3 + (sub.size() > 3 ? 1 : 0)));
+    }
+
+    if (!authorized(r, now)) return error(401, "unauthorized");
+
+    if (get) {
+        if (n == 1 && seg[0] == "status") {
+            auto s = engine_.snapshot();
+            return ok_json(status_json(*s, now, info_));
+        }
+        if (n == 1 && seg[0] == "zones") return ok_json(zones_json(*engine_.snapshot(), now));
+        if (n == 1 && seg[0] == "programs") return ok_json(programs_json(*engine_.snapshot()));
+        if (n == 1 && seg[0] == "alarms") return ok_json(alarms_json(*engine_.snapshot()));
+        if (n == 1 && seg[0] == "history") return history(r);
+        if (n == 1 && seg[0] == "diagnostics") return diagnostics(now);
+        if (n == 1 && seg[0] == "config") return get_config();
+        return error(404, "not_found");
+    }
+
+    if (r.method == "PUT" && n == 1 && seg[0] == "config") return put_config(r, now);
+    if (!post) return error(405, "method_not_allowed");
+
+    // STOP ALL bypasses the command rate limit and the bounded queue.
+    if (n == 1 && seg[0] == "stop") {
+        uint64_t t0 = engine_.clock().mono_ms();
+        uint32_t gen = engine_.bus().request_stop(Origin::Web, t0);
+        bool done = engine_.bus().wait_stop_done(gen, 2000);
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", done);
+        jadd_int(o.get(), "latency_ms", static_cast<int64_t>(engine_.clock().mono_ms() - t0));
+        return json(done ? 200 : 503, o);
+    }
+    if (!take_token(now)) return error(429, "rate_limited");
+
+    Json body = Json::parse(r.body.empty() ? std::string("{}") : r.body);
+    if (!body || !cJSON_IsObject(body.get())) return error(400, "bad_json");
+    Errors errs;
+    Command c;
+    c.origin = Origin::Web;
+
+    if (n == 2 && seg[0] == "config" && seg[1] == "reset") return reset_config(r, now);
+    if (n == 2 && seg[0] == "secrets" && seg[1] == "mqtt") {
+        std::string pw;
+        if (!jget_str(body.get(), "password", 128, pw, errs, "", true) || has_control_chars(pw) || !utf8_valid(pw))
+            return error(400, "bad_request");
+        if (!hooks_.set_mqtt_password) return error(501, "not_implemented");
+        if (!hooks_.set_mqtt_password(pw)) return error(500, "storage_error");
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", true);
+        return ok_json(std::move(o));
+    }
+    if (n == 1 && (seg[0] == "arm" || seg[0] == "disarm")) {
+        c.type = CmdType::SetMode;
+        if (seg[0] == "disarm") {
+            c.mode = Mode::Disarmed;
+        } else {
+            std::string m;
+            if (!jget_str(body.get(), "mode", 16, m, errs, "", true)) return error(400, "bad_request", "mode");
+            if (!parse_mode(m, c.mode) || c.mode == Mode::Disarmed) return error(422, "invalid_mode");
+        }
+        return command(c);
+    }
+    if (n == 2 && seg[0] == "alarms" && seg[1] == "ack_all") {
+        c.type = CmdType::AckAllAlarms;
+        return command(c);
+    }
+    if (n == 3 && seg[0] == "alarms" && seg[2] == "ack") {
+        if (!parse_uint(seg[1], 0xFFFFFFFF, c.alarm_id)) return error(404, "not_found");
+        c.type = CmdType::AckAlarm;
+        return command(c);
+    }
+    if (n == 3 && (seg[0] == "zones" || seg[0] == "programs")) {
+        uint32_t id = 0;
+        if (!parse_uint(seg[1], kMaxId, id) || id == 0) return error(404, "not_found");
+        c.id = static_cast<uint16_t>(id);
+        bool zone = seg[0] == "zones";
+        if (seg[2] == "start") {
+            if (!jget_str(body.get(), "request_id", 40, c.request_id, errs, "", true) ||
+                !valid_request_id(c.request_id))
+                return error(400, "request_id_required");
+            c.type = zone ? CmdType::StartZone : CmdType::StartProgram;
+            if (zone) {
+                int64_t d = 0;
+                if (cJSON_GetObjectItemCaseSensitive(body.get(), "duration_s")) {
+                    if (!jget_int(body.get(), "duration_s", 1, kHardZoneMaxS, d, errs, "", true))
+                        return error(422, "invalid_duration");
+                }
+                c.duration_s = static_cast<uint32_t>(d);
+            }
+            return command(c);
+        }
+        if (seg[2] == "stop") {
+            c.type = zone ? CmdType::StopZone : CmdType::StopProgram;
+            return command(c);
+        }
+        if (zone && seg[2] == "duration") {
+            int64_t d = 0;
+            if (!jget_int(body.get(), "duration_s", 1, kHardZoneMaxS, d, errs, "", true))
+                return error(422, "invalid_duration");
+            c.type = CmdType::SetManualDuration;
+            c.duration_s = static_cast<uint32_t>(d);
+            return command(c);
+        }
+    }
+    return error(404, "not_found");
+}
+
+}  // namespace gc

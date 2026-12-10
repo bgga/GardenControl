@@ -5,6 +5,7 @@
 #include <mutex>
 #include <string>
 
+#include "gc/crypto.hpp"
 #include "gc/hal.hpp"
 
 namespace gc {
@@ -106,6 +107,23 @@ public:
 private:
     std::atomic<int64_t> offset_s_{0};
     std::atomic<bool> valid_{true};
+};
+
+// OS randomness (getrandom). Aborts if the OS RNG is unavailable rather than returning weak data.
+class HostRandom : public IRandom {
+public:
+    void fill(uint8_t* out, size_t n) override;
+};
+
+// Deterministic generator for tests only.
+class SeqRandom : public IRandom {
+public:
+    void fill(uint8_t* out, size_t n) override {
+        for (size_t i = 0; i < n; ++i) out[i] = static_cast<uint8_t>(next_++ * 37 + 11);
+    }
+
+private:
+    uint32_t next_ = 0;
 };
 
 }  // namespace gc

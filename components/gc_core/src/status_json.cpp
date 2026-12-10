@@ -1,0 +1,253 @@
+#include "gc/status_json.hpp"
+
+#include "gc/tz.hpp"
+
+namespace gc {
+
+static uint32_t ceil_s(uint64_t ms) { return static_cast<uint32_t>((ms + 999) / 1000); }
+
+uint32_t remaining_s(const StatusSnapshot& s, uint64_t now_ms) {
+    if (!s.has_current || s.phase != Phase::Watering) return s.has_current ? s.current.duration_s : 0;
+    return s.deadline_ms > now_ms ? ceil_s(s.deadline_ms - now_ms) : 0;
+}
+
+static const char* role_str(OutRole r) {
+    switch (r) {
+        case OutRole::Zone: return "zone";
+        case OutRole::Master: return "master";
+        default: return "unassigned";
+    }
+}
+
+Json device_json(const DeviceInfo& d) {
+    Json o = Json::object();
+    jadd_str(o.get(), "id", d.device_id);
+    jadd_str(o.get(), "fw_version", d.fw_version);
+    jadd_str(o.get(), "build", d.build);
+    jadd_str(o.get(), "board", d.board);
+    jadd_bool(o.get(), "simulated", d.simulated);
+    jadd_str(o.get(), "hw_status", d.hw_status);
+    return o;
+}
+
+Json alarm_json(const Alarm& a) {
+    Json o = Json::object();
+    jadd_int(o.get(), "id", a.id);
+    jadd_str(o.get(), "code", a.code);
+    jadd_str(o.get(), "detail", a.detail);
+    jadd_str(o.get(), "severity", to_string(a.severity));
+    jadd_bool(o.get(), "active", a.active);
+    jadd_bool(o.get(), "acked", a.acked);
+    jadd_int(o.get(), "count", a.count);
+    jadd_int(o.get(), "raised_utc", a.raised_utc);
+    return o;
+}
+
+Json alarms_json(const StatusSnapshot& s) {
+    Json arr = Json::array();
+    for (const Alarm& a : s.alarms) cJSON_AddItemToArray(arr.get(), alarm_json(a).release());
+    return arr;
+}
+
+Json event_json(const Event& e) {
+    Json o = Json::object();
+    jadd_int(o.get(), "seq", e.seq);
+    jadd_int(o.get(), "utc", e.utc);
+    jadd_int(o.get(), "mono_ms", static_cast<int64_t>(e.mono_ms));
+    jadd_str(o.get(), "type", to_string(e.type));
+    jadd_str(o.get(), "origin", to_string(e.origin));
+    if (e.zone_id) jadd_int(o.get(), "zone_id", e.zone_id);
+    if (e.program_id) jadd_int(o.get(), "program_id", e.program_id);
+    jadd_int(o.get(), "value", e.value);
+    jadd_str(o.get(), "code", e.code);
+    jadd_str(o.get(), "detail", e.detail);
+    return o;
+}
+
+static Json run_item_json(const RunItem& r, const Config* cfg) {
+    Json o = Json::object();
+    jadd_int(o.get(), "run_id", r.run_id);
+    jadd_int(o.get(), "zone_id", r.zone_id);
+    const Zone* z = cfg ? cfg->zone(r.zone_id) : nullptr;
+    jadd_str(o.get(), "zone_name", z ? z->name : std::string());
+    jadd_int(o.get(), "program_id", r.program_id);
+    jadd_str(o.get(), "origin", to_string(r.origin));
+    jadd_int(o.get(), "duration_s", r.duration_s);
+    return o;
+}
+
+Json status_json(const StatusSnapshot& s, uint64_t now_ms, const DeviceInfo& d) {
+    const Config* cfg = s.config.get();
+    Json o = Json::object();
+    cJSON* r = o.get();
+    cJSON_AddItemToObject(r, "device", device_json(d).release());
+    jadd_int(r, "version", s.version);
+    jadd_str(r, "mode", to_string(s.mode));
+    jadd_bool(r, "armed", is_armed(s.mode));
+    jadd_str(r, "phase", to_string(s.phase));
+    jadd_int(r, "revision", cfg ? cfg->revision : 0);
+    jadd_int(r, "uptime_s", static_cast<int64_t>(now_ms / 1000));
+
+    Json t = Json::object();
+    jadd_bool(t.get(), "valid", s.wall.valid);
+    if (s.wall.valid) {
+        jadd_int(t.get(), "utc", s.wall.utc);
+        PosixTz tz;
+        if (cfg && parse_posix_tz(cfg->time.tz_posix, tz)) jadd_str(t.get(), "local", format_local_iso(tz, s.wall.utc));
+    }
+    if (cfg) jadd_str(t.get(), "tz", cfg->time.tz_name);
+    cJSON_AddItemToObject(r, "time", t.release());
+
+    if (s.has_current) {
+        Json c = run_item_json(s.current, cfg);
+        uint32_t rem = remaining_s(s, now_ms);
+        jadd_int(c.get(), "remaining_s", rem);
+        uint32_t elapsed = (s.phase == Phase::Watering && now_ms > s.zone_started_ms)
+                               ? static_cast<uint32_t>((now_ms - s.zone_started_ms) / 1000)
+                               : 0;
+        jadd_int(c.get(), "elapsed_s", elapsed);
+        cJSON_AddItemToObject(r, "current", c.release());
+    } else {
+        jadd_null(r, "current");
+    }
+    jadd_int(r, "phase_remaining_s",
+             s.phase != Phase::Idle && s.phase_deadline_ms > now_ms ? ceil_s(s.phase_deadline_ms - now_ms) : 0);
+
+    Json q = Json::array();
+    for (const RunItem& it : s.queue) cJSON_AddItemToArray(q.get(), run_item_json(it, cfg).release());
+    cJSON_AddItemToObject(r, "queue", q.release());
+
+    Json outs = Json::array();
+    for (const OutputChannelState& c : s.outputs) {
+        Json x = Json::object();
+        jadd_str(x.get(), "ref", c.ref.str());
+        jadd_str(x.get(), "role", role_str(c.role));
+        if (c.zone_id) jadd_int(x.get(), "zone_id", c.zone_id);
+        jadd_str(x.get(), "state", to_string(c.state));
+        jadd_bool(x.get(), "simulated", c.simulated);
+        // Only the commanded/register state is known; relay contacts are never measured (SAFETY.md).
+        jadd_str(x.get(), "confirmation", c.simulated ? "simulated" : "register_only");
+        cJSON_AddItemToArray(outs.get(), x.release());
+    }
+    cJSON_AddItemToObject(r, "outputs", outs.release());
+
+    Json ins = Json::array();
+    for (const InputState& i : s.inputs) {
+        Json x = Json::object();
+        jadd_int(x.get(), "channel", i.channel);
+        const InputCfg* ic = nullptr;
+        if (cfg) {
+            for (const InputCfg& c : cfg->inputs) {
+                if (c.channel == i.channel) ic = &c;
+            }
+        }
+        jadd_str(x.get(), "name", ic ? ic->name : std::string());
+        jadd_bool(x.get(), "enabled", i.enabled);
+        jadd_str(x.get(), "function", to_string(i.function));
+        jadd_bool(x.get(), "valid", i.valid);
+        jadd_bool(x.get(), "active", i.active);
+        jadd_bool(x.get(), "raw", i.raw);
+        cJSON_AddItemToArray(ins.get(), x.release());
+    }
+    cJSON_AddItemToObject(r, "inputs", ins.release());
+
+    cJSON_AddItemToObject(r, "alarms", alarms_json(s).release());
+    bool blocking = false;
+    for (const Alarm& a : s.alarms) {
+        if (a.severity == Severity::Critical && (a.active || !a.acked)) blocking = true;
+    }
+    jadd_bool(r, "alarms_blocking", blocking);
+
+    Json rain = Json::object();
+    jadd_bool(rain.get(), "configured", s.rain_configured);
+    jadd_bool(rain.get(), "active", s.rain_active);
+    cJSON_AddItemToObject(r, "rain", rain.release());
+
+    Json nr = Json::array();
+    for (const auto& p : s.next_runs) {
+        Json x = Json::object();
+        jadd_int(x.get(), "program_id", p.first);
+        if (p.second) jadd_int(x.get(), "utc", p.second);
+        else jadd_null(x.get(), "utc");
+        cJSON_AddItemToArray(nr.get(), x.release());
+    }
+    cJSON_AddItemToObject(r, "next_runs", nr.release());
+
+    Json st = Json::object();
+    jadd_int(st.get(), "last_stop_latency_ms", s.last_stop_latency_ms);
+    jadd_int(st.get(), "commands_ok", s.commands_ok);
+    jadd_int(st.get(), "commands_rejected", s.commands_rejected);
+    cJSON_AddItemToObject(r, "stats", st.release());
+
+    Json b = Json::object();
+    jadd_str(b.get(), "reset_reason", s.boot.reset_reason);
+    jadd_bool(b.get(), "reset_abnormal", s.boot.reset_abnormal);
+    jadd_bool(b.get(), "config_loaded", s.boot.config_loaded);
+    jadd_bool(b.get(), "config_corrupt", s.boot.config_corrupt);
+    cJSON_AddItemToObject(r, "boot", b.release());
+    return o;
+}
+
+Json zones_json(const StatusSnapshot& s, uint64_t now_ms) {
+    Json arr = Json::array();
+    const Config* cfg = s.config.get();
+    if (!cfg) return arr;
+    for (const Zone& z : cfg->zones) {
+        Json x = Json::object();
+        jadd_int(x.get(), "id", z.id);
+        jadd_str(x.get(), "name", z.name);
+        jadd_str(x.get(), "description", z.description);
+        jadd_str(x.get(), "type", to_string(z.type));
+        jadd_bool(x.get(), "enabled", z.enabled);
+        jadd_str(x.get(), "output", z.output.str());
+        jadd_int(x.get(), "default_s", z.default_s);
+        jadd_int(x.get(), "max_s", z.max_s);
+        auto md = s.manual_duration_s.find(z.id);
+        jadd_int(x.get(), "manual_duration_s", md != s.manual_duration_s.end() ? md->second : z.default_s);
+        bool active = s.has_current && s.current.zone_id == z.id;
+        jadd_bool(x.get(), "active", active && s.phase == Phase::Watering);
+        jadd_bool(x.get(), "pending", active && s.phase == Phase::PreOpen);
+        jadd_int(x.get(), "remaining_s", active ? remaining_s(s, now_ms) : 0);
+        bool queued = false;
+        for (const RunItem& it : s.queue) queued = queued || it.zone_id == z.id;
+        jadd_bool(x.get(), "queued", queued);
+        const char* out_state = "unknown";
+        for (const OutputChannelState& c : s.outputs) {
+            if (c.ref.driver == z.output.driver && c.ref.channel == z.output.channel) out_state = to_string(c.state);
+        }
+        jadd_str(x.get(), "output_state", out_state);
+        cJSON_AddItemToArray(arr.get(), x.release());
+    }
+    return arr;
+}
+
+Json programs_json(const StatusSnapshot& s) {
+    Json arr = Json::array();
+    const Config* cfg = s.config.get();
+    if (!cfg) return arr;
+    for (const Program& p : cfg->programs) {
+        Json x = Json::object();
+        jadd_int(x.get(), "id", p.id);
+        jadd_str(x.get(), "name", p.name);
+        jadd_bool(x.get(), "enabled", p.enabled);
+        uint32_t total = 0;
+        for (const ProgramStep& st : p.steps) total += st.duration_s;
+        jadd_int(x.get(), "steps", static_cast<int64_t>(p.steps.size()));
+        jadd_int(x.get(), "total_s", total);
+        bool running = s.has_current && s.current.program_id == p.id;
+        bool queued = false;
+        for (const RunItem& it : s.queue) queued = queued || it.program_id == p.id;
+        jadd_bool(x.get(), "running", running);
+        jadd_bool(x.get(), "queued", queued && !running);
+        int64_t next = 0;
+        for (const auto& n : s.next_runs) {
+            if (n.first == p.id) next = n.second;
+        }
+        if (next) jadd_int(x.get(), "next_utc", next);
+        else jadd_null(x.get(), "next_utc");
+        cJSON_AddItemToArray(arr.get(), x.release());
+    }
+    return arr;
+}
+
+}  // namespace gc

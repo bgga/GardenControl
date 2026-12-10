@@ -1,5 +1,10 @@
 #include "gc/fake_hal.hpp"
 
+#include <sys/random.h>
+
+#include <cerrno>
+#include <cstdlib>
+
 #include <chrono>
 
 namespace gc {
@@ -89,6 +94,18 @@ WallTime HostClock::wall() {
     w.utc = static_cast<int64_t>(duration_cast<seconds>(system_clock::now().time_since_epoch()).count()) +
             offset_s_.load();
     return w;
+}
+
+void HostRandom::fill(uint8_t* out, size_t n) {
+    size_t done = 0;
+    while (done < n) {
+        ssize_t r = getrandom(out + done, n - done, 0);
+        if (r <= 0) {
+            if (r < 0 && errno == EINTR) continue;
+            abort();
+        }
+        done += static_cast<size_t>(r);
+    }
 }
 
 }  // namespace gc
