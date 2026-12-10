@@ -38,13 +38,15 @@ Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hard
 | Modbus RTU master + sterownik Waveshare Modbus RTU Relay (V3) | host-tested, symulator (`--modbus`); **na urządzeniu niepodłączony** (ADR-022) | `test_modbus.cpp` |
 | Przepływomierz, ciśnienie, microSD, OTA przez WWW, Wi-Fi, mDNS, TLS, role | not implemented | — |
 
-## Wyniki testów (2026-12-10, rzeczywiste przebiegi)
-Polecenie: `scripts/test.sh` (wynik ostatniego przebiegu zapisany w RELEASE_NOTES.md).
-- Testy jednostkowe hosta: **79/79 OK** w trzech wariantach: zwykły Debug, ASan+UBSan (`-fno-sanitize-recover=all`), TSan.
+## Wyniki testów (2026-12-10, rzeczywiste przebiegi na commicie `ecb88fc`)
+Polecenie: `scripts/test.sh` (szczegóły i sumy SHA256 artefaktów: RELEASE_NOTES.md).
+- Testy jednostkowe hosta: **83/83 OK** w trzech wariantach: zwykły Debug, ASan+UBSan (`-fno-sanitize-recover=all`), TSan.
 - `node --check` dla `web/app.js` i `web/i18n.js`: OK.
 - Test E2E MQTT (`tests/integration/test_mqtt_sim.py`, amqtt 0.12.2 na 127.0.0.1): **PASS** (20 asercji).
 - Ręcznie w symulatorze (Playwright): setup hasła, pulpit z odliczaniem, STOP („Zatrzymano wszystko (0 ms)”), edytor konfiguracji (zapis rewizji), nazwa z HTML wyświetlana dosłownie, restart w trakcie podlewania → rozbrojony i wyjścia OFF, wstrzyknięcie awarii rejestru → `supervisor_readback_mismatch` i tryb `fault`, historia po restarcie symulatora zachowana.
-- Build ESP-IDF v5.5.6 (`scripts/build.sh`): sterownik `0xbec30` B (75% partycji 3 MB wolne), commissioning `0x6cf80` B (86% wolne), bootloader `0x5060` B; DIRAM statycznie 22%; 0 ostrzeżeń kompilacji w kodzie projektu.
+- Symulator `--modbus`: zapis/odczyt przez symulowaną magistralę 9600 bit/s, utrata modułu → `fault` + `unknown`, przekaźnik bistabilny pozostaje ON, po przywróceniu magistrali wyjście wyłączone; latencja STOP przy odłączonym module 400–540 ms.
+- Build ESP-IDF v5.5.6 (`scripts/build.sh --clean`, dwukrotnie): sterownik `0xbed90` B (75% partycji 3 MB wolne), commissioning `0x6cf50` B (86% wolne), bootloader `0x5020` B; DIRAM statycznie 22%; 0 ostrzeżeń kompilacji w kodzie projektu; pliki `.bin` identyczne bit w bit w obu przebiegach (`CONFIG_APP_REPRODUCIBLE_BUILD`).
+- Przegląd bezpieczeństwa (ręczny): tokeny z DRBG SHA-256 z ziarnem z entropii sprzętowej (`bootloader_random`), porównania w stałym czasie, brak `innerHTML`/`eval` w UI, CSP bez inline, `base_topic` bez wildcardów, sekrety poza eksportem i logami, symulator tylko loopback. Uwagi: brak kontroli nagłówka `Host` (DNS rebinding ograniczony wymogiem tokenu), brak TLS.
 
 ## Polecenia
 ```bash
@@ -53,6 +55,7 @@ python3 -m venv .venv && .venv/bin/pip install cmake==3.31.6 ninja==1.11.1.4   #
 scripts/test.sh [--quick]         # testy hosta (+ASan/UBSan, TSan, JS, MQTT E2E)
 scripts/build.sh [--clean]        # oba obrazy + dist/<wersja>/ (nie flashuje)
 scripts/run-simulator.sh          # symulator: http://127.0.0.1:18080/ (dane: ./sim-data)
+scripts/run-simulator.sh --outputs 16 --modbus   # + symulowany moduł Modbus mb1
 scripts/mqtt-test-broker.sh       # testowy broker 127.0.0.1:18883
 ```
 Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytkownik>@<serwer>`, potem http://127.0.0.1:18080/. Kod setup wypisuje symulator na stdout przy pierwszym starcie (pusty `sim-data/`).
@@ -90,4 +93,5 @@ Bez sprzętu (kolejna sesja programistyczna):
 1. Modbus na urządzeniu: transport UART RS485 (GPIO17/18) + osobne zadanie Modbus z kolejką (ADR-022), domyślnie wyłączony; dopiero potem HIL-13.
 2. OTA przez lokalne WWW (tylko rozbrojony, rollback już włączony).
 3. Przepływomierz (zliczanie impulsów DI) w symulatorze.
-4. Pomiar czasu PBKDF2 i obciążenia HTTP na urządzeniu (po HIL-17).
+4. Kontrola nagłówka `Host` w API (ochrona przed DNS rebinding).
+5. Pomiar czasu PBKDF2 i obciążenia HTTP na urządzeniu (po HIL-17).
