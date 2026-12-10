@@ -399,7 +399,9 @@ void MqttBridge::publish_discovery(const Config& c) {
         std::string id = std::to_string(z.id);
         std::string zt = base_ + "/zone/" + id + "/state";
         std::string pre = "zone" + id + "_";
-        binary(pre + "running", z.name + " " + N.running, zt, "{{ 'ON' if value_json.active else 'OFF' }}",
+        // UNKNOWN output state must never be shown as OFF (docs/SAFETY.md): None -> "unknown" in HA.
+        binary(pre + "running", z.name + " " + N.running, zt,
+               "{{ None if value_json.output_state == 'unknown' else ('ON' if value_json.active else 'OFF') }}",
                "running");
         sensor(pre + "remaining", z.name + " " + N.remaining, zt, "{{ value_json.remaining_s }}", "s", "duration",
                false);
@@ -482,6 +484,10 @@ void MqttBridge::publish_state(const StatusSnapshot& s, uint64_t now_ms) {
         Json x = Json::object();
         bool active = s.has_current && s.current.zone_id == zz.id && s.phase == Phase::Watering;
         jadd_bool(x.get(), "active", active);
+        const char* os = "off";
+        for (const auto& out : s.outputs)
+            if (out.ref == zz.output) os = to_string(out.state);
+        jadd_str(x.get(), "output_state", os);
         jadd_int(x.get(), "remaining_s", active ? remaining_s(s, now_ms) : 0);
         auto md = s.manual_duration_s.find(zz.id);
         jadd_int(x.get(), "manual_duration_s", md != s.manual_duration_s.end() ? md->second : zz.default_s);

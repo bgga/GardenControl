@@ -51,13 +51,18 @@
     return hh ? hh + ':' + p(mm) + ':' + p(ss) : mm + ':' + p(ss);
   }
   function tzName() { return (S.status && S.status.time && S.status.time.tz) || undefined; }
+  let fmtCache = { key: '', f: null };  // Intl.DateTimeFormat construction is expensive (history rows)
   function fmtTime(utc) {
     if (!utc) return '—';
     const d = new Date(utc * 1000);
     try {
-      return new Intl.DateTimeFormat(S.lang === 'en' ? 'en-GB' : 'pl-PL', {
-        timeZone: tzName(), weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-      }).format(d);
+      const key = S.lang + '|' + (tzName() || '');
+      if (fmtCache.key !== key) {
+        fmtCache = { key, f: new Intl.DateTimeFormat(S.lang === 'en' ? 'en-GB' : 'pl-PL', {
+          timeZone: tzName(), weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+        }) };
+      }
+      return fmtCache.f.format(d);
     } catch (e) { return d.toLocaleString(); }
   }
   let toastTimer = null;
@@ -127,10 +132,19 @@
     }
     header();
   }
+  // One request at a time (the device serves HTTP from a single task): every 1 s while watering,
+  // every 3 s otherwise; the countdown runs locally in between.
   function startPolling() {
-    clearInterval(S.timer);
-    S.timer = setInterval(poll, 1000);
-    poll();
+    clearTimeout(S.timer);
+    const gen = S.pollGen = (S.pollGen || 0) + 1;
+    const loop = async () => {
+      if (gen !== S.pollGen) return;
+      await poll();
+      if (gen !== S.pollGen) return;
+      const busy = S.status && S.status.phase && S.status.phase !== 'idle';
+      S.timer = setTimeout(loop, busy ? 1000 : 3000);
+    };
+    loop();
   }
   async function loadConfig() {
     const r = await api('GET', 'config');
@@ -206,8 +220,21 @@
     // State card
     const stBody = h('div');
     const stateCard = h('section', { class: 'card' }, h('h2', { text: t('dash.state') }), stBody);
+    let stVersion = null, remEl = null, barEl = null;
+    // Countdown between polls: text and bar only, buttons stay in place (no lost taps).
+    const tickState = () => {
+      const z = S.status && S.status.current;
+      if (!z || !remEl) return;
+      const rem = remainingNow();
+      remEl.textContent = fmtDur(rem);
+      barEl.style.width = (z.duration_s ? Math.min(100, 100 * (1 - rem / z.duration_s)) : 0).toFixed(1) + '%';
+    };
     const upState = () => {
       const st = S.status;
+      const ver = st ? st.version + '|' + st.time.valid : null;
+      if (ver !== null && ver === stVersion) { tickState(); return; }
+      stVersion = ver;
+      remEl = barEl = null;
       clear(stBody);
       if (!st) return;
       if (st.mode === 'disarmed') stBody.append(h('p', { class: 'muted', text: t('dash.disarmed_info') }));
@@ -218,9 +245,11 @@
         const pct = z.duration_s ? Math.min(100, 100 * (1 - rem / z.duration_s)) : 0;
         const bar = h('div');
         bar.style.width = pct.toFixed(1) + '%';
+        barEl = bar;
+        remEl = h('div', { class: 'big', text: fmtDur(rem) });
         stBody.append(h('div', { class: 'row between' }, h('strong', { text: z.zone_name || ('#' + z.zone_id) }),
           h('span', { class: 'muted', text: t('phase.' + st.phase) })),
-        h('div', { class: 'big', text: fmtDur(rem) }), h('div', { class: 'progress' }, bar),
+        remEl, h('div', { class: 'progress' }, bar),
         h('div', { class: 'row' }, h('button', { class: 'btn', text: t('zone.stop'), onclick: () =>
           cmd('POST', 'zones/' + z.zone_id + '/stop', {}) })));
       } else {
@@ -309,10 +338,11 @@
     main.append(grid);
     S.updaters.push(upState, upMode, upAlarms, upNext, upIo);
     let lastSec = -1;
-    const tick = setInterval(() => {
-      if (S.tab !== 'dash') { clearInterval(tick); return; }
+    clearInterval(S.dashTick);  // exactly one countdown timer, whatever the number of re-renders
+    S.dashTick = setInterval(() => {
+      if (S.tab !== 'dash') { clearInterval(S.dashTick); S.dashTick = null; return; }
       const sec = Math.floor(remainingNow());
-      if (sec !== lastSec) { lastSec = sec; upState(); }
+      if (sec !== lastSec) { lastSec = sec; tickState(); }
     }, 250);
   }
 
@@ -389,16 +419,23 @@
   function viewHistory(main) {
     const tbody = h('tbody');
     const note = h('p', { class: 'muted small' });
+    const CAP = 1000;  // events kept and rendered (DOM size on phones)
+    const zname = (id) => { const z = S.cfg && S.cfg.zones.find((x) => x.id === id); return z ? z.name : '#' + id; };
+    const pname = (id) => { const p = S.cfg && S.cfg.programs.find((x) => x.id === id); return p ? p.name : '#' + id; };
+    const row = (e) => {
+      const what = [e.zone_id ? zname(e.zone_id) : '', e.program_id ? pname(e.program_id) : '',
+        e.type.startsWith('alarm') ? t('alarm.' + e.code) : e.code, e.detail, e.value ? String(e.value) : ''].filter(Boolean).join(' · ');
+      return h('tr', null, h('td', { text: e.utc ? fmtTime(e.utc) : '+' + Math.round(e.mono_ms / 1000) + ' s' }),
+        h('td', { text: t('ev.' + e.type) }), h('td', { text: t('origin.' + e.origin) }), h('td', { text: what }));
+    };
     const draw = () => {
       clear(tbody);
-      const zname = (id) => { const z = S.cfg && S.cfg.zones.find((x) => x.id === id); return z ? z.name : '#' + id; };
-      const pname = (id) => { const p = S.cfg && S.cfg.programs.find((x) => x.id === id); return p ? p.name : '#' + id; };
-      for (const e of S.events.slice().reverse()) {
-        const what = [e.zone_id ? zname(e.zone_id) : '', e.program_id ? pname(e.program_id) : '',
-          e.type.startsWith('alarm') ? t('alarm.' + e.code) : e.code, e.detail, e.value ? String(e.value) : ''].filter(Boolean).join(' · ');
-        tbody.append(h('tr', null, h('td', { text: e.utc ? fmtTime(e.utc) : '+' + Math.round(e.mono_ms / 1000) + ' s' }),
-          h('td', { text: t('ev.' + e.type) }), h('td', { text: t('origin.' + e.origin) }), h('td', { text: what })));
-      }
+      for (const e of S.events.slice().reverse()) tbody.append(row(e));
+    };
+    // New events: prepend their rows only (newest first), drop the oldest rows beyond CAP.
+    const addNew = (evs) => {
+      for (const e of evs) tbody.prepend(row(e));
+      while (tbody.rows.length > S.events.length) tbody.deleteRow(tbody.rows.length - 1);
     };
     const older = h('button', { class: 'btn', type: 'button', text: t('hist.older'), onclick: async () => {
       if (!S.events.length) return;
@@ -407,8 +444,8 @@
       older.disabled = false;
       if (!r.ok) return;
       S.events = r.data.events.concat(S.events);
-      if (S.events.length > 2000) S.events.splice(2000);
-      older.hidden = r.data.events.length < 100;
+      // Paging back never drops the newest events; it stops at the cap instead.
+      older.hidden = r.data.events.length < 100 || S.events.length >= CAP;
       draw();
     } });
     const setNote = (persistent) => { note.textContent = t(persistent ? 'hist.persistent' : 'hist.ram'); };
@@ -422,16 +459,22 @@
       draw();
       return true;
     };
+    let busy = false;  // one history request at a time (slow links: no piling up behind the 3 s timer)
     const load = async () => {
+      if (busy) return;
+      busy = true;
+      try { await loadOnce(); } finally { busy = false; }
+    };
+    const loadOnce = async () => {
       if (!S.histLoaded) { S.histLoaded = await reset(); return; }
       const r = await api('GET', 'history?since=' + S.lastSeq + '&limit=100');
       if (!r.ok) return;
       if (r.data.last_seq < S.lastSeq) { S.histLoaded = await reset(); return; }  // device history reset
       for (const e of r.data.events) { S.events.push(e); S.lastSeq = Math.max(S.lastSeq, e.seq); }
-      if (S.events.length > 2000) S.events.splice(0, S.events.length - 2000);
+      if (S.events.length > CAP) S.events.splice(0, S.events.length - CAP);
       setNote(r.data.persistent);
-      if (r.data.events.length) draw();
-      if (r.data.events.length === 200) load();
+      if (r.data.events.length) addNew(r.data.events);
+      if (r.data.events.length === 100) await loadOnce();
     };
     main.append(h('section', { class: 'card' }, note, h('table', null, h('thead', null, h('tr', null,
       h('th', { text: t('hist.time') }), h('th', { text: t('hist.event') }), h('th', { text: t('hist.origin') }),
@@ -508,7 +551,14 @@
       h('label', { class: 'btn' }, t('cfg.import'), h('input', { type: 'file', accept: 'application/json', hidden: true, onchange: async (e) => {
         const f = e.target.files[0];
         if (!f || f.size > 24576) { toast(t('err.payload_too_large'), true); return; }
-        try { S.edit = JSON.parse(await f.text()); S.dirty = true; render(); } catch (err) { toast(t('err.bad_json'), true); }
+        try {
+          const c = JSON.parse(await f.text());
+          const ok = c && typeof c === 'object' && !Array.isArray(c) &&
+            ['zones', 'programs', 'inputs'].every((k) => Array.isArray(c[k])) &&
+            ['limits', 'master', 'mqtt'].every((k) => c[k] && typeof c[k] === 'object');
+          if (!ok) { toast(t('err.invalid_config'), true); return; }
+          S.edit = c; S.dirty = true; render();
+        } catch (err) { toast(t('err.bad_json'), true); }
       } })),
       h('button', { class: 'btn danger', text: t('cfg.reset'), onclick: async () => {
         const v = prompt(t('cfg.reset_prompt'));
