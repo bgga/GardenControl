@@ -553,6 +553,10 @@ void Controller::handle_violations(const std::vector<SupervisorViolation>& v, ui
             read_failed = true;
             continue;
         }
+        if (code == "driver_reset") {
+            raise("output_driver_reset", Severity::Warning, x.ref.driver, now, wt);
+            continue;
+        }
         enter_fault("supervisor_" + code, x.ref.str(), now, wt);
     }
     if (read_failed) {

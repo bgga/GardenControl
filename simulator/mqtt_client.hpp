@@ -14,6 +14,7 @@ namespace sim {
 
 struct MqttOptions {
     std::string host = "127.0.0.1";
+    bool loopback_only = true;  // refuse a host that resolves outside 127.0.0.0/8 (simulator rule)
     uint16_t port = 18883;
     std::string client_id;
     std::string username;

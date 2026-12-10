@@ -31,6 +31,13 @@ public:
     // Register silently loses writes for a channel (readback mismatch).
     void corrupt_register(uint8_t channel, bool on);
     uint32_t writes() const { return writes_; }
+    // Expander power-on reset: register cleared, the driver notices and re-initialises.
+    void power_on_reset() {
+        std::lock_guard<std::mutex> lk(mu_);
+        reg_ = 0;
+        ++resets_;
+    }
+    uint32_t reset_count() const override { return resets_; }
     // Number of times more than one channel was simultaneously on (test observation).
     uint32_t max_simultaneous() const { return max_sim_; }
 
@@ -41,6 +48,7 @@ private:
     bool sim_;
     mutable std::mutex mu_;
     uint32_t reg_ = 0;
+    uint32_t resets_ = 0;
     uint32_t stuck_ = 0;
     std::atomic<bool> fail_writes_{false};
     std::atomic<bool> fail_reads_{false};

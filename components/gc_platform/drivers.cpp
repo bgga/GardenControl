@@ -98,6 +98,7 @@ gc::HalStatus Tca9554Relays::set(uint8_t channel, bool on) {
     uint8_t bit = static_cast<uint8_t>(1u << (channel - 1));
     uint8_t next = on ? static_cast<uint8_t>(shadow_ | bit) : static_cast<uint8_t>(shadow_ & ~bit);
     esp_err_t e = write_reg(kRegOutput, next);
+    if (e != ESP_OK && !on) e = write_reg(kRegOutput, next);  // OFF is retried once (safe direction)
     if (e != ESP_OK) return e == ESP_ERR_TIMEOUT ? gc::HalStatus::Timeout : gc::HalStatus::Error;
     shadow_ = next;
     return gc::HalStatus::Ok;
@@ -107,6 +108,7 @@ gc::HalStatus Tca9554Relays::all_off() {
     std::lock_guard<std::mutex> lk(mu_);
     if (!dev_) return gc::HalStatus::NotAvailable;
     esp_err_t e = write_reg(kRegOutput, 0x00);
+    if (e != ESP_OK) e = write_reg(kRegOutput, 0x00);  // one retry: a single glitch must not defeat STOP
     if (e != ESP_OK) return gc::HalStatus::Error;
     shadow_ = 0;
     // Make sure pins are still outputs (expander might have been reset by a supply glitch).

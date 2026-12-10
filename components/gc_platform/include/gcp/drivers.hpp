@@ -1,6 +1,7 @@
 // ESP-IDF drivers for the Waveshare ESP32-S3-ETH-8DI-8RO board profile.
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -45,11 +46,12 @@ public:
     gc::HalStatus set(uint8_t channel, bool on) override;
     gc::HalStatus all_off() override;
     gc::HalStatus read_back(uint32_t& mask) override;
+    uint32_t reset_count() const override { return reinit_count_.load(); }
 
     // Best effort from any context except ISR (shutdown handler).
     void emergency_off();
     esp_err_t read_reg(uint8_t reg, uint8_t& v);
-    uint32_t reinit_count() const { return reinit_count_; }
+    uint32_t reinit_count() const { return reinit_count_.load(); }
     uint32_t error_count() const { return errors_; }
     uint8_t shadow() const { return shadow_; }
 
@@ -59,7 +61,7 @@ private:
     i2c_master_dev_handle_t dev_ = nullptr;
     uint8_t shadow_ = 0;
     bool init_ok_ = false;
-    uint32_t reinit_count_ = 0;
+    std::atomic<uint32_t> reinit_count_{0};
     uint32_t errors_ = 0;
     std::mutex mu_;
 };

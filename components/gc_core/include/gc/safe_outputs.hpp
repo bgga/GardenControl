@@ -72,6 +72,7 @@ private:
     IOutputDriver* driver(const std::string& id) const;
 
     std::vector<IOutputDriver*> drivers_;
+    std::vector<uint32_t> reset_seen_;  // last reset_count() per driver
     std::vector<OutputChannelState> ch_;
     uint64_t master_idle_since_ms_ = 0;
     uint32_t master_idle_max_ms_ = kMasterIdleMaxMs;

@@ -131,7 +131,7 @@ void modbus_start(EspClock& clock) {
     s_mb.module.reset(new gc::AsyncModbusRelayDriver("mb1", *s_mb.worker, clock, static_cast<uint8_t>(kAddr),
                                                      static_cast<uint8_t>(kChannels), false));
     s_mb.worker->add(s_mb.module.get());
-    // Below the engine (10) and the service task; never subscribed to the task watchdog: bus timeouts are
+    // Below the engine (16) and the service task; never subscribed to the task watchdog: bus timeouts are
     // bounded (timeout x 2 attempts per frame) and nothing waits for this task.
     if (xTaskCreate(worker_task, "gc_modbus", 4096, nullptr, 4, nullptr) != pdPASS) {
         ESP_LOGE(TAG, "task creation failed - Modbus monitor disabled");

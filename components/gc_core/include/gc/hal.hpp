@@ -27,6 +27,8 @@ public:
     // Outputs on a field bus (Modbus): they can stay latched when the bus or the controller fails, so
     // zones on them require a local master valve (docs/SAFETY.md, ADR-023).
     virtual bool remote() const { return false; }
+    // Times the driver found its hardware reset (e.g. I/O expander POR) and re-initialised it.
+    virtual uint32_t reset_count() const { return 0; }
 };
 
 class IInputDriver {

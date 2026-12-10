@@ -1,5 +1,6 @@
 // GardenControl SIMULATOR: the real portable core + API + web UI on a Linux host, with simulated
 // outputs/inputs/time. Binds to 127.0.0.1 by default and never talks to hardware.
+#include <arpa/inet.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/stat.h>
@@ -84,7 +85,10 @@ private:
 };
 
 bool is_loopback(const std::string& host) {
-    return host == "127.0.0.1" || host == "localhost" || host == "::1" || host.compare(0, 4, "127.") == 0;
+    // Literal check only; the MQTT client additionally verifies the resolved address.
+    if (host == "localhost" || host == "::1") return true;
+    in_addr a;
+    return inet_pton(AF_INET, host.c_str(), &a) == 1 && (ntohl(a.s_addr) >> 24) == 127;
 }
 
 void usage() {

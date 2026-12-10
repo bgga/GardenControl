@@ -5,6 +5,7 @@
 namespace gc {
 
 SafeOutputs::SafeOutputs(std::vector<IOutputDriver*> drivers) : drivers_(std::move(drivers)) {
+    for (IOutputDriver* d : drivers_) reset_seen_.push_back(d->reset_count());
     for (IOutputDriver* d : drivers_) {
         for (uint8_t c = 1; c <= d->channel_count(); ++c) {
             if (ch_.size() >= static_cast<size_t>(kMaxOutputs)) break;
@@ -194,9 +195,19 @@ void SafeOutputs::supervise(uint64_t now_ms, std::vector<SupervisorViolation>& o
 }
 
 void SafeOutputs::verify_readback(uint64_t now_ms, std::vector<SupervisorViolation>& out) {
-    for (IOutputDriver* d : drivers_) {
+    for (size_t di = 0; di < drivers_.size(); ++di) {
+        IOutputDriver* d = drivers_[di];
         uint32_t mask = 0;
         HalStatus st = d->read_back(mask);
+        uint32_t resets = d->reset_count();
+        if (resets != reset_seen_[di]) {
+            // The hardware lost its state (supply glitch): outputs are OFF now. Any channel we
+            // believed ON is caught below as a mismatch; report the reset itself in any case.
+            reset_seen_[di] = resets;
+            OutputRef r;
+            r.driver = d->id();
+            out.push_back({r, "driver_reset", true});
+        }
         if (st != HalStatus::Ok) {
             OutputRef r;
             r.driver = d->id();

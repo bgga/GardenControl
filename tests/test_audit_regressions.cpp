@@ -513,3 +513,19 @@ TEST("audit MEM-2: request parse trees are bounded (node count) and the config s
     CHECK(p == "{\"a\":3}");
     CHECK_EQ(store.max_revision(), 3u);
 }
+
+TEST("audit HW-6: an output expander reset raises an alarm; a zone believed ON faults") {
+    Rig r(true);
+    REQUIRE(r.arm(Mode::Manual).err == Err::Ok);
+    r.local.power_on_reset();  // idle: warning only
+    r.run_ms(2000);
+    CHECK(r.ctl->alarms().has("output_driver_reset"));
+    CHECK(r.ctl->mode() != Mode::Fault);
+    REQUIRE(r.start_zone(1, 120).err == Err::Ok);
+    r.run_ms(3000);
+    REQUIRE(r.phys() != 0u);
+    r.local.power_on_reset();  // while watering: the zone went OFF behind our back
+    r.run_ms(2000);
+    CHECK(r.ctl->mode() == Mode::Fault);
+    CHECK_EQ(r.phys(), 0u);
+}

@@ -94,6 +94,15 @@ bool MqttClient::connect_once(std::string& err) {
         err = "resolve failed";
         return false;
     }
+    if (o_.loopback_only) {
+        // Check the resolved address, not the name: "127.example.com" must not pass.
+        const auto* sin = reinterpret_cast<const sockaddr_in*>(res->ai_addr);
+        if ((ntohl(sin->sin_addr.s_addr) >> 24) != 127) {
+            freeaddrinfo(res);
+            err = "refused: broker does not resolve to loopback";
+            return false;
+        }
+    }
     int fd = socket(res->ai_family, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd < 0 || ::connect(fd, res->ai_addr, res->ai_addrlen) != 0) {
         err = std::string("connect: ") + std::strerror(errno);
