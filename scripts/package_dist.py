@@ -102,6 +102,10 @@ Verify checksums first (in this directory):
 
     sha256sum -c SHA256SUMS
 
+The commands below use the esptool bundled with ESP-IDF v5.5 (`write_flash`); newer esptool releases spell it
+`write-flash` - check `python -m esptool --help` first. Replace PORT with the board's USB port
+(Linux: `ls -l /dev/serial/by-id/`).
+
 Toolchain: ESP-IDF v5.5.6 ({idf_commit}), xtensa-esp-elf {', '.join(tools)}. Git commit: {commit}{' (dirty tree)' if dirty else ''}.
 
 ## 1. Commissioning image (first, for bench tests — always disarmed)
@@ -109,8 +113,9 @@ Toolchain: ESP-IDF v5.5.6 ({idf_commit}), xtensa-esp-elf {', '.join(tools)}. Git
     {cmd('commissioning')}
 
 Then open the USB console (115200 is irrelevant for USB Serial/JTAG): `idf.py -p PORT monitor` or any serial terminal.
-Commands: `info`, `i2c_scan`, `relays`, `all_off`, `relay_pulse <1-8> <ms<=5000> CONFIRM`, `di [s]`, `rtc`, `eth`.
-Follow docs/HARDWARE_VALIDATION.md (HIL-01..HIL-15).
+Commands: `info`, `i2c_scan`, `relays`, `all_off`, `relay_pulse <1-8> <ms<=5000> CONFIRM`,
+`reset_test <1-8> <restart|panic|wdt> CONFIRM`, `di [s]`, `rtc [set <unix>]`, `eth`, `reboot`.
+Follow docs/HARDWARE_VALIDATION.md (HIL-01..HIL-20).
 
 ## 2. Controller image (only after the hardware gate in docs/HARDWARE_VALIDATION.md passed)
 
