@@ -166,8 +166,10 @@ uint64_t Controller::projected_busy_ms(uint64_t now, uint64_t extra_ms, size_t e
     } else if (phase_ == Phase::Gap || phase_ == Phase::PostClose) {
         total += phase_deadline_ms_ > now ? phase_deadline_ms_ - now : 0;
     }
+    const bool idle = !busy_ && !has_current_ && queue_.empty();
     for (const auto& q : queue_) total += gap + q.duration_s * 1000ull;
-    total += extra_ms + extra_items * gap;
+    // From idle the first new item has no gap in front of it (same budget as program_run_seconds()).
+    total += extra_ms + (idle && extra_items ? extra_items - 1 : extra_items) * gap;
     if (cfg_->master.enabled) total += (cfg_->master.lead_s + cfg_->master.lag_s) * 1000ull;
     return total;
 }
@@ -226,9 +228,15 @@ CommandResult Controller::start_program(uint16_t id, Origin origin, uint64_t now
             log(EventType::Info, origin, st.zone_id, id, 0, "step_skipped_zone_disabled", "", now, wt);
             continue;
         }
-        uint64_t d = (static_cast<uint64_t>(st.duration_s) * static_cast<uint64_t>(cfg_->adjust_pct) + 50) / 100;
-        if (d > z->max_s) d = z->max_s;
-        if (d < 1) continue;
+        uint64_t d = adjusted_step_seconds(*cfg_, *z, st.duration_s);
+        if (d < 1) {
+            log(EventType::Info, origin, st.zone_id, id, st.duration_s, "step_skipped_adjust",
+                std::to_string(cfg_->adjust_pct) + "%", now, wt);
+            continue;
+        }
+        if (static_cast<uint64_t>(st.duration_s) * static_cast<uint64_t>(cfg_->adjust_pct) > z->max_s * 100ull)
+            log(EventType::Info, origin, st.zone_id, id, static_cast<uint32_t>(d), "step_clamped_max",
+                std::to_string(cfg_->adjust_pct) + "%", now, wt);
         RunItem it;
         it.origin = origin;
         it.zone_id = z->id;

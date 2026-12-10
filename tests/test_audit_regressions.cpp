@@ -6,6 +6,8 @@
 #include "gc/engine.hpp"
 #include "gc/fake_modbus.hpp"
 #include "gc/modbus_async.hpp"
+#include "gc/scheduler.hpp"
+#include "gc/tz.hpp"
 #include "gc/storage.hpp"
 #include "rig.hpp"
 #include "testing.hpp"
@@ -337,4 +339,108 @@ TEST("audit MQTT-1: a reused request_id never swallows a stop and only dedupes t
     CommandResult again = r.start_zone(2, 60, "same1");  // different target: not a duplicate
     CHECK(!again.duplicate);
     CHECK(r.start_zone(2, 60, "same1").duplicate);       // same command again: duplicate
+}
+
+TEST("audit SCHED-1: a program that validates is not skipped as cycle_limit; adjust_pct is budgeted") {
+    Inventory inv;
+    inv.outputs.push_back({"local", 8, false});
+    inv.inputs = 8;
+    {
+        Config c = gctest::base_config();
+        c.limits.zone_max_s = 300;
+        c.limits.cycle_max_s = 600;
+        c.programs[0].steps = {{1, 299}, {2, 299}};  // 299 + 2 + 299 = 600
+        Errors errs;
+        REQUIRE(validate_config(c, inv, errs));
+        Rig r(true, c);
+        REQUIRE(r.arm(Mode::Auto).err == Err::Ok);
+        r.run_ms(3700000, 1000);
+        CHECK_EQ(r.count_events(EventType::ProgramQueued), 1);
+        CHECK_EQ(r.count_events(EventType::ProgramSkipped, "cycle_limit"), 0);
+    }
+    {
+        Config c = gctest::base_config();
+        c.limits.cycle_max_s = 1800;
+        c.limits.zone_max_s = 1800;
+        c.zones[0].max_s = 1000;
+        c.zones[1].max_s = 1000;
+        c.programs[0].steps = {{1, 899}, {2, 899}};
+        Errors errs;
+        CHECK(validate_config(c, inv, errs));
+        c.adjust_pct = 200;  // 1000 + 2 + 1000 > 1800: rejected up front instead of skipped at 06:00
+        errs.clear();
+        CHECK(!validate_config(c, inv, errs));
+    }
+    {
+        Config c = gctest::base_config();
+        c.master.enabled = true;
+        c.master.output = {"local", 8};
+        c.master.lead_s = 5;
+        c.master.lag_s = 5;
+        c.limits.zone_max_s = 300;
+        c.limits.cycle_max_s = 300;
+        c.programs[0].steps = {{1, 295}};
+        Errors errs;
+        CHECK(!validate_config(c, inv, errs));  // 295 + lead + lag > 300
+    }
+}
+
+TEST("audit SCHED-5: adjust_pct dropping a step is logged") {
+    Config c = gctest::base_config();
+    c.adjust_pct = 1;
+    c.programs[0].steps = {{1, 49}, {2, 150}};
+    Rig r(true, c);
+    REQUIRE(r.arm(Mode::Auto).err == Err::Ok);
+    r.run_ms(3700000, 1000);
+    CHECK_EQ(r.count_events(EventType::Info, "step_skipped_adjust"), 1);
+}
+
+TEST("audit SCHED-2: dedupe ring keeps its eviction order across export/import") {
+    PosixTz tz;
+    REQUIRE(parse_posix_tz("UTC0", tz));
+    Config cfg;
+    Program a;
+    a.id = 1;
+    a.name = "A";
+    a.enabled = true;
+    a.steps = {{1, 30}};
+    a.weekdays = 0x7F;
+    for (int h = 0; h < 24; h += 3) a.start_minutes.push_back(static_cast<uint16_t>(h * 60));
+    Program b = a;
+    b.id = 2;
+    b.start_minutes = {60};
+    cfg.programs = {a};
+    const int64_t day0 = days_from_civil(2026, 6, 1) * 86400;
+    auto run_until = [&](Scheduler& s, int64_t& t, int64_t until, std::vector<DueOccurrence>& all) {
+        std::vector<DueOccurrence> due;
+        std::vector<ScheduleNote> notes;
+        while (t < until) {
+            t += 30;
+            due.clear();
+            s.evaluate(cfg, tz, {true, t}, due, notes);
+            all.insert(all.end(), due.begin(), due.end());
+        }
+    };
+    Scheduler s1;
+    std::vector<DueOccurrence> all, d;
+    std::vector<ScheduleNote> n;
+    int64_t t = day0 - 60;
+    s1.evaluate(cfg, tz, {true, t}, d, n);
+    run_until(s1, t, day0 + 16 * 86400 + 60, all);
+    REQUIRE(all.size() == 129u);  // ring (128) wrapped once
+    std::string persisted = s1.export_fired();
+    cfg.programs = {a, b};
+    Scheduler rebooted;
+    rebooted.import_fired(persisted);
+    std::vector<DueOccurrence> fired;
+    int64_t tt = day0 + 16 * 86400 + 60;
+    rebooted.evaluate(cfg, tz, {true, tt}, d, n);
+    run_until(rebooted, tt, day0 + 16 * 86400 + 3600 + 30, fired);  // B fires at 01:00
+    tt = day0 + 16 * 86400 - 60;                                     // clock steps back to 23:59
+    rebooted.evaluate(cfg, tz, {true, tt}, d, n);
+    run_until(rebooted, tt, day0 + 16 * 86400 + 120, fired);
+    int repeats = 0;
+    for (const auto& f : fired)
+        if (f.program_id == 1 && f.minute == 0) ++repeats;
+    CHECK_EQ(repeats, 0);
 }

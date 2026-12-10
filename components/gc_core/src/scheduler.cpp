@@ -117,7 +117,12 @@ bool Scheduler::next_run(const Program& p, const PosixTz& tz, int64_t now_utc, i
 std::string Scheduler::export_fired() const {
     std::string s;
     char buf[40];
-    for (const auto& k : fired_) {
+    // Oldest first: when the ring is full the oldest entry is at fired_head_, so the imported ring
+    // (head 0) overwrites the oldest key next, as before the restart.
+    const size_t n = fired_.size();
+    const size_t start = n == kFiredCapacity ? fired_head_ : 0;
+    for (size_t i = 0; i < n; ++i) {
+        const Key& k = fired_[(start + i) % n];
         std::snprintf(buf, sizeof buf, "%u:%ld:%u;", static_cast<unsigned>(k.program_id), static_cast<long>(k.day),
                       static_cast<unsigned>(k.minute));
         s += buf;

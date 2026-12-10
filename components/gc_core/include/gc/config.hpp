@@ -131,6 +131,10 @@ struct Inventory {
 
 // Safe factory defaults: no zones, no programs (nothing can water), inputs listed but inert.
 Config default_config(const Inventory& inv);
+// Step duration after the percentage adjustment, clamped to the zone maximum (0 = step skipped).
+uint32_t adjusted_step_seconds(const Config& c, const Zone& z, uint32_t duration_s);
+// Worst-case busy time of one program run from idle (adjusted steps, gaps between them, master lead/lag).
+uint64_t program_run_seconds(const Config& c, const Program& p);
 
 // Parse JSON text into a Config (structural checks). Returns false and fills errs on failure.
 bool config_from_json(const cJSON* root, Config& out, Errors& errs);

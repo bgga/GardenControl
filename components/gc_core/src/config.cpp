@@ -43,6 +43,27 @@ bool Inventory::has_output(const OutputRef& r) const {
     return false;
 }
 
+uint32_t adjusted_step_seconds(const Config& c, const Zone& z, uint32_t duration_s) {
+    uint64_t d = (static_cast<uint64_t>(duration_s) * static_cast<uint64_t>(c.adjust_pct < 0 ? 0 : c.adjust_pct) + 50) / 100;
+    return static_cast<uint32_t>(d > z.max_s ? z.max_s : d);
+}
+
+uint64_t program_run_seconds(const Config& c, const Program& p) {
+    uint64_t total = 0;
+    size_t n = 0;
+    for (const auto& st : p.steps) {
+        const Zone* z = c.zone(st.zone_id);
+        if (!z || !z->enabled) continue;
+        uint32_t d = adjusted_step_seconds(c, *z, st.duration_s);
+        if (d < 1) continue;
+        total += d;
+        ++n;
+    }
+    if (n > 1) total += static_cast<uint64_t>(n - 1) * c.limits.gap_s;
+    if (n && c.master.enabled) total += static_cast<uint64_t>(c.master.lead_s) + c.master.lag_s;
+    return total;
+}
+
 Config default_config(const Inventory& inv) {
     Config c;
     for (uint8_t i = 1; i <= inv.inputs && i <= kMaxInputs; ++i) {
@@ -435,22 +456,23 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
             if (m >= 1440) errs.push_back({p + ".start_times", "range"});
             if (!mins.insert(m).second) errs.push_back({p + ".start_times", "duplicate"});
         }
-        uint64_t total = 0;
         std::set<uint16_t> seen_zones;
+        bool refs_ok = true;
         for (size_t k = 0; k < pr.steps.size(); ++k) {
             const ProgramStep& st = pr.steps[k];
             std::string sp = idx(p + ".steps", k);
             const Zone* z = c.zone(st.zone_id);
             if (!z) {
                 errs.push_back({sp + ".zone_id", "unknown_ref"});
+                refs_ok = false;
                 continue;
             }
             if (!seen_zones.insert(st.zone_id).second) errs.push_back({sp + ".zone_id", "duplicate"});
             if (st.duration_s < 1 || st.duration_s > z->max_s) errs.push_back({sp + ".duration_s", "range"});
-            total += st.duration_s;
-            if (k + 1 < pr.steps.size()) total += L.gap_s;
         }
-        if (total > L.cycle_max_s) errs.push_back({p + ".steps", "exceeds_cycle_limit"});
+        // Same budget as the runtime check (adjusted durations, gaps, master lead/lag): a program that
+        // validates can actually run.
+        if (refs_ok && program_run_seconds(c, pr) > L.cycle_max_s) errs.push_back({p + ".steps", "exceeds_cycle_limit"});
     }
 
     std::set<uint8_t> in_ch;
