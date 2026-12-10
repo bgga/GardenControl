@@ -60,7 +60,7 @@ Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do 
 | HIL-10 | W5500: DHCP, odłączenie kabla, RST GPIO39 | commissioning `eth` | IP, link down/up | not-run | |
 | HIL-11 | RTC: odczyt, zapis, podtrzymanie bateryjne, flaga OS | commissioning `rtc` | czas zachowany | not-run | |
 | HIL-12 | Latencja STOP pod obciążeniem HTTP/MQTT | log czasu engine + pomiar styków | ≤250 ms (cel software) | not-run | |
-| HIL-13 | RS485 z rzeczywistym urządzeniem | P1 | — | not-run | |
+| HIL-13 | RS485 z rzeczywistym modułem Modbus RTU Relay (po implementacji transportu na urządzeniu) | odczyt wersji 0x8000, adres 0x4000, przełączanie bez obciążenia, odpięcie A/B, restart MCU, zanik zasilania modułu — stan przekaźników po każdym zdarzeniu | zachowanie opisane; bez potwierdzonego odcięcia wody moduł nie steruje zaworami | not-run | |
 | HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | not-run | |
 | HIL-15 | Buzzer/LED przy starcie (GPIO46 strapping) | obserwacja | brak dźwięku | not-run | |
 | HIL-16 | Wpływ kasowania flash (historia, NVS) na latencję STOP i TWDT | obraz sterownika, generowanie zdarzeń (np. arm/disarm w pętli) + STOP; `diagnostics.last_stop_latency_ms`, log | STOP ≤ 250 ms, brak resetów TWDT | not-run | |

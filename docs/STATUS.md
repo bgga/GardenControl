@@ -11,7 +11,7 @@ Status wydania **0.1.0**: **UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS** — ob
 | 2 | Adapter Waveshare (TCA9554, DI, PCF85063, W5500, NVS), build esp32s3, commissioning | ukończona (bez HIL) |
 | 3 | API/auth/konfiguracja, WWW, MQTT/HA, sieć na urządzeniu | ukończona (urządzenie: tylko kompilacja) |
 | 4 | Symulator, testy E2E, artefakty `dist/`, skrypty, dokumentacja | ukończona |
-| 5 | P1: trwała historia, deszcz, wejście STOP | ukończone; Modbus, przepływ, SD, OTA — nie rozpoczęte |
+| 5 | P1: trwała historia, deszcz, wejście STOP, Modbus RTU (rdzeń + symulator) | ukończone; przepływ, SD, OTA — nie rozpoczęte |
 
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
@@ -35,7 +35,8 @@ Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hard
 | Historia: RAM + trwała w partycji `history` (P1), stronicowanie | host-tested, symulator (restart), compiled | `test_history.cpp` |
 | Commissioning: REPL, `relay_pulse`, `reset_test`, `di`, `rtc`, `eth`, `i2c_scan` | compiled | `commissioning.cpp` |
 | Bezpieczny start: wyjścia OFF przed wszystkim, zawsze rozbrojony, brak wznowienia cyklu | host-tested (rdzeń), compiled (płytka) | `test_controller.cpp` „boot: …” |
-| Modbus RTU, przepływomierz, ciśnienie, microSD, OTA przez WWW, Wi-Fi, mDNS, TLS, role | not implemented | — |
+| Modbus RTU master + sterownik Waveshare Modbus RTU Relay (V3) | host-tested, symulator (`--modbus`); **na urządzeniu niepodłączony** (ADR-022) | `test_modbus.cpp` |
+| Przepływomierz, ciśnienie, microSD, OTA przez WWW, Wi-Fi, mDNS, TLS, role | not implemented | — |
 
 ## Wyniki testów (2026-12-10, rzeczywiste przebiegi)
 Polecenie: `scripts/test.sh` (wynik ostatniego przebiegu zapisany w RELEASE_NOTES.md).
@@ -73,7 +74,8 @@ Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytko
 5. HTTP bez TLS, token Bearer w LAN — tylko zaufana sieć/VLAN lub reverse proxy z TLS. MQTT bez TLS.
 6. PBKDF2 10 000 iteracji: czas logowania na ESP32-S3 niezmierzony (szacunkowo < 1 s); obciąża zadanie HTTP, nie silnik.
 7. Konsola USB Serial/JTAG i brak PSRAM to założenia (ADR-016) — HIL-01.
-8. Symulator i testowy broker: wyłącznie loopback; test MQTT z urządzeniem wymaga brokera osiągalnego w LAN — osobna decyzja użytkownika (HIL-18).
+8. Moduł Modbus może pozostać ON po utracie magistrali lub zasilania (brak watchdoga w dokumentacji, przekaźniki bistabilne w wariancie C) — ADR-022; latencja STOP z odłączonym modułem w symulatorze 400–540 ms.
+9. Symulator i testowy broker: wyłącznie loopback; test MQTT z urządzeniem wymaga brokera osiągalnego w LAN — osobna decyzja użytkownika (HIL-18).
 
 ## Pytania do użytkownika (nieblokujące)
 - Czy instalacja ma zawór główny NC lub wyłącznik zasilania zaworów sterowany niezależnie? (wpływa na dopuszczenie do prób z wodą)
@@ -85,7 +87,7 @@ Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytko
 **Pierwsze zadanie następnej sesji (z płytką):** PROMPT_HARDWARE.md → HIL-01 (identyfikacja, flash ID, port USB) bez żadnych obciążeń na stykach, potem flash obrazu commissioning z `dist/0.1.0/commissioning` po świadomym zatwierdzeniu i wykonanie HIL-03…HIL-11 oraz HIL-04/05 (`reset_test`).
 
 Bez sprzętu (kolejna sesja programistyczna):
-1. P1 Modbus RTU master + fałszywy slave w symulatorze (profil Waveshare Modbus RTU Relay po weryfikacji mapy rejestrów w dokumentacji producenta), domyślnie wyłączony.
+1. Modbus na urządzeniu: transport UART RS485 (GPIO17/18) + osobne zadanie Modbus z kolejką (ADR-022), domyślnie wyłączony; dopiero potem HIL-13.
 2. OTA przez lokalne WWW (tylko rozbrojony, rollback już włączony).
 3. Przepływomierz (zliczanie impulsów DI) w symulatorze.
 4. Pomiar czasu PBKDF2 i obciążenia HTTP na urządzeniu (po HIL-17).

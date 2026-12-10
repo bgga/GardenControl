@@ -85,7 +85,7 @@ Odpowiedź polecenia: `{"ok":true,…}` lub błąd z tabeli powyżej.
 Dostępne wyłącznie w symulatorze (w firmware `404`), wymagają tokenu:
 
 - `POST sim/input {"channel":1-16,"active":bool}` — stan wejścia cyfrowego.
-- `POST sim/fault {"fault":"write"|"read"|"stick"|"register"|"inputs"|"clear","channel":N}` — wstrzykiwanie awarii sterownika wyjść/wejść.
+- `POST sim/fault {"fault":"write"|"read"|"stick"|"register"|"inputs"|"clear","channel":N}` — wstrzykiwanie awarii sterownika wyjść/wejść. Przy `--modbus` dla kanałów > 8 awaria dotyczy całego modułu: `write` = moduł nie odpowiada (timeouty), `read` = błędy CRC, `stick`/`register` = moduł potwierdza zapis bez przełączenia.
 - `POST sim/time {"advance_s":N,"valid":bool}` — przesunięcie czasu / unieważnienie zegara.
 - `POST sim/reboot {}` — symulowany restart (rdzeń startuje ponownie, zawsze rozbrojony).
 
