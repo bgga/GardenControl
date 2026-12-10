@@ -12,6 +12,7 @@
 #include "esp_mac.h"
 #include "esp_timer.h"
 #include "esp_system.h"
+#include "esp_task_wdt.h"
 #include "esp_app_desc.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -185,6 +186,49 @@ static int cmd_eth(int, char**) {
     return 0;
 }
 
+// HIL-04/HIL-05: switch one relay ON, then reset the MCU in a chosen way. The TCA9554 has no reset line,
+// so the relay may stay ON until board_early_init() runs again; measure that window on the bench.
+// restart = esp_restart (shutdown handler runs), panic = abort() (no handler), wdt = task watchdog panic.
+static int cmd_reset_test(int argc, char** argv) {
+    if (argc != 4 || std::strcmp(argv[3], "CONFIRM") != 0 ||
+        (std::strcmp(argv[2], "restart") != 0 && std::strcmp(argv[2], "panic") != 0 &&
+         std::strcmp(argv[2], "wdt") != 0)) {
+        printf("usage: reset_test <1-8> <restart|panic|wdt> CONFIRM\n");
+        printf("Bench only: relay contacts must NOT be connected to valves or mains loads.\n");
+        return 1;
+    }
+    int ch = std::atoi(argv[1]);
+    if (ch < 1 || ch > 8) {
+        printf("rejected: channel 1-8\n");
+        return 1;
+    }
+    Board& b = board();
+    uint32_t before = 0;
+    if (b.relays.read_back(before) != gc::HalStatus::Ok || before != 0) {
+        printf("rejected: outputs not confirmed OFF (mask=0x%02" PRIx32 ") - run all_off\n", before);
+        return 1;
+    }
+    if (b.relays.set(static_cast<uint8_t>(ch), true) != gc::HalStatus::Ok) {
+        b.relays.all_off();
+        printf("write failed - all_off issued\n");
+        return 1;
+    }
+    printf("K%d ON at t=%" PRId64 " ms; triggering %s in 1 s. After reboot run 'relays' and 'info'.\n", ch,
+           esp_timer_get_time() / 1000, argv[2]);
+    fflush(stdout);
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    if (std::strcmp(argv[2], "restart") == 0) {
+        esp_restart();
+    } else if (std::strcmp(argv[2], "panic") == 0) {
+        abort();
+    } else {
+        esp_task_wdt_add(nullptr);
+        volatile uint32_t spin = 0;
+        for (;;) ++spin;  // never yields: task watchdog panics (CONFIG_ESP_TASK_WDT_PANIC=y)
+    }
+    return 0;
+}
+
 static int cmd_reboot(int, char**) {
     esp_restart();
     return 0;
@@ -221,6 +265,8 @@ void run_commissioning() {
     reg("di", "di [seconds<=60] : show DI1..DI8 (watch changes)", cmd_di);
     reg("rtc", "rtc [set <unix_utc>] : read or set PCF85063", cmd_rtc);
     reg("eth", "Start W5500 Ethernet (DHCP) and show link/IP", cmd_eth);
+    reg("reset_test", "reset_test <1-8> <restart|panic|wdt> CONFIRM : relay state across MCU reset (HIL-04/05)",
+        cmd_reset_test);
     reg("reboot", "Restart", cmd_reboot);
     printf("\n*** GardenControl COMMISSIONING firmware - DISARMED, no schedules, no remote control ***\n");
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
