@@ -35,6 +35,9 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    # A runaway request must not let the host OOM killer pick other containers (audit B-1).
+    mem_limit: 512m
+    pids_limit: 256
     networks: [gc]
     labels:
       # Never picked up by a Traefik watching the Docker socket unless the traefik overlay is used.

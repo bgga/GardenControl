@@ -21,6 +21,9 @@ from .settings import Settings
 log = logging.getLogger("gcserver.manager")
 
 MAX_DISCOVERED = 64          # unadopted devices remembered (bounds DB growth from a noisy broker)
+MAX_DEVICE_ALARMS = 64       # alarms taken from one status document (each new one notifies)
+UTC_MIN = 1577836800         # 2020-01-01 .. 2100-01-01: controller timestamps outside are treated as unknown
+UTC_MAX = 4102444800         # (a clock running ahead keeps its data; absurd values cannot break statistics)
 STALE_IDLE_S = 150.0         # state topic: 60 s idle period + margin
 STALE_ACTIVE_S = 10.0        # state topic: 1 s while watering + margin
 HISTORY_PAGE = 100
@@ -63,9 +66,10 @@ class Manager:
         self.mqtt = None  # MqttLink, set by the app
         self.rt: dict[str, Runtime] = {}
         self._rest: dict[str, DeviceRest] = {}
-        self._pending: dict[str, asyncio.Future[str]] = {}
+        self._pending: dict[str, tuple[str, asyncio.Future[str]]] = {}  # request_id -> (device_id, future)
         self._pending_stop: dict[str, list[asyncio.Future[str]]] = {}
         self._sync_locks: dict[str, asyncio.Lock] = {}
+        self._foreign_base_logged: set[tuple[str, str]] = set()
         self._tasks: set[asyncio.Task] = set()
         self._loops: list[asyncio.Task] = []
         self.notifier = None  # notify.Notifier, set by the app
@@ -118,6 +122,15 @@ class Manager:
         rt = self.rt.get(device_id)
         if rt:
             if base and rt.base_topic != base:
+                row = self.device_row(device_id) if rt.base_topic else None  # first base seen is taken
+                if row is not None and row["adopted"]:
+                    # Pinned at adoption: a message for this id under another base topic (several bases configured,
+                    # or a second broker namespace) must neither redirect commands nor replace the state (B-6).
+                    if (device_id, base) not in self._foreign_base_logged:
+                        self._foreign_base_logged.add((device_id, base))
+                        log.warning("ignoring %s/%s: adopted controller uses base topic %s", base, device_id,
+                                    rt.base_topic)
+                    return None
                 rt.base_topic = base
                 self.db.x("UPDATE devices SET base_topic=? WHERE device_id=?", (base, device_id))
             return rt
@@ -413,7 +426,11 @@ class Manager:
         rid = r.get("request_id")
         res = str(r.get("result", ""))[:40]
         if isinstance(rid, str) and rid in self._pending:
-            f = self._pending.pop(rid)
+            target, f = self._pending[rid]
+            if target != device_id:  # a result for this request may only come from the addressed controller (B-6)
+                log.warning("cmd_result for %s from %s ignored (sent to %s)", rid, device_id, target)
+                return
+            del self._pending[rid]
             if not f.done():
                 f.set_result(res)
             return
@@ -438,7 +455,7 @@ class Manager:
                 seq = e.get("seq")
                 if not isinstance(seq, int) or seq < 1:
                     continue
-                utc = e.get("utc") if isinstance(e.get("utc"), int) and e.get("utc") > 0 else None
+                utc = _utc(e.get("utc"))
                 cur = c.execute(
                     """INSERT OR IGNORE INTO events(device_id,epoch,seq,utc,boot_id,type,origin,zone_id,program_id,
                        value,code,detail,received_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
@@ -520,10 +537,13 @@ class Manager:
                 continue
             if not events:
                 return
-            first = events[0]["seq"]
-            if synced and first > synced + 1:
-                self.db.x("""INSERT OR IGNORE INTO history_gaps(device_id,epoch,after_seq,before_seq,reason,detected_at)
-                             VALUES(?,?,?,?,?,?)""", (device_id, epoch, synced, first, "seq_gap", now()))
+            # Every hole is recorded, also inside a page (reboot jump, flash queue drops) - audit A-7.
+            prev = synced
+            for e in events:
+                if prev and e["seq"] > prev + 1:
+                    self.db.x("""INSERT OR IGNORE INTO history_gaps(device_id,epoch,after_seq,before_seq,reason,
+                                 detected_at) VALUES(?,?,?,?,?,?)""", (device_id, epoch, prev, e["seq"], "seq_gap", now()))
+                prev = max(prev, e["seq"])
             self.store_events(device_id, epoch, events)
             self.db.x("UPDATE devices SET synced_seq=MAX(synced_seq, ?) WHERE device_id=?", (events[-1]["seq"], device_id))
             if len(events) < HISTORY_PAGE:
@@ -551,7 +571,7 @@ class Manager:
         rt = self.rt.get(device_id)
         if rt is None:
             return
-        alarms = [a for a in st.get("alarms", []) if isinstance(a, dict)]
+        alarms = [a for a in st.get("alarms", []) if isinstance(a, dict)][:MAX_DEVICE_ALARMS]
         seen = set()
         for a in alarms:
             aid = _int(a.get("id")) or 0
@@ -565,7 +585,7 @@ class Manager:
                              raised_at) VALUES(?,?,?,?,?,?,?,?,?)""",
                           (device_id, "device", code, str(a.get("severity", "warning"))[:16],
                            str(a.get("detail", ""))[:128], aid, active, 1 if a.get("acked") else 0,
-                           _int(a.get("raised_utc")) or now()))
+                           _utc(a.get("raised_utc")) or now()))
                 self.notify("critical" if a.get("severity") == "critical" else "warning", "device_alarm", device_id,
                             code)
             else:
@@ -770,8 +790,10 @@ class Manager:
         proto = int(self.device_row(device_id)["proto"] or 0)
         topic = f"{rt.base_topic}/{device_id}/cmd/{spec.mqtt_topic_suffix()}"
         fut: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-        self._pending[rid] = fut
-        if spec.name == "stop" and proto < 1:
+        self._pending[rid] = (device_id, fut)
+        # Always also in the request-id-less fallback: a controller downgraded to 0.2.0 still has a retained proto 1
+        # meta, but answers STOP without request_id (audit A-6).
+        if spec.name == "stop":
             self._pending_stop.setdefault(device_id, []).append(fut)
         try:
             await self.mqtt.publish_command(topic, spec.mqtt_payload(rid, proto))
@@ -894,6 +916,13 @@ class Manager:
 
 def _int(v: Any) -> int | None:
     return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
+def _utc(v: Any) -> int | None:
+    """A controller timestamp, or None when it is outside a plausible window (bad RTC, corrupt record): one
+    absurd value must not break statistics for everyone (audit B-9)."""
+    t = _int(v)
+    return t if t is not None and UTC_MIN <= t <= UTC_MAX else None
 
 
 def _classify(res: str) -> tuple[str, str]:

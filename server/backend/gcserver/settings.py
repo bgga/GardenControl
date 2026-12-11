@@ -11,7 +11,13 @@ def _env(name: str, default: str = "") -> str:
     """Value of NAME, or the contents of the file named by NAME_FILE (Docker secrets)."""
     path = os.environ.get(name + "_FILE")
     if path:
-        return Path(path).read_text(encoding="utf-8").strip()
+        try:
+            return Path(path).read_text(encoding="utf-8").strip()
+        except OSError as e:
+            # Typical cause: Compose (without Swarm) mounts file secrets with the host owner and mode, and the
+            # server runs as uid 10001 (docs/SERVER.md ch. 2). Fail with a clear message, not a traceback.
+            raise SystemExit(f"cannot read {name}_FILE={path}: {e.strerror} "
+                             f"(the server runs as uid {os.getuid()}; see docs/SERVER.md)") from None
     return os.environ.get(name, default)
 
 
@@ -47,6 +53,12 @@ class Settings:
     allowed_hosts: list[str] = field(default_factory=list)
     log_level: str = "info"
     backup_keep: int = 7
+
+    def host_allowed(self, host_header: str) -> bool:
+        """GC_ALLOWED_HOSTS check against DNS rebinding (HTTP and WebSocket). Loopback literals stay allowed
+        (container health check, SSH tunnel); a DNS-rebinding page never sends them."""
+        host = host_header.rsplit(":", 1)[0].lower().strip("[]")
+        return not self.allowed_hosts or host in self.allowed_hosts or host in ("127.0.0.1", "::1", "localhost")
 
     @staticmethod
     def from_env() -> "Settings":

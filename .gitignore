@@ -2,6 +2,7 @@ build*/
 dist/
 .env
 .env.*
+secrets/
 !.env.example
 *.pem
 *.key

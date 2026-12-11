@@ -24,6 +24,19 @@ def hash_password(pw: str) -> str:
     return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${salt.hex()}${h.hex()}"
 
 
+_DUMMY_HASH: str | None = None
+
+
+def dummy_password_check(pw: str) -> bool:
+    """Same scrypt cost as a real check, for unknown user names: login latency must not reveal which names exist
+    (audit B-5). Always False."""
+    global _DUMMY_HASH
+    if _DUMMY_HASH is None:
+        _DUMMY_HASH = hash_password(os.urandom(16).hex())
+    verify_password(pw, _DUMMY_HASH)
+    return False
+
+
 def verify_password(pw: str, stored: str) -> bool:
     try:
         kind, n, r, p, salt, h = stored.split("$")
@@ -69,10 +82,13 @@ class SetupCode:
 
 
 class LoginThrottle:
-    """Exponential backoff per client address and per user name (in memory)."""
+    """Exponential backoff per client address and per existing user name (in memory). Unknown user names get no
+    entry of their own, so a spray of junk names cannot grow the table; when the address entries exceed MAX_KEYS,
+    only entries that are not blocking right now are dropped, and user entries never (audit B-4)."""
 
     FREE = 5
     MAX_S = 300
+    MAX_KEYS = 10000
 
     def __init__(self) -> None:
         self._fail: dict[str, tuple[int, float]] = {}
@@ -92,8 +108,9 @@ class LoginThrottle:
             n += 1
             delay = 0.0 if n < self.FREE else min(2 ** (n - self.FREE), self.MAX_S)
             self._fail[k] = (n, now + delay)
-        if len(self._fail) > 10000:  # bound memory under a username spray
-            self._fail.clear()
+        if len(self._fail) > self.MAX_KEYS:  # bound memory under an address spray
+            for k in [k for k, (_, until) in self._fail.items() if until <= now and not k.startswith("user:")]:
+                del self._fail[k]
 
     def ok(self, *keys: str) -> None:
         for k in keys:

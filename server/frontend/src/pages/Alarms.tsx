@@ -84,7 +84,7 @@ export function AlarmsPage() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <CardTitle className="flex-1 text-base">{t("notif.title")}</CardTitle>
-            {!!no.data?.unread && (
+            {!!no.data?.unread && user?.role !== "viewer" && (
               <Button size="sm" variant="outline" onClick={markRead}>
                 {t("notif.mark_read")}
               </Button>

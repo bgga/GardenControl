@@ -9,6 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
@@ -20,11 +21,12 @@ from . import protocol as P
 from .db import now
 from .notify import valid_webhook
 from .rest_client import validate_rest_url
-from .security import hash_password, new_token, password_ok, token_hash, verify_password
+from .security import dummy_password_check, hash_password, new_token, password_ok, token_hash, verify_password
 
 SESSION_COOKIE = "gc_session"
 ROLE_RANK = {"viewer": 0, "operator": 1, "admin": 2}
 UPLOAD_MAX = 4 * 1024 * 1024
+RESTORE_MAX = 256 * 1024 * 1024
 
 
 class ApiError(Exception):
@@ -41,7 +43,7 @@ def ctx(request: Request):
 
 
 # ---- authentication ------------------------------------------------------------------------------------------
-def _session_user(c, token: str | None) -> dict | None:
+def _session_user(c, token: str | None, touch: bool = True) -> dict | None:
     if not token:
         return None
     th = token_hash(token)
@@ -53,7 +55,7 @@ def _session_user(c, token: str | None) -> dict | None:
     if t - r["last_seen"] > c.settings.session_idle_s or t - r["created_at"] > c.settings.session_absolute_s:
         c.db.x("DELETE FROM sessions WHERE token_hash=?", (th,))
         return None
-    if t - r["last_seen"] > 60:
+    if touch and t - r["last_seen"] > 60:
         c.db.x("UPDATE sessions SET last_seen=? WHERE token_hash=?", (t, th))
     return {"id": r["id"], "username": r["username"], "role": r["role"], "language": r["language"],
             "csrf": r["csrf"], "token_hash": th}
@@ -224,9 +226,14 @@ async def login(body: LoginIn, request: Request, response: Response):
     if wait:
         raise ApiError(429, "rate_limited", retry_after=wait)
     u = c.db.one("SELECT * FROM users WHERE username=?", (body.username,))
-    ok = u is not None and await asyncio.to_thread(verify_password, body.password, u["pw_hash"])
+    if u is None:
+        await asyncio.to_thread(dummy_password_check, body.password)
+        ok = False
+    else:
+        ok = await asyncio.to_thread(verify_password, body.password, u["pw_hash"])
     if u is None or u["disabled"] or not ok:
-        c.throttle.failed(*keys)
+        # Per-user backoff only for names that exist: junk names cannot grow (and so reset) the table.
+        c.throttle.failed(*(keys if u is not None else keys[:1]))
         c.db.audit("login_failed", None, "", body.username[:32])
         raise ApiError(401, "unauthorized")
     c.throttle.ok(*keys)
@@ -301,16 +308,18 @@ async def user_patch(uid: int, body: UserPatch, request: Request, u: dict = Depe
     demote = (body.role and body.role != "admin") or body.disabled
     if row["role"] == "admin" and demote and _admins_left(c, uid) == 0:
         raise ApiError(409, "last_admin")
+    # Validate everything before the first write: a rejected request must not leave a partial change (B-12).
+    if body.password is not None and not password_ok(body.password):
+        raise ApiError(422, "weak_password")
+    pw_hash = await asyncio.to_thread(hash_password, body.password) if body.password is not None else None
     if body.role:
         c.db.x("UPDATE users SET role=? WHERE id=?", (body.role, uid))
     if body.disabled is not None:
         c.db.x("UPDATE users SET disabled=? WHERE id=?", (1 if body.disabled else 0, uid))
         if body.disabled:
             c.db.x("DELETE FROM sessions WHERE user_id=?", (uid,))
-    if body.password is not None:
-        if not password_ok(body.password):
-            raise ApiError(422, "weak_password")
-        c.db.x("UPDATE users SET pw_hash=? WHERE id=?", (await asyncio.to_thread(hash_password, body.password), uid))
+    if pw_hash is not None:
+        c.db.x("UPDATE users SET pw_hash=? WHERE id=?", (pw_hash, uid))
         c.db.x("DELETE FROM sessions WHERE user_id=?", (uid,))
     c.db.audit("user_changed", u, "", f"{row['username']} {body.model_dump(exclude_none=True, exclude={'password'})}")
     return {"ok": True}
@@ -552,6 +561,8 @@ async def stats_ep(request: Request, t_from: int = 0, t_to: int = 0, group: str 
     c = ctx(request)
     t_to = t_to or now() + 1
     t_from = t_from or t_to - 30 * 86400
+    if not (0 <= t_from < t_to <= TS_MAX):
+        raise ApiError(422, "range")
     return stats.stats(c.db, t_from, t_to, group, device_id or None, c.db.get_setting("timezone", "Europe/Warsaw"))
 
 
@@ -559,6 +570,9 @@ async def stats_ep(request: Request, t_from: int = 0, t_to: int = 0, group: str 
 async def calendar_ep(request: Request, t_from: int = 0, t_to: int = 0, device_id: str = "", _u: dict = Depends(viewer)):
     t_from = t_from or now() - 7 * 86400
     t_to = t_to or t_from + 35 * 86400
+    # Bounded: the calendar expands programs day by day (and datetime overflows past year 9999).
+    if not (0 < t_from < t_to <= t_from + CALENDAR_MAX_DAYS * 86400) or t_to > TS_MAX:
+        raise ApiError(422, "range")
     return stats.calendar(ctx(request).db, t_from, t_to, device_id or None)
 
 
@@ -596,7 +610,8 @@ async def notifications(request: Request, limit: int = 100, _u: dict = Depends(v
 
 
 @router.post("/notifications/read")
-async def notifications_read(body: ReadIn, request: Request, _u: dict = Depends(viewer)):
+async def notifications_read(body: ReadIn, request: Request, _u: dict = Depends(operator)):
+    # The read state is shared by all users: a viewer must not clear critical alarms for operators (audit B-8).
     c = ctx(request)
     if body.all:
         c.db.x("UPDATE notifications SET read=1")
@@ -607,18 +622,29 @@ async def notifications_read(body: ReadIn, request: Request, _u: dict = Depends(
 
 
 # ---- settings, weather ---------------------------------------------------------------------------------------
-def _settings_out(c) -> dict:
+def _mask_url(url: str) -> str:
+    """Webhook URLs usually carry a secret (path id, token, topic): non-admins only see where they point."""
+    if not url:
+        return ""
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.hostname or ''}/…" if parts.scheme and parts.hostname else "…"
+
+
+def _settings_out(c, role: str = "admin") -> dict:
+    notifications = dict(c.db.get_setting("notifications", {"webhook_url": "", "min_level": "warning"}))
+    if role != "admin":
+        notifications["webhook_url"] = _mask_url(str(notifications.get("webhook_url", "")))
     return {"water_price_per_m3": c.db.get_setting("water_price_per_m3", None),
             "currency": c.db.get_setting("currency", "PLN"),
             "timezone": c.db.get_setting("timezone", "Europe/Warsaw"),
             "retention_days": c.db.get_setting("retention_days", 0),
-            "notifications": c.db.get_setting("notifications", {"webhook_url": "", "min_level": "warning"}),
+            "notifications": notifications,
             "weather": weather.config(c.db)}
 
 
 @router.get("/settings")
-async def settings_get(request: Request, _u: dict = Depends(viewer)):
-    return _settings_out(ctx(request))
+async def settings_get(request: Request, u: dict = Depends(viewer)):
+    return _settings_out(ctx(request), u["role"])
 
 
 @router.put("/settings")
@@ -784,11 +810,23 @@ async def backup_download(name: str, request: Request, u: dict = Depends(admin))
 @router.post("/backups/restore")
 async def backup_restore(request: Request, u: dict = Depends(admin)):
     c = ctx(request)
-    data = await _read_body(request, 256 * 1024 * 1024)
+    cl = request.headers.get("content-length")
+    if cl and cl.isdigit() and int(cl) > RESTORE_MAX:
+        raise ApiError(413, "payload_too_large")
+    # Streamed to disk (not held in memory) and validated in a worker thread (audit B-12).
     fd, tmp = tempfile.mkstemp(dir=str(c.settings.data_dir), suffix=".upload")
-    with os.fdopen(fd, "wb") as f:
-        f.write(data)
-    err = backup.stage_restore(Path(tmp), c.settings.data_dir)
+    size = 0
+    try:
+        with os.fdopen(fd, "wb") as f:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > RESTORE_MAX:
+                    raise ApiError(413, "payload_too_large")
+                f.write(chunk)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+    err = await asyncio.to_thread(backup.stage_restore, Path(tmp), c.settings.data_dir)
     if err:
         raise ApiError(422, err)
     c.db.audit("backup_restore_staged", u)
@@ -844,14 +882,22 @@ async def system(request: Request, _u: dict = Depends(viewer)):
 
 
 # ---- WebSocket -----------------------------------------------------------------------------------------------
+CALENDAR_MAX_DAYS = 400
+TS_MAX = 4102444800  # 2100-01-01
+WS_RECHECK_S = 5   # a revoked session (logout, disabled/deleted user, password change, expiry) loses the feed
+WS_PING_S = 25
+
+
 async def ws_endpoint(websocket: WebSocket) -> None:
     c = websocket.app.state.ctx
     origin = websocket.headers.get("origin", "")
     host = websocket.headers.get("host", "")
-    if origin and origin.split("://", 1)[-1] != host:
+    # The HTTP middleware does not see WebSocket requests: Host and Origin are checked here.
+    if not c.settings.host_allowed(host) or (origin and origin.split("://", 1)[-1] != host):
         await websocket.close(code=1008)
         return
-    u = _session_user(c, websocket.cookies.get(SESSION_COOKIE))
+    token = websocket.cookies.get(SESSION_COOKIE)
+    u = _session_user(c, token)
     if u is None:
         await websocket.close(code=1008)
         return
@@ -869,14 +915,26 @@ async def ws_endpoint(websocket: WebSocket) -> None:
     try:
         await websocket.send_text(json.dumps({"type": "hello", "data": {"devices": c.manager.all_summaries()}},
                                              default=str))
+        checked = last_sent = time.monotonic()
         while not rtask.done():
             try:
-                msg = await asyncio.wait_for(q.get(), timeout=25)
+                msg = await asyncio.wait_for(q.get(), timeout=WS_RECHECK_S)
             except asyncio.TimeoutError:
-                msg = json.dumps({"type": "ping", "data": int(time.time())})
+                msg = ""
             if msg is None:
                 break
+            t = time.monotonic()
+            if t - checked >= WS_RECHECK_S:
+                checked = t
+                if _session_user(c, token, touch=False) is None:
+                    await websocket.close(code=1008)
+                    break
+            if not msg:
+                if t - last_sent < WS_PING_S:
+                    continue
+                msg = json.dumps({"type": "ping", "data": int(time.time())})
             await websocket.send_text(msg)
+            last_sent = t
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
