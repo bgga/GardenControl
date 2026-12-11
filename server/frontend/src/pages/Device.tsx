@@ -220,7 +220,7 @@ function Control({ d, canControl }: { d: Device; canControl: boolean }) {
                   <ShieldCheck /> {t("dev.arm")}
                 </Button>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-wrap gap-2 [&>button]:flex-1">
                 <Button variant="outline" onClick={() => cmd("disarm")}>
                   <ShieldOff /> {t("dev.disarm")}
                 </Button>

@@ -59,6 +59,13 @@ Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server
 - Naprawiono przewijanie w poziomie całej strony na telefonie (historia, kalendarz): szerokie tabele przewijają się teraz wewnątrz karty.
 - `GC_DEV_API` dla serwera deweloperskiego Vite (proxy API na inny host).
 - Logo (kafelek marki z panelu) na początku README: `docs/images/logo.svg`, ikona kropel z Lucide (ISC).
+- Ikony aplikacji (PWA, favicon, ekran główny telefonu) z nowym logo.
+  - Osobna ikona `maskable` i `apple-touch-icon` jako pełny kwadrat: system sam przycina rogi, więc bez podwójnych zaokrągleń i czarnych narożników.
+  - Kolor motywu i tła ekranu startowego z nowej palety; pamięć podręczna powłoki `gc-shell-v3`.
+- Nowe zrzuty serwera w README (symulator, dane demonstracyjne w statystykach).
+- Naprawiono: Vite wbudowywał najmniejszy podzbiór czcionki (cyrylica, 1.7 KB) jako `data:` URI, a CSP serwera (`font-src 'self'`) go blokowała, co dawało błędy w konsoli. Czcionki nie są już wbudowywane. Nowa kontrola w CI: `scripts/ci/check_ui_csp.py` (zbudowane UI bez czcionek i skryptów `data:` i bez skryptów inline).
+- Koszt w statystykach zawsze z dwoma miejscami po przecinku (`money()`).
+- Przyciski trybu pracy zawijają się w wąskiej karcie.
 
 ### Zmieniono (CI/CD)
 - UI serwera: tłumaczenia PL/EN 35 kodów błędów backendu (wcześniej wyświetlany surowy kod).

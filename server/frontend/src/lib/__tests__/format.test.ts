@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duration, minutes, number } from "../format";
+import { duration, minutes, money, number } from "../format";
 
 describe("format", () => {
   it("formats durations", () => {
@@ -14,6 +14,9 @@ describe("format", () => {
     expect(number(1234.56, "en", 1)).toBe("1,234.6");
     expect(number(1234.56, "pl", 1).replace(/\s/g, " ")).toBe("1234,6");
     expect(number(undefined, "pl")).toBe("—");
+    expect(money(25.4, "pl")).toBe("25,40");
+    expect(money(1234.5, "en")).toBe("1,234.50");
+    expect(money(null, "pl")).toBe("—");
   });
 
   it("shows minutes with a decimal only for short runs", () => {

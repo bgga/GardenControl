@@ -75,7 +75,7 @@ Jeszcze nie zaimplementowane: przepływomierz i czujnik ciśnienia, karta microS
 
 Wszystkie zrzuty pochodzą z **symulatora** (bez sprzętu). Statystyki pokazują przykładowe dane demonstracyjne.
 
-**GardenControl Server — pulpit:** dwa sterowniki online, trwające podlewanie, plan na dziś.
+**GardenControl Server — pulpit:** kafelki stanu, dwa sterowniki online, trwające podlewanie z odliczaniem, plan na dziś.
 
 ![Pulpit serwera](docs/images/server-dashboard.png)
 

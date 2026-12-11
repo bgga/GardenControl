@@ -86,7 +86,7 @@ Pełny raport: [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md). 27 ustaleń: 1 wysoki
 - Weryfikacja ręczna: plik `auth` symulatora 0600 przy umask 022; bramka HIL na paczce z `dist/0.3.0-dev` (HIL-01…20 → odmowa, HIL-01…23 → PASS, zmieniony plik → odmowa).
 - Docker na hoście (za zgodą właściciela): obrazy serwera i symulatora przebudowane z `e42d3e3`, kontenery profilu `sim` odtworzone (dane w wolumenach zachowane). Sprawdzone na serwerze w LAN: `health` ok, MQTT połączone, logowanie, symulator przyjęty i `online`, żądanie `chunked` 2 MiB → 413, zakres kalendarza do roku 287 000 → 422, `mem_limit` 512 MiB i `pids_limit` 256 aktywne.
 - CI na PR #6: 20 jobów zielonych (w tym CodeQL, ASan/TSan, build firmware); CodeQL na gałęzi PR: 0 otwartych alertów. Alerty #4–#6 (fałszywe, symulator) odrzucone na GitHubie z uzasadnieniem.
-- Po scaleniu PR #6 (`eca92cf`): CI, CodeQL i Security na `master` zielone; alerty CodeQL: 0 otwartych (#1–#3, #7–#9 „fixed”). Job publikacji obrazu w GHCR czerwony 2× z powodu błędu 500 zewnętrznego dziennika Sigstore (Rekor) przy tworzeniu atestacji — obraz `edge` (`eca92cf`, `sha256:13ce8598…`) wypchnięty, **bez atestacji pochodzenia**; do ponowienia (*Re-run failed jobs*), gdy Sigstore wróci.
+- Po scaleniu PR #6 (`eca92cf`): CI, CodeQL i Security na `master` zielone; alerty CodeQL: 0 otwartych (#1–#3, #7–#9 „fixed”). Job publikacji obrazu w GHCR czerwony 2× z powodu błędu 500 zewnętrznego dziennika Sigstore (Rekor) przy tworzeniu atestacji — obraz `edge` (`eca92cf`, `sha256:13ce8598…`) wypchnięty, **bez atestacji pochodzenia**; do ponowienia (*Re-run failed jobs*), gdy Sigstore wróci. **Nieaktualne:** po scaleniu PR #8 obraz `edge` z `497e604` ma atestację (sesja 7).
 - Audytorzy pracowali na `git archive` w katalogu tymczasowym (ich worktree zniknęły po przerwaniu limitem API); sondy poza repozytorium, nic nie trafiło do głównego drzewa.
 
 ## Sesja 7 — odświeżenie UI/UX panelu serwera (2026-12-11, gałąź `feature/ui-refresh`)
@@ -111,6 +111,11 @@ Pełny raport: [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md). 27 ustaleń: 1 wysoki
   - Poprzedni obraz zachowany jako `gardencontrol-server:0.3.0-dev-pre-ui-refresh` (powrót: przetagowanie i `docker compose --profile sim up -d --no-deps server`).
   - Sprawdzone: `health` ok, MQTT połączone, serwowane te same pliki co build lokalny, licencja czcionki dostępna (200).
   - Właściciel obejrzał nowy wygląd w LAN i zaakceptował go.
+- PR #8 scalony (`497e604`). CI, CodeQL i Security na `master` zielone. Publikacja do GHCR z atestacją przeszła (awaria Sigstore minęła): `ghcr.io/bgga/gardencontrol-server:edge`, digest `d2efa218…`, SLSA provenance z `ci.yml@refs/heads/master`, commit `497e604`. Sprawdzone przez `gh attestation verify --signer-workflow`. Nieudany przebieg z sesji 6 nie wymaga już ponawiania.
+- Kolejny krok (gałąź `feature/ui-icons-readme`):
+  - ikony PWA z nowym logo;
+  - nowe zrzuty README z lokalnego środowiska demo (dwa symulatory, osobny serwer na `127.0.0.1:18088` z bazą w katalogu tymczasowym, dosiana historia cykli tylko do zrzutu statystyk);
+  - poprawka czcionki blokowanej przez CSP i kontrola `scripts/ci/check_ui_csp.py` w CI. Błąd był też w obrazie z `497e604`, więc kontener w LAN wymaga przebudowy po scaleniu.
 
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**

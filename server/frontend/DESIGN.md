@@ -60,6 +60,11 @@ Skala: tytuł strony `text-2xl` / `md:text-[1.75rem]` bold, tytuł karty `text-b
 - Po zmianach wyglądu: `npx tsc --noEmit`, `npx vitest run`, `npm run build` (porównaj rozmiar paczek).
 - Następnie zrzuty Playwright w 1366 px i 390 px, w trybie jasnym i ciemnym.
 - Na telefonie `document.documentElement.scrollWidth` musi być równe szerokości okna na każdej stronie (bez przewijania w poziomie).
+- Zbudowane UI musi przejść `scripts/ci/check_ui_csp.py server/frontend/dist`, bo serwer deweloperski działa bez CSP i nie pokaże takich błędów. Vite nie wbudowuje czcionek (`assetsInlineLimit` w `vite.config.ts`).
+- Ikony aplikacji powstają z `docs/images/logo.svg`.
+  - Wersje „any” (`icon.svg`, `icon-192.png`, `icon-512.png`) mają zaokrąglony kafelek.
+  - Wersje `icon-maskable-512.png` i `apple-touch-icon.png` (180 px) to pełny kwadrat.
+  - Po zmianie ikon podbij `CACHE` w `public/sw.js`.
 
 Serwer deweloperski z API na innym hoście:
 
