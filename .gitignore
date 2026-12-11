@@ -20,3 +20,4 @@ sim-data/
 *.gz.tmp
 .playwright-mcp/
 .venv-mqtt/
+.venv-server/

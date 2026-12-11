@@ -33,6 +33,7 @@ struct BootInfo {
     bool reset_abnormal = false;
     bool config_loaded = false;            // false => defaults in use
     bool config_corrupt = false;           // stored config existed but could not be used
+    std::string boot_id;                   // random per boot (16 hex), lets the server detect restarts
 };
 
 // Immutable copy of controller state for readers (API, MQTT, UI).

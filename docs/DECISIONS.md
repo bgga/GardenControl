@@ -108,3 +108,20 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - **OTA:** obraz potwierdzany po 30 s tylko, gdy ekspander przekaźników działa, pętla silnika żyje i tryb ≠ FAULT; w przeciwnym razie bootloader wróci do poprzedniego obrazu przy następnym resecie.
 - Konsekwencje: brak zmian formatu konfiguracji; konfiguracje z sekcjami zdalnymi bez lokalnego zaworu głównego są odrzucane (dotyczy tylko symulatora `--modbus`). Klienci API muszą wysyłać `Content-Type: application/json`.
 
+
+## ADR-024 — Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server
+- Kontekst (2026-12-11): właściciel zmienia architekturę docelową na hybrydową — firmware ESP32 + centralna aplikacja serwerowa w Dockerze, z zachowaniem samodzielnej pracy sterownika.
+- Decyzja: sterownik pozostaje jedynym wykonawcą i źródłem prawdy o wyjściach i obowiązującej konfiguracji; serwer jest opcjonalnym klientem (MQTT + REST v1), bez żadnej ścieżki do przekaźników poza kolejką `CommandBus`. Lokalny panel WWW zostaje jako interfejs awaryjny/serwisowy. Brak store-and-forward poleceń. Szczegóły: `docs/HYBRID_ARCHITECTURE.md`.
+- Konsekwencje: rdzeń bezpieczeństwa bez zmian; rozszerzenia firmware wyłącznie addytywne w warstwie komunikacji. Wydanie 0.2.0 (tag `v0.2.0`, `master`) pozostaje wersją do testów HIL; prace na gałęzi `feature/hybrid-server`.
+
+## ADR-025 — Protokół serwer↔sterownik `proto` 1 (GardenControl Link)
+- Decyzja: wersjonowanie liczbą `proto` (0.2.0 = 0); nowe tematy `B/meta` (retained: wersja, `boot_id`, `config_revision`, `history_last_seq`, `caps`) i `B/event` (strumień historii, niezachowywany); `cmd_result` z `proto`/`boot_id`/`ts` i `request_id` także dla STOP; `mode` jako JSON; `revision` w `state`; `boot_id` w `GET info`/`status`. Strumień zdarzeń jest pobierany przez most MQTT z RAM-owego `EventLog` w `poll()` — nic nie jest wywoływane z wątku silnika. REST: tokeny API (`gct_` + 64 hex, maks. 4, w NVS tylko SHA-256), bez prawa do zarządzania hasłem, tokenami i sekretem MQTT; zmiana hasła unieważnia tokeny (najpierw usuwane tokeny — przy błędzie zapisu hasło pozostaje bez zmian). Synchronizacja konfiguracji przez `expected_revision` (konflikty rozstrzyga użytkownik), historii przez `history?since=`. Specyfikacja: `docs/PROTOCOL.md`, schematy `shared/protocol/`.
+- Alternatywy odrzucone: przechowywanie hasła administratora sterownika w serwerze (sekret wielokrotnego użytku, brak odwołania); push zdarzeń z listenera `EventLog` (wywoływany pod blokadą dziennika z wątku silnika — ryzyko opóźnienia pętli bezpieczeństwa przy wolnym transporcie); store-and-forward poleceń (odtworzenie startu po długiej przerwie).
+- Konsekwencje: obraz +~6 KB; firmware 0.2.0 obsługiwany przez serwer w trybie ograniczonym (tylko MQTT).
+
+## ADR-026 — Monorepo bez przenoszenia firmware przed HIL
+- Decyzja: nowe katalogi `server/` (backend + frontend) i `shared/protocol/`; firmware pozostaje w katalogu głównym (ESP-IDF, skrypty, `dist/`, instrukcje HIL zależą od ścieżek). Przeniesienie do `firmware/` dopiero po HIL, jako osobna zmiana z porównaniem obrazów. `installer/` odłożony (instalacja = `compose.yaml` + `docs/SERVER.md`).
+
+## ADR-027 — Stos serwera
+- Decyzja: Python 3.13 + FastAPI 0.167, uvicorn 0.56 (+ websockets 17.4), aiomqtt 2.5.1 (paho-mqtt 2.2), httpx 0.29; SQLite przez moduł standardowy `sqlite3` (WAL, migracje `PRAGMA user_version`, bez ORM); hasła użytkowników `hashlib.scrypt`; sesje w ciasteczku `HttpOnly; SameSite=Strict` + nagłówek `X-CSRF-Token`. Frontend: React + TypeScript + Vite + Tailwind CSS + komponenty w stylu shadcn/ui (kod komponentów w repozytorium, bez CLI shadcn) + Apache ECharts; PWA z ręcznie napisanym service workerem (bez workbox). Zależności przypięte (`server/backend/requirements*.lock`, `package-lock.json`), instalacja npm z `--ignore-scripts`.
+- Konsekwencje: brak natywnych zależności Pythona poza kołami binarnymi `pydantic_core`/`rpds-py` (tylko testy); obraz Dockera wieloetapowy.

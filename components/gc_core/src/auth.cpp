@@ -45,6 +45,7 @@ void Auth::init(uint64_t now_ms) {
     }
     setup_code_.clear();
     setup_attempts_ = 0;
+    load_api_tokens();
     if (!has_pw_) {
         uint8_t r[10];
         rng_.fill(r, sizeof r);
@@ -173,19 +174,121 @@ Err Auth::login(const std::string& password, uint64_t now_ms, std::string& token
     return Err::Ok;
 }
 
-bool Auth::check(const std::string& token, uint64_t now_ms) {
-    if (token.size() != 64) return false;
+static const char kApiPrefix[] = "gct_";
+static constexpr size_t kApiPrefixLen = sizeof kApiPrefix - 1;
+
+Principal Auth::authenticate(const std::string& token, uint64_t now_ms) {
+    const bool api = token.size() == kApiPrefixLen + 64 && token.compare(0, kApiPrefixLen, kApiPrefix) == 0;
+    if (token.size() != 64 && !api) return Principal::None;
     uint8_t h[32];
     token_hash(token, h);
     std::lock_guard<std::mutex> lk(mu_);
+    if (api) {
+        bool found = false;
+        for (const ApiToken& t : api_) found = ct_equal(t.hash, h, sizeof h) || found;
+        return found ? Principal::ApiToken : Principal::None;
+    }
     expire(now_ms);
     for (Session& s : sessions_) {
         if (ct_equal(s.hash, h, sizeof h)) {
             if (now_ms > s.last_ms) s.last_ms = now_ms;
-            return true;
+            return Principal::Session;
         }
     }
-    return false;
+    return Principal::None;
+}
+
+bool Auth::api_token_name_ok(const std::string& n) {
+    if (n.empty() || n.size() > kApiTokenNameMax) return false;
+    for (char c : n) {
+        bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' ||
+                  c == '_' || c == '.' || c == '-';
+        if (!ok) return false;
+    }
+    return true;
+}
+
+// Record format, one token per line: "t1:<id>:<created_utc>:<sha256 hex>:<name>". Unparsable data loads
+// as no tokens (fail closed: a corrupt record never grants access).
+void Auth::load_api_tokens() {
+    api_.clear();
+    next_api_id_ = 1;
+    std::string rec;
+    if (!kv_.get("api_tokens", rec)) return;
+    size_t pos = 0;
+    while (pos < rec.size() && api_.size() < kMaxApiTokens) {
+        size_t nl = rec.find('\n', pos);
+        if (nl == std::string::npos) nl = rec.size();
+        std::string line = rec.substr(pos, nl - pos);
+        pos = nl + 1;
+        size_t a = line.find(':', 3), b = a == std::string::npos ? a : line.find(':', a + 1),
+               c = b == std::string::npos ? b : line.find(':', b + 1);
+        if (line.compare(0, 3, "t1:") != 0 || c == std::string::npos) continue;
+        ApiToken t;
+        t.info.id = static_cast<uint32_t>(std::strtoul(line.substr(3, a - 3).c_str(), nullptr, 10));
+        t.info.created_utc = std::strtoll(line.substr(a + 1, b - a - 1).c_str(), nullptr, 10);
+        std::string hh = line.substr(b + 1, c - b - 1);
+        t.info.name = line.substr(c + 1);
+        if (t.info.id == 0 || hh.size() != 64 || !from_hex(hh, t.hash, 32) || !api_token_name_ok(t.info.name)) continue;
+        api_.push_back(t);
+        next_api_id_ = std::max(next_api_id_, t.info.id + 1);
+    }
+}
+
+bool Auth::store_api_tokens(const std::vector<ApiToken>& list) {
+    if (list.empty()) {
+        std::string tmp;
+        return !kv_.get("api_tokens", tmp) || kv_.erase("api_tokens");
+    }
+    std::string rec;
+    for (const ApiToken& t : list) {
+        char head[48];
+        snprintf(head, sizeof head, "t1:%u:%lld:", static_cast<unsigned>(t.info.id),
+                 static_cast<long long>(t.info.created_utc));
+        rec += head + to_hex(t.hash, 32) + ":" + t.info.name + "\n";
+    }
+    return kv_.set("api_tokens", rec);
+}
+
+Err Auth::create_api_token(const std::string& name, int64_t now_utc, ApiTokenInfo& info, std::string& token) {
+    if (!api_token_name_ok(name)) return Err::BadRequest;
+    std::lock_guard<std::mutex> lk(mu_);
+    if (api_.size() >= kMaxApiTokens) return Err::NotAllowed;
+    uint8_t raw[32];
+    rng_.fill(raw, sizeof raw);
+    std::string plain = std::string(kApiPrefix) + to_hex(raw, sizeof raw);
+    ApiToken t;
+    t.info.id = next_api_id_;
+    t.info.name = name;
+    t.info.created_utc = now_utc;
+    token_hash(plain, t.hash);
+    std::vector<ApiToken> next = api_;
+    next.push_back(t);
+    if (!store_api_tokens(next)) return Err::StorageError;
+    api_.swap(next);
+    ++next_api_id_;
+    info = t.info;
+    token = plain;
+    return Err::Ok;
+}
+
+std::vector<ApiTokenInfo> Auth::api_tokens() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    std::vector<ApiTokenInfo> out;
+    for (const ApiToken& t : api_) out.push_back(t.info);
+    return out;
+}
+
+Err Auth::revoke_api_token(uint32_t id) {
+    std::lock_guard<std::mutex> lk(mu_);
+    std::vector<ApiToken> next;
+    for (const ApiToken& t : api_) {
+        if (t.info.id != id) next.push_back(t);
+    }
+    if (next.size() == api_.size()) return Err::NotFound;
+    if (!store_api_tokens(next)) return Err::StorageError;
+    api_.swap(next);
+    return Err::Ok;
 }
 
 void Auth::logout(const std::string& token) {
@@ -207,6 +310,10 @@ Err Auth::change_password(const std::string& current, const std::string& next, u
         return Err::Unauthorized;
     }
     if (!password_ok(next)) return Err::BadRequest;
+    // Tokens go first: if they cannot be removed, the password stays unchanged (no stale token survives a
+    // password change, even across a reboot).
+    if (!store_api_tokens({})) return Err::StorageError;
+    api_.clear();
     if (!store_password(next)) return Err::StorageError;
     sessions_.clear();
     token = new_session(now_ms);

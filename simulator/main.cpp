@@ -104,6 +104,7 @@ void usage() {
         "  --inputs N         simulated inputs 1-16 (default 8)\n"
         "  --data DIR         persistent state directory (default ./sim-data)\n"
         "  --web DIR          web UI directory (default %s)\n"
+        "  --device-id ID     device id, gc-sim + 1-10 of [0-9a-z] (default gc-sim01; several simulators)\n"
         "MQTT: configured in the UI; the simulator only connects to loopback brokers.\n",
         GC_VERSION, GC_WEB_DIR);
 }
@@ -168,6 +169,7 @@ int main(int argc, char** argv) {
     bool use_modbus = false;
     bool allow_remote = false;
     std::string data_dir = "sim-data";
+    std::string device_id = "gc-sim01";
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         auto next = [&]() -> const char* {
@@ -185,6 +187,7 @@ int main(int argc, char** argv) {
         else if (a == "--inputs") n_in = atoi(next());
         else if (a == "--data") data_dir = next();
         else if (a == "--web") hc.web_dir = next();
+        else if (a == "--device-id") device_id = next();
         else {
             usage();
             return a == "--help" || a == "-h" ? 0 : 2;
@@ -192,6 +195,14 @@ int main(int argc, char** argv) {
     }
     if (n_out < 8 || n_out > 32 || n_in < 1 || n_in > 16) {
         fprintf(stderr, "outputs must be 8-32, inputs 1-16\n");
+        return 2;
+    }
+    // Simulator ids are always recognisable as such (never a real device's gc-xxxxxx id).
+    bool id_ok = device_id.size() > 6 && device_id.size() <= 16 && device_id.compare(0, 6, "gc-sim") == 0;
+    for (size_t k = 6; id_ok && k < device_id.size(); ++k)
+        id_ok = (device_id[k] >= '0' && device_id[k] <= '9') || (device_id[k] >= 'a' && device_id[k] <= 'z');
+    if (!id_ok) {
+        fprintf(stderr, "--device-id must be gc-sim followed by 1-10 characters [0-9a-z]\n");
         return 2;
     }
     if (!is_loopback(hc.bind) && !allow_remote) {
@@ -272,6 +283,10 @@ int main(int argc, char** argv) {
     auto boot_engine = [&](const char* reason) {
         gc::BootInfo bi;
         bi.reset_reason = reason;
+        gc::HostRandom brng;
+        uint8_t rb[8];
+        brng.fill(rb, sizeof rb);
+        bi.boot_id = gc::to_hex(rb, sizeof rb);  // new id on every (simulated) boot, docs/PROTOCOL.md
         gc::ConfigBootResult lr = gc::load_boot_config(store, inv, bi);
         if (!lr.error.empty()) fprintf(stderr, "stored config rejected: %s\n", lr.error.c_str());
         gc::ConfigPtr cfg = lr.cfg;
@@ -305,7 +320,7 @@ int main(int argc, char** argv) {
     }
 
     gc::DeviceInfo info;
-    info.device_id = "gc-sim01";
+    info.device_id = device_id;
     info.fw_version = GC_VERSION;
     info.build = __DATE__ " " __TIME__;
     info.board = "simulator";
@@ -345,7 +360,7 @@ int main(int argc, char** argv) {
         kv.get("mqtt_pw", o.password);
         o.will_topic = mc.base_topic + "/" + info.device_id + "/availability";  // LWT, same as bridge
         mqtt.reset(new sim::MqttClient(o));
-        bridge.reset(new gc::MqttBridge(engine, info, *mqtt));
+        bridge.reset(new gc::MqttBridge(engine, info, *mqtt, &log));
         bridge->configure(mc);
         sim::MqttClient* c = mqtt.get();
         gc::MqttBridge* b = bridge.get();
@@ -444,6 +459,8 @@ int main(int argc, char** argv) {
             gc::jadd_int(m, "rejected_stale", st.rejected_stale);
             gc::jadd_int(m, "rejected_invalid", st.rejected_invalid);
             gc::jadd_int(m, "rejected_rate", st.rejected_rate);
+            gc::jadd_int(m, "events_published", st.events_published);
+            gc::jadd_int(m, "event_gaps", st.event_gaps);
             gc::jadd_str(m, "last_error", mqtt ? mqtt->last_error() : std::string());
         }
     };

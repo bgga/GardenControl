@@ -38,10 +38,20 @@ Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `len
 
 | Metoda i ścieżka | Opis |
 |---|---|
-| `GET info` | `device{id,fw_version,build,board,simulated,hw_status}`, `password_set`, `setup_active`, `language`, `api` |
+| `GET info` | `device{id,fw_version,build,board,simulated,hw_status}`, `password_set`, `setup_active`, `language`, `api`; od 0.3.0: `proto` (wersja protokołu serwer↔sterownik, `docs/PROTOCOL.md`), `caps`, `boot_id` (losowy przy każdym starcie) |
 | `POST auth/setup` | `{"code":"XXXXX-XXXXX","password":"…"}` — tylko gdy hasło nie jest ustawione; kod z konsoli USB (symulator: stdout), ważny 30 min, maks. 5 prób. Zwraca `{"token":…}` |
 | `POST auth/login` | `{"password":"…"}` → `{"token":…}`; po 5 nieudanych próbach opóźnienie 1 s·2ⁿ (maks. 300 s) |
 | `POST auth/logout` | unieważnia bieżący token |
+
+Tokeny API dla GardenControl Server (od 0.3.0, `docs/PROTOCOL.md`): `Authorization: Bearer gct_<64 hex>`. Token działa jak sesja administratora, ale **nie** pozwala na `auth/password`, `auth/tokens*` ani `secrets/mqtt` (`403 not_allowed`). Nie wygasa przy bezczynności; zmiana hasła unieważnia wszystkie tokeny. Zarządzanie wymaga sesji (hasła):
+
+| Metoda i ścieżka | Treść | Odpowiedź |
+|---|---|---|
+| `GET auth/tokens` | — | `{"tokens":[{"id","name","created_utc"}],"max":4}` |
+| `POST auth/tokens` | `{"name":"server"}` (1–32 znaki `[A-Za-z0-9 _.-]`) | `{"ok":true,"id","name","token"}` — token widoczny tylko raz; `409 token_limit` przy 4 tokenach |
+| `POST auth/tokens/{id}/revoke` | `{}` | `{"ok":true}`; `404` dla nieznanego id |
+
+W NVS przechowywany jest wyłącznie SHA-256 tokenu; uszkodzony zapis nie daje dostępu nikomu.
 
 Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iteracji, sól 16 B). Sesje: maks. 8, wygasają po 30 min bezczynności i 12 h bezwzględnie. Zmiana hasła unieważnia wszystkie sesje.
 
@@ -49,7 +59,7 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 
 | Ścieżka | Zawartość |
 |---|---|
-| `GET status` | `device`, `version` (licznik snapshotu), `mode` (`disarmed`/`auto`/`manual`/`service`/`fault`), `armed`, `phase` (`idle`/`preopen`/`watering`/`gap`/`postclose`), `revision`, `uptime_s`, `time{valid,utc,local,tz}`, `current` (aktywna sekcja z `remaining_s` lub `null`), `queue`, `outputs[]{ref,role,zone_id,state,simulated,confirmation}`, `inputs[]`, `alarms`, `alarms_blocking`, `next_runs[]{program_id,utc}`, `stats{last_stop_latency_ms,commands_ok,commands_rejected}` |
+| `GET status` | `device`, `boot_id` (od 0.3.0), `version` (licznik snapshotu), `mode` (`disarmed`/`auto`/`manual`/`service`/`fault`), `armed`, `phase` (`idle`/`preopen`/`watering`/`gap`/`postclose`), `revision`, `uptime_s`, `time{valid,utc,local,tz}`, `current` (aktywna sekcja z `remaining_s` lub `null`), `queue`, `outputs[]{ref,role,zone_id,state,simulated,confirmation}`, `inputs[]`, `alarms`, `alarms_blocking`, `next_runs[]{program_id,utc}`, `stats{last_stop_latency_ms,commands_ok,commands_rejected}` |
 | `GET zones` | lista sekcji z `active`, `pending`, `queued`, `remaining_s`, `manual_duration_s`, `output_state` |
 | `GET programs` | programy z krokami, dniami, godzinami, `running`, `next_run` |
 | `GET alarms` | aktywne/zatrzaśnięte alarmy `{id,code,detail,severity,active,acked,latched,count,raised_utc}` (`latched` od v0.2.0) |

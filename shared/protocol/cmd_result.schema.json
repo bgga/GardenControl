@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gardencontrol.local/protocol/1/cmd_result.schema.json",
+  "title": "B/cmd_result",
+  "type": "object",
+  "required": ["command", "result"],
+  "properties": {
+    "command": {"type": "string"},
+    "result": {"type": "string", "pattern": "^[a-z_]{1,40}$"},
+    "request_id": {"type": "string", "maxLength": 40},
+    "proto": {"type": "integer"},
+    "boot_id": {"type": "string"},
+    "ts": {"type": "integer", "minimum": 0}
+  }
+}

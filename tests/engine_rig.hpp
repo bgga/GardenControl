@@ -45,7 +45,9 @@ struct EngineRig {
         gc::ApiHooks hooks;
         hooks.persist_config = [this](const std::string& p, uint32_t rev) { return store.save(p, rev); };
         if (setup) setup(*this, hooks);
-        engine.boot(std::make_shared<gc::Config>(c));
+        gc::BootInfo bi;
+        bi.boot_id = "0011223344556677";
+        engine.boot(std::make_shared<gc::Config>(c), bi);
         inv = engine.controller().inventory();
         auth.init(clock.mono_ms());
         api.reset(new gc::ApiRouter(engine, log, auth, info, inv, hooks));

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gardencontrol.local/protocol/1/event.schema.json",
+  "title": "History event (B/event, GET /api/v1/history)",
+  "type": "object",
+  "required": ["seq", "utc", "type", "origin"],
+  "properties": {
+    "seq": {"type": "integer", "minimum": 1},
+    "utc": {"type": "integer", "minimum": 0, "description": "0 = wall time unknown"},
+    "mono_ms": {"type": "integer", "minimum": 0},
+    "type": {"type": "string", "pattern": "^[a-z_]{1,32}$"},
+    "origin": {"enum": ["web", "mqtt", "schedule", "input", "console", "system"]},
+    "zone_id": {"type": "integer", "minimum": 0},
+    "program_id": {"type": "integer", "minimum": 0},
+    "value": {"type": "integer", "minimum": 0},
+    "code": {"type": "string"},
+    "detail": {"type": "string"},
+    "boot_id": {"type": "string", "pattern": "^([0-9a-f]{16})?$"}
+  }
+}

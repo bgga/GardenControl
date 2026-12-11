@@ -32,6 +32,8 @@ struct MqttStats {
     uint32_t rejected_rate = 0;
     uint32_t commands = 0;
     uint32_t publish_failures = 0;
+    uint32_t events_published = 0;  // B/event (protocol 1)
+    uint32_t event_gaps = 0;        // RAM event log overwritten before the events were published
     bool connected = false;
 };
 
@@ -42,8 +44,12 @@ public:
     static constexpr uint32_t kIdleStatePeriodMs = 60000;
     static constexpr uint32_t kActiveStatePeriodMs = 1000;
     static constexpr size_t kDiscoveryPerPoll = 8;        // bounds the MQTT outbox on the device
+    static constexpr size_t kEventsPerPoll = 8;           // B/event messages per poll (outbox bound)
+    static constexpr uint32_t kMetaPeriodMs = 600000;     // retained B/meta refresh
 
-    MqttBridge(Engine& engine, const DeviceInfo& info, IMqttTransport& t);
+    // `log` (optional) feeds the B/event stream (docs/PROTOCOL.md); events are pulled from the RAM log in
+    // poll(), never pushed from the engine thread.
+    MqttBridge(Engine& engine, const DeviceInfo& info, IMqttTransport& t, const EventLog* log = nullptr);
 
     // Topic layout derived from the configuration (call before connecting and after config changes).
     void configure(const MqttCfg& cfg);
@@ -66,6 +72,8 @@ private:
     void publish_discovery(const Config& c);
     void remove_discovery(const std::set<std::string>& topics);
     void publish_state(const StatusSnapshot& s, uint64_t now_ms);
+    void publish_meta(const StatusSnapshot& s, uint64_t now_ms);
+    void publish_events();
     // Called with mu_ held through `lk`; the lock is released while waiting for the engine.
     void handle_command(const std::string& sub, const std::string& payload, bool dup, uint64_t now_ms,
                         std::unique_lock<std::mutex>& lk);
@@ -81,6 +89,13 @@ private:
     Engine& engine_;
     DeviceInfo info_;
     IMqttTransport& t_;
+    const EventLog* log_;
+    uint32_t event_seq_ = 0;          // last event published on B/event
+    uint32_t meta_revision_ = 0xFFFFFFFF;
+    uint64_t meta_ms_ = 0;
+    std::string meta_boot_id_;
+    bool meta_time_valid_ = false;
+    std::string boot_id_;             // from the latest snapshot (cmd_result)
     mutable std::mutex mu_;
     MqttCfg cfg_;
     std::string base_;

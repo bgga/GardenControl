@@ -19,6 +19,13 @@ static const char* role_str(OutRole r) {
     }
 }
 
+void add_link_info(cJSON* o) {
+    jadd_int(o, "proto", kLinkProto);
+    cJSON* caps = cJSON_AddArrayToObject(o, "caps");
+    for (const char* c : {"cmd_json", "cmd_result_v1", "event_stream", "api_tokens", "history_rest", "config_rest"})
+        cJSON_AddItemToArray(caps, cJSON_CreateString(c));
+}
+
 Json device_json(const DeviceInfo& d) {
     Json o = Json::object();
     jadd_str(o.get(), "id", d.device_id);
@@ -88,6 +95,7 @@ Json status_json(const StatusSnapshot& s, uint64_t now_ms, const DeviceInfo& d) 
     jadd_str(r, "phase", to_string(s.phase));
     jadd_int(r, "revision", cfg ? cfg->revision : 0);
     jadd_int(r, "uptime_s", static_cast<int64_t>(now_ms / 1000));
+    jadd_str(r, "boot_id", s.boot.boot_id);
 
     Json t = Json::object();
     jadd_bool(t.get(), "valid", s.wall.valid);

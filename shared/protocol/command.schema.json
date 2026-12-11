@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gardencontrol.local/protocol/1/command.schema.json",
+  "title": "Server command payload (B/cmd/<command>, retain=false, QoS1, <= 256 bytes)",
+  "type": "object",
+  "required": ["request_id"],
+  "properties": {
+    "request_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"},
+    "ts": {"type": "integer", "minimum": 0},
+    "duration_s": {"type": "integer", "minimum": 1},
+    "mode": {"enum": ["disarmed", "auto", "manual", "service"]}
+  },
+  "additionalProperties": false
+}
