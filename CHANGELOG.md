@@ -58,6 +58,7 @@ Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server
 - Naprawiono licznik alarmów w menu: po zmianie magazynu urządzeń na `Map` zawsze pokazywał 0.
 - Naprawiono przewijanie w poziomie całej strony na telefonie (historia, kalendarz): szerokie tabele przewijają się teraz wewnątrz karty.
 - `GC_DEV_API` dla serwera deweloperskiego Vite (proxy API na inny host).
+- Logo (kafelek marki z panelu) na początku README: `docs/images/logo.svg`, ikona kropel z Lucide (ISC).
 
 ### Zmieniono (CI/CD)
 - UI serwera: tłumaczenia PL/EN 35 kodów błędów backendu (wcześniej wyświetlany surowy kod).

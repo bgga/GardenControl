@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.svg" alt="Logo GardenControl" width="128" height="128">
+</p>
+
 # GardenControl
 
 Lokalny, autonomiczny sterownik nawadniania ogrodu na płytce **Waveshare ESP32-S3-ETH-8DI-8RO**:
