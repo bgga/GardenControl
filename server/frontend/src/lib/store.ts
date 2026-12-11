@@ -7,7 +7,8 @@ export interface Toast { id: number; kind: "ok" | "warn" | "error"; text: string
 
 interface State {
   user: User | null;
-  devices: Record<string, Device>;
+  // Map, not a plain object: device ids come from the network and must never reach Object.prototype keys.
+  devices: ReadonlyMap<string, Device>;
   ws: "connecting" | "live" | "down";
   unread: number;
   mqttConnected: boolean | null;
@@ -16,7 +17,7 @@ interface State {
   eventTick: number;
 }
 
-let state: State = { user: null, devices: {}, ws: "down", unread: 0, mqttConnected: null, toasts: [], lastCommand: null, eventTick: 0 };
+let state: State = { user: null, devices: new Map(), ws: "down", unread: 0, mqttConnected: null, toasts: [], lastCommand: null, eventTick: 0 };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<State>) {
@@ -38,10 +39,12 @@ export const store = {
   },
   setDevices(list: Device[]) {
     const now = Date.now();
-    set({ devices: Object.fromEntries(list.map((d) => [d.device_id, { ...d, received_at: now }])) });
+    set({ devices: new Map(list.map((d) => [d.device_id, { ...d, received_at: now }])) });
   },
   upsertDevice(d: Device) {
-    set({ devices: { ...state.devices, [d.device_id]: { ...d, received_at: Date.now() } } });
+    const devices = new Map(state.devices);
+    devices.set(d.device_id, { ...d, received_at: Date.now() });
+    set({ devices });
   },
   setUnread(n: number) {
     set({ unread: n });
@@ -92,9 +95,9 @@ function connect() {
         store.upsertDevice(msg.data as Device);
         break;
       case "device_removed": {
-        const d = { ...state.devices };
-        delete d[msg.data.device_id];
-        set({ devices: d });
+        const devices = new Map(state.devices);
+        devices.delete(msg.data.device_id);
+        set({ devices });
         break;
       }
       case "command":

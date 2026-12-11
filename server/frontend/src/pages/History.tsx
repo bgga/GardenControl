@@ -41,7 +41,7 @@ export function HistoryPage() {
       <div className="flex flex-wrap gap-2">
         <Select value={dev} onChange={(e) => setDev(e.target.value)} className="w-56" aria-label={t("common.device")}>
           <option value="">{t("common.all")}</option>
-          {Object.values(devices).filter((d) => d.adopted).map((d) => (
+          {[...devices.values()].filter((d) => d.adopted).map((d) => (
             <option key={d.device_id} value={d.device_id}>
               {d.name}
             </option>
@@ -74,7 +74,7 @@ export function HistoryPage() {
               {rows.map((e) => (
                 <TR key={`${e.device_id}-${e.seq}`}>
                   <TD className="whitespace-nowrap">{e.utc ? dateTime(e.utc, lang) : <span className="text-muted-foreground">{t("hist.unknown_time")}</span>}</TD>
-                  <TD>{devices[e.device_id]?.name ?? e.device_id}</TD>
+                  <TD>{devices.get(e.device_id)?.name ?? e.device_id}</TD>
                   <TD>{e.type}</TD>
                   <TD>{e.origin}</TD>
                   <TD>{e.zone_id || (e.program_id ? `P${e.program_id}` : "")}</TD>

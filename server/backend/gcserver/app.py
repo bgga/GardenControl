@@ -125,18 +125,21 @@ def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | No
 
     static = settings.static_dir
     if static is not None and static.is_dir():
-        root = static.resolve()
+        root = os.path.realpath(static)
+        index = os.path.join(root, "index.html")
 
         @app.get("/{path:path}", include_in_schema=False)
-        async def spa(path: str):
+        def spa(path: str):  # sync: FastAPI runs it in the thread pool (blocking file system calls)
             if path.startswith("api/"):
                 return JSONResponse({"error": "not_found"}, status_code=404)
-            target = (root / path).resolve() if path else root / "index.html"
-            if path and target.is_file() and root in target.parents:
-                headers = {"Cache-Control": "no-cache"} if target.name in ("sw.js", "manifest.webmanifest") else \
-                    {"Cache-Control": "public, max-age=31536000, immutable"} if "/assets/" in f"/{path}" else {}
+            # Normalise first, check containment, and only then touch the file system. realpath also resolves
+            # symlinks; a NUL byte would make it raise, so such paths fall back to the SPA.
+            target = os.path.realpath(os.path.join(root, path)) if path and "\0" not in path else ""
+            if target.startswith(root + os.sep) and os.path.isfile(target):
+                headers = {"Cache-Control": "no-cache"} if os.path.basename(target) in ("sw.js", "manifest.webmanifest") \
+                    else {"Cache-Control": "public, max-age=31536000, immutable"} if "/assets/" in f"/{path}" else {}
                 return FileResponse(target, headers=headers)
-            return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
     return app
 
 

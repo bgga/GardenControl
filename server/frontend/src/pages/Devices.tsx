@@ -20,8 +20,8 @@ export function DevicesPage() {
   const devices = useStore((s) => s.devices);
   const user = useStore((s) => s.user);
   const [adopting, setAdopting] = useState<string | null>(null);
-  const adopted = useMemo(() => Object.values(devices).filter((d) => d.adopted), [devices]);
-  const discovered = useMemo(() => Object.values(devices).filter((d) => !d.adopted), [devices]);
+  const adopted = useMemo(() => [...devices.values()].filter((d) => d.adopted), [devices]);
+  const discovered = useMemo(() => [...devices.values()].filter((d) => !d.adopted), [devices]);
   const isAdmin = user?.role === "admin";
   return (
     <div className="grid gap-4">
@@ -104,10 +104,13 @@ export function DevicesPage() {
   );
 }
 
-function AdoptForm({ initialId, known, onDone, errText }: { initialId: string; known: Record<string, Device>; onDone: () => void; errText: (e: unknown) => string }) {
+function AdoptForm({ initialId, known, onDone, errText }: { initialId: string; known: ReadonlyMap<string, Device>; onDone: () => void; errText: (e: unknown) => string }) {
   const { t } = useT();
   const [id, setId] = useState(initialId);
-  const [name, setName] = useState(known[initialId]?.name && known[initialId]?.name !== initialId ? known[initialId].name : "");
+  const [name, setName] = useState(() => {
+    const n = known.get(initialId)?.name;
+    return n && n !== initialId ? n : "";
+  });
   const [url, setUrl] = useState("");
   const [token, setToken] = useState("");
   const [err, setErr] = useState("");

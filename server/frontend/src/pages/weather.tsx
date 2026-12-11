@@ -27,7 +27,7 @@ export function WeatherCard({ compact }: { compact?: boolean }) {
     if (sug?.adjust_pct === null || sug?.adjust_pct === undefined) return;
     setBusy(true);
     try {
-      const ids = Object.values(devices).filter((d) => d.adopted && d.rest_configured).map((d) => d.device_id);
+      const ids = [...devices.values()].filter((d) => d.adopted && d.rest_configured).map((d) => d.device_id);
       await api.post("weather/drafts", { device_ids: ids, adjust_pct: sug.adjust_pct });
       store.toast("ok", t("weather.drafts_done"));
     } catch (e) {
