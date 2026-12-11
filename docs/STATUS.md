@@ -164,4 +164,4 @@ Bez sprzętu:
 1. `scripts/test.sh` na `0a7705a`: `gc_tests` 112/112 (Debug, ASan+UBSan, TSan), `node --check` OK, symulacje awarii 22/22 PASS, E2E MQTT PASS.
 2. Kontrolna przebudowa `scripts/build.sh --clean` na `0a7705a`: 10/10 plików `.bin`/`.elf` bajtowo identycznych z `dist/0.2.0`, 0 ostrzeżeń; oryginalny `dist/0.2.0` zachowany (`sha256sum -c` 12/12).
 3. `RELEASE_NOTES.md` dla 0.2.0, `AUDIT_REPORT.md` w wersji końcowej.
-4. Lokalny tag `v0.2.0` — wersja do testów sprzętowych. Push wyłącznie za zgodą właściciela.
+4. Tag `v0.2.0` — wersja do testów sprzętowych; wypchnięty do `origin` za zgodą właściciela (2026-12-11) razem z `master` i gałęzią `feature/hybrid-server`.
