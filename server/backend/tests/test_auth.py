@@ -93,3 +93,17 @@ def test_security_headers(admin):
     assert "default-src 'self'" in r.headers["content-security-policy"]
     assert r.headers["x-frame-options"] == "DENY"
     assert r.headers["cache-control"] == "no-store"
+
+
+def test_allowed_hosts(tmp_path):
+    from fastapi.testclient import TestClient
+    from gcserver.app import create_app
+    from gcserver.settings import Settings
+    s = Settings()
+    s.data_dir = tmp_path / "d"
+    s.allowed_hosts = ["garden.example.lan"]
+    app = create_app(s, background=False)
+    with TestClient(app, base_url="http://garden.example.lan") as tc:
+        assert tc.get("/api/health").status_code == 200
+        assert tc.get("/api/health", headers={"Host": "evil.example"}).status_code == 400
+        assert tc.get("/api/health", headers={"Host": "127.0.0.1:8088"}).status_code == 200

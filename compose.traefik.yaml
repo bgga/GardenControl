@@ -1,0 +1,25 @@
+# Overlay for an existing Traefik (docker provider). Usage:
+#   docker compose -f compose.yaml -f compose.traefik.yaml up -d
+# Requires in .env: GC_PUBLIC_HOST, GC_TRAEFIK_NETWORK (external network of Traefik), GC_TRAEFIK_ENTRYPOINT,
+# GC_TRAEFIK_CERTRESOLVER. The server is then only reachable through Traefik (TLS); cookies are Secure.
+services:
+  server:
+    ports: !reset []
+    environment:
+      GC_SECURE_COOKIES: "true"
+      GC_ALLOWED_HOSTS: ${GC_PUBLIC_HOST:?set GC_PUBLIC_HOST}
+      GC_FORWARDED_ALLOW_IPS: "*"
+    networks: [gc, traefik]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${GC_TRAEFIK_NETWORK:?set GC_TRAEFIK_NETWORK}
+      traefik.http.routers.gardencontrol.rule: Host(`${GC_PUBLIC_HOST}`)
+      traefik.http.routers.gardencontrol.entrypoints: ${GC_TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.gardencontrol.tls: "true"
+      traefik.http.routers.gardencontrol.tls.certresolver: ${GC_TRAEFIK_CERTRESOLVER:-}
+      traefik.http.services.gardencontrol.loadbalancer.server.port: "8088"
+
+networks:
+  traefik:
+    external: true
+    name: ${GC_TRAEFIK_NETWORK:?set GC_TRAEFIK_NETWORK}

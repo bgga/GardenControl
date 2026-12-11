@@ -104,8 +104,9 @@ def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | No
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
-        host = request.headers.get("host", "").split(":")[0].lower()
-        if settings.allowed_hosts and host not in settings.allowed_hosts:
+        host = request.headers.get("host", "").rsplit(":", 1)[0].lower().strip("[]")
+        # Loopback literals stay allowed (container health check); a DNS-rebinding page never sends them.
+        if settings.allowed_hosts and host not in settings.allowed_hosts and host not in ("127.0.0.1", "::1", "localhost"):
             return JSONResponse({"error": "forbidden_host"}, status_code=400)
         if request.method not in ("GET", "HEAD", "OPTIONS"):
             origin = request.headers.get("origin")

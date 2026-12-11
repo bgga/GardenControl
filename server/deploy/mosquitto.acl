@@ -1,0 +1,10 @@
+# docs/PROTOCOL.md section 11. One account per controller (user name = device id) and one for the server.
+# Controllers: only their own namespace (publish state/meta/event/cmd_result, subscribe cmd/#).
+pattern readwrite gardencontrol/%u/#
+pattern readwrite homeassistant/+/%u/#
+pattern read homeassistant/status
+
+# Server: read everything of the controllers, publish only commands.
+user gcserver
+topic read gardencontrol/#
+topic write gardencontrol/+/cmd/#
