@@ -11,6 +11,20 @@ Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server
 - Tokeny API (`gct_…`, maks. 4, w NVS tylko SHA-256): `GET/POST auth/tokens`, `POST auth/tokens/{id}/revoke`; bez prawa do zarządzania hasłem, tokenami i sekretem MQTT; zmiana hasła unieważnia tokeny.
 - Symulator: `--device-id` (kilka symulatorów jednocześnie).
 
+### Dodano (firmware — lokalna sygnalizacja, ADR-030)
+- **Dioda stanu RGB** (WS2812, GPIO38, RMT) i **brzęczyk** (GPIO46, LEDC PWM). Tylko informacyjnie: osobne zadanie o najniższym priorytecie, czyta migawkę stanu i zdarzenia, nie steruje wyjściami.
+  - Kolory diody: żółty (gotowy, bez automatu), zielony (automat), niebieski (podlewanie), czerwony migający wolno (ostrzeżenie) lub szybko (awaria / alarm krytyczny), czerwony 2 s po STOP.
+  - Dźwięki: potwierdzenie STOP (także w ciszy nocnej); alarm krytyczny co 10 min do potwierdzenia; opcjonalnie start i koniec podlewania.
+  - Konfiguracja `signals`: jasność dzienna i nocna, wyłączniki, cisza nocna. Brak sekcji oznacza wartości domyślne.
+- Dioda gaszona przy starcie zaraz po bezpiecznym wyłączeniu przekaźników, bo WS2812 zachowuje kolor przez reset.
+- REST: pole `signals` w `GET status`, `POST signals/test`; diagnostyka `status_led_ok`, `buzzer_ok`, `signal_errors`.
+- Panel sterownika: wskaźnik sygnalizacji na pulpicie, sekcja „Sygnalizacja” w konfiguracji, test w zakładce System.
+- Symulator: ta sama logika (oznaczona jako symulowana), licznik `buzzer_beeps` w diagnostyce.
+- Obraz commissioning: polecenia `led <r> <g> <b>` / `led off` i `beep [ms] [Hz]`.
+- Kconfig: `GC_LED_GPIO`, `GC_LED_ORDER_GRB`, `GC_BUZZER_FREQ_HZ`.
+- Testy: `tests/test_signals.cpp` (13 przypadków).
+- Bramka wydań: od 0.3.0 także HIL-24 (dioda) i HIL-25 (brzęczyk).
+
 ### Dodano (serwer)
 - `server/backend` (FastAPI, SQLite), `server/frontend` (React, TypeScript, Tailwind, komponenty shadcn/ui, ECharts, PWA, PL/EN), `compose.yaml`, `compose.traefik.yaml`, Mosquitto z ACL, profil symulatora, `scripts/run-server.sh`, `docs/SERVER.md`, `shared/protocol/*.schema.json`.
 - Testy: pytest backendu, `tests/integration/test_server_sim.py` (E2E i awarie z dwoma symulatorami).

@@ -117,6 +117,25 @@ Pełny raport: [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md). 27 ustaleń: 1 wysoki
   - nowe zrzuty README z lokalnego środowiska demo (dwa symulatory, osobny serwer na `127.0.0.1:18088` z bazą w katalogu tymczasowym, dosiana historia cykli tylko do zrzutu statystyk);
   - poprawka czcionki blokowanej przez CSP i kontrola `scripts/ci/check_ui_csp.py` w CI. Błąd był też w obrazie z `497e604`, więc kontener w LAN wymaga przebudowy po scaleniu.
 
+## Sesja 8 — lokalna sygnalizacja: dioda RGB i brzęczyk (2026-12-11, gałąź `feature/local-signals`)
+- Decyzja właściciela: zaimplementować obsługę diody RGB i brzęczyka przed HIL (P1) i zaktualizować dokumentację. Projekt: ADR-030.
+- Zakres:
+  - `gc_core`: `signals.hpp/.cpp` (planner, runner), sekcja konfiguracji `signals`, haki API `signals_status` i `signals_test`.
+  - Firmware: `SignalHw` (RMT i LEDC) w `drivers.cpp`, gaszenie diody w `board_early_init()`, zadanie `gc_signals` (priorytet 2), Kconfig, polecenia `led` i `beep` w commissioning.
+  - Symulator, panel `web/` (pulpit, konfiguracja, System), dokumentacja: API, HARDWARE, HARDWARE_VALIDATION (HIL-15 doprecyzowany, nowe HIL-24 i HIL-25), SAFETY, ARCHITECTURE, DECISIONS, REQUIREMENTS, ROADMAP (H10), TESTING, FIRST_FLASH, CI_CD, README, CHANGELOG.
+  - Bramka `check_hil_report.py`: od 0.3.0 wymagane HIL-21…25.
+- Testy i build (2026-12-11):
+  - `gc_tests` 136/136, w tym 13 nowych.
+  - Build ESP32-S3 (`scripts/build.sh`): 0 ostrzeżeń. Sterownik 0xcbd80 B (wcześniej 0xc4830, +29 KB na sterowniki RMT i LEDC), commissioning 0x726f0 B (wcześniej 0x6d1f0).
+  - Symulator przez REST: stan `standby`, test (kolory i dźwięk), STOP (czerwona 2 s i dźwięk), licznik dźwięków 2. `PUT config` z `signals` zapisany; cisza od = do odrzucona (`422`, `signals.quiet_end: same_as_start`).
+  - Panel w przeglądarce (Playwright): wskaźnik na pulpicie, sekcja konfiguracji, przycisk testu, konsola bez błędów.
+  - Pełna regresja `GC_TEST_STRICT=1 scripts/test.sh`: `gc_tests` 136/136 ×3 (Debug, ASan+UBSan, TSan), `node --check`, symulacje awarii ALL PASS, E2E MQTT, pytest 57, E2E serwera, vitest 17 — ALL HOST TESTS PASSED. `scripts/lint.sh`: LINT PASSED (clang-tidy wykrył powtórzone gałęzie `switch` w `signals.cpp` — poprawione).
+- Niezweryfikowane sprzętowo:
+  - kolejność kolorów (GRB według noty katalogowej), widoczność przy 15 %;
+  - typ brzęczyka i najlepsza częstotliwość (domyślnie 2700 Hz);
+  - stan GPIO46 przy starcie.
+  - Wszystko to sprawdzą HIL-15, HIL-24 i HIL-25.
+
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
 
@@ -238,7 +257,7 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 - Czy usunąć z `origin` scalone gałęzie `feature/hybrid-server` i `feature/ci-cd`?
 
 ## Następne kroki
-**Z płytką (bez zmian):** prompt sesji sprzętowej na wydaniu `v0.2.0` (HIL-01…HIL-20) — na tagu `v0.2.0` plik `PROMPT_HARDWARE.md` w katalogu głównym, na `master` `docs/development/PROMPT_HARDWARE.md`. Po HIL firmware 0.3.0-dev: HIL-21…HIL-23 (tokeny API, `meta`/`event` z brokerem testowym, serwer w LAN).
+**Z płytką (bez zmian):** prompt sesji sprzętowej na wydaniu `v0.2.0` (HIL-01…HIL-20) — na tagu `v0.2.0` plik `PROMPT_HARDWARE.md` w katalogu głównym, na `master` `docs/development/PROMPT_HARDWARE.md`. Po HIL firmware 0.3.0-dev: HIL-21…HIL-25 (tokeny API, `meta`/`event` z brokerem testowym, serwer w LAN, dioda stanu i brzęczyk).
 
 Bez sprzętu:
 0. CI/CD: pozostałe ustawienia repozytorium (`docs/CI_CD.md` rozdz. 7 pkt 2, 3, 5 — przed pierwszym wydaniem); ewentualne wydanie `v0.2.0` przez workflow (porównanie SHA-256 z lokalnym `dist/0.2.0` — niezależne potwierdzenie odtwarzalności buildu).

@@ -262,6 +262,14 @@
       const dl = h('dl', { class: 'kv' });
       dl.append(h('dt', { text: t('dash.time') }), h('dd', { text: st.time.valid ? fmtTime(st.time.utc) : t('dash.time_invalid') }));
       if (st.rain && st.rain.configured) dl.append(h('dt', { text: t('dash.rain') }), h('dd', { text: st.rain.active ? t('dash.rain_on') : t('dash.rain_off') }));
+      if (st.signals) {
+        // What the firmware drives on the status LED (logical state, not a measurement of the LED).
+        const sg = st.signals;
+        const dot = h('span', { class: 'led' + (sg.blink && sg.blink !== 'none' ? ' blink-' + sg.blink : ''), 'aria-hidden': 'true' });
+        if (sg.led !== 'off') dot.style.background = sg.color;
+        const extra = [sg.quiet ? t('led.quiet') : '', sg.buzzer ? t('led.buzzer_on') : '', sg.simulated ? t('led.simulated') : ''].filter(Boolean);
+        dl.append(h('dt', { text: t('dash.signals') }), h('dd', null, dot, t('led.' + sg.led) + (extra.length ? ' · ' + extra.join(' · ') : '')));
+      }
       stBody.append(dl);
     };
     // Mode card
@@ -594,6 +602,21 @@
       F(t('cfg.lead'), bindNum(c.master, 'lead_s', { min: 0, max: 30 })),
       F(t('cfg.lag'), bindNum(c.master, 'lag_s', { min: 0, max: 30 }))));
 
+    if (!c.signals) c.signals = {};  // configuration from firmware without local signalling
+    const timeInput = (obj, key) => h('input', { type: 'time', value: obj[key] || '', oninput: (e) => { obj[key] = e.target.value; markDirty(); } });
+    const signals = h('section', { class: 'card' }, h('h2', { text: t('cfg.signals') }),
+      h('p', { class: 'muted small', text: t('cfg.signals_note') }), h('div', { class: 'fields' },
+        bindBool(c.signals, 'led_enabled', t('cfg.led_enabled')),
+        F(t('cfg.led_brightness'), bindNum(c.signals, 'led_brightness_pct', { min: 1, max: 100 })),
+        F(t('cfg.led_night'), bindNum(c.signals, 'led_night_pct', { min: 0, max: 100 })),
+        bindBool(c.signals, 'buzzer_enabled', t('cfg.buzzer_enabled')),
+        bindBool(c.signals, 'beep_stop', t('cfg.beep_stop')),
+        bindBool(c.signals, 'beep_fault', t('cfg.beep_fault')),
+        bindBool(c.signals, 'beep_watering', t('cfg.beep_watering')),
+        bindBool(c.signals, 'quiet_enabled', t('cfg.quiet_enabled')),
+        F(t('cfg.quiet_start'), timeInput(c.signals, 'quiet_start')),
+        F(t('cfg.quiet_end'), timeInput(c.signals, 'quiet_end'))));
+
     const zones = h('section', { class: 'card' }, h('h2', { text: t('cfg.zones') }));
     c.zones.forEach((z, i) => {
       zones.append(h('div', { class: 'sub' }, h('div', { class: 'row between' }, h('strong', { text: '#' + z.id }),
@@ -672,7 +695,7 @@
       } })));
 
     main.append(h('div', { class: 'card' }, toolbar, errBox), h('div', { class: 'grid' }, general, time, limits, master), zones, programs, inputs,
-      h('div', { class: 'grid' }, net, mqtt));
+      h('div', { class: 'grid' }, net, mqtt, signals));
   }
 
   // ---------------------------------------------------------------- system
@@ -693,6 +716,8 @@
           if (r.ok) { setToken(r.data.token); toast(t('sys.changed')); } else toast(errText(r), true);
         } }), h('button', { class: 'btn', text: t('logout'), onclick: async () => { await api('POST', 'auth/logout', {}); setToken(''); render(); } })))),
     tokensPanel(),
+    h('section', { class: 'card' }, h('h2', { text: t('sys.signals') }), h('p', { class: 'muted small', text: t('sys.signals_note') }),
+      h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.signals_test'), onclick: () => cmd('POST', 'signals/test', {}, t('sys.signals_started')) }))),
     S.info && S.info.device.simulated ? simPanel() : null,
     h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: t('sys.diag') }),
       h('button', { class: 'btn', text: t('sys.refresh'), onclick: load })), pre));

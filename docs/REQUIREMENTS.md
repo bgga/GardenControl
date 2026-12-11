@@ -29,6 +29,8 @@ Lokalny autonomiczny sterownik ogrodowy z własnym WWW i integracją HA. Podstaw
 - [ ] MQTT: diagnostyka sieci, status Modbus, total water, flow, pressure, rain delay, sezonowa korekta, TLS (z walidacją certyfikatu), pełne jednostki i klasy HA, ponowne discovery po reconnect/HA birth.
 - [ ] Zarządzanie: kopie na SD, migracja schematu, backup/restore, factory reset, oddzielny reset sieci, role read-only/admin, tokeny API, kontrola CSRF/XSS/brute force, bezpieczne hasła i tajemnice, HTTPS opcjonalny po weryfikacji zasobów. Bezpieczeństwo podstawowego uwierzytelnienia jest już P0.
 
+- [x] Lokalna sygnalizacja (dodane 2026-12-11, ADR-030): dioda RGB pokazuje stan (gotowy, automat, podlewanie, ostrzeżenie, awaria, STOP), brzęczyk potwierdza STOP i alarmuje o awarii do potwierdzenia; jasność, cisza nocna, wyłączniki, test z panelu i REST. Tylko informacyjna, nigdy w ścieżce bezpieczeństwa. Status: zaimplementowane i przetestowane na hoście/symulatorze, sprzętowo niezweryfikowane (HIL-24/25).
+
 ## P2 — smart irrigation i wydanie
 - [ ] Wilgotność gleby wielu czujników, przypisania sekcji, progi i histereza, integracja z HA/MQTT/Modbus. Ustalenie świeżości, wiarygodności i zasad przy awarii.
 - [ ] Pogoda przez HA, opcjonalnie Open-Meteo: opady/prognoza, temperatura, wilgotność, wiatr, ET0, korekty, blokada mrozu i wiatru, odroczenie, jawne powody pominięcia i ręczne nadpisanie jedynie blokad niekrytycznych. Bez Internetu nie tracić podstawowej funkcji; strategia braku danych jawna.

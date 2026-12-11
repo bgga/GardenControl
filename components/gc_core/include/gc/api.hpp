@@ -43,6 +43,9 @@ struct ApiHooks {
     std::function<void(cJSON* obj)> diagnostics;
     // Persistent history (optional): events with after < seq < before, ascending; tail=true: newest `limit`.
     std::function<std::vector<Event>(uint32_t after, uint32_t before, size_t limit, bool tail)> history_query;
+    // Local signalling (optional, docs/API.md): adds "signals" to GET status; starts the LED/buzzer test.
+    std::function<void(cJSON* status)> signals_status;
+    std::function<void()> signals_test;
     // Simulator-only endpoints under /api/v1/sim/ (nullptr on the device => 404).
     std::function<HttpResponse(const HttpRequest& r, const std::string& subpath)> sim;
 };

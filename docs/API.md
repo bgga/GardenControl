@@ -59,17 +59,35 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 
 | Ścieżka | Zawartość |
 |---|---|
-| `GET status` | `device`, `boot_id` (od 0.3.0), `version` (licznik snapshotu), `mode` (`disarmed`/`auto`/`manual`/`service`/`fault`), `armed`, `phase` (`idle`/`preopen`/`watering`/`gap`/`postclose`), `revision`, `uptime_s`, `time{valid,utc,local,tz}`, `current` (aktywna sekcja z `remaining_s` lub `null`), `queue`, `outputs[]{ref,role,zone_id,state,simulated,confirmation}`, `inputs[]`, `alarms`, `alarms_blocking`, `next_runs[]{program_id,utc}`, `stats{last_stop_latency_ms,commands_ok,commands_rejected}` |
+| `GET status` | `device`, `boot_id` (od 0.3.0), `version` (licznik snapshotu), `mode` (`disarmed`/`auto`/`manual`/`service`/`fault`), `armed`, `phase` (`idle`/`preopen`/`watering`/`gap`/`postclose`), `revision`, `uptime_s`, `time{valid,utc,local,tz}`, `current` (aktywna sekcja z `remaining_s` lub `null`), `queue`, `outputs[]{ref,role,zone_id,state,simulated,confirmation}`, `inputs[]`, `alarms`, `alarms_blocking`, `next_runs[]{program_id,utc}`, `stats{last_stop_latency_ms,commands_ok,commands_rejected}`, `signals{led,color,blink,brightness_pct,buzzer,quiet,simulated}` (od 0.3.0, patrz „Sygnalizacja”) |
 | `GET zones` | lista sekcji z `active`, `pending`, `queued`, `remaining_s`, `manual_duration_s`, `output_state` |
 | `GET programs` | programy z krokami, dniami, godzinami, `running`, `next_run` |
 | `GET alarms` | aktywne/zatrzaśnięte alarmy `{id,code,detail,severity,active,acked,latched,count,raised_utc}` (`latched` od v0.2.0) |
 | `GET history` | patrz niżej |
-| `GET diagnostics` | urządzenie, uptime, kolejka poleceń, sesje, przyczyna resetu, latencja STOP, pamięć, sieć, MQTT, historia (`persistent`, `capacity_events`, `oldest_seq`, `newest_seq`, `dropped`, `write_errors`, `torn_records`); w symulatorze sekcja `simulator` |
+| `GET diagnostics` | urządzenie, uptime, kolejka poleceń, sesje, przyczyna resetu, latencja STOP, pamięć, sieć, MQTT, historia (`persistent`, `capacity_events`, `oldest_seq`, `newest_seq`, `dropped`, `write_errors`, `torn_records`); sprzęt (`hardware`, m.in. `status_led_ok`, `buzzer_ok`, `signal_errors` od 0.3.0); w symulatorze sekcja `simulator` (m.in. `buzzer_beeps`) |
 | `GET config` | `{"revision":N,"config":{…},"secrets":{"mqtt_password_set":bool},"inventory":{"outputs":[{id,channels,simulated,remote}],"inputs":N},"hard_limits":{hard_zone_max_s,hard_cycle_max_s,hard_gap_max_s,hard_service_max_s,max_zones,max_programs,max_steps,max_start_times}}` — bez sekretów |
 
 `state` wyjścia: `off`, `on`, `unknown`. `confirmation`: `register_only` (urządzenie: odczyt rejestru ekspandera — **nie** jest potwierdzeniem styków), `simulated` (symulator).
 
 Format programu (`config.programs[]`): `{id,name,enabled,weekdays:[1-7] (1 = poniedziałek … 7 = niedziela),start_times:["HH:MM"],steps:[{zone_id,duration_s}]}` — dokładne pola i zakresy: `config_from_json` w `components/gc_core/src/config.cpp`. Wstrzymanie przez deszcz dotyczy wszystkich startów z harmonogramu (wejście z funkcją `rain`); przy nieczytelnym czujniku start jest pomijany (`rain_unknown`).
+
+### Sygnalizacja (dioda RGB i brzęczyk, od 0.3.0)
+
+Tylko informacyjna (ADR-030): nie steruje wyjściami i nie zastępuje alarmów. `GET status` zwraca stan, który firmware **wysyła** do diody (nie jest to pomiar):
+
+| Pole | Znaczenie |
+|---|---|
+| `led` | `boot`, `standby` (żółta: rozbrojony / ręczny / serwis, bezczynny), `auto_idle` (zielona), `watering` (niebieska: trwa sekwencja zaworów), `warning` (czerwona, wolne miganie: niepotwierdzone ostrzeżenie), `fault` (czerwona, szybkie miganie: FAULT lub niepotwierdzony alarm krytyczny), `stop` (czerwona przez 2 s po STOP ALL), `test`, `off` (dioda wyłączona) |
+| `color` | kolor stanu w pełnej skali, `#rrggbb` |
+| `blink` | `none`, `slow` (1 s / 1 s), `fast` (250 ms / 250 ms) |
+| `brightness_pct` | jasność w tej chwili (w ciszy nocnej `led_night_pct`; test co najmniej 20 %) |
+| `buzzer` | czy brzęczyk w tej chwili gra |
+| `quiet` | trwa cisza nocna (wymaga ważnego czasu) |
+| `simulated` | `true` w symulatorze |
+
+Konfiguracja (`config.signals`, brak sekcji = wartości domyślne): `{led_enabled:true, led_brightness_pct:15 (1–100), led_night_pct:3 (0–100, 0 = zgaszona w nocy), buzzer_enabled:true, beep_stop:true, beep_fault:true, beep_watering:false, quiet_enabled:true, quiet_start:"22:00", quiet_end:"07:00"}`. Przy włączonej ciszy początek i koniec muszą się różnić (`signals.quiet_end: same_as_start`). Sekcja nie jest chroniona przed tokenem API (nie wpływa na bezpieczeństwo).
+
+Sygnały dźwiękowe: potwierdzenie STOP ALL (400 ms, także w ciszy nocnej; nie dla zatrzymań wewnętrznych `system`), nowy niepotwierdzony alarm krytyczny (3 × 150 ms, powtarzane co 10 min do potwierdzenia; potwierdzenie wycisza), start (2 × 80 ms) i koniec (80 ms) podlewania, gdy `beep_watering`. Cisza nocna wycisza alarmy i sygnały podlewania oraz przyciemnia diodę.
 
 ### Historia
 
@@ -96,6 +114,7 @@ Format programu (`config.programs[]`): `{id,name,enabled,weekdays:[1-7] (1 = pon
 | `PUT config` | `{"expected_revision":N,"config":{…}}` | walidacja atomowa; `409 revision_conflict`; `409 busy` w trakcie podlewania; zapis A/B z CRC |
 | `POST config/reset` | `{"confirm":"RESET","expected_revision":N}` | przywraca bezpieczną konfigurację domyślną (nie usuwa hasła administratora) |
 | `POST secrets/mqtt` | `{"password":"…"}` | hasło MQTT tylko do zapisu (pusty ciąg usuwa) |
+| `POST signals/test` | `{}` | od 0.3.0: test diody stanu (czerwona, zielona, niebieska, biała po 0,6 s) i jeden dźwięk 200 ms — także gdy są wyłączone w konfiguracji lub trwa cisza nocna; `501 not_implemented` bez sprzętowej obsługi |
 
 Odpowiedź polecenia: `{"ok":true,…}` lub błąd z tabeli powyżej.
 

@@ -131,8 +131,10 @@ Jeśli po otwarciu konsoli płytka się restartuje albo zatrzymuje w bootloaderz
 | `di` | wejścia DI1–DI8 | stan wejść |
 | `rtc` | zegar | odczyt czasu |
 | `eth` | Ethernet (podłącz kabel LAN) | link i adres z DHCP |
+| `led 40 0 0`, `led 0 40 0`, `led 0 0 40`, `led off` | dioda stanu (od 0.3.0, HIL-24) | kolejno czerwona, zielona, niebieska, zgaszona — zapisz kolor, który **widzisz** |
+| `beep`, `beep 200 1000`, `beep 200 4000` | brzęczyk (od 0.3.0, HIL-25) | krótki dźwięk; zapisz, która częstotliwość brzmi najlepiej |
 
-Dalej postępuj według checklisty [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) (HIL-03…HIL-20), np.
+Dalej postępuj według checklisty [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) (HIL-03…HIL-20; dla firmware 0.3.0 także HIL-21…HIL-25), np.
 `relay_pulse 1 1000 CONFIRM` (przekaźnik 1 na sekundę) z miernikiem na stykach COM–NO. Wyniki zapisuj tylko
 z faktycznych pomiarów. Te same testy może poprowadzić Claude Code według
 [development/PROMPT_HARDWARE.md](development/PROMPT_HARDWARE.md). Płytka musi być wtedy podłączona przez USB do

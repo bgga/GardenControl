@@ -22,6 +22,7 @@
 - **Zawór główny:** nadzór zaworu głównego bez sekcji liczy czas tylko, gdy zawór jest włączony i żadna sekcja nie pracuje.
 - **Wyjścia zdalne (Modbus RTU):** w v0.2.0 tylko monitor (odczyt), zapis zablokowany w kodzie (`kOutputsLocked`), domyślnie wyłączony. Sekcja na wyjściu zdalnym wymaga włączonego zaworu głównego na wyjściu **lokalnym** (walidacja). Kolejna sekcja startuje dopiero po potwierdzeniu odczytem stanu poprzedniego polecenia zdalnego.
 - **Czas RTC:** PCF85063 uznawany za ważny tylko ze znacznikiem GardenControl, przy działającym oscylatorze i poprawnym BCD — inaczej brak harmonogramu do synchronizacji SNTP.
+- **Sygnalizacja (dioda RGB, brzęczyk, od 0.3.0):** tylko informacyjna (ADR-030). Zadanie o najniższym priorytecie czyta migawkę stanu i dziennik zdarzeń, nie steruje wyjściami i nie może opóźnić STOP. Kolor diody nie jest potwierdzeniem stanu zaworów — tak jak odczyt rejestru. Cisza nocna nie wycisza potwierdzenia STOP. Po resecie MCU dioda jest gaszona zaraz po wyłączeniu przekaźników (WS2812 pamięta ostatni kolor).
 - Wszystkie powyższe zachowania mają testy regresji na hoście (`tests/test_audit_regressions.cpp`); żadne nie zostało jeszcze sprawdzone na fizycznym urządzeniu.
 
 ## Serwer centralny (architektura hybrydowa, ADR-024)

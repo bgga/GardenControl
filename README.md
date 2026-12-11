@@ -51,7 +51,10 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - **Interfejsy:** lokalny panel WWW (PL/EN), REST API v1 z tokenami API, MQTT z automatycznym wykrywaniem
   w Home Assistant.
 - **Dane i czas:** historia zdarzeń w pamięci flash, RTC i SNTP, Ethernet W5500.
-- **Obraz `commissioning`** do testów płytki na stole: przekaźniki, wejścia, RTC, Ethernet, testy restartów.
+- **Sygnalizacja na płytce:** dioda RGB pokazuje stan (gotowy, automat, podlewanie, awaria, STOP), brzęczyk
+  potwierdza STOP i alarmuje o awarii; jasność, cisza nocna i test z panelu. Tylko informacyjnie.
+- **Obraz `commissioning`** do testów płytki na stole: przekaźniki, wejścia, RTC, Ethernet, dioda i brzęczyk,
+  testy restartów.
 
 **GardenControl Server (opcjonalny, Docker)**
 - **Sterowniki:** wiele naraz — wykrywanie przez MQTT, dodawanie z weryfikacją tożsamości, monitorowanie

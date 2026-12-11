@@ -21,7 +21,8 @@ Nie zaczynaj P2 przed stabilizacją P0. Realizuj P1 małymi fragmentami; nie blo
 | H3 | Frontend (PWA, PL/EN, jasny/ciemny) | typecheck, build, sprawdzenie w przeglądarce | ukończona |
 | H4 | Docker Compose, Traefik, broker | obrazy zbudowane i uruchomione (profil `sim`, `mqtt`); Traefik tylko walidacja | ukończona (bez testu z Traefikiem) |
 | H5 | Testy awarii sieci, brokera, serwera, sterownika | test E2E PASS | ukończona (symulator) |
-| H6 | HIL protokołu `proto` 1 na płytce (HIL-21…23) | po HIL-01…20 | nie rozpoczęta |
+| H6 | HIL protokołu `proto` 1, diody stanu i brzęczyka na płytce (HIL-21…25) | po HIL-01…20 | nie rozpoczęta |
+| H10 | Lokalna sygnalizacja: dioda RGB i brzęczyk (P1, ADR-030) | testy hosta, symulator, panel, build ESP32-S3 bez ostrzeżeń | ukończona programowo (0.3.0-dev); sprzętowo — HIL-24/25 |
 | H7 | Tokeny API w panelu sterownika | panel + test w przeglądarce | ukończona |
 | H8 | CI/CD: GitHub Actions, wydania, obraz GHCR, instalator ESP Web Tools (ADR-028) | lint + pełna regresja lokalnie; pierwszy przebieg na GitHubie | CI na `master` zielone, obraz GHCR opublikowany; *Release*, *Pages*, *Promote* jeszcze nie uruchomione |
 | H9 | OTA (P1) → dystrybucja firmware z serwera; przepływomierz → pomiar wody | każda funkcja testowana; sprzętowo niezweryfikowane wyłączone | nie rozpoczęta |

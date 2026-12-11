@@ -82,3 +82,11 @@ pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; background
   .stop { padding: 10px 16px; min-width: 90px; }
   .big { font-size: 24px; }
 }
+
+/* Status LED as commanded by the firmware (GET status "signals"). */
+.led { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 50%;
+  border: 1px solid var(--line); background: transparent; box-shadow: 0 0 6px rgba(0, 0, 0, .15); }
+.led.blink-slow { animation: led-blink 2s steps(1, end) infinite; }
+.led.blink-fast { animation: led-blink .5s steps(1, end) infinite; }
+@keyframes led-blink { 50% { opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { .led.blink-slow, .led.blink-fast { animation: none; } }

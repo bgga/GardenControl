@@ -4,6 +4,8 @@
 #include <ctime>
 
 #include "driver/gpio.h"
+#include "driver/ledc.h"
+#include "driver/rmt_tx.h"
 #include "esp_log.h"
 #include "bootloader_random.h"
 #include "esp_random.h"
@@ -359,6 +361,100 @@ bool PartitionFlash::write(size_t offset, const void* buf, size_t len) {
 bool PartitionFlash::erase_sector(size_t index) {
     return p_ && (index + 1) * sector_size() <= p_->size &&
            esp_partition_erase_range(p_, index * sector_size(), sector_size()) == ESP_OK;
+}
+
+// ---- status LED (WS2812, RMT) and buzzer (LEDC) ---------------------------------------------------------------
+// WS2812 bit timing from the ESP-IDF v5.5 example led_strip_simple_encoder: T0H 0.3 us / T0L 0.9 us,
+// T1H 0.9 us / T1L 0.3 us at a 10 MHz RMT resolution; the line idles low between frames (reset >= 280 us,
+// frames are >= 20 ms apart). One LED => 3 bytes, MSB first, colour order GRB per datasheet (Kconfig option).
+static constexpr uint32_t kRmtHz = 10 * 1000 * 1000;
+static constexpr ledc_mode_t kBzMode = LEDC_LOW_SPEED_MODE;
+static constexpr ledc_timer_t kBzTimer = LEDC_TIMER_0;
+static constexpr ledc_channel_t kBzChannel = LEDC_CHANNEL_0;
+static constexpr uint32_t kBzHalfDuty = 1u << 9;  // 50 % of 10-bit
+
+void SignalHw::init(int led_gpio, bool grb, int buzzer_gpio) {
+    grb_ = grb;
+    if (led_gpio >= 0 && !led_ok_) {
+        rmt_tx_channel_config_t tc = {};
+        tc.gpio_num = static_cast<gpio_num_t>(led_gpio);
+        tc.clk_src = RMT_CLK_SRC_DEFAULT;
+        tc.resolution_hz = kRmtHz;
+        tc.mem_block_symbols = 48;  // one RMT memory block on the ESP32-S3 (SOC_RMT_MEM_WORDS_PER_CHANNEL)
+        tc.trans_queue_depth = 2;
+        rmt_bytes_encoder_config_t bc = {};
+        bc.bit0.level0 = 1;
+        bc.bit0.duration0 = 3;
+        bc.bit0.level1 = 0;
+        bc.bit0.duration1 = 9;
+        bc.bit1.level0 = 1;
+        bc.bit1.duration0 = 9;
+        bc.bit1.level1 = 0;
+        bc.bit1.duration1 = 3;
+        bc.flags.msb_first = 1;
+        esp_err_t e = rmt_new_tx_channel(&tc, &chan_);
+        if (e == ESP_OK) e = rmt_new_bytes_encoder(&bc, &enc_);
+        if (e == ESP_OK) e = rmt_enable(chan_);
+        led_ok_ = e == ESP_OK;
+        if (!led_ok_) ESP_LOGW(TAG, "status LED (GPIO%d) unavailable: %s", led_gpio, esp_err_to_name(e));
+    }
+    if (buzzer_gpio >= 0 && !buzzer_ok_) {
+        ledc_timer_config_t lt = {};
+        lt.speed_mode = kBzMode;
+        lt.duty_resolution = LEDC_TIMER_10_BIT;
+        lt.timer_num = kBzTimer;
+        lt.freq_hz = CONFIG_GC_BUZZER_FREQ_HZ;
+        lt.clk_cfg = LEDC_AUTO_CLK;
+        ledc_channel_config_t lc = {};
+        lc.gpio_num = buzzer_gpio;
+        lc.speed_mode = kBzMode;
+        lc.channel = kBzChannel;
+        lc.timer_sel = kBzTimer;
+        lc.duty = 0;  // silent; the pin stays low as set by board_early_init()
+        lc.hpoint = 0;
+        esp_err_t e = ledc_timer_config(&lt);
+        if (e == ESP_OK) e = ledc_channel_config(&lc);
+        buzzer_ok_ = e == ESP_OK;
+        hz_ = CONFIG_GC_BUZZER_FREQ_HZ;
+        buzzer_gpio_ = buzzer_gpio;
+        if (!buzzer_ok_) ESP_LOGW(TAG, "buzzer (GPIO%d) unavailable: %s", buzzer_gpio, esp_err_to_name(e));
+    }
+}
+
+void SignalHw::set_led(gc::Rgb c) {
+    if (!led_ok_) return;
+    // The previous frame (72 us) is long done at our update rate; never rewrite a buffer still being sent.
+    if (rmt_tx_wait_all_done(chan_, 10) != ESP_OK) {
+        ++errors_;
+        return;
+    }
+    if (grb_) {
+        frame_[0] = c.g;
+        frame_[1] = c.r;
+    } else {
+        frame_[0] = c.r;
+        frame_[1] = c.g;
+    }
+    frame_[2] = c.b;
+    rmt_transmit_config_t tx = {};
+    tx.loop_count = 0;
+    if (rmt_transmit(chan_, enc_, frame_, sizeof frame_, &tx) != ESP_OK) ++errors_;
+}
+
+void SignalHw::set_buzzer(uint16_t hz) {
+    if (!buzzer_ok_) return;
+    esp_err_t e = ESP_OK;
+    if (hz == 0) {
+        e = ledc_set_duty(kBzMode, kBzChannel, 0);
+    } else {
+        if (hz != hz_) {
+            e = ledc_set_freq(kBzMode, kBzTimer, hz);
+            if (e == ESP_OK) hz_ = hz;
+        }
+        if (e == ESP_OK) e = ledc_set_duty(kBzMode, kBzChannel, kBzHalfDuty);
+    }
+    if (e == ESP_OK) e = ledc_update_duty(kBzMode, kBzChannel);
+    if (e != ESP_OK) ++errors_;
 }
 
 }  // namespace gcp

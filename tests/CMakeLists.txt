@@ -13,6 +13,7 @@ add_executable(gc_tests
     test_modbus.cpp
     test_modbus_async.cpp
     test_audit_regressions.cpp
+    test_signals.cpp
 )
 target_link_libraries(gc_tests PRIVATE gc_core gc_fake)
 target_compile_options(gc_tests PRIVATE -Wall -Wextra -fno-exceptions -fno-rtti)

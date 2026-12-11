@@ -6,6 +6,7 @@
 #include "gc/events.hpp"
 #include "gc/history_store.hpp"
 #include "gc/safe_outputs.hpp"
+#include "gc/signals.hpp"
 #include "gc/storage.hpp"
 #include "gcp/board.hpp"
 #include "gcp/drivers.hpp"
@@ -28,6 +29,9 @@ struct App {
 };
 
 App& app();
+// Local signalling task (status LED + buzzer), priority below every control task. nullptr before start.
+void signals_start(App& a);
+gc::SignalRunner* signals_runner();
 uint32_t alloc_failures();  // failed heap allocations since boot
 void run_controller();      // never returns
 void run_commissioning();   // never returns
