@@ -89,6 +89,29 @@ Pełny raport: [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md). 27 ustaleń: 1 wysoki
 - Po scaleniu PR #6 (`eca92cf`): CI, CodeQL i Security na `master` zielone; alerty CodeQL: 0 otwartych (#1–#3, #7–#9 „fixed”). Job publikacji obrazu w GHCR czerwony 2× z powodu błędu 500 zewnętrznego dziennika Sigstore (Rekor) przy tworzeniu atestacji — obraz `edge` (`eca92cf`, `sha256:13ce8598…`) wypchnięty, **bez atestacji pochodzenia**; do ponowienia (*Re-run failed jobs*), gdy Sigstore wróci.
 - Audytorzy pracowali na `git archive` w katalogu tymczasowym (ich worktree zniknęły po przerwaniu limitem API); sondy poza repozytorium, nic nie trafiło do głównego drzewa.
 
+## Sesja 7 — odświeżenie UI/UX panelu serwera (2026-12-11, gałąź `feature/ui-refresh`)
+- Zakres: tylko `server/frontend`. Backend, firmware i panel sterownika (`web/`) bez zmian. Zasady w [`server/frontend/DESIGN.md`](../server/frontend/DESIGN.md), lista zmian w `CHANGELOG.md`.
+- Najważniejsze zmiany:
+  - nowe tokeny jasne i ciemne, kolor `water` dla trwającego podlewania;
+  - lokalna czcionka (OFL-1.1, licencja w `public/licenses/`);
+  - nawigacja grupowana, na telefonie arkusz „Więcej”;
+  - pulpit z KPI i kartami sterowników z odliczaniem;
+  - start sekcji w minutach;
+  - statystyki jako dwa wykresy jednoosiowe z paletą zwalidowaną skryptem skilla *dataviz* (CVD ΔE 16.9, kontrast vs karta, oba motywy);
+  - przetłumaczone typy zdarzeń w historii.
+- Naprawione przy okazji:
+  - licznik alarmów w menu bocznym zawsze pokazywał 0 (regresja z sesji 6: `Object.values` na `Map`);
+  - na telefonie historia i kalendarz rozpychały całą stronę w poziomie (karta bez `min-w-0` w siatce).
+- Weryfikacja (2026-12-11):
+  - `tsc --noEmit` czysty, vitest **17/17**, `GC_TEST_STRICT=1 scripts/test.sh --only frontend` PASS, `scripts/lint.sh` PASS;
+  - `npm run build`: główna paczka 392 KB / 117 KB gzip (było 369 / 112), CSS 47 / 11 KB gzip (było 27 / 6), statystyki 541 / 183 KB gzip (było 538 / 182), czcionka 27 KB latin + 22 KB latin-ext (woff2);
+  - Playwright na serwerze deweloperskim Vite z proxy do serwera w LAN i symulatora: zrzuty 1366 px i 390 px w obu motywach, uzbrojenie i ręczny start sekcji z UI (odliczanie na pulpicie i stronie sterownika), konsola bez błędów, na telefonie `scrollWidth` = 390 px na wszystkich 9 stronach.
+- Zrzuty „przed/po” w `.playwright-mcp/ui/` (ignorowane przez Git).
+- Docker na hoście (za zgodą właściciela): przebudowany i odtworzony tylko kontener `server`; symulator i jego broker bez zmian.
+  - Poprzedni obraz zachowany jako `gardencontrol-server:0.3.0-dev-pre-ui-refresh` (powrót: przetagowanie i `docker compose --profile sim up -d --no-deps server`).
+  - Sprawdzone: `health` ok, MQTT połączone, serwowane te same pliki co build lokalny, licencja czcionki dostępna (200).
+  - Właściciel obejrzał nowy wygląd w LAN i zaakceptował go.
+
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
 

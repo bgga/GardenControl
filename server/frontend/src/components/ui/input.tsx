@@ -2,16 +2,16 @@ import type { InputHTMLAttributes, LabelHTMLAttributes, SelectHTMLAttributes, Te
 import { cn } from "@/lib/utils";
 
 const field =
-  "flex w-full rounded-md border border-input bg-card px-3 py-1.5 text-sm shadow-xs transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50";
+  "flex w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50";
 
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => (
-  <input className={cn(field, "h-9", p.type === "color" && "p-1", className)} {...p} />
+  <input className={cn(field, "h-10", p.type === "color" && "p-1", className)} {...p} />
 );
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => (
   <textarea className={cn(field, "min-h-20", className)} {...p} />
 );
 export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => (
-  <select className={cn(field, "h-9 pr-8", className)} {...p} />
+  <select className={cn(field, "h-10 cursor-pointer pr-8", className)} {...p} />
 );
 export const Label = ({ className, ...p }: LabelHTMLAttributes<HTMLLabelElement>) => (
   <label className={cn("text-sm font-medium leading-none", className)} {...p} />

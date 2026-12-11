@@ -2,54 +2,69 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Design tokens (docs: server/frontend/DESIGN.md). Semantic, never raw hex in components:
+   primary = brand / safe actions (plant green), water = watering in progress, destructive = STOP / fault,
+   warning = attention, success = healthy link, info = neutral notices. */
 :root {
-  --radius: 0.65rem;
-  --background: oklch(0.985 0.004 145);
-  --foreground: oklch(0.21 0.02 150);
+  --radius: 0.75rem;
+  --background: oklch(0.982 0.006 155);
+  --foreground: oklch(0.22 0.025 160);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.02 150);
-  --muted: oklch(0.95 0.008 145);
-  --muted-foreground: oklch(0.5 0.02 150);
-  --border: oklch(0.9 0.01 145);
-  --input: oklch(0.88 0.012 145);
-  --ring: oklch(0.6 0.13 150);
-  --primary: oklch(0.52 0.14 150);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.94 0.02 150);
-  --secondary-foreground: oklch(0.25 0.03 150);
-  --accent: oklch(0.93 0.03 150);
-  --accent-foreground: oklch(0.25 0.03 150);
-  --destructive: oklch(0.55 0.21 27);
-  --destructive-foreground: oklch(0.985 0 0);
-  --warning: oklch(0.75 0.15 75);
-  --success: oklch(0.6 0.15 150);
-  --info: oklch(0.6 0.12 240);
+  --card-foreground: oklch(0.22 0.025 160);
+  --muted: oklch(0.958 0.008 155);
+  --muted-foreground: oklch(0.47 0.02 160);
+  --border: oklch(0.912 0.01 155);
+  --input: oklch(0.87 0.012 155);
+  --ring: oklch(0.6 0.13 155);
+  --primary: oklch(0.52 0.125 158);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 0.022 155);
+  --secondary-foreground: oklch(0.27 0.035 160);
+  --accent: oklch(0.945 0.03 155);
+  --accent-foreground: oklch(0.27 0.04 160);
+  --destructive: oklch(0.56 0.21 27);
+  --destructive-foreground: oklch(0.99 0 0);
+  --warning: oklch(0.76 0.155 72);
+  --success: oklch(0.58 0.15 155);
+  --info: oklch(0.56 0.12 250);
+  --water: oklch(0.55 0.14 240);
+  --water-foreground: oklch(0.99 0 0);
+  --glow: oklch(0.52 0.125 158 / 0.07);
+  /* Chart series (validated with the dataviz palette checks: lightness band, chroma, CVD, contrast vs card). */
+  --chart-1: oklch(0.52 0.125 158);
+  --chart-2: oklch(0.55 0.14 240);
 }
 
 .dark {
-  --background: oklch(0.17 0.012 160);
-  --foreground: oklch(0.95 0.008 145);
-  --card: oklch(0.21 0.014 160);
-  --card-foreground: oklch(0.95 0.008 145);
-  --muted: oklch(0.26 0.014 160);
-  --muted-foreground: oklch(0.7 0.02 150);
-  --border: oklch(0.3 0.016 160);
-  --input: oklch(0.34 0.016 160);
-  --ring: oklch(0.65 0.13 150);
-  --primary: oklch(0.66 0.15 150);
-  --primary-foreground: oklch(0.16 0.02 150);
-  --secondary: oklch(0.28 0.02 160);
-  --secondary-foreground: oklch(0.94 0.01 145);
-  --accent: oklch(0.3 0.03 160);
-  --accent-foreground: oklch(0.95 0.01 145);
-  --destructive: oklch(0.62 0.2 25);
-  --destructive-foreground: oklch(0.985 0 0);
+  --background: oklch(0.158 0.014 165);
+  --foreground: oklch(0.95 0.008 150);
+  --card: oklch(0.198 0.016 165);
+  --card-foreground: oklch(0.95 0.008 150);
+  --muted: oklch(0.245 0.016 165);
+  --muted-foreground: oklch(0.72 0.02 158);
+  --border: oklch(0.29 0.018 165);
+  --input: oklch(0.34 0.018 165);
+  --ring: oklch(0.7 0.14 155);
+  --primary: oklch(0.72 0.15 155);
+  --primary-foreground: oklch(0.17 0.03 160);
+  --secondary: oklch(0.27 0.022 165);
+  --secondary-foreground: oklch(0.94 0.01 150);
+  --accent: oklch(0.29 0.03 162);
+  --accent-foreground: oklch(0.95 0.01 150);
+  --destructive: oklch(0.63 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
   --warning: oklch(0.8 0.14 80);
-  --success: oklch(0.7 0.15 150);
-  --info: oklch(0.7 0.11 240);
+  --success: oklch(0.72 0.15 155);
+  --info: oklch(0.72 0.11 245);
+  --water: oklch(0.72 0.13 235);
+  --water-foreground: oklch(0.16 0.03 240);
+  --glow: oklch(0.72 0.15 155 / 0.06);
+  --chart-1: oklch(0.68 0.15 155);
+  --chart-2: oklch(0.68 0.13 235);
 }
 
 @theme inline {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -70,16 +85,44 @@
   --color-warning: var(--warning);
   --color-success: var(--success);
   --color-info: var(--info);
+  --color-water: var(--water);
+  --color-water-foreground: var(--water-foreground);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
 }
 
 @layer base {
   * { @apply border-border; }
   html { -webkit-tap-highlight-color: transparent; }
-  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    background-image: radial-gradient(60rem 30rem at 0% -10%, var(--glow), transparent 70%);
+    background-attachment: fixed;
+  }
+  h1, h2, h3 { letter-spacing: -0.015em; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
-  dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.45); backdrop-filter: blur(2px); }
+  input[type="number"] { font-variant-numeric: tabular-nums; }
+}
+
+/* Live indicators: a soft ring that expands from status dots (watering, live link). */
+@keyframes gc-ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+@utility animate-ring {
+  animation: gc-ring 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

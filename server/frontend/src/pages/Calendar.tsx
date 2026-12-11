@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { duration, time } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
+import { useStore } from "@/lib/store";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,6 +18,8 @@ function ymd(d: Date) {
 
 export function CalendarPage() {
   const { t, lang } = useT();
+  const devices = useStore((s) => s.devices);
+  const zoneName = (dev: string, id: number) => devices.get(dev)?.zones.find((z) => z.id === id)?.name || `#${id}`;
   const [month, setMonth] = useState(() => {
     const n = new Date();
     return new Date(n.getFullYear(), n.getMonth(), 1);
@@ -39,8 +42,8 @@ export function CalendarPage() {
   const wd = lang === "pl" ? ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"] : ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
   return (
     <div className="grid gap-4">
-      <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-2xl font-semibold">{t("cal.title")}</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="flex-1 text-2xl font-bold md:text-[1.75rem]">{t("cal.title")}</h1>
         <Button variant="outline" size="icon" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="prev">
           <ChevronLeft />
         </Button>
@@ -65,16 +68,16 @@ export function CalendarPage() {
               const e = byDay[k];
               const inMonth = d.getMonth() === month.getMonth();
               return (
-                <div key={k} className={cn("min-h-24 rounded-md border p-1 text-xs", !inMonth && "opacity-50", k === today && "border-primary")}>
-                  <div className="mb-1 font-medium">{d.getDate()}</div>
+                <div key={k} className={cn("min-h-24 rounded-lg border p-1.5 text-xs", !inMonth && "opacity-45", k === today && "border-primary bg-primary/5")}>
+                  <div className={cn("mb-1 inline-flex size-6 items-center justify-center rounded-full font-semibold tabular-nums", k === today && "bg-primary text-primary-foreground")}>{d.getDate()}</div>
                   {e?.planned.map((p, i) => (
-                    <div key={`p${i}`} className={cn("mb-0.5 truncate rounded bg-info/15 px-1", p.skipped_dst && "line-through")} title={`${p.device_name} · ${p.program} · ${duration(p.duration_s)}${p.skipped_dst ? " · " + t("cal.dst_skip") : ""}`}>
+                    <div key={`p${i}`} className={cn("mb-0.5 truncate rounded-md bg-info/12 px-1.5 py-0.5 text-info", p.skipped_dst && "line-through")} title={`${p.device_name} · ${p.program} · ${duration(p.duration_s)}${p.skipped_dst ? " · " + t("cal.dst_skip") : ""}`}>
                       {time(p.start_utc, lang)} {p.program}
                     </div>
                   ))}
                   {e?.runs.slice(0, 4).map((r, i) => (
-                    <div key={`r${i}`} className="mb-0.5 truncate rounded bg-success/15 px-1" title={`${r.device_id} #${r.zone_id} ${duration(r.actual_s)} ${r.reason}`}>
-                      #{r.zone_id} {duration(r.actual_s)}
+                    <div key={`r${i}`} className="mb-0.5 truncate rounded-md bg-success/12 px-1.5 py-0.5 tabular-nums text-success" title={`${r.device_id} · ${zoneName(r.device_id, r.zone_id)} · ${duration(r.actual_s)} · ${r.reason}`}>
+                      {zoneName(r.device_id, r.zone_id)} · {duration(r.actual_s)}
                     </div>
                   ))}
                   {e && e.runs.length > 4 && <div className="text-muted-foreground">+{e.runs.length - 4}</div>}

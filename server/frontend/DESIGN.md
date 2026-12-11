@@ -1,0 +1,70 @@
+# GardenControl Server — system wizualny panelu
+
+Krótki opis zasad wyglądu i zachowania panelu serwera (`server/frontend`). Dotyczy tylko panelu serwera. Panel wbudowany w sterownik (`web/`) ma własny, minimalny styl.
+
+## Kierunek
+
+Styl monitoringu na żywo: spokojne, jasne tło, karty z dużą ilością powietrza i kolor użyty **tylko po to, żeby coś znaczył**. Panel ma być czytelny w ogrodzie na telefonie i wygodny na komputerze. Tryb ciemny jest pełnoprawny i ma własne wartości kolorów, a nie automatyczne odwrócenie jasnego.
+
+## Kolory (tokeny w `src/index.css`)
+
+Komponenty używają wyłącznie tokenów semantycznych (`bg-primary`, `text-water`, `border-destructive/30`…), nigdy surowych wartości hex.
+
+| Token | Znaczenie | Przykłady |
+|---|---|---|
+| `primary` | marka, bezpieczne akcje, aktywna nawigacja | „Start”, „Uzbrój”, zaznaczona pozycja menu |
+| `water` | **trwa podlewanie** | panel „Teraz podlewa”, wyjście „włączone”, sekcja w toku |
+| `destructive` | STOP, awaria, alarm krytyczny | „STOP wszystkie”, licznik alarmów |
+| `warning` | wymaga uwagi | luki w historii, rozbieżność stanu, ponowne łączenie |
+| `success` | zdrowe połączenie, zakończone | „na żywo”, MQTT/REST „działa”, wykonane cykle |
+| `info` | neutralne komunikaty | podpowiedzi, zaplanowane starty w kalendarzu |
+| `muted` | bezczynność, dane drugorzędne | „Bezczynny”, sekcja wyłączona |
+
+Kolor nigdy nie jest jedynym nośnikiem informacji. Każda kropka statusu (`StatusDot`) i każdy wykres mają obok tekst, a każda ikona ma etykietę.
+
+### Wykresy
+
+`--chart-1` (czas podlewania, zielony) i `--chart-2` (woda, niebieski) przeszły walidację palety skilla *dataviz* (`validate_palette.js`): pasmo jasności, minimalne nasycenie, separacja dla daltonistów (ΔE 16.9 deutan) i kontrast względem karty. Sprawdzono to osobno dla jasnego (#ffffff) i ciemnego (#0f1814) tła. Ciemne odcienie mają L 0.68, bo wartości 0.72 nie mieściły się w paśmie.
+
+Zasady:
+- jedna miara na wykres, bez drugiej osi Y (minuty i litry to dwa osobne wykresy);
+- puste dni/miesiące są zerami, nie znikają;
+- cienkie słupki (`barMaxWidth: 26`) z zaokrąglonym wierzchem 4 px, przerywana i stonowana siatka;
+- tooltip w kolorach karty, z jednostką;
+- te same dane liczbowo w tabeli pod wykresami.
+
+## Typografia
+
+Plus Jakarta Sans Variable, hostowana lokalnie przez `@fontsource-variable` (licencja OFL-1.1, tekst w `public/licenses/PlusJakartaSans-OFL-1.1.txt`, dołączany do obrazu). Dzięki temu działa offline i mieści się w CSP `font-src 'self'`. Liczby (czasy, liczniki, tabele) mają `tabular-nums`, żeby nie skakały przy odliczaniu.
+
+Skala: tytuł strony `text-2xl` / `md:text-[1.75rem]` bold, tytuł karty `text-base`/`text-lg` semibold, tekst `text-sm`, opisy `text-xs text-muted-foreground`.
+
+## Komponenty
+
+- `components/ui/*` to prymitywy w stylu shadcn: `Button` (warianty `default`, `water`, `destructive`, `outline`, `ghost`; wysokość 40 px, `lg` 48 px), `Card` (`rounded-2xl`, `min-w-0`, żeby szerokie tabele przewijały się w karcie), `Badge` (pigułki), `Tabs` (kontrolka segmentowa, strzałki ←/→), `Dialog` (natywny `<dialog>`), `Alert`, `Input`/`Select`, `Table`.
+- `components/Kit.tsx` to klocki stron: `PageHeader`, `StatCard`, `StatusDot` (opcjonalnie pulsująca), `IconTile`, `EmptyState`, `Progress`.
+- `components/Layout.tsx` to szkielet aplikacji.
+  - Desktop: boczne menu w trzech grupach (Przegląd / Dane / System), stopka z użytkownikiem i przełącznikami motywu, języka i wylogowania.
+  - Telefon: dolny pasek z 4 głównymi pozycjami i „Więcej”, które otwiera arkusz z resztą stron i ustawieniami.
+
+## Interakcja i dostępność
+
+- Cele dotykowe mają co najmniej 40 px (przyciski, ikony w nagłówku), a pozycje dolnego paska 56 px.
+- Widoczny pierścień fokusu (`focus-visible`). Przyciski z samą ikoną mają `aria-label` i `title`.
+- Animacje trwają 150–300 ms i dotyczą tylko `transform`, koloru i cienia. Pulsowanie kropki „na żywo” wyłącza `prefers-reduced-motion`.
+- Czas trwania podlewania podaje się w **minutach** (przelicznik na sekundy, ograniczony do `max_s` sekcji). Pasek postępu pojawia się tylko wtedy, gdy znany jest planowany czas (start z tego serwera). Panel go nie zgaduje.
+- Bez emoji w roli ikon, tylko ikony SVG z `lucide-react`.
+
+## Weryfikacja
+
+- Po zmianach wyglądu: `npx tsc --noEmit`, `npx vitest run`, `npm run build` (porównaj rozmiar paczek).
+- Następnie zrzuty Playwright w 1366 px i 390 px, w trybie jasnym i ciemnym.
+- Na telefonie `document.documentElement.scrollWidth` musi być równe szerokości okna na każdej stronie (bez przewijania w poziomie).
+
+Serwer deweloperski z API na innym hoście:
+
+```sh
+GC_DEV_API=http://host:8088 npx vite
+```
+
+Domyślnie proxy kieruje na `127.0.0.1:8088`.

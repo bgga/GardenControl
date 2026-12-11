@@ -13,3 +13,9 @@ path = "third_party/cjson/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2009-2017 Dave Gamble and cJSON contributors"
 SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "server/frontend/public/licenses/PlusJakartaSans-OFL-1.1.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2020 The Plus Jakarta Sans Project Authors"
+SPDX-License-Identifier = "OFL-1.1"

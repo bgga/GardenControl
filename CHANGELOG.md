@@ -29,6 +29,36 @@ Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server
 - Skrypty: `scripts/setup-dev.sh`, `scripts/lint.sh`, `scripts/security-scan.sh`, `scripts/package_release.py`, `scripts/build_installer.py`, `scripts/ci/*`; `scripts/test.sh --only <etapy>` i `GC_TEST_STRICT=1`; konfiguracje `ruff.toml`, `.clang-tidy`, `.github/zizmor.yml`; blokady narzędzi z hashami (`tools/ci`, `tools/host`).
 - Testy UI serwera (vitest): kompletność tłumaczeń (w tym wszystkie kody błędów backendu), formatowanie, klient API.
 
+### Zmieniono (panel serwera — odświeżenie UI/UX)
+- Nowy system wizualny (`server/frontend/DESIGN.md`).
+  - Tokeny kolorów jasnych i ciemnych z osobnym kolorem „trwa podlewanie” (`water`).
+  - Czcionka Plus Jakarta Sans hostowana lokalnie (OFL-1.1, działa offline i w CSP).
+  - Większe cele dotykowe, `prefers-reduced-motion`, ikony SVG zamiast emoji.
+- Nawigacja.
+  - Menu boczne w grupach (Przegląd / Dane / System) z licznikiem alarmów i stopką użytkownika (motyw, język, wylogowanie).
+  - Nagłówek ze wskaźnikiem połączenia na żywo.
+  - Na telefonie dolny pasek z „Więcej”, które otwiera arkusz z pozostałymi stronami i ustawieniami.
+- Pulpit.
+  - Kafelki KPI: sterowniki online, podlewanie teraz, aktywne alarmy, najbliższy start.
+  - Karty sterowników z nazwą podlewanej sekcji, odliczaniem, paskiem postępu (tylko gdy znany jest planowany czas), sekcjami i najbliższym startem.
+  - Puste stany z ikonami.
+- Sterownik.
+  - Nagłówek z odznakami i akcjami.
+  - Karta stanu z dużym odliczaniem i przyciskiem STOP; tryb pracy i szczegóły połączenia osobno.
+  - Czas ręcznego startu sekcji podawany w **minutach** (wcześniej sekundy bez jednostki).
+  - Podpisany przycisk zatrzymania sekcji.
+- Statystyki.
+  - Dwa wykresy jednoosiowe (minuty, woda) zamiast jednego.
+  - Puste dni i miesiące jako zera, cienkie słupki.
+  - Kolory zwalidowane pod kątem daltonizmu i kontrastu w obu motywach.
+  - Wykres przełącza się z motywem bez przeładowania.
+- Historia: przetłumaczone typy zdarzeń i źródła z kolorową kropką kategorii.
+- Kalendarz: wykonane cykle pokazują nazwę sekcji zamiast `#1`, wyróżniony dzisiejszy dzień.
+- Logowanie: odświeżony ekran z marką.
+- Naprawiono licznik alarmów w menu: po zmianie magazynu urządzeń na `Map` zawsze pokazywał 0.
+- Naprawiono przewijanie w poziomie całej strony na telefonie (historia, kalendarz): szerokie tabele przewijają się teraz wewnątrz karty.
+- `GC_DEV_API` dla serwera deweloperskiego Vite (proxy API na inny host).
+
 ### Zmieniono (CI/CD)
 - UI serwera: tłumaczenia PL/EN 35 kodów błędów backendu (wcześniej wyświetlany surowy kod).
 - Obraz serwera instaluje aktualizacje bezpieczeństwa Debiana (OpenSSL, glibc, …) wydane po obrazie bazowym.

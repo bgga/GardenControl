@@ -41,14 +41,18 @@ export function LoginPage() {
   };
   const isSetup = !!setup?.needed;
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <div className="mb-2 flex items-center gap-2 text-primary">
-            <Droplets className="size-7" />
-            <span className="text-lg font-semibold text-foreground">{t("app.name")}</span>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(40rem_24rem_at_15%_10%,var(--glow),transparent_70%),radial-gradient(36rem_22rem_at_85%_90%,color-mix(in_oklch,var(--water)_10%,transparent),transparent_70%)]" aria-hidden />
+      <Card className="relative w-full max-w-sm shadow-xl">
+        <CardHeader className="items-center gap-3 pt-7 text-center">
+          <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-water text-primary-foreground shadow-md" aria-hidden>
+            <Droplets className="size-6" />
+          </span>
+          <div>
+            <div className="text-xl font-bold">{t("app.name")}</div>
+            <div className="text-xs text-muted-foreground">{t("app.server")}</div>
           </div>
-          <CardTitle>{isSetup ? t("setup.title") : t("login.title")}</CardTitle>
+          <CardTitle className="mt-2 text-base">{isSetup ? t("setup.title") : t("login.title")}</CardTitle>
           {isSetup && <CardDescription>{t("setup.intro")}</CardDescription>}
         </CardHeader>
         <CardContent>
@@ -68,7 +72,7 @@ export function LoginPage() {
                 <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={isSetup ? "new-password" : "current-password"} required />
               </Field>
               {err && <Alert kind="error">{err}</Alert>}
-              <Button type="submit" disabled={busy || setup === null}>
+              <Button type="submit" size="lg" className="mt-1" disabled={busy || setup === null}>
                 {isSetup ? t("setup.submit") : t("login.submit")}
               </Button>
             </form>
