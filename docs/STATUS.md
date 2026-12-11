@@ -49,7 +49,7 @@ Ostatnia aktualizacja: 2026-12-11 (sesja 4: pipeline CI/CD GitHub Actions, licen
 | Analiza statyczna | `scripts/lint.sh`: ruff, shellcheck, clang-tidy, actionlint, zizmor, przypięcia, compose; CodeQL | LINT PASSED (19 ustaleń ruff i 6 clang-tidy przejrzanych: poprawione lub oznaczone z uzasadnieniem) |
 | Podatności i sekrety | gitleaks (PR/push/codziennie), osv-scanner (blokady + obraz z bramką), dependency review, CodeQL | historia 42+ commitów bez wycieków; blokady bez podatności; obraz po `apt-get upgrade`: 0 blokujących (przed: 11 — OpenSSL, glibc, util-linux…) |
 | Obraz Docker | build + smoke test (read-only, cap_drop, uid≠0, healthy) + skan | `docker_smoke.sh` PASS ×3 |
-| GHCR po zatwierdzonym merge do master | `ci.yml` publish-image (`edge`, `sha-…`, SBOM, atestacja, środowisko `ghcr`) | składnia/uprawnienia (actionlint, zizmor); **nie uruchomione** (wymaga GitHub) |
+| GHCR po zatwierdzonym merge do master | `ci.yml` publish-image (`edge`, `sha-…`, SBOM, atestacja, środowisko `ghcr`) | na GitHubie: opublikowane po merge'u, atestacja zweryfikowana |
 | GitHub Releases z tagów + binaria, manifest, SHA256, paczki | `release.yml` + `scripts/package_release.py` | paczka 0.3.0-dev: `sha256sum -c` OK, compose paczki serwera zwalidowany; **workflow nie uruchomiony** |
 | Instalator ESP Web Tools (Pages) | `pages.yml` + `scripts/build_installer.py` + `installer/` | strona z `dist/0.2.0` i `dist/0.3.0-dev` w przeglądarce: ESP Web Tools 10.5.2 ładuje się, blokada przycisków działa; **bez flashowania** |
 | Cache, ścieżki, minimalne uprawnienia, przypięte akcje, brak sekretów | rozdz. 1–3 `docs/CI_CD.md` | zizmor online: 0 ustaleń; 16 akcji: tag = SHA, podpis zweryfikowany, na gałęzi głównej |
@@ -62,7 +62,9 @@ Przy okazji (wykryte przez nowe kontrole): 35 kodów błędów backendu bez tłu
 
 **Pierwszy przebieg na GitHubie (2026-12-11, run 48731466501, commit `92899ff`): wszystkie joby zielone, `ci-ok` success** — testy hosta Debug/ASan+UBSan/TSan (GCC 14, `vm.mmap_rnd_bits=28`, 120/120), integracja MQTT, pytest, UI, analiza statyczna, skany, obrazy Docker ze smoke testem i skanem, instalator, build firmware (4 min bez cache). Obrazy firmware z CI są **bajtowo identyczne** z lokalnym `dist/0.3.0-dev` (controller `9fcb03f4…`, commissioning `ac766804…`, bootloader, partycje, `ota_data`) — niezależne potwierdzenie odtwarzalności buildu. Push odblokowany po zmianie uprawnień tokenu przez właściciela.
 
-**Nie zweryfikowane jeszcze na GitHubie:** publikacja obrazu (po merge'u do `master`), Release, Pages, Promote. Pierwszy przebieg może ujawnić różnice środowiska runnera (np. obecność `g++-14`, czasy testów TSan), które trzeba będzie poprawić.
+**Scalenie do `master` (2026-12-11, za zgodą właściciela, commit `76a2a30`):** CI, CodeQL i Security na `master` zielone. Pierwszy przebieg na `master` ujawnił błąd: job publikacji obrazu był pomijany (niejawne `success()` wymaga sukcesu wszystkich zależności przechodnich, a *Dependency review* jest przy pushu zawsze pominięty; ten sam problem w jobie `pages` wydania dla tagów bez serwera) — poprawione (`c87e91f`). Po poprawce: obraz `ghcr.io/bgga/gardencontrol-server:edge` (+ `sha-c87e91f…`) opublikowany, pakiet dostępny publicznie (pobranie manifestu bez logowania), SBOM i provenance BuildKit w indeksie, `gh attestation verify` → SLSA provenance v1 podpisana przez `ci.yml` z `refs/heads/master`.
+
+**Nie zweryfikowane jeszcze na GitHubie:** Release, Pages, Promote (uruchamiane tagiem lub ręcznie). Pierwszy przebieg może ujawnić różnice środowiska runnera (np. obecność `g++-14`, czasy testów TSan), które trzeba będzie poprawić.
 
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
