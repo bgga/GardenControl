@@ -31,6 +31,7 @@
 #include "gc/modbus.hpp"
 #include "gc/modbus_async.hpp"
 #include "gc/mqtt_bridge.hpp"
+#include "gc/signals.hpp"
 #include "gc/storage.hpp"
 #include "http_server.hpp"
 #include "mqtt_client.hpp"
@@ -398,7 +399,21 @@ int main(int argc, char** argv) {
         mqtt_th = std::thread([c, &mqtt_run] { c->run(mqtt_run); });
     };
 
+    // SIMULATED local signalling (status LED + buzzer): the same planner as the device, no hardware.
+    struct SimSignalOutput : gc::ISignalOutput {
+        std::atomic<uint32_t> beeps{0};
+        uint16_t last_hz = 0;
+        void set_led(gc::Rgb) override {}
+        void set_buzzer(uint16_t hz) override {
+            if (hz && !last_hz) ++beeps;
+            last_hz = hz;
+        }
+    } sig_out;
+    gc::SignalRunner signals(sig_out, 2700);
+
     gc::ApiHooks hooks;
+    hooks.signals_status = [&signals](cJSON* o) { gc::add_signal_status(o, signals.status(), true); };
+    hooks.signals_test = [&signals] { signals.request_test(); };
     hooks.persist_config = [&store](const std::string& p, uint32_t rev) { return store.save(p, rev); };
     std::atomic<bool> mqtt_restart{false};
     hooks.config_applied = [&mqtt_restart](const gc::Config& before, const gc::Config& after) {
@@ -436,6 +451,7 @@ int main(int argc, char** argv) {
         gc::jadd_int(s, "time_offset_s", clock.offset_s());
         gc::jadd_int(s, "physical_local", local.physical());
         if (ext) gc::jadd_int(s, "physical_ext", ext->physical());
+        gc::jadd_int(s, "buzzer_beeps", sig_out.beeps.load());
         if (!sim_bus.slaves.empty()) {
             cJSON* mb = cJSON_AddObjectToObject(o, "modbus");
             gc::ModbusStats ms = mb_master.stats();
@@ -584,12 +600,20 @@ int main(int argc, char** argv) {
         }
     });
 
+    std::thread signals_th([&] {
+        while (g_running) {
+            signals.step(clock.mono_ms(), engine.snapshot(), log);
+            std::this_thread::sleep_for(std::chrono::milliseconds(gc::SignalRunner::kPeriodMs));
+        }
+    });
+
     sim::HttpServer http(hc, [&api](const gc::HttpRequest& r) { return api.handle(r); });
     std::string err;
     if (!http.start(err)) {
         fprintf(stderr, "HTTP server failed on %s:%u: %s\n", hc.bind.c_str(), hc.port, err.c_str());
         g_running = false;
         engine_th.join();
+        signals_th.join();
         mb_worker.stop();
         if (mb_th.joinable()) mb_th.join();
         return 1;
@@ -612,6 +636,7 @@ int main(int argc, char** argv) {
         stop_mqtt();
     }
     engine_th.join();
+    signals_th.join();
     // Leave every simulated output off, as the device would on shutdown.
     outs.all_off(clock.mono_ms());
     mb_worker.stop();

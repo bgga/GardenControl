@@ -85,6 +85,16 @@ Board& board_early_init() {
     }
     esp_register_shutdown_handler(shutdown_relays_off);
 
+    // After the relays: the LED may still show the colour from before a reset (e.g. blue "watering").
+#if CONFIG_GC_LED_ORDER_GRB
+    const bool grb = true;
+#else
+    const bool grb = false;
+#endif
+    b.signals.init(CONFIG_GC_LED_GPIO, grb, CONFIG_GC_BUZZER_GPIO);
+    b.signals.set_led({});
+    b.signals.set_buzzer(0);
+
     b.inputs_ok = b.inputs.init(CONFIG_GC_DI_FIRST_GPIO, CONFIG_GC_DI_ACTIVE_LOW) == ESP_OK;
 
     esp_err_t ne = nvs_flash_init();
@@ -107,8 +117,8 @@ Board& board_early_init() {
             b.rtc_valid = true;
         }
     }
-    ESP_LOGI(TAG, "reset=%s relays=%d inputs=%d rtc=%d/%d nvs=%d", b.reset_reason.c_str(), b.relays_ok, b.inputs_ok,
-             b.rtc_present, b.rtc_valid, b.nvs_ok);
+    ESP_LOGI(TAG, "reset=%s relays=%d inputs=%d rtc=%d/%d nvs=%d led=%d buzzer=%d", b.reset_reason.c_str(), b.relays_ok,
+             b.inputs_ok, b.rtc_present, b.rtc_valid, b.nvs_ok, b.signals.led_ok(), b.signals.buzzer_ok());
     return b;
 }
 

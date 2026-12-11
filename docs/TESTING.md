@@ -16,6 +16,7 @@ Używaj deterministycznego zegara i fake HAL. Testy mają sprawdzać inwarianty,
 
 ## Realizacja (v0.2.0)
 - `scripts/test.sh` uruchamia kolejno: testy jednostkowe `gc_tests` (zwykłe, ASan+UBSan, TSan), `node --check` dla JS, symulacje awarii `tests/integration/test_fault_sim.py` (symulator `--outputs 16 --modbus` na 127.0.0.1:18124: moduł RS485 offline w trakcie podlewania, błędy CRC, moduł potwierdzający zapis bez przełączenia, awaria odczytu lokalnych wyjść, restart w trakcie podlewania) oraz test E2E MQTT z izolowanym brokerem amqtt.
+- Sygnalizacja (dioda RGB, brzęczyk; od 0.3.0): `tests/test_signals.cpp` — konfiguracja i walidacja, priorytety stanów diody, jasność i cisza nocna, wzorce dźwięków, powtarzanie alarmu do potwierdzenia, ograniczona kolejka, runner z prawdziwym silnikiem (STOP), pole `signals` i `POST signals/test` w API. Sprzęt (kolory, kolejność GRB, typ brzęczyka): HIL-24/25.
 - Testy regresji ustaleń audytu v0.1.0: `tests/test_audit_regressions.cpp` (każdy test odtwarzał błąd przed poprawką). Wyniki: [`AUDIT_REPORT.md`](AUDIT_REPORT.md) i `docs/STATUS.md`.
 
 ## GardenControl Server (0.3.0-dev)

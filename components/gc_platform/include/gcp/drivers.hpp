@@ -7,10 +7,12 @@
 #include <string>
 
 #include "driver/i2c_master.h"
+#include "driver/rmt_tx.h"
 #include "esp_partition.h"
 #include "gc/crypto.hpp"
 #include "gc/hal.hpp"
 #include "gc/history_store.hpp"
+#include "gc/signals.hpp"
 #include "gc/storage.hpp"
 
 namespace gcp {
@@ -64,6 +66,30 @@ private:
     std::atomic<uint32_t> reinit_count_{0};
     uint32_t errors_ = 0;
     std::mutex mu_;
+};
+
+// Status RGB LED (one WS2812 via RMT) and buzzer (LEDC PWM). Informational only (ADR-030): failures are logged
+// and reported in diagnostics, never escalated. Call from one task (the signals task, or the commissioning console).
+class SignalHw : public gc::ISignalOutput {
+public:
+    // led_gpio < 0: no LED. The buzzer GPIO is already driven low by board_early_init().
+    void init(int led_gpio, bool grb, int buzzer_gpio);
+    void set_led(gc::Rgb c) override;
+    void set_buzzer(uint16_t hz) override;
+    bool led_ok() const { return led_ok_; }
+    bool buzzer_ok() const { return buzzer_ok_; }
+    uint32_t errors() const { return errors_; }
+
+private:
+    rmt_channel_handle_t chan_ = nullptr;
+    rmt_encoder_handle_t enc_ = nullptr;
+    uint8_t frame_[3] = {0, 0, 0};  // must stay valid until the RMT transfer is done
+    bool grb_ = true;
+    bool led_ok_ = false;
+    bool buzzer_ok_ = false;
+    int buzzer_gpio_ = -1;
+    uint16_t hz_ = 0;
+    uint32_t errors_ = 0;
 };
 
 // DI1..DI8 on consecutive GPIOs with pull-ups. Returns "energised" bits.

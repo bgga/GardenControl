@@ -13,7 +13,7 @@ Waveshare ESP32-S3-ETH-8DI-8RO, bez PoE, wariant RS485, zakupiony za 249 zł. Ni
 | RS485 | TX17, RX18 | ustalić kierunek transmisji/auto-direction na podstawie schematu |
 | RTC | PCF85063 (referencja ESPHome) | sprawdzić wariant, adres, flagę oscillator stop, baterię |
 | microSD | GPIO45/47/48 | ustalić tryb SDMMC i pinout; wiki angielska opisuje niepełne linie SPI/TF, nie zgadywać CS |
-| LED / buzzer | GPIO38 / GPIO46 | GPIO46 jest pinem strapping; sprawdzić stan startowy |
+| LED / buzzer | GPIO38 (WS2812) / GPIO46 (PWM) | GPIO46 jest pinem strapping; sprawdzić stan startowy. Od 0.3.0 wskaźnik stanu i sygnały dźwiękowe (ADR-030), kolejność kolorów i częstotliwość do potwierdzenia w HIL-24/25 |
 | BOOT | GPIO0 | nie używać jako wyjścia; nie zamieniać z przyciskiem bezpieczeństwa |
 
 Dane z konfiguracji ESPHome są punktem startowym, nie gwarancją dla każdego PCB. Pobierz schemat i przykładowy firmware, zapisz w docs/HARDWARE_VALIDATION.md wersję dokumentacji, odnośniki, rozbieżności, potwierdzenia. Jeżeli nie da się ustalić stanu bezpiecznego wyjść, firmware pozostaje rozbrojony.

@@ -234,6 +234,60 @@ static int cmd_reset_test(int argc, char** argv) {
     return 0;
 }
 
+// HIL-24: colour order and brightness of the status LED (WS2812). Informational output only.
+static int cmd_led(int argc, char** argv) {
+    Board& b = board();
+    if (!b.signals.led_ok()) {
+        printf("status LED not available (GPIO %d, see log)\n", CONFIG_GC_LED_GPIO);
+        return 1;
+    }
+    gc::Rgb c;
+    if (argc == 2 && std::strcmp(argv[1], "off") == 0) {
+    } else if (argc == 4) {
+        long v[3];
+        for (int i = 0; i < 3; ++i) {
+            v[i] = std::strtol(argv[i + 1], nullptr, 10);
+            if (v[i] < 0 || v[i] > 255) {
+                printf("rejected: values 0-255\n");
+                return 1;
+            }
+        }
+        c = {static_cast<uint8_t>(v[0]), static_cast<uint8_t>(v[1]), static_cast<uint8_t>(v[2])};
+    } else {
+        printf("usage: led <r 0-255> <g 0-255> <b 0-255> | led off   (e.g. led 40 0 0 = dim red)\n");
+        return 1;
+    }
+    b.signals.set_led(c);
+#if CONFIG_GC_LED_ORDER_GRB
+    const char* order = "GRB";
+#else
+    const char* order = "RGB";
+#endif
+    printf("LED <- R%u G%u B%u (wire order %s, GPIO %d). Record the colour you SEE in HIL-24.\n", c.r, c.g, c.b,
+           order, CONFIG_GC_LED_GPIO);
+    return 0;
+}
+
+// HIL-25: buzzer tone. Blocks the console for at most 2 s.
+static int cmd_beep(int argc, char** argv) {
+    Board& b = board();
+    if (!b.signals.buzzer_ok()) {
+        printf("buzzer not available (GPIO %d, see log)\n", CONFIG_GC_BUZZER_GPIO);
+        return 1;
+    }
+    long ms = argc >= 2 ? std::strtol(argv[1], nullptr, 10) : 200;
+    long hz = argc >= 3 ? std::strtol(argv[2], nullptr, 10) : CONFIG_GC_BUZZER_FREQ_HZ;
+    if (argc > 3 || ms < 10 || ms > 2000 || hz < 200 || hz > 10000) {
+        printf("usage: beep [ms 10-2000, default 200] [Hz 200-10000, default %d]\n", CONFIG_GC_BUZZER_FREQ_HZ);
+        return 1;
+    }
+    printf("buzzer %ld Hz for %ld ms\n", hz, ms);
+    b.signals.set_buzzer(static_cast<uint16_t>(hz));
+    vTaskDelay(pdMS_TO_TICKS(ms));
+    b.signals.set_buzzer(0);
+    return 0;
+}
+
 static int cmd_reboot(int, char**) {
     esp_restart();
     return 0;
@@ -272,6 +326,8 @@ void run_commissioning() {
     reg("eth", "Start W5500 Ethernet (DHCP) and show link/IP", cmd_eth);
     reg("reset_test", "reset_test <1-8> <restart|restart_raw|panic|wdt> CONFIRM : relay state across MCU reset (HIL-04/05)",
         cmd_reset_test);
+    reg("led", "led <r> <g> <b> | led off : status LED colour (HIL-24)", cmd_led);
+    reg("beep", "beep [ms] [Hz] : buzzer tone (HIL-25)", cmd_beep);
     reg("reboot", "Restart", cmd_reboot);
     printf("\n*** GardenControl COMMISSIONING firmware - DISARMED, no schedules, no remote control ***\n");
     ESP_ERROR_CHECK(esp_console_start_repl(repl));

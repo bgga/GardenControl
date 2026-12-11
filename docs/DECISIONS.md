@@ -135,3 +135,20 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Kontekst: repozytorium publiczne bez licencji (LIC-1 z audytu) — kod widoczny, ale bez prawa użycia; dokumentacja rozproszona w katalogu głównym (raport audytu, notatki wydania, prompty agenta).
 - Decyzja: własny kod i dokumentacja na licencji **Apache-2.0** (`LICENSE`, kanoniczny tekst; `REUSE.toml` — przypisanie licencji bez dopisywania nagłówków do plików źródłowych, aby nie zmieniać numeracji linii, a więc i obrazów firmware). Uzasadnienie: zgodność z ekosystemem (ESP-IDF, ESP Web Tools — Apache-2.0), jawna licencja patentowa, brak warunku copyleft dla instalacji domowych. Kod firm trzecich zachowuje licencje (cJSON — MIT). Dokumentacja: `README.md` dla odwiedzających (opis, zrzuty z symulatora, szybki start), indeks `docs/README.md`, `SECURITY.md`, `CONTRIBUTING.md`; raport audytu → `docs/AUDIT_REPORT.md`, notatki wydania → `docs/releases/`, prompty i opis pracy z agentem → `docs/development/`.
 - Konsekwencje: wkład przyjmowany na Apache-2.0 (sekcja 5). Zmiana licencji w przyszłości wymaga zgody autorów wkładu.
+
+## ADR-030 — Lokalna sygnalizacja: dioda RGB i brzęczyk
+- Kontekst: płytka ma diodę WS2812 (GPIO38) i brzęczyk sterowany PWM (GPIO46, pin strapping) — źródła S1, S3, S4 w `HARDWARE_VALIDATION.md`. Do 0.3.0-dev firmware tylko wyciszał brzęczyk przy starcie. Funkcja P1; właściciel zdecydował 2026-12-11 o implementacji przed HIL.
+- Decyzja: sygnalizacja wyłącznie informacyjna, poza ścieżką bezpieczeństwa.
+  - Logika w `gc_core` (`signals.hpp`): planner na czasie monotonicznym i runner czytający tylko migawkę silnika i dziennik zdarzeń. Testy na hoście, ten sam kod w symulatorze.
+  - Na urządzeniu osobne zadanie o priorytecie 2 (poniżej wszystkich zadań sterujących), poza task watchdog.
+  - Dioda przez RMT z wbudowanym enkoderem bajtów ESP-IDF (czasy z przykładu `led_strip_simple_encoder`), bez komponentu `led_strip` z rejestru — bez nowej zależności. Brzęczyk przez LEDC (50 %, `CONFIG_GC_BUZZER_FREQ_HZ`).
+  - Dioda gaszona w `board_early_init()` zaraz po bezpiecznej inicjalizacji przekaźników, bo WS2812 zachowuje kolor przez reset MCU.
+  - Stany diody: priorytety, kolory i miganie w `docs/API.md` („Sygnalizacja”).
+  - Dźwięki: potwierdzenie STOP także w ciszy nocnej (ktoś jest przy sterowniku). Alarm krytyczny powtarzany co 10 min do potwierdzenia; potwierdzenie wycisza, a dioda dalej pokazuje FAULT. Sygnały podlewania domyślnie wyłączone.
+  - Cisza nocna wymaga ważnego czasu: bez niego nie obowiązuje.
+  - Test (`POST signals/test`) ignoruje wyłączenie i ciszę nocną, bo to jawne polecenie użytkownika.
+- Konsekwencje:
+  - Nowa sekcja konfiguracji `signals` (brak = wartości domyślne, zgodność wstecz). Nie jest chroniona przed tokenem API.
+  - Pole `signals` w `GET status`; polecenia `led` i `beep` w obrazie commissioning; HIL-24 i HIL-25 wymagane od 0.3.0.
+  - Obraz sterownika większy o ok. 29 KB (sterowniki RMT i LEDC).
+  - Kolejność kolorów (GRB), typ brzęczyka i częstotliwość pozostają niepotwierdzone do HIL; obie wartości można zmienić w Kconfig bez zmiany kodu.

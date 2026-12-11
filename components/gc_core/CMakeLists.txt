@@ -21,6 +21,7 @@ set(GC_CORE_SRCS
     src/history_store.cpp
     src/modbus.cpp
     src/modbus_async.cpp
+    src/signals.cpp
 )
 
 # Allow incremental bring-up: skip modules not yet present.

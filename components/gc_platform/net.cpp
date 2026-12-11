@@ -449,6 +449,12 @@ void net_start(App& a) {
         hooks.history_query = [&a](uint32_t after, uint32_t before, size_t limit, bool tail) {
             return a.history.query(after, before, limit, tail);
         };
+    hooks.signals_status = [](cJSON* o) {
+        if (gc::SignalRunner* r = signals_runner()) gc::add_signal_status(o, r->status(), false);
+    };
+    hooks.signals_test = [] {
+        if (gc::SignalRunner* r = signals_runner()) r->request_test();
+    };
     hooks.diagnostics = [&a](cJSON* o) {
         gc::HistoryStats hs = a.history.stats();
         cJSON* hj = cJSON_AddObjectToObject(o, "history");
@@ -474,6 +480,9 @@ void net_start(App& a) {
         gc::jadd_bool(h, "rtc_valid_at_boot", a.board.rtc_valid);
         gc::jadd_bool(h, "nvs_ok", a.board.nvs_ok);
         gc::jadd_bool(h, "sntp_synced", s_net.sntp_synced.load());
+        gc::jadd_bool(h, "status_led_ok", a.board.signals.led_ok());
+        gc::jadd_bool(h, "buzzer_ok", a.board.signals.buzzer_ok());
+        gc::jadd_int(h, "signal_errors", a.board.signals.errors());
         EthStatus es = eth_status();
         cJSON* n = cJSON_AddObjectToObject(o, "network");
         gc::jadd_bool(n, "link_up", es.link_up);

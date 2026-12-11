@@ -95,6 +95,21 @@ struct TimeCfg {
     std::string sntp_server = "pool.ntp.org";
 };
 
+// Local signalling: status RGB LED and buzzer (docs/API.md "signals", ADR-030). Informational only: never part
+// of the safety path, never blocks the engine. Missing in older configurations => these defaults.
+struct SignalsCfg {
+    bool led_enabled = true;
+    uint8_t led_brightness_pct = 15;   // 1..100 (WS2812 LEDs are very bright at full scale)
+    uint8_t led_night_pct = 3;         // 0..100 during quiet hours (0 = LED off at night)
+    bool buzzer_enabled = true;
+    bool beep_stop = true;             // confirm STOP ALL (also during quiet hours: somebody is there)
+    bool beep_fault = true;            // FAULT / unacknowledged critical alarm (muted during quiet hours)
+    bool beep_watering = false;        // start/end of watering (muted during quiet hours)
+    bool quiet_enabled = true;
+    uint16_t quiet_start_min = 22 * 60;  // local time, minutes after midnight
+    uint16_t quiet_end_min = 7 * 60;
+};
+
 struct Config {
     uint32_t schema_version = kSchemaVersion;
     uint32_t revision = 0;
@@ -109,6 +124,7 @@ struct Config {
     std::vector<Zone> zones;
     std::vector<Program> programs;
     std::vector<InputCfg> inputs;
+    SignalsCfg signals;
 
     const Zone* zone(uint16_t id) const;
     const Program* program(uint16_t id) const;

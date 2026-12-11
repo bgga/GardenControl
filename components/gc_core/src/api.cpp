@@ -510,7 +510,9 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
     if (get) {
         if (n == 1 && seg[0] == "status") {
             auto s = engine_.snapshot();
-            return ok_json(status_json(*s, now, info_));
+            Json j = status_json(*s, now, info_);
+            if (hooks_.signals_status) hooks_.signals_status(j.get());
+            return ok_json(std::move(j));
         }
         if (n == 1 && seg[0] == "zones") return ok_json(zones_json(*engine_.snapshot(), now));
         if (n == 1 && seg[0] == "programs") return ok_json(programs_json(*engine_.snapshot()));
@@ -553,6 +555,14 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
             return error(400, "bad_request");
         if (!hooks_.set_mqtt_password) return error(501, "not_implemented");
         if (!hooks_.set_mqtt_password(pw)) return error(500, "storage_error");
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", true);
+        return ok_json(std::move(o));
+    }
+    if (n == 2 && seg[0] == "signals" && seg[1] == "test") {
+        // LED colour cycle + one beep, also when disabled or in quiet hours (explicit request; HIL-24/25).
+        if (!hooks_.signals_test) return error(501, "not_implemented");
+        hooks_.signals_test();
         Json o = Json::object();
         jadd_bool(o.get(), "ok", true);
         return ok_json(std::move(o));

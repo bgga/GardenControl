@@ -113,6 +113,7 @@ void run_controller() {
     // lwIP (18) and esp_timer (22). The engine blocks on its command bus between ticks.
     xTaskCreate(engine_task, "gc_engine", 8192, &a, 16, nullptr);
     modbus_start(b.clock);  // monitor-only, outputs locked; no-op unless CONFIG_GC_MODBUS_ENABLE
+    signals_start(a);       // informational; reads snapshots and events only
     net_start(a);
 
     // Rollback protection: confirm this image only after the engine has run for a while.

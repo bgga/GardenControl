@@ -70,6 +70,17 @@ menu "GardenControl"
         config GC_BUZZER_GPIO
             int "Buzzer GPIO (strapping pin, driven low at boot)"
             default 46
+        config GC_BUZZER_FREQ_HZ
+            int "Buzzer tone (Hz, 50 % PWM via LEDC; vendor docs: PWM-driven buzzer, verify in HIL-25)"
+            range 200 10000
+            default 2700
+        config GC_LED_GPIO
+            int "Status RGB LED (WS2812) data GPIO (-1 = none; verify in HIL-24)"
+            range -1 48
+            default 38
+        config GC_LED_ORDER_GRB
+            bool "WS2812 colour order GRB (datasheet); disable if HIL-24 shows red/green swapped"
+            default y
         config GC_RS485_TX_GPIO
             int "RS485 TX GPIO (wiki: 17, unconfirmed by schematic)"
             default 17

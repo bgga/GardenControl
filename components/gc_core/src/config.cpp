@@ -244,6 +244,22 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
         if (jget_int(mv, "lag_s", 0, kHardMasterDelayMaxS, v, errs, "master", false)) c.master.lag_s = uint32_t(v);
     }
 
+    if (const cJSON* sg = section(root, "signals", errs)) {
+        SignalsCfg& S = c.signals;
+        jget_bool(sg, "led_enabled", S.led_enabled, errs, "signals", false);
+        if (jget_int(sg, "led_brightness_pct", 1, 100, v, errs, "signals", false)) S.led_brightness_pct = uint8_t(v);
+        if (jget_int(sg, "led_night_pct", 0, 100, v, errs, "signals", false)) S.led_night_pct = uint8_t(v);
+        jget_bool(sg, "buzzer_enabled", S.buzzer_enabled, errs, "signals", false);
+        jget_bool(sg, "beep_stop", S.beep_stop, errs, "signals", false);
+        jget_bool(sg, "beep_fault", S.beep_fault, errs, "signals", false);
+        jget_bool(sg, "beep_watering", S.beep_watering, errs, "signals", false);
+        jget_bool(sg, "quiet_enabled", S.quiet_enabled, errs, "signals", false);
+        if (jget_str(sg, "quiet_start", 5, s, errs, "signals", false) && !parse_hhmm(s, S.quiet_start_min))
+            errs.push_back({"signals.quiet_start", "format"});
+        if (jget_str(sg, "quiet_end", 5, s, errs, "signals", false) && !parse_hhmm(s, S.quiet_end_min))
+            errs.push_back({"signals.quiet_end", "format"});
+    }
+
     const cJSON* zones = cJSON_GetObjectItemCaseSensitive(root, "zones");
     if (zones && !cJSON_IsArray(zones)) errs.push_back({"zones", "type"});
     else if (zones) {
@@ -409,6 +425,13 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
             errs.push_back({"mqtt.client_id", "format"});
             break;
         }
+
+    const SignalsCfg& S = c.signals;
+    if (S.led_brightness_pct < 1 || S.led_brightness_pct > 100) errs.push_back({"signals.led_brightness_pct", "range"});
+    if (S.led_night_pct > 100) errs.push_back({"signals.led_night_pct", "range"});
+    if (S.quiet_start_min >= 24 * 60) errs.push_back({"signals.quiet_start", "range"});
+    if (S.quiet_end_min >= 24 * 60) errs.push_back({"signals.quiet_end", "range"});
+    if (S.quiet_enabled && S.quiet_start_min == S.quiet_end_min) errs.push_back({"signals.quiet_end", "same_as_start"});
 
     const Limits& L = c.limits;
     if (L.zone_max_s < 60 || L.zone_max_s > kHardZoneMaxS) errs.push_back({"limits.zone_max_s", "range"});
@@ -601,6 +624,18 @@ Json config_to_json(const Config& c) {
         jadd_str(o, "function", to_string(in.function));
         cJSON_AddItemToArray(is, o);
     }
+
+    cJSON* sg = cJSON_AddObjectToObject(r, "signals");
+    jadd_bool(sg, "led_enabled", c.signals.led_enabled);
+    jadd_int(sg, "led_brightness_pct", c.signals.led_brightness_pct);
+    jadd_int(sg, "led_night_pct", c.signals.led_night_pct);
+    jadd_bool(sg, "buzzer_enabled", c.signals.buzzer_enabled);
+    jadd_bool(sg, "beep_stop", c.signals.beep_stop);
+    jadd_bool(sg, "beep_fault", c.signals.beep_fault);
+    jadd_bool(sg, "beep_watering", c.signals.beep_watering);
+    jadd_bool(sg, "quiet_enabled", c.signals.quiet_enabled);
+    jadd_str(sg, "quiet_start", hhmm(c.signals.quiet_start_min));
+    jadd_str(sg, "quiet_end", hhmm(c.signals.quiet_end_min));
     return root;
 }
 

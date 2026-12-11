@@ -25,7 +25,10 @@ flowchart TD
   EVENTS --> UI
   EVENTS --> MQTT
   EVENTS --> STORE[Async storage / history]
+  EVENTS --> SIGNALS[Status LED + buzzer, read-only]
 ```
+
+Sygnalizacja (ADR-030) jest konsumentem migawek i zdarzeń, tak jak UI i MQTT: osobne zadanie o priorytecie 2 (engine 16, sieć/MQTT wyżej, zadanie serwisowe 3), bez wpływu na silnik. Logika `gc::SignalPlanner`/`gc::SignalRunner` jest wspólna dla firmware, symulatora i testów.
 Tylko jedno zadanie/aktor silnika ma prawo zmieniać stan nawadniania. STOP ma osobny priorytetowy mechanizm, nie może zginąć przy pełnej kolejce. Oddzielić czas monotoniczny od zegara kalendarzowego. Nie blokować pętli bezpieczeństwa podczas zapisu Flash/SD, DNS, HTTP czy Modbus; ograniczyć timeouty. HAL ma zwracać wynik i stan known/unknown; odczyt rejestru nie oznacza potwierdzenia fizycznych styków. Snapshoty bez wyścigów, ograniczone kolejki i rozmiary payloadów. NVS zapis poza krytyczną ścieżką. Restart przy watchdog nie może sam uzbrajać systemu.
 
 ## Model danych (propozycja)
