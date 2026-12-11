@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-11 (sesja 5: porządki po scaleniu do `master`, diagnoza czerwonego CI na PR-ach Dependabota; wcześniej sesja 4: CI/CD, licencja Apache-2.0; sesja 3: domknięcie 0.2.0, architektura hybrydowa; nadal przed dostawą płytki)
+Ostatnia aktualizacja: 2026-12-11 (sesja 6: audyt 0.3.0-dev przez 2 subagentów i alerty CodeQL — [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md); sesja 5: porządki po scaleniu do `master`, diagnoza czerwonego CI na PR-ach Dependabota; wcześniej sesja 4: CI/CD, licencja Apache-2.0; sesja 3: domknięcie 0.2.0, architektura hybrydowa; nadal przed dostawą płytki)
 
 - **Wydanie do testów sprzętowych: 0.2.0** — tag `v0.2.0`, artefakty `dist/0.2.0` (UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS). Do HIL używać tej wersji (prompt na tagu: `PROMPT_HARDWARE.md` w katalogu głównym; na `master`: `docs/development/PROMPT_HARDWARE.md`).
 - **Wersja rozwojowa: 0.3.0-dev** — gałąź `master` (od scalenia `76a2a30`, 2026-12-11; wcześniej `feature/hybrid-server` i `feature/ci-cd`): protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Obrazy `dist/0.3.0-dev` zbudowane z commitu `f0ca748` (wyłącznie do przyszłych HIL-21…23, nie zamiast 0.2.0). **Żaden** element nie był uruchomiony na fizycznej płytce. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
@@ -74,6 +74,17 @@ Przy okazji (wykryte przez nowe kontrole): 35 kodów błędów backendu bez tłu
 - **Token agenta rozszerzony przez właściciela:** `gh pr create` i `gh run rerun` działają (bez *Administration*). Pierwszy PR w nowym trybie: #4 (te porządki) — `ci-ok` zielone, do scalenia blokowany do czasu zielonego CI (`mergeStateStatus: BLOCKED` → `CLEAN`).
 - Nie zmieniono: kodu firmware ani serwera. Workflowy: tylko `NODE_VERSION` 24.21.0 → 24.23.0 (PR #5, po PR #3 z obrazem `node:24.23.0`).
 - **Serwer w Dockerze dostępny w LAN** (decyzja właściciela 2026-12-11: „na razie tylko lokalnie, możemy wystawić do LAN”): lokalny, nieśledzony `.env` (0600) — `GC_HTTP_BIND=<adres LAN hosta>`, `GC_ALLOWED_HOSTS=<adres LAN>,<nazwa hosta>` i zmienne brokera profilu `sim`; odtworzony wyłącznie kontener `server` (wolumen `gcdata` zachowany). Sprawdzone: `http://<adres LAN>:8088/api/health` → `ok`, `mqtt_connected: true`; UI 200; obcy nagłówek `Host` → 400 `forbidden_host`; `127.0.0.1:8088` już nie nasłuchuje. Zwykłe HTTP bez TLS — tylko zaufana sieć; adres z DHCP (jeśli się zmieni, kontener nie wystartuje — zalecana rezerwacja w routerze). Panel symulatora nadal tylko `127.0.0.1:18080`.
+
+## Sesja 6 — audyt 0.3.0-dev i alerty CodeQL (2026-12-11, gałąź `fix/code-scanning`)
+Pełny raport: [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md). 27 ustaleń: 1 wysokie, 5 średnich, 14 niskich, 7 informacyjnych; naprawione 22, częściowo 2, backlog 3. 9 alertów CodeQL: 6 poprawionych w kodzie, 3 fałszywe alarmy w symulatorze (do odrzucenia na GitHubie — wymaga zgody właściciela).
+- **A-1 (wysokie, firmware 0.3.0-dev):** token API (serwer) mógł zmienić funkcję wciśniętego wejścia STOP, uzbroić sterownik i włączyć sekcję; A-2 — przekierować MQTT i przejąć hasło brokera. Teraz sekcje `inputs`, `master`, `limits`, `network`, `mqtt` i `config/reset` tylko z lokalną sesją (`403 session_required`). Test na kodzie sprzed poprawki: 200 i uzbrojenie. **`v0.2.0` nie jest dotknięty** (brak tokenów API).
+- Serwer: DoS żądaniem `chunked` bez logowania (B-1), WebSocket po odebraniu dostępu (B-2), sekret webhooka dla viewera i w kopii bez sekretów (B-3) i 9 niższych — naprawione z testami (`tests/test_audit_b.py`, `tests/test_static.py`).
+- Bramka wydań: od 0.3.0 wymaga HIL-21…23, sprawdza pliki wydania i obrazy w zip, atestację z `release.yml` (A-3, A-4).
+- Commity: `d335d30` (CodeQL), `07f66a1` (firmware), `445b26d` (serwer), `33ad09c` (bramka), `2ecfb42` (raport). Nic nie wypchnięto.
+- Testy (`GC_TEST_STRICT=1 scripts/test.sh`, 2026-12-11): `gc_tests` **123/123** ×3 (Debug, ASan+UBSan, TSan), symulacje awarii ALL PASS, E2E MQTT PASS, pytest **57 passed**, E2E serwera PASS, vitest **17/17**, `tsc` czysty. `scripts/lint.sh`: LINT PASSED (python, shell, cpp, workflows, compose, docs).
+- Build ESP32-S3 (`scripts/build.sh`, 0 ostrzeżeń): sterownik 0xc4830 B (74% wolne), commissioning 0x6d1f0 B (86% wolne). `dist/0.3.0-dev` odświeżony: sterownik `3dd8a3914f285e7cbc2a4fa7f9777b9c08466f601b30b0f71c03a0d4e67aae13`, commissioning `ac766804…` bez zmian (bajtowo jak z `f0ca748` — obraz nie zawiera hasha commitu). Poprzednie `dist/0.3.0-dev` (z `f0ca748`) skopiowane do katalogu tymczasowego sesji.
+- Weryfikacja ręczna: plik `auth` symulatora 0600 przy umask 022; bramka HIL na paczce z `dist/0.3.0-dev` (HIL-01…20 → odmowa, HIL-01…23 → PASS, zmieniony plik → odmowa).
+- Audytorzy pracowali na `git archive` w katalogu tymczasowym (ich worktree zniknęły po przerwaniu limitem API); sondy poza repozytorium, nic nie trafiło do głównego drzewa.
 
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
@@ -174,7 +185,7 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 10. Symulator i testowy broker: wyłącznie loopback; test MQTT z urządzeniem wymaga brokera osiągalnego w LAN — osobna decyzja użytkownika (HIL-18).
 
 ### Ryzyka architektury hybrydowej (0.3.0-dev)
-11. Token API sterownika w bazie serwera = pełne sterowanie (poza hasłem) — wolumen `/data` 0700, kopie bez sekretów domyślnie; zmiana hasła sterownika unieważnia tokeny.
+11. Token API sterownika w bazie serwera = polecenia (w tym uzbrojenie i start) oraz edycja sekcji i programów; od sesji 6 bez zmian wejść STOP/deszczu, zaworu głównego, limitów, sieci, MQTT i resetu (A-1/A-2) — wolumen `/data` 0700, kopie bez sekretów domyślnie; zmiana hasła sterownika unieważnia tokeny.
 12. Polecenia MQTT wymagają zsynchronizowanego czasu serwera i sterownika (okno `ts` ±30 s); start w ciągu 3 s po (re)połączeniu sterownika jest odrzucany — serwer pokazuje to jako odrzucenie, nie ponawia.
 13. Strumień `event` jest „best effort”; ciągłość zapewnia REST (`history?since=`) — sterownik bez REST (tylko MQTT) może mieć luki w archiwum serwera.
 14. Mosquitto 2.0.23 ostrzega, że podmontowany z hosta plik `acl` nie należy do użytkownika `mosquitto` („przyszłe wersje odmówią”). Przy aktualizacji obrazu Mosquitto trzeba to rozwiązać (np. `chown 1883` pliku na hoście lub kopiowanie ACL do wolumenu); obecna, przypięta wersja działa. Nakładka Traefik nie była testowana z działającym Traefikiem.
@@ -200,6 +211,7 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 
 Bez sprzętu:
 0. CI/CD: pozostałe ustawienia repozytorium (`docs/CI_CD.md` rozdz. 7 pkt 2, 3, 5 — przed pierwszym wydaniem); ewentualne wydanie `v0.2.0` przez workflow (porównanie SHA-256 z lokalnym `dist/0.2.0` — niezależne potwierdzenie odtwarzalności buildu).
+0b. Z audytu sesji 6: odrzucenie 3 fałszywych alertów CodeQL (#4, #5, #6) — po zgodzie właściciela; backlog A-6 (wykrywanie protokołu po downgradzie), A-8 (venvy z hashami), A-9 (`Origin::Api`), B-11 (ACL dla Home Assistant), C-4 (CodeQL dla buildu ESP-IDF); serwer w Dockerze na hoście działa jeszcze na obrazie sprzed poprawek (przebudowa po zgodzie).
 0a. Przygotowanie dnia HIL (propozycje z sesji 5): interaktywny przewodnik po HIL-01…20 zapisujący logi i obserwacje do `docs/hil-reports/`, lista sprzętu na stół, opcjonalny (domyślnie wyłączony) wariant zerujący TCA9554 w bootloaderze i w obsłudze panic (HW-1) do porównania w HIL-04/05.
 1. Test nakładki Traefik w docelowym środowisku właściciela (na tym hoście Traefik nie działa); wdrożenie serwera z rzeczywistym brokerem — po HIL.
 2. W firmware: OTA przez WWW (P1) → potem dystrybucja firmware z serwera. (Tokeny API w lokalnym panelu — zrobione, `f0ca748`.)
