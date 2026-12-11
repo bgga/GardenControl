@@ -84,6 +84,8 @@ Pełny raport: [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md). 27 ustaleń: 1 wysoki
 - Testy (`GC_TEST_STRICT=1 scripts/test.sh`, 2026-12-11): `gc_tests` **123/123** ×3 (Debug, ASan+UBSan, TSan), symulacje awarii ALL PASS, E2E MQTT PASS, pytest **57 passed**, E2E serwera PASS, vitest **17/17**, `tsc` czysty. `scripts/lint.sh`: LINT PASSED (python, shell, cpp, workflows, compose, docs).
 - Build ESP32-S3 (`scripts/build.sh`, 0 ostrzeżeń): sterownik 0xc4830 B (74% wolne), commissioning 0x6d1f0 B (86% wolne). `dist/0.3.0-dev` odświeżony: sterownik `3dd8a3914f285e7cbc2a4fa7f9777b9c08466f601b30b0f71c03a0d4e67aae13`, commissioning `ac766804…` bez zmian (bajtowo jak z `f0ca748` — obraz nie zawiera hasha commitu). Poprzednie `dist/0.3.0-dev` (z `f0ca748`) skopiowane do katalogu tymczasowego sesji.
 - Weryfikacja ręczna: plik `auth` symulatora 0600 przy umask 022; bramka HIL na paczce z `dist/0.3.0-dev` (HIL-01…20 → odmowa, HIL-01…23 → PASS, zmieniony plik → odmowa).
+- Docker na hoście (za zgodą właściciela): obrazy serwera i symulatora przebudowane z `e42d3e3`, kontenery profilu `sim` odtworzone (dane w wolumenach zachowane). Sprawdzone na serwerze w LAN: `health` ok, MQTT połączone, logowanie, symulator przyjęty i `online`, żądanie `chunked` 2 MiB → 413, zakres kalendarza do roku 287 000 → 422, `mem_limit` 512 MiB i `pids_limit` 256 aktywne.
+- CI na PR #6: 20 jobów zielonych (w tym CodeQL, ASan/TSan, build firmware); CodeQL na gałęzi PR: 0 otwartych alertów. Alerty #4–#6 (fałszywe, symulator) odrzucone na GitHubie z uzasadnieniem.
 - Audytorzy pracowali na `git archive` w katalogu tymczasowym (ich worktree zniknęły po przerwaniu limitem API); sondy poza repozytorium, nic nie trafiło do głównego drzewa.
 
 ## Stan funkcji
@@ -211,7 +213,7 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 
 Bez sprzętu:
 0. CI/CD: pozostałe ustawienia repozytorium (`docs/CI_CD.md` rozdz. 7 pkt 2, 3, 5 — przed pierwszym wydaniem); ewentualne wydanie `v0.2.0` przez workflow (porównanie SHA-256 z lokalnym `dist/0.2.0` — niezależne potwierdzenie odtwarzalności buildu).
-0b. Z audytu sesji 6: odrzucenie 3 fałszywych alertów CodeQL (#4, #5, #6) — po zgodzie właściciela; backlog A-6 (wykrywanie protokołu po downgradzie), A-8 (venvy z hashami), A-9 (`Origin::Api`), B-11 (ACL dla Home Assistant), C-4 (CodeQL dla buildu ESP-IDF); serwer w Dockerze na hoście działa jeszcze na obrazie sprzed poprawek (przebudowa po zgodzie).
+0b. Z audytu sesji 6: odrzucenie 3 fałszywych alertów CodeQL (#4, #5, #6) — po zgodzie właściciela; backlog A-6 (wykrywanie protokołu po downgradzie), A-8 (venvy z hashami), A-9 (`Origin::Api`), B-11 (ACL dla Home Assistant), C-4 (CodeQL dla buildu ESP-IDF).
 0a. Przygotowanie dnia HIL (propozycje z sesji 5): interaktywny przewodnik po HIL-01…20 zapisujący logi i obserwacje do `docs/hil-reports/`, lista sprzętu na stół, opcjonalny (domyślnie wyłączony) wariant zerujący TCA9554 w bootloaderze i w obsłudze panic (HW-1) do porównania w HIL-04/05.
 1. Test nakładki Traefik w docelowym środowisku właściciela (na tym hoście Traefik nie działa); wdrożenie serwera z rzeczywistym brokerem — po HIL.
 2. W firmware: OTA przez WWW (P1) → potem dystrybucja firmware z serwera. (Tokeny API w lokalnym panelu — zrobione, `f0ca748`.)
