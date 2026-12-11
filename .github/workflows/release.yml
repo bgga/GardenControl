@@ -255,6 +255,9 @@ jobs:
   pages:
     name: Installer site
     needs: release
+    # Explicit result check: with the implicit success(), a skipped `image` job (tags without the server, e.g.
+    # v0.2.0) would skip this job as well.
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     permissions:
       contents: read
       attestations: read

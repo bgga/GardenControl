@@ -364,8 +364,10 @@ jobs:
   publish-image:
     name: Publish server image (GHCR)
     needs: [changes, ci-ok]
+    # Explicit !cancelled(): the implicit success() would also require every transitive dependency of ci-ok to
+    # succeed, and Dependency review is always skipped on push - the job would never run.
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/master' &&
       needs.ci-ok.result == 'success' && needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
