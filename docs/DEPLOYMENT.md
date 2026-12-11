@@ -38,6 +38,7 @@ scripts/run-simulator.sh --outputs 16 --modbus   # + symulowany moduł przekaźn
 
 ## Pierwsze uruchomienie płytki
 
+Instrukcja krok po kroku z komendami (esptool, kopia fabryczna, NVS, commissioning, konsola): [FIRST_FLASH.md](FIRST_FLASH.md).
 Pełna checklista z kryteriami: [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md). W skrócie:
 
 1. **Bez obciążeń.**
@@ -52,7 +53,8 @@ Pełna checklista z kryteriami: [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md)
      bo może zawierać dane uwierzytelniające.
    - Nie kasuj flash ani nie zmieniaj eFuse na ślepo.
 4. **Commissioning.**
-   - Wgraj obraz `commissioning` (`FLASHING.md` albo instalator przeglądarkowy). Jest zawsze rozbrojony.
+   - Wgraj obraz `commissioning` ([FIRST_FLASH.md](FIRST_FLASH.md); instalator przeglądarkowy będzie dostępny po
+     pierwszym wydaniu na GitHubie). Jest zawsze rozbrojony.
    - Sprawdź przekaźniki, wejścia, I2C, RTC i Ethernet według checklisty HIL. Wszystko bez wody.
 5. **Obraz sterownika.**
    - Wgraj obraz `controller` dopiero po zaliczeniu bramki. Sterownik startuje rozbrojony.

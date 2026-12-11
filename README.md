@@ -62,7 +62,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 **Narzędzia**
 - **Symulator:** ten sam rdzeń co firmware, uruchamiany na komputerze bez płytki.
 - **Pipeline GitHub Actions:** testy, analiza, skany bezpieczeństwa, wydania.
-- **Instalator przeglądarkowy:** firmware wgrywany przez ESP Web Tools.
+- **Instalator przeglądarkowy:** osobna strona na GitHub Pages (ESP Web Tools), nie część serwera; dostępna po
+  pierwszym wydaniu na GitHubie. Do tego czasu: [docs/FIRST_FLASH.md](docs/FIRST_FLASH.md).
 
 Jeszcze nie zaimplementowane: przepływomierz i czujnik ciśnienia, karta microSD, OTA przez WWW, Wi-Fi, mDNS, TLS.
 
@@ -82,7 +83,7 @@ Wszystkie zrzuty pochodzą z **symulatora** (bez sprzętu). Statystyki pokazują
 
 ![Statystyki](docs/images/server-stats.png)
 
-| Lokalny panel WWW sterownika (działa bez serwera) | Instalator firmware w przeglądarce (ESP Web Tools) |
+| Lokalny panel WWW sterownika (działa bez serwera) | Instalator firmware w przeglądarce (ESP Web Tools, GitHub Pages — po pierwszym wydaniu) |
 |---|---|
 | <img src="docs/images/panel-dashboard.png" alt="Panel WWW sterownika" width="440"> | <img src="docs/images/installer.png" alt="Instalator ESP Web Tools" width="440"> |
 
@@ -145,7 +146,8 @@ scripts/setup-toolchain.sh    # ESP-IDF v5.5.6 lokalnie w .toolchain/ (jednorazo
 scripts/build.sh              # obrazy controller + commissioning -> dist/<wersja>/ (nic nie flashuje)
 ```
 Gotowe obrazy są w [wydaniach GitHub](https://github.com/bgga/GardenControl/releases). Instalacja: `FLASHING.md`
-w paczce wydania (esptool) albo instalator przeglądarkowy (GitHub Pages). **Zawsze najpierw obraz
+w paczce wydania (esptool), krok po kroku w [docs/FIRST_FLASH.md](docs/FIRST_FLASH.md), albo instalator
+przeglądarkowy (GitHub Pages, po pierwszym wydaniu). **Zawsze najpierw obraz
 `commissioning` i testy na stole, bez podłączonych zaworów.**
 
 ## Bezpieczeństwo
