@@ -131,7 +131,8 @@ class CommandSpec:
         if self.name in ("zone_start", "zone_duration") and self.duration_s:
             body["duration_s"] = self.duration_s
         raw = json.dumps(body, separators=(",", ":")).encode()
-        assert len(raw) <= CMD_PAYLOAD_MAX
+        if len(raw) > CMD_PAYLOAD_MAX:  # explicit: must hold even under python -O
+            raise ValueError("command payload too large")
         return raw
 
     def rest_call(self, request_id: str) -> tuple[str, str, dict]:

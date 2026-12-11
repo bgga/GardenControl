@@ -8,8 +8,8 @@ from zoneinfo import ZoneInfo
 import httpx
 import pytest
 
-from conftest import adopt, wait_for
-from gcserver import backup, stats, weather
+from conftest import adopt
+from gcserver import stats, weather
 from gcserver.db import Database
 
 ROOT = Path(__file__).resolve().parents[3]

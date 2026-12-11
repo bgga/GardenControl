@@ -80,7 +80,7 @@ def notice_text(src, tc_licenses):
     text = open(path, encoding="utf-8", errors="replace").read()
     if kind == "bsd3":
         # Source carries only an SPDX tag: copyright line from the file + the standard SPDX text.
-        cr = [l.split("SPDX-FileCopyrightText:")[1].strip() for l in text.splitlines() if "SPDX-FileCopyrightText:" in l]
+        cr = [ln.split("SPDX-FileCopyrightText:")[1].strip() for ln in text.splitlines() if "SPDX-FileCopyrightText:" in ln]
         return "Copyright (c) " + "; ".join(cr) + "\n\n" + BSD3
     if kind == "header":
         end = text.find("*/")
@@ -95,7 +95,7 @@ def write_notices(out_dir, version, tools):
              "The firmware images contain the third-party components below. GardenControl's own code is "
              "not covered by these licenses.\n\n| Component | License | Image |\n|---|---|---|\n"]
     parts += [f"| {n} | {lic} | {img} |\n" for n, lic, img, _ in NOTICES]
-    for n, lic, img, src in NOTICES:
+    for n, lic, _img, src in NOTICES:
         parts.append(f"\n---\n\n## {n} ({lic})\n\n```\n{notice_text(src, tc_licenses)}```\n")
     with open(os.path.join(out_dir, "THIRD_PARTY_NOTICES.md"), "w") as f:
         f.write("".join(parts))

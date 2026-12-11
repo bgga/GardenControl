@@ -2,7 +2,12 @@
 while watering, CRC errors, a module that acknowledges but does not switch, local readback failure,
 simulated reboot while watering. Loopback only, no MQTT, no hardware. Prints observations; exit code 1
 if a safety expectation fails. Usage: test_fault_sim.py <gc_simulator> <empty data dir> <port>"""
-import json, re, subprocess, sys, time, urllib.request
+import json
+import re
+import subprocess
+import sys
+import time
+import urllib.request
 
 SIM, DATA, PORT = sys.argv[1], sys.argv[2], int(sys.argv[3])
 fails = []

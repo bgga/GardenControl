@@ -243,7 +243,7 @@ async def main(sim_bin: str) -> int:
         kinds = {"meta": "meta", "state": "state", "event": "event", "cmd_result": "cmd_result"}
         counted = {k: 0 for k in kinds}
         bad = []
-        for topic, payload, retain in list(seen):
+        for topic, payload, _retain in list(seen):
             parts = topic.split("/")
             if len(parts) < 3:
                 continue

@@ -515,7 +515,8 @@ async def events(request: Request, device_id: str = "", type: str = "", limit: i
     if type:
         where.append("type=?")
         args.append(type)
-    q = "SELECT * FROM events" + (" WHERE " + " AND ".join(where) if where else "")
+    # Only constant fragments are concatenated; all values are bound parameters.
+    q = "SELECT * FROM events" + (" WHERE " + " AND ".join(where) if where else "")  # noqa: S608
     rows = c.db.q(q + " ORDER BY COALESCE(utc, received_at) DESC, seq DESC LIMIT ? OFFSET ?", args + [limit, offset])
     return {"events": [dict(r) for r in rows]}
 
@@ -565,7 +566,7 @@ async def calendar_ep(request: Request, t_from: int = 0, t_to: int = 0, device_i
 @router.get("/alarms")
 async def alarms(request: Request, active: int = 1, _u: dict = Depends(viewer)):
     c = ctx(request)
-    q = "SELECT * FROM alarms" + (" WHERE active=1 OR acked=0" if active else "")
+    q = "SELECT * FROM alarms" + (" WHERE active=1 OR acked=0" if active else "")  # noqa: S608 - constant
     return {"alarms": [dict(r) for r in c.db.q(q + " ORDER BY raised_at DESC LIMIT 500")]}
 
 
@@ -600,7 +601,8 @@ async def notifications_read(body: ReadIn, request: Request, _u: dict = Depends(
     if body.all:
         c.db.x("UPDATE notifications SET read=1")
     elif body.ids:
-        c.db.x(f"UPDATE notifications SET read=1 WHERE id IN ({','.join('?' * len(body.ids))})", body.ids)
+        # Placeholders only ("?,?,..."); the ids are bound parameters.
+        c.db.x(f"UPDATE notifications SET read=1 WHERE id IN ({','.join('?' * len(body.ids))})", body.ids)  # noqa: S608
     return {"ok": True}
 
 
@@ -625,24 +627,27 @@ async def settings_put(body: SettingsIn, request: Request, u: dict = Depends(adm
     try:
         ZoneInfo(body.timezone)
     except (ZoneInfoNotFoundError, ValueError):
-        raise ApiError(422, "timezone")
+        raise ApiError(422, "timezone") from None
     n = body.notifications
     url = str(n.get("webhook_url", "") or "")
     if not valid_webhook(url) or len(url) > 300 or n.get("min_level", "warning") not in ("info", "warning", "critical"):
         raise ApiError(422, "notifications")
     w = {**weather.DEFAULTS, **{k: v for k, v in body.weather.items() if k in weather.DEFAULTS}}
     try:
+        # Explicit checks (not assert: python -O would remove them).
         if w["latitude"] is not None:
             w["latitude"] = float(w["latitude"])
-            assert -90 <= w["latitude"] <= 90
+            if not -90 <= w["latitude"] <= 90:
+                raise ValueError("latitude")
         if w["longitude"] is not None:
             w["longitude"] = float(w["longitude"])
-            assert -180 <= w["longitude"] <= 180
+            if not -180 <= w["longitude"] <= 180:
+                raise ValueError("longitude")
         for k in ("reference_et0_mm", "rain_skip_mm", "frost_c"):
             w[k] = float(w[k])
         w["enabled"] = bool(w["enabled"])
-    except (TypeError, ValueError, AssertionError):
-        raise ApiError(422, "weather")
+    except (TypeError, ValueError):
+        raise ApiError(422, "weather") from None
     if w["enabled"] and (w["latitude"] is None or w["longitude"] is None):
         raise ApiError(422, "weather_coordinates_required")
     c.db.set_setting("water_price_per_m3", body.water_price_per_m3)
@@ -666,7 +671,7 @@ async def weather_refresh(request: Request, _u: dict = Depends(admin)):
     try:
         return await weather.fetch(c.db, c.weather_transport)
     except Exception as e:  # noqa: BLE001 - provider errors are reported, not raised
-        raise ApiError(502, "weather_unavailable", detail=type(e).__name__)
+        raise ApiError(502, "weather_unavailable", detail=type(e).__name__) from e
 
 
 @router.post("/weather/drafts")

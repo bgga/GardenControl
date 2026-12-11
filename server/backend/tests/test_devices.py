@@ -1,5 +1,4 @@
 import json
-import time
 
 from conftest import adopt, wait_for
 from fake_device import TOKEN

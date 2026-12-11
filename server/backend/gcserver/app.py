@@ -7,7 +7,6 @@ import os
 import secrets
 import time
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Request

@@ -52,8 +52,8 @@ void encode(const Event& e, uint8_t* r) {
     r[26] = static_cast<uint8_t>(e.program_id);
     r[27] = static_cast<uint8_t>(e.program_id >> 8);
     put32(r + 28, e.value);
-    std::memcpy(r + kCodeOff, e.code.data(), std::min(e.code.size(), kCodeLen));
-    std::memcpy(r + kDetailOff, e.detail.data(), std::min(e.detail.size(), kDetailLen));
+    std::memcpy(r + kCodeOff, e.code.data(), std::min(e.code.size(), kCodeLen));  // NOLINT(bugprone-not-null-terminated-result): zeroed fixed-width field, read back with strnlen
+    std::memcpy(r + kDetailOff, e.detail.data(), std::min(e.detail.size(), kDetailLen));  // NOLINT(bugprone-not-null-terminated-result): as above
     put32(r + kCrcOff, crc32(r, kCrcOff));
 }
 

@@ -765,7 +765,8 @@ class Manager:
             rt.expected = None
 
     async def _via_mqtt(self, device_id: str, rt: Runtime, spec: P.CommandSpec, rid: str) -> tuple[str, str, str]:
-        assert self.mqtt is not None
+        if self.mqtt is None:
+            raise RuntimeError("MQTT link not configured")
         proto = int(self.device_row(device_id)["proto"] or 0)
         topic = f"{rt.base_topic}/{device_id}/cmd/{spec.mqtt_topic_suffix()}"
         fut: asyncio.Future[str] = asyncio.get_running_loop().create_future()

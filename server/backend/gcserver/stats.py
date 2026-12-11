@@ -35,9 +35,10 @@ def stats(db: Database, t_from: int, t_to: int, group: str, device_id: str | Non
     if device_id:
         where += " AND r.device_id = ?"
         args.append(device_id)
+    # `where` holds constant fragments only; values are bound parameters.
     rows = db.q(f"""SELECT r.device_id, r.zone_id, r.actual_s, r.ended_utc, r.reason, r.origin, m.flow_lpm
                     FROM runs r LEFT JOIN zone_meta m ON m.device_id=r.device_id AND m.zone_id=r.zone_id
-                    WHERE {where}""", args)
+                    WHERE {where}""", args)  # noqa: S608
     names = _zone_names(db)
     series: dict[str, dict] = {}
     zones: dict[tuple[str, int], dict] = {}

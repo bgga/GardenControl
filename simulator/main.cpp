@@ -1,6 +1,7 @@
 // GardenControl SIMULATOR: the real portable core + API + web UI on a Linux host, with simulated
 // outputs/inputs/time. Binds to 127.0.0.1 by default and never talks to hardware.
 #include <arpa/inet.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/stat.h>
@@ -179,12 +180,25 @@ int main(int argc, char** argv) {
             }
             return argv[++i];
         };
-        if (a == "--port") hc.port = static_cast<uint16_t>(atoi(next()));
+        // Strict numeric arguments: anything but a whole decimal number in range is a usage error.
+        auto num = [&](long lo, long hi) -> long {
+            const char* s = next();
+            char* end = nullptr;
+            errno = 0;
+            long v = std::strtol(s, &end, 10);
+            if (errno != 0 || end == s || *end != '\0' || v < lo || v > hi) {
+                fprintf(stderr, "invalid number for %s: %s\n", a.c_str(), s);
+                usage();
+                exit(2);
+            }
+            return v;
+        };
+        if (a == "--port") hc.port = static_cast<uint16_t>(num(1, 65535));
         else if (a == "--bind") hc.bind = next();
         else if (a == "--allow-remote") allow_remote = true;
         else if (a == "--modbus") use_modbus = true;
-        else if (a == "--outputs") n_out = atoi(next());
-        else if (a == "--inputs") n_in = atoi(next());
+        else if (a == "--outputs") n_out = static_cast<int>(num(8, 32));
+        else if (a == "--inputs") n_in = static_cast<int>(num(1, 16));
         else if (a == "--data") data_dir = next();
         else if (a == "--web") hc.web_dir = next();
         else if (a == "--device-id") device_id = next();
