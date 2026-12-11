@@ -36,6 +36,12 @@ export function relative(utc: number | null | undefined, lang: Lang): string {
   return rtf.format(Math.round(d / 86400), "day");
 }
 
+/** Money amount with exactly two decimals (25,40 — never 25,4). */
+export function money(v: number | null | undefined, lang: Lang): string {
+  if (v === null || v === undefined) return "—";
+  return new Intl.NumberFormat(lang === "pl" ? "pl-PL" : "en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+}
+
 export function number(v: number | null | undefined, lang: Lang, digits = 1): string {
   if (v === null || v === undefined) return "—";
   return new Intl.NumberFormat(lang === "pl" ? "pl-PL" : "en-GB", { maximumFractionDigits: digits }).format(v);

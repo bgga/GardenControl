@@ -1,6 +1,6 @@
 import { Coins, Droplets, Repeat, Timer } from "lucide-react";
 import { useMemo, useState } from "react";
-import { minutes, number } from "@/lib/format";
+import { minutes, money, number } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { useT, type Lang } from "@/lib/i18n";
 import { Chart } from "@/components/Chart";
@@ -107,7 +107,7 @@ export function StatsPage() {
             icon={Coins}
             tone="warning"
             label={`${t("stats.cost")} [${d.currency}]`}
-            value={d.price_per_m3 === null ? "—" : number(d.totals.cost, lang, 2) + (d.totals.liters_complete ? "" : " *")}
+            value={d.price_per_m3 === null ? "—" : money(d.totals.cost, lang) + (d.totals.liters_complete ? "" : " *")}
           />
         </div>
       )}
@@ -165,7 +165,7 @@ export function StatsPage() {
                   <TD className="text-right">{z.stopped_early}</TD>
                   <TD className="text-right">{minutes(z.seconds, lang)}</TD>
                   <TD className="text-right">{number(z.liters, lang, 0)}</TD>
-                  <TD className="text-right">{number(z.cost, lang, 2)}</TD>
+                  <TD className="text-right">{money(z.cost, lang)}</TD>
                 </TR>
               ))}
             </TBody>
