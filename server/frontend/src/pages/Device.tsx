@@ -1,0 +1,699 @@
+import { Octagon, Play, RefreshCw, Square, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { api, ApiError } from "@/lib/api";
+import { errorText, sendCommand } from "@/lib/commands";
+import { dateTime, duration, relative } from "@/lib/format";
+import { useApi, useTick } from "@/lib/hooks";
+import { useT } from "@/lib/i18n";
+import { navigate } from "@/lib/router";
+import { store, useStore } from "@/lib/store";
+import { remainingNow, type ControllerConfig, type Device, type Program } from "@/lib/types";
+import { LinkBadge, ModeBadge, OutputBadge, SimBadge } from "@/components/Badges";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
+import { Field, Input, Select } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { Tabs } from "@/components/ui/tabs";
+
+type Tab = "control" | "config" | "zones" | "commands";
+
+interface ConfigResp {
+  reported: { revision: number | null; config: ControllerConfig | null; at: number | null };
+  inventory: { hard_limits?: Record<string, number> } | null;
+  draft: null | { base_revision: number; status: string; detail: string; attempts: number; updated_at: number; config: ControllerConfig; base_config: ControllerConfig };
+  zone_meta: Record<string, { flow_lpm: number | null; area_m2: number | null; color: string | null; map_points: number[][] | null }>;
+}
+
+export function DevicePage({ id }: { id: string }) {
+  const { t, lang } = useT();
+  const d = useStore((s) => s.devices[id]);
+  const user = useStore((s) => s.user);
+  const [tab, setTab] = useState<Tab>("control");
+  const [rename, setRename] = useState(false);
+  const [forget, setForget] = useState(false);
+  if (!d) return <Alert>{t("common.loading")}</Alert>;
+  const isAdmin = user?.role === "admin";
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-2xl font-semibold">{d.name}</h1>
+        <SimBadge d={d} />
+        <LinkBadge d={d} />
+        <ModeBadge mode={d.state?.mode} />
+        <span className="flex-1" />
+        {user?.role !== "viewer" && d.rest_configured && (
+          <Button variant="outline" size="sm" onClick={() => api.post(`devices/${id}/sync`).then(() => store.toast("ok", t("dev.sync")))}>
+            <RefreshCw /> {t("dev.sync")}
+          </Button>
+        )}
+        {isAdmin && (
+          <>
+            <Button variant="outline" size="sm" onClick={() => setRename(true)}>
+              {t("dev.rename")}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setForget(true)} aria-label={t("dev.forget")}>
+              <Trash2 />
+            </Button>
+          </>
+        )}
+      </div>
+      {!d.adopted && <Alert kind="warn">{t("dev.discovered")}</Alert>}
+      {d.proto < 1 && <Alert kind="warn">{t("dev.proto0")}</Alert>}
+      {d.link.status === "offline" && <Alert kind="error">{t("dev.offline_note")}</Alert>}
+      {d.divergence && <Alert kind="warn">{t("dev.divergence", { zone: String(d.expected?.zone_id ?? "") })}</Alert>}
+      <Tabs<Tab>
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: "control", label: t("dev.tab.control") },
+          { value: "config", label: t("dev.tab.config") },
+          { value: "zones", label: t("dev.tab.zones") },
+          { value: "commands", label: t("dev.tab.commands") },
+        ]}
+      />
+      {tab === "control" && <Control d={d} canControl={user?.role !== "viewer" && d.adopted} />}
+      {tab === "config" && <ConfigTab d={d} isAdmin={isAdmin} />}
+      {tab === "zones" && <ZoneMetaTab d={d} isAdmin={isAdmin} />}
+      {tab === "commands" && <CommandsTab id={id} />}
+      <Dialog open={rename} onClose={() => setRename(false)} title={t("dev.rename")}>
+        <RenameForm d={d} onDone={() => setRename(false)} />
+      </Dialog>
+      <Dialog open={forget} onClose={() => setForget(false)} title={t("dev.forget")}>
+        <p className="mb-4 text-sm">{t("dev.forget_confirm", { id })}</p>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setForget(false)}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={async () => {
+              try {
+                await api.del(`devices/${id}`);
+                navigate("/devices");
+              } catch (e) {
+                store.toast("error", errorText(lang, e));
+              }
+            }}
+          >
+            {t("dev.forget")}
+          </Button>
+        </div>
+      </Dialog>
+    </div>
+  );
+}
+
+function RenameForm({ d, onDone }: { d: Device; onDone: () => void }) {
+  const { t, lang } = useT();
+  const [name, setName] = useState(d.name);
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        try {
+          store.upsertDevice(await api.patch<Device>(`devices/${d.device_id}`, { name }));
+          onDone();
+        } catch (err) {
+          store.toast("error", errorText(lang, err));
+        }
+      }}
+    >
+      <Field label={t("common.name")}>
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={48} required />
+      </Field>
+      <div className="flex justify-end">
+        <Button type="submit">{t("common.save")}</Button>
+      </div>
+    </form>
+  );
+}
+
+function Control({ d, canControl }: { d: Device; canControl: boolean }) {
+  const { t, tr, lang } = useT();
+  useTick();
+  const [armMode, setArmMode] = useState("manual");
+  const [durations, setDurations] = useState<Record<number, string>>({});
+  const s = d.state;
+  const rem = remainingNow(d);
+  const cmd = (command: string, extra: Record<string, unknown> = {}) => sendCommand(lang, d.device_id, command, extra);
+  const progNames = useProgramNames(d.device_id, d.config.reported_revision);
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      <Card className="lg:col-span-1">
+        <CardHeader>
+          <CardTitle className="text-base">{t("common.status")}</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 text-sm">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            <dt className="text-muted-foreground">{t("common.status")}</dt>
+            <dd>{tr("phase", s?.phase)}</dd>
+            {s?.phase === "watering" && (
+              <>
+                <dt className="text-muted-foreground">{t("common.zone")}</dt>
+                <dd className="font-medium text-primary">
+                  {d.zones.find((z) => z.id === s.zone_id)?.name ?? `#${s.zone_id}`} · {duration(rem)}
+                </dd>
+              </>
+            )}
+            <dt className="text-muted-foreground">{t("link.mqtt")}</dt>
+            <dd>{tr("chan", d.link.mqtt)}</dd>
+            <dt className="text-muted-foreground">{t("link.rest")}</dt>
+            <dd>
+              {tr("chan", d.link.rest)}
+              {d.link.rest_error && <span className="text-xs text-muted-foreground"> ({d.link.rest_error})</span>}
+            </dd>
+            <dt className="text-muted-foreground">{t("dev.state_source")}</dt>
+            <dd>{s?.source ?? "—"}</dd>
+            <dt className="text-muted-foreground">{t("dev.fw")}</dt>
+            <dd>
+              {d.fw_version || "—"} · {t("dev.proto")} {d.proto}
+            </dd>
+            <dt className="text-muted-foreground">{t("dev.boot")}</dt>
+            <dd className="font-mono text-xs">{d.boot_id || "—"}</dd>
+            <dt className="text-muted-foreground">{t("dev.last_seen")}</dt>
+            <dd>{relative(d.last_seen, lang)}</dd>
+          </dl>
+          {d.hw_status === "UNVERIFIED_HARDWARE" && <Badge variant="warning">{t("dev.hw_unverified")}</Badge>}
+          {s?.time_valid === false && <Alert kind="warn">time_valid=false</Alert>}
+          {canControl && (
+            <div className="grid gap-2">
+              <Button variant="destructive" size="lg" onClick={() => cmd("stop")}>
+                <Octagon /> {t("dev.stop")}
+              </Button>
+              <div className="flex gap-2">
+                <Select value={armMode} onChange={(e) => setArmMode(e.target.value)} aria-label={t("dev.arm")} className="flex-1">
+                  {["manual", "auto", "service"].map((m) => (
+                    <option key={m} value={m}>
+                      {tr("mode", m)}
+                    </option>
+                  ))}
+                </Select>
+                <Button variant="outline" onClick={() => cmd("arm", { mode: armMode })}>
+                  {t("dev.arm")}
+                </Button>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" className="flex-1" onClick={() => cmd("disarm")}>
+                  {t("dev.disarm")}
+                </Button>
+                <Button variant="outline" className="flex-1" onClick={() => cmd("ack_all")}>
+                  {t("dev.ack_all")}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("al.ack_note")}</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      <div className="grid gap-4 lg:col-span-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("dev.zones")}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2">
+            {d.zones.map((z) => {
+              const active = s?.phase === "watering" && s.zone_id === z.id;
+              const dur = durations[z.id] ?? String(z.manual_duration_s || z.default_s || 60);
+              return (
+                <div key={z.id} className={`flex flex-wrap items-center gap-2 rounded-lg border p-2 ${active ? "border-primary bg-primary/5" : ""}`}>
+                  <span className="w-6 text-xs text-muted-foreground">#{z.id}</span>
+                  <span className="min-w-28 flex-1 font-medium">{z.name || "—"}</span>
+                  <OutputBadge state={z.output_state} />
+                  {active && <span className="text-sm font-medium text-primary">{duration(rem)}</span>}
+                  {z.enabled === false && <Badge variant="muted">off</Badge>}
+                  {canControl && (
+                    <>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={z.max_s ?? 7200}
+                        value={dur}
+                        onChange={(e) => setDurations({ ...durations, [z.id]: e.target.value })}
+                        className="w-24"
+                        aria-label={t("dev.duration_s")}
+                      />
+                      <Button size="sm" onClick={() => cmd("zone_start", { object_id: z.id, duration_s: Number(dur) || 0 })} aria-label={`${t("dev.start")} ${z.name}`}>
+                        <Play /> {t("dev.start")}
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => cmd("zone_stop", { object_id: z.id })} aria-label={`STOP ${z.name}`}>
+                        <Square />
+                      </Button>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+            {d.zones.length === 0 && <p className="text-sm text-muted-foreground">{t("common.none")}</p>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("dev.programs")}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2">
+            {d.programs.map((p) => (
+              <div key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm">
+                <span className="flex-1 font-medium">{progNames[p.id] ?? `#${p.id}`}</span>
+                {p.running && <Badge variant="success">{t("dev.running")}</Badge>}
+                <span className="text-muted-foreground">{p.next_run ? new Date(p.next_run).toLocaleString(lang === "pl" ? "pl-PL" : "en-GB") : "—"}</span>
+                {canControl && (
+                  <>
+                    <Button size="sm" onClick={() => cmd("program_start", { object_id: p.id })}>
+                      <Play /> {t("dev.start")}
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => cmd("program_stop", { object_id: p.id })}>
+                      <Square />
+                    </Button>
+                  </>
+                )}
+              </div>
+            ))}
+            {d.programs.length === 0 && <p className="text-sm text-muted-foreground">{t("common.none")}</p>}
+          </CardContent>
+        </Card>
+        {d.alarms.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t("nav.alarms")}</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-1 text-sm">
+              {d.alarms.map((a) => (
+                <div key={`${a.code}-${a.id}`} className="flex flex-wrap items-center gap-2">
+                  <Badge variant={a.severity === "critical" ? "destructive" : "warning"}>{a.severity}</Badge>
+                  <span className="font-medium">{a.code}</span>
+                  <span className="text-muted-foreground">{a.detail}</span>
+                  <span className="flex-1" />
+                  {a.acked ? <Badge variant="muted">ack</Badge> : canControl && (
+                    <Button size="sm" variant="outline" onClick={() => cmd("ack", { object_id: a.id })}>
+                      {t("al.ack")}
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function useProgramNames(id: string, rev: number | null) {
+  const cfg = useApi<ConfigResp>(`devices/${id}/config`, [rev]);
+  return useMemo(() => Object.fromEntries((cfg.data?.reported.config?.programs ?? []).map((p) => [p.id, p.name])), [cfg.data]);
+}
+
+// ---- configuration -------------------------------------------------------------------------------------------
+function flatten(o: unknown, prefix = "", out: Record<string, string> = {}): Record<string, string> {
+  if (o && typeof o === "object") {
+    if (Array.isArray(o)) o.forEach((v, i) => flatten(v, `${prefix}[${i}]`, out));
+    else for (const [k, v] of Object.entries(o)) if (k !== "revision") flatten(v, prefix ? `${prefix}.${k}` : k, out);
+  } else out[prefix] = JSON.stringify(o);
+  return out;
+}
+
+function ConfigTab({ d, isAdmin }: { d: Device; isAdmin: boolean }) {
+  const { t, tr, lang } = useT();
+  const c = useApi<ConfigResp>(`devices/${d.device_id}/config`, [d.config.reported_revision, d.config.draft?.status]);
+  const [edit, setEdit] = useState<ControllerConfig | null>(null);
+  const [fields, setFields] = useState<{ path: string; code: string }[]>([]);
+  useEffect(() => setEdit(null), [d.config.reported_revision]);
+  if (!c.data) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
+  const { reported, draft } = c.data;
+  if (!reported.config) return <Alert>{t("cfg.no_reported")}</Alert>;
+  const base = draft ? draft.base_revision : reported.revision ?? 0;
+  const run = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+      setFields([]);
+      store.toast("ok", t("common.saved"));
+    } catch (e) {
+      if (e instanceof ApiError && Array.isArray(e.body.fields)) setFields(e.body.fields as { path: string; code: string }[]);
+      store.toast("error", errorText(lang, e));
+    }
+    c.reload();
+  };
+  const conflictRows = (() => {
+    if (!draft || draft.status !== "conflict") return [];
+    const b = flatten(draft.base_config), now = flatten(reported.config), mine = flatten(draft.config);
+    const keys = new Set([...Object.keys(b), ...Object.keys(now), ...Object.keys(mine)]);
+    return [...keys].filter((k) => b[k] !== now[k] || b[k] !== mine[k]).sort().map((k) => ({ k, b: b[k], now: now[k], mine: mine[k] }));
+  })();
+  return (
+    <div className="grid gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("cfg.reported", { rev: reported.revision ?? "—" })}</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-2 text-sm">
+          <ConfigSummary cfg={reported.config} />
+          <p className="text-xs text-muted-foreground">
+            {dateTime(reported.at, lang)} · {t("cfg.hardware_note")}
+          </p>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle className="flex-1 text-base">{t("cfg.draft")}</CardTitle>
+            {draft && (
+              <Badge variant={draft.status === "conflict" || draft.status === "rejected" ? "destructive" : draft.status === "pending" ? "warning" : "info"}>
+                {tr("cfg.draft_status", draft.status)} · {t("cfg.base")} {draft.base_revision}
+              </Badge>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          {draft?.status === "conflict" && (
+            <>
+              <Alert kind="warn">{t("cfg.conflict_help")}</Alert>
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>path</TH>
+                    <TH>{t("cfg.base")}</TH>
+                    <TH>{t("cfg.device_now")}</TH>
+                    <TH>{t("cfg.yours")}</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {conflictRows.map((r) => (
+                    <TR key={r.k}>
+                      <TD className="font-mono text-xs">{r.k}</TD>
+                      <TD className="text-xs">{r.b ?? "—"}</TD>
+                      <TD className={`text-xs ${r.now !== r.b ? "font-medium text-warning" : ""}`}>{r.now ?? "—"}</TD>
+                      <TD className={`text-xs ${r.mine !== r.b ? "font-medium text-primary" : ""}`}>{r.mine ?? "—"}</TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            </>
+          )}
+          {draft?.status === "rejected" && draft.detail && <Alert kind="error">{t("cfg.field_errors")} {draft.detail}</Alert>}
+          {fields.length > 0 && (
+            <Alert kind="error">
+              {t("cfg.field_errors")}
+              <ul className="list-disc pl-5">
+                {fields.map((f) => (
+                  <li key={f.path} className="font-mono text-xs">
+                    {f.path}: {f.code}
+                  </li>
+                ))}
+              </ul>
+            </Alert>
+          )}
+          {isAdmin && !edit && (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setEdit(structuredClone(draft ? draft.config : reported.config!))}>
+                {t("cfg.edit")}
+              </Button>
+              {draft && draft.status !== "conflict" && <Button onClick={() => run(() => api.post(`devices/${d.device_id}/config/draft/apply`))}>{t("cfg.apply")}</Button>}
+              {draft?.status === "conflict" && <Button onClick={() => run(() => api.post(`devices/${d.device_id}/config/draft/rebase`))}>{t("cfg.rebase")}</Button>}
+              {draft && (
+                <Button variant="ghost" onClick={() => run(() => api.del(`devices/${d.device_id}/config/draft`))}>
+                  {t("cfg.discard")}
+                </Button>
+              )}
+            </div>
+          )}
+          {edit && (
+            <ConfigEditor
+              cfg={edit}
+              onChange={setEdit}
+              onCancel={() => setEdit(null)}
+              onSave={() =>
+                run(async () => {
+                  await api.put(`devices/${d.device_id}/config/draft`, { base_revision: base, config: edit });
+                  setEdit(null);
+                })
+              }
+            />
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+const DAYS_PL = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"];
+const DAYS_EN = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+
+function ConfigSummary({ cfg }: { cfg: ControllerConfig }) {
+  const { t, lang } = useT();
+  const days = lang === "pl" ? DAYS_PL : DAYS_EN;
+  return (
+    <div className="grid gap-2">
+      <div>
+        {t("cfg.adjust")}: <b>{cfg.adjust_pct}%</b>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {cfg.zones.map((z) => (
+          <Badge key={z.id} variant={z.enabled ? "secondary" : "muted"}>
+            #{z.id} {z.name} · {duration(z.default_s)}/{duration(z.max_s)}
+          </Badge>
+        ))}
+      </div>
+      {cfg.programs.map((p) => (
+        <div key={p.id} className="text-xs">
+          <b>{p.name}</b> {p.enabled ? "" : "(off)"} · {p.weekdays.map((w) => days[w - 1]).join(" ")} · {p.start_times.join(", ")} ·{" "}
+          {p.steps.map((s) => `#${s.zone_id} ${duration(s.duration_s)}`).join(" → ")}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ConfigEditor({ cfg, onChange, onSave, onCancel }: { cfg: ControllerConfig; onChange: (c: ControllerConfig) => void; onSave: () => void; onCancel: () => void }) {
+  const { t, lang } = useT();
+  const days = lang === "pl" ? DAYS_PL : DAYS_EN;
+  const upd = (fn: (c: ControllerConfig) => void) => {
+    const n = structuredClone(cfg);
+    fn(n);
+    onChange(n);
+  };
+  const maxStep = cfg.limits?.zone_max_s ?? 1800;
+  return (
+    <div className="grid gap-4">
+      <Field label={t("cfg.adjust")}>
+        <Input type="number" min={0} max={200} value={cfg.adjust_pct} onChange={(e) => upd((c) => (c.adjust_pct = Number(e.target.value)))} className="w-32" />
+      </Field>
+      <div className="grid gap-2">
+        <h4 className="text-sm font-semibold">{t("dev.zones")}</h4>
+        {cfg.zones.map((z, i) => (
+          <div key={z.id} className="grid grid-cols-2 items-end gap-2 rounded-lg border p-2 sm:grid-cols-[auto_1fr_auto_auto_auto]">
+            <span className="text-xs text-muted-foreground">
+              #{z.id} · {z.output.driver}:{z.output.channel}
+            </span>
+            <Field label={t("common.name")}>
+              <Input value={z.name} maxLength={32} onChange={(e) => upd((c) => (c.zones[i].name = e.target.value))} />
+            </Field>
+            <Field label={t("cfg.default_s")}>
+              <Input type="number" min={1} value={z.default_s} onChange={(e) => upd((c) => (c.zones[i].default_s = Number(e.target.value)))} className="w-24" />
+            </Field>
+            <Field label={t("cfg.max_s")}>
+              <Input type="number" min={1} max={maxStep} value={z.max_s} onChange={(e) => upd((c) => (c.zones[i].max_s = Number(e.target.value)))} className="w-24" />
+            </Field>
+            <label className="flex items-center gap-2 pb-2 text-sm">
+              <Switch checked={z.enabled} onChange={(v) => upd((c) => (c.zones[i].enabled = v))} label={t("cfg.enabled")} />
+              {t("cfg.enabled")}
+            </label>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-2">
+        <div className="flex items-center gap-2">
+          <h4 className="flex-1 text-sm font-semibold">{t("dev.programs")}</h4>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              upd((c) => {
+                const id = Math.max(0, ...c.programs.map((p) => p.id)) + 1;
+                c.programs.push({ id, name: `Program ${id}`, enabled: false, weekdays: [1, 3, 5], start_times: ["06:00"], steps: c.zones[0] ? [{ zone_id: c.zones[0].id, duration_s: 300 }] : [] });
+              })
+            }
+          >
+            {t("cfg.add_program")}
+          </Button>
+        </div>
+        {cfg.programs.map((p: Program, i) => (
+          <div key={p.id} className="grid gap-2 rounded-lg border p-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label={t("common.name")}>
+                <Input value={p.name} maxLength={32} onChange={(e) => upd((c) => (c.programs[i].name = e.target.value))} />
+              </Field>
+              <label className="flex items-center gap-2 pb-2 text-sm">
+                <Switch checked={p.enabled} onChange={(v) => upd((c) => (c.programs[i].enabled = v))} label={t("cfg.enabled")} />
+                {t("cfg.enabled")}
+              </label>
+              <span className="flex-1" />
+              <Button size="sm" variant="ghost" onClick={() => upd((c) => c.programs.splice(i, 1))} aria-label={t("common.delete")}>
+                <Trash2 />
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("cfg.weekdays")}>
+              <span className="mr-1 text-xs text-muted-foreground">{t("cfg.weekdays")}</span>
+              {days.map((dn, di) => {
+                const on = p.weekdays.includes(di + 1);
+                return (
+                  <button
+                    key={dn}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => upd((c) => (c.programs[i].weekdays = on ? p.weekdays.filter((w) => w !== di + 1) : [...p.weekdays, di + 1].sort()))}
+                    className={`h-7 w-8 cursor-pointer rounded-md text-xs ${on ? "bg-primary text-primary-foreground" : "bg-muted"}`}
+                  >
+                    {dn}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">{t("cfg.start_times")}</span>
+              {p.start_times.map((st, si) => (
+                <span key={si} className="flex items-center gap-1">
+                  <Input type="time" value={st} onChange={(e) => upd((c) => (c.programs[i].start_times[si] = e.target.value))} className="w-28" />
+                  <Button size="icon" variant="ghost" onClick={() => upd((c) => c.programs[i].start_times.splice(si, 1))} aria-label={t("common.delete")}>
+                    <Trash2 />
+                  </Button>
+                </span>
+              ))}
+              <Button size="sm" variant="outline" onClick={() => upd((c) => c.programs[i].start_times.push("06:00"))}>
+                {t("cfg.add_time")}
+              </Button>
+            </div>
+            <div className="grid gap-1">
+              <span className="text-xs text-muted-foreground">{t("cfg.steps")}</span>
+              {p.steps.map((s, si) => (
+                <div key={si} className="flex flex-wrap items-center gap-2">
+                  <span className="w-5 text-xs">{si + 1}.</span>
+                  <Select value={s.zone_id} onChange={(e) => upd((c) => (c.programs[i].steps[si].zone_id = Number(e.target.value)))} className="w-40" aria-label={t("common.zone")}>
+                    {cfg.zones.map((z) => (
+                      <option key={z.id} value={z.id}>
+                        #{z.id} {z.name}
+                      </option>
+                    ))}
+                  </Select>
+                  <Input type="number" min={1} max={maxStep} value={s.duration_s} onChange={(e) => upd((c) => (c.programs[i].steps[si].duration_s = Number(e.target.value)))} className="w-24" aria-label={t("dev.duration_s")} />
+                  <span className="text-xs text-muted-foreground">{duration(s.duration_s)}</span>
+                  <Button size="icon" variant="ghost" onClick={() => upd((c) => c.programs[i].steps.splice(si, 1))} aria-label={t("common.delete")}>
+                    <Trash2 />
+                  </Button>
+                </div>
+              ))}
+              <Button size="sm" variant="outline" className="w-fit" onClick={() => upd((c) => c.programs[i].steps.push({ zone_id: c.zones[0]?.id ?? 1, duration_s: 300 }))} disabled={!cfg.zones.length}>
+                {t("cfg.add_step")}
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={onCancel}>
+          {t("common.cancel")}
+        </Button>
+        <Button onClick={onSave}>{t("cfg.save_draft")}</Button>
+      </div>
+    </div>
+  );
+}
+
+function ZoneMetaTab({ d, isAdmin }: { d: Device; isAdmin: boolean }) {
+  const { t, lang } = useT();
+  const c = useApi<ConfigResp>(`devices/${d.device_id}/config`);
+  const [vals, setVals] = useState<Record<number, { flow: string; area: string; color: string }>>({});
+  useEffect(() => {
+    if (!c.data) return;
+    const v: Record<number, { flow: string; area: string; color: string }> = {};
+    for (const z of d.zones) {
+      const m = c.data.zone_meta[String(z.id)];
+      v[z.id] = { flow: m?.flow_lpm?.toString() ?? "", area: m?.area_m2?.toString() ?? "", color: m?.color ?? "#16a34a" };
+    }
+    setVals(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c.data]);
+  const save = async (zid: number) => {
+    const v = vals[zid];
+    try {
+      await api.put(`devices/${d.device_id}/zones/${zid}/meta`, {
+        flow_lpm: v.flow === "" ? null : Number(v.flow),
+        area_m2: v.area === "" ? null : Number(v.area),
+        color: v.color,
+        map_points: c.data?.zone_meta[String(zid)]?.map_points ?? null,
+      });
+      store.toast("ok", t("common.saved"));
+    } catch (e) {
+      store.toast("error", errorText(lang, e));
+    }
+  };
+  return (
+    <Card>
+      <CardContent className="grid gap-2 pt-4">
+        <Alert>{t("zm.hint")}</Alert>
+        {d.zones.map((z) => (
+          <div key={z.id} className="flex flex-wrap items-end gap-2 rounded-lg border p-2">
+            <span className="min-w-28 flex-1 font-medium">
+              #{z.id} {z.name}
+            </span>
+            <Field label={t("zm.flow")}>
+              <Input type="number" min={0} step="0.1" value={vals[z.id]?.flow ?? ""} disabled={!isAdmin} onChange={(e) => setVals({ ...vals, [z.id]: { ...vals[z.id], flow: e.target.value } })} className="w-28" />
+            </Field>
+            <Field label={t("zm.area")}>
+              <Input type="number" min={0} step="0.1" value={vals[z.id]?.area ?? ""} disabled={!isAdmin} onChange={(e) => setVals({ ...vals, [z.id]: { ...vals[z.id], area: e.target.value } })} className="w-28" />
+            </Field>
+            <Field label={t("zm.color")}>
+              <Input type="color" value={vals[z.id]?.color ?? "#16a34a"} disabled={!isAdmin} onChange={(e) => setVals({ ...vals, [z.id]: { ...vals[z.id], color: e.target.value } })} className="w-16" />
+            </Field>
+            {isAdmin && <Button onClick={() => save(z.id)}>{t("common.save")}</Button>}
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+function CommandsTab({ id }: { id: string }) {
+  const { t, tr, lang } = useT();
+  const last = useStore((s) => s.lastCommand);
+  const c = useApi<{ commands: { request_id: string; command: string; args: { object_id: number }; channel: string; status: string; result: string; created_at: number; username: string | null }[] }>(
+    `commands?device_id=${id}&limit=100`,
+    [last?.request_id],
+  );
+  return (
+    <Card>
+      <CardContent className="pt-4">
+        <Table>
+          <THead>
+            <TR>
+              <TH>{t("common.time")}</TH>
+              <TH>{t("common.details")}</TH>
+              <TH>{t("cmd.channel")}</TH>
+              <TH>{t("common.status")}</TH>
+              <TH>{t("cmd.result")}</TH>
+              <TH>{t("cmd.user")}</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {(c.data?.commands ?? []).map((x) => (
+              <TR key={x.request_id}>
+                <TD className="whitespace-nowrap">{dateTime(x.created_at, lang)}</TD>
+                <TD>
+                  {x.command} {x.args.object_id ? `#${x.args.object_id}` : ""}
+                </TD>
+                <TD>{x.channel || "—"}</TD>
+                <TD>{tr("cmd.status", x.status)}</TD>
+                <TD className="font-mono text-xs">{x.result}</TD>
+                <TD>{x.username ?? "—"}</TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}

@@ -22,3 +22,4 @@ sim-data/
 .venv-mqtt/
 .venv-server/
 server-data/
+server/frontend/dist/
