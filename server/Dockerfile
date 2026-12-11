@@ -11,7 +11,7 @@ COPY server/frontend/public ./public
 COPY server/frontend/src ./src
 RUN npm run build
 
-FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+FROM python:3.15.0-slim-trixie@sha256:f5b92f2a669a4c347044f29367f31983280b648250ca94dea66f98c53bc87e58
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 # Debian security updates released after the pinned base image was built (OpenSSL, glibc, ...); the CI image
 # scan blocks fixable High/Critical vulnerabilities (docs/CI_CD.md).
