@@ -23,7 +23,7 @@ Nie zaczynaj P2 przed stabilizacją P0. Realizuj P1 małymi fragmentami; nie blo
 | H5 | Testy awarii sieci, brokera, serwera, sterownika | test E2E PASS | ukończona (symulator) |
 | H6 | HIL protokołu `proto` 1 na płytce (HIL-21…23) | po HIL-01…20 | nie rozpoczęta |
 | H7 | Tokeny API w panelu sterownika | panel + test w przeglądarce | ukończona |
-| H8 | CI/CD: GitHub Actions, wydania, obraz GHCR, instalator ESP Web Tools (ADR-028) | lint + pełna regresja lokalnie; pierwszy przebieg na GitHubie | przygotowana (gałąź `feature/ci-cd`) |
+| H8 | CI/CD: GitHub Actions, wydania, obraz GHCR, instalator ESP Web Tools (ADR-028) | lint + pełna regresja lokalnie; pierwszy przebieg na GitHubie | CI na `master` zielone, obraz GHCR opublikowany; *Release*, *Pages*, *Promote* jeszcze nie uruchomione |
 | H9 | OTA (P1) → dystrybucja firmware z serwera; przepływomierz → pomiar wody | każda funkcja testowana; sprzętowo niezweryfikowane wyłączone | nie rozpoczęta |
 
 Serwer nie przesuwa bramek bezpieczeństwa: sterownik bez HIL pozostaje UNVERIFIED_HARDWARE niezależnie od stanu serwera. Wydanie 0.3.0 (firmware + serwer) dopiero po scaleniu gałęzi i decyzji, na której wersji firmware wykonano HIL.

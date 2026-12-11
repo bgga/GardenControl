@@ -155,8 +155,9 @@ python3 scripts/ci/changed_areas.py --base origin/master          # które joby 
 ## 7. Ustawienia repozytorium (wykonuje właściciel)
 
 1. **Ruleset dla `master`:**
-   - zmiany tylko przez PR;
-   - wymagany status `ci-ok` (opcjonalnie `CodeQL`);
+   - zmiany tylko przez PR; przy jednym opiekunie *Required approvals* = 0 (autor nie może zatwierdzić
+     własnego PR-u, więc wartość 1 zablokowałaby jego PR-y);
+   - wymagany status `ci-ok` (opcjonalnie `CodeQL`); `ci.yml` uruchamia się na każdym PR, więc status zawsze się pojawi;
    - brak force-push;
    - liniowa historia według uznania.
 
@@ -175,3 +176,7 @@ dopiero wtedy, gdy plik workflow jest na gałęzi domyślnej (`master`). Na `mas
 5. **Actions → General:** *Workflow permissions: Read repository contents* (domyślne tylko do odczytu). Opcjonalnie
    *Require actions to be pinned to a full-length commit SHA*.
 6. **Pakiet GHCR:** po pierwszej publikacji sprawdź widoczność pakietu `gardencontrol-server` i jego powiązanie z repozytorium.
+7. **Token agenta (fine-grained PAT, tylko to repozytorium):** *Contents* i *Workflows* — Read and write (push gałęzi
+   z plikami workflow), *Pull requests* — Read and write (tworzenie PR-ów przez `gh pr create`; bez tego błąd
+   „Resource not accessible by personal access token”), *Metadata* — Read. Bez *Administration*: ustawień
+   repozytorium agent nie zmienia. Przy rulesecie z pkt 1 agent nie wypycha już bezpośrednio na `master`.
