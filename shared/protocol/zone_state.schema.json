@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gardencontrol.local/protocol/1/zone_state.schema.json",
+  "title": "B/zone/<id>/state (retained)",
+  "type": "object",
+  "required": ["active", "output_state", "remaining_s", "manual_duration_s"],
+  "properties": {
+    "active": {"type": "boolean"},
+    "output_state": {"enum": ["off", "on", "unknown"]},
+    "remaining_s": {"type": "integer", "minimum": 0},
+    "manual_duration_s": {"type": "integer", "minimum": 0}
+  }
+}

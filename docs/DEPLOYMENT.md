@@ -1,19 +1,79 @@
-# Build, symulator i wdrożenie
+# Build firmware, symulator i pierwsze uruchomienie płytki
 
-## Serwer developerski
-- Dedykowany katalog, zwykły użytkownik bez sudo; preferowana odizolowana VM lub rootless Docker. Nie zmieniaj istniejących usług Home Assistant, MQTT, Traefik ani innych kontenerów. Żadnego privileged ani montowania Docker socket.
-- Ustal architekturę hosta i dostępne narzędzia. Przypnij obraz ESP-IDF (tag i digest jeśli możliwy) lub wersję toolchainu. Dokumentuj komendy i wymagania. Nie zakładaj instalacji Docker/ESP-IDF przed sprawdzeniem.
-- Dostarcz `scripts/build.sh`, `scripts/test.sh`, `scripts/run-simulator.sh` albo równoważne jednoznaczne komendy. Standardowy ESP-IDF flow: `idf.py set-target esp32s3`, `idf.py build` (w odpowiednim aktywnym środowisku). Oddziel konfiguracje normalną i commissioning.
-- Symulator: localhost domyślnie, testowy broker tylko na localhost/izolowanej sieci; dostęp z komputera przez tunel SSH np. `ssh -L 8080:127.0.0.1:8080 user@server` po potwierdzeniu faktycznego portu. Brak kontaktu z prawdziwym HA, urządzeniami i zaworami. Dane i status SIMULATOR jasno widoczne.
-- Wygeneruj folder `dist/` zawierający rzeczywiste binaria, manifest flash wyciągnięty z builda (adresy/rozmiary, parametry), SHA256, wersję, instrukcję dla Linux/Windows, ewentualnie merged binary wygenerowane oficjalnym narzędziem. Nie zgaduj offsetów. Jeżeli build się nie udał, brak plików oznacz w raporcie.
+## Build firmware
 
-## Pierwsze uruchomienie sprzętu
-1. Odłącz wszystkie elektrozawory i urządzenia wykonawcze. Sprawdź model/revision, zasilanie i instrukcję Waveshare. Upewnij się, że nie zasilasz płytki jednocześnie przez niezweryfikowane źródła.
-2. Zidentyfikuj port szeregowy lokalnie (`ls -l /dev/serial/by-id/` na Linux lub Menedżer urządzeń na Windows). Jeżeli serwer nie ma fizycznie USB, flash z komputera z dostępem do płytki; samo SSH nie przenosi automatycznie USB.
-3. Odczytaj chip/flash/security info komendami zgodnymi z faktyczną wersją esptool (`esptool --help`). Wykonaj kopię całej Flash tylko gdy zabezpieczenia pozwalają i rozmiar potwierdzony. Kopię przechowuj prywatnie, może zawierać dane uwierzytelniające. Sprawdź sumę SHA256 i rozmiar. Nie kasuj Flash i nie zmieniaj eFuse w ciemno.
-4. Po zgodzie użytkownika flash commissioning, korzystając z wygenerowanego manifestu albo `idf.py -p <PORT> flash monitor` dla właściwego profilu. Sprawdź log, wyjścia, I2C, RTC, DI, W5500 itd. według TESTING. Najpierw testy bez wody.
-5. Po zaliczeniu testów flash docelowy firmware, wciąż rozbrojony. Sprawdź LAN, ustaw unikalne hasło, strefę Europe/Warsaw, sekcje i ograniczenia. Testowy MQTT najpierw, rzeczywisty broker dopiero po zgodzie i z odrębnym kontem/ACL.
-6. Uruchom rzeczywiste zawory dopiero po weryfikacji zabezpieczeń instalacji i świadomym dopuszczeniu. Na początku pojedyncza sekcja i nadzór. Automatyka na końcu.
+Na Linux x86_64, jako zwykły użytkownik bez `sudo`. Toolchain instaluje się w katalogu projektu:
 
-## Recovery
-Udokumentuj wejście w bootloader dla konkretnego modelu. Jeśli firmware nie startuje: odłącz obciążenia, zachowaj log, wróć do commissioning lub prawidłowej kopii fabrycznej zgodnie ze stanem zabezpieczeń. Nie wymuszaj erase/flash przy niezgodnym chipie lub zabezpieczeniach. Zawsze miej lokalny dostęp USB i kopię konfiguracji bez udostępniania sekretów.
+```bash
+scripts/setup-toolchain.sh    # ESP-IDF v5.5.6 (przypięty commit, weryfikowany) w .toolchain/, cel esp32s3
+scripts/build.sh              # obrazy controller + commissioning, pakiet dist/<wersja>/
+```
+
+`dist/<wersja>/` zawiera:
+- **oba obrazy:** bootloader, tablicę partycji, `ota_data_initial`, aplikację `.bin` i `.elf`, `flasher_args.json`
+  i `sdkconfig`;
+- **`manifest.json`:** adresy flash wzięte z builda, SHA-256, wersję toolchainu i commit Git;
+- **`SHA256SUMS`**;
+- **`FLASHING.md`:** polecenia esptool;
+- **`THIRD_PARTY_NOTICES.md`:** licencje komponentów.
+
+Skrypt niczego nie flashuje. Build jest odtwarzalny (`CONFIG_APP_REPRODUCIBLE_BUILD`): ten sam commit daje te same
+obrazy.
+
+Gotowe obrazy są też w wydaniach GitHub (zawsze *pre-release* przed HIL) oraz w instalatorze przeglądarkowym —
+[CI_CD.md](CI_CD.md).
+
+## Symulator
+
+```bash
+scripts/run-simulator.sh                     # http://127.0.0.1:18080/ — kod konfiguracyjny w konsoli, dane w ./sim-data
+scripts/run-simulator.sh --outputs 16 --modbus   # + symulowany moduł przekaźników Modbus
+```
+
+- **Rdzeń:** ten sam co w firmware, ze sprzętem zastąpionym atrapami. Panel ma wyraźny pasek „SYMULATOR”.
+- **Sieć:** domyślnie słucha tylko na `127.0.0.1`. Dostęp z innego komputera przez tunel SSH:
+  `ssh -L 18080:127.0.0.1:18080 <użytkownik>@<host>`, a potem http://127.0.0.1:18080/.
+- **MQTT:** testuj wyłącznie z lokalnym brokerem testowym (`scripts/mqtt-test-broker.sh`, `127.0.0.1:18883`),
+  nigdy z produkcyjnym Home Assistant.
+
+## Pierwsze uruchomienie płytki
+
+Pełna checklista z kryteriami: [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md). W skrócie:
+
+1. **Bez obciążeń.**
+   - Odłącz wszystkie elektrozawory i urządzenia wykonawcze.
+   - Sprawdź model i rewizję płytki oraz zasilanie. Nie zasilaj płytki jednocześnie z kilku źródeł.
+2. **Port.**
+   - Zidentyfikuj port szeregowy: Linux `ls -l /dev/serial/by-id/`, Windows — Menedżer urządzeń.
+   - Flashuj z komputera, do którego płytka jest podłączona przez USB.
+3. **Kopia i odczyt.**
+   - Odczytaj informacje o układzie, flash i zabezpieczeniach (`esptool`, składnia według wersji).
+   - Kopię fabrycznego flash rób tylko wtedy, gdy zabezpieczenia na to pozwalają. Przechowuj ją prywatnie,
+     bo może zawierać dane uwierzytelniające.
+   - Nie kasuj flash ani nie zmieniaj eFuse na ślepo.
+4. **Commissioning.**
+   - Wgraj obraz `commissioning` (`FLASHING.md` albo instalator przeglądarkowy). Jest zawsze rozbrojony.
+   - Sprawdź przekaźniki, wejścia, I2C, RTC i Ethernet według checklisty HIL. Wszystko bez wody.
+5. **Obraz sterownika.**
+   - Wgraj obraz `controller` dopiero po zaliczeniu bramki. Sterownik startuje rozbrojony.
+   - Ustaw hasło (kod konfiguracyjny z konsoli USB), strefę czasową, sekcje i limity.
+   - MQTT najpierw z brokerem testowym. Produkcyjny broker podłączaj tylko z osobnym kontem i ACL.
+6. **Zawory.**
+   - Podłączaj je dopiero po sprawdzeniu instalacji elektrycznej i hydraulicznej, najlepiej z niezależnym
+     zaworem głównym.
+   - Zacznij od pojedynczej sekcji pod nadzorem. Harmonogramy automatyczne włączaj na końcu.
+
+## Odzyskiwanie
+
+Jeśli firmware nie startuje:
+1. Odłącz obciążenia.
+2. Zachowaj log z konsoli USB.
+3. Wgraj obraz `commissioning` albo kopię fabryczną, zgodnie ze stanem zabezpieczeń układu.
+
+Nie wymuszaj kasowania ani flashowania przy niezgodnym układzie lub włączonych zabezpieczeniach. Konfigurację
+eksportuj z panelu — eksport nie zawiera sekretów. Pełne kasowanie flash (`erase_flash`) usuwa konfigurację i hasło.
+
+## GardenControl Server
+
+Instalacja serwera (Docker Compose, Traefik, broker MQTT, kopie zapasowe): [SERVER.md](SERVER.md). Serwer nie jest
+potrzebny do pracy sterownika ani do testów HIL-01…HIL-20.

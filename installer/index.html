@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>GardenControl — instalator firmware</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>GardenControl <span id="subtitle"></span></h1>
+  <div class="lang"><button type="button" data-lang="pl">PL</button><button type="button" data-lang="en">EN</button></div>
+</header>
+<main>
+  <section class="warn" id="warning"></section>
+  <section class="card">
+    <h2 id="checks-title"></h2>
+    <label class="check"><input type="checkbox" id="ack-bench"> <span id="ack-bench-text"></span></label>
+    <label class="check"><input type="checkbox" id="ack-unverified"> <span id="ack-unverified-text"></span></label>
+    <label class="check"><input type="checkbox" id="ack-gate"> <span id="ack-gate-text"></span></label>
+    <p class="muted" id="browser-note"></p>
+  </section>
+  <section id="releases"><p class="muted">…</p></section>
+  <section class="card muted" id="verify"></section>
+</main>
+<footer id="footer"></footer>
+</body>
+</html>

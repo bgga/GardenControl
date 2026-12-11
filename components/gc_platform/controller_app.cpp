@@ -9,6 +9,7 @@
 #include "esp_rom_sys.h"
 #include "freertos/task.h"
 #include "gc/config_boot.hpp"
+#include "gc/crypto.hpp"
 #include "gcp/app.hpp"
 #include "gcp/modbus_rtu.hpp"
 #include "gcp/net.hpp"
@@ -71,6 +72,11 @@ void run_controller() {
     gc::BootInfo bi;
     bi.reset_reason = b.reset_reason;
     bi.reset_abnormal = b.reset_abnormal;
+    {
+        uint8_t r[8];
+        b.rng.fill(r, sizeof r);
+        bi.boot_id = gc::to_hex(r, sizeof r);  // lets GardenControl Server detect restarts (docs/PROTOCOL.md)
+    }
     gc::ConfigPtr cfg = load_config(a, bi);
     if (!cfg) cfg = std::make_shared<gc::Config>(gc::default_config(a.inv));
 

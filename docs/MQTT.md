@@ -23,10 +23,12 @@ Baza: `B = <base_topic>/<device_id>` (np. `gardencontrol/gc-a1b2c3`).
 | Temat | Kierunek | Retain | Treść |
 |---|---|---|---|
 | `B/availability` | publ. | tak | `online` po połączeniu i subskrypcji; LWT `offline` (QoS1, retain) |
-| `B/state` | publ. | tak | JSON: `mode`, `phase`, `armed`, `zone_id`, `zone_name`, `program_id`, `remaining_s`, `alarm`, `alarms`, `rain`, `next_run`, `uptime_s`, `time_valid`, `simulated` — co 1 s w trakcie pracy, co 60 s w spoczynku, natychmiast po zmianie |
+| `B/state` | publ. | tak | JSON: `mode`, `phase`, `armed`, `zone_id`, `zone_name`, `program_id`, `remaining_s`, `alarm`, `alarms`, `rain`, `next_run`, `uptime_s`, `time_valid`, `simulated`, `revision` (od 0.3.0) — co 1 s w trakcie pracy, co 60 s w spoczynku, natychmiast po zmianie |
 | `B/zone/<id>/state` | publ. | tak | `{"active":bool,"output_state":"off"\|"on"\|"unknown","remaining_s":N,"manual_duration_s":N}` |
 | `B/program/<id>/state` | publ. | tak | `{"running":bool,"next_run":…}` |
-| `B/cmd_result` | publ. | nie | `{"command":"zone/1/start","result":"ok"\|kod błędu,"request_id":…}` |
+| `B/cmd_result` | publ. | nie | `{"command":"zone/1/start","result":"ok"\|kod błędu,"request_id":…}`; od 0.3.0 także `proto`, `boot_id`, `ts` i `request_id` dla STOP |
+| `B/meta` | publ. | tak | od 0.3.0: wersja protokołu serwer↔sterownik, `boot_id`, `config_revision`, `history_last_seq`, `caps` — `docs/PROTOCOL.md` |
+| `B/event` | publ. | nie | od 0.3.0: strumień zdarzeń historii (jak `GET history`) z `boot_id`; maks. 8 na cykl publikacji |
 | `B/cmd/#` | subskr. | — | polecenia (niżej) |
 | `homeassistant/status` | subskr. | — | `online` od HA → ponowna publikacja discovery i stanu |
 
@@ -35,7 +37,7 @@ Baza: `B = <base_topic>/<device_id>` (np. `gardencontrol/gc-a1b2c3`).
 | Temat | Payload | Działanie |
 |---|---|---|
 | `stop` | dowolny | STOP ALL + rozbrojenie. Zawsze wykonywany (także w oknie po połączeniu i jako duplikat) |
-| `mode` | `disarmed` | rozbrojenie (zawsze dozwolone) |
+| `mode` | `disarmed` lub (od 0.3.0) JSON `{"mode":"disarmed","request_id":…}` | rozbrojenie (zawsze dozwolone) |
 | `mode` | `auto`/`manual`/`service` | tylko gdy `allow_arm=true`, inaczej `not_allowed` |
 | `alarms/ack_all` | dowolny | potwierdzenie alarmów (nie uzbraja) |
 | `zone/<id>/start` | `PRESS`, liczba sekund lub JSON | start ręczny (wymaga trybu manual/service) |

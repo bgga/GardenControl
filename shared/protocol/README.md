@@ -1,0 +1,12 @@
+# Schematy protokołu serwer ↔ sterownik (`proto` 1)
+
+Schematy JSON (draft 2020-12) dla wiadomości opisanych w `docs/PROTOCOL.md`. Wszystkie dopuszczają dodatkowe pola (protokół jest addytywny w obrębie `proto` 1). Używane przez testy integracyjne serwera (walidacja rzeczywistych wiadomości symulatora) i przez parser w `server/backend/gcserver/protocol.py`.
+
+| Plik | Temat / endpoint |
+|---|---|
+| `meta.schema.json` | `B/meta` (retained) |
+| `state.schema.json` | `B/state` (retained) |
+| `zone_state.schema.json` | `B/zone/<id>/state` (retained) |
+| `event.schema.json` | `B/event`, elementy `GET /api/v1/history` |
+| `cmd_result.schema.json` | `B/cmd_result` |
+| `command.schema.json` | payload `B/cmd/<polecenie>` wysyłany przez serwer |

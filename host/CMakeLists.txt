@@ -32,6 +32,7 @@ if(NOT GC_GIT_REV)
 endif()
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/../VERSION GC_VERSION)
 string(STRIP "${GC_VERSION}" GC_VERSION)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../VERSION")
 
 add_library(cjson STATIC ../third_party/cjson/cJSON.c)
 target_include_directories(cjson PUBLIC ../third_party/cjson)

@@ -21,7 +21,8 @@ from amqtt.client import MQTTClient
 
 BROKER_PORT = 18893
 SIM_PORT = 18091
-BASE = "gardencontrol-sim/gc-sim01"
+DEVICE_ID = "gc-simit1"  # --device-id (protocol 1 test: several simulators can coexist)
+BASE = "gardencontrol-sim/" + DEVICE_ID
 PASSWORD = "integration-test-pw"
 
 failures = []
@@ -79,7 +80,8 @@ async def main(sim_path):
             break
         except OSError:
             time.sleep(0.1)
-    sim = subprocess.Popen([sim_path, "--port", str(SIM_PORT), "--data", os.path.join(tmp, "data")],
+    sim = subprocess.Popen([sim_path, "--port", str(SIM_PORT), "--data", os.path.join(tmp, "data"),
+                            "--device-id", DEVICE_ID],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
         code = None
@@ -117,10 +119,26 @@ async def main(sim_path):
         await collect(client, 5.0, seen)
         topics = {t for t, _, _ in seen}
         check(last(seen, BASE + "/availability") == "online", "availability online")
-        check(any(t.startswith("homeassistant/button/gc-sim01/zone1_start/") for t in topics), "discovery: zone start button")
-        check(not any(t.startswith("homeassistant/switch/") for t in topics), "discovery: no relay switches")
+        check(any(t.startswith(f"homeassistant/button/{DEVICE_ID}/zone1_start/") for t in topics), "discovery: zone start button")
         state = json.loads(last(seen, BASE + "/state") or "{}")
         check(state.get("mode") == "manual" and state.get("simulated") is True, "state topic: manual, simulated")
+        # Protocol 1 (docs/PROTOCOL.md): retained meta with version, boot id and config revision.
+        meta_raw = [(p_, r_) for t, p_, r_ in seen if t == BASE + "/meta"]
+        meta = json.loads(meta_raw[-1][0]) if meta_raw else {}
+        st, info = http("GET", "info")
+        check(meta.get("proto") == 1 and meta.get("device_id") == DEVICE_ID, "meta: proto 1 and device id")
+        check(len(meta.get("boot_id", "")) == 16 and meta.get("boot_id") == info.get("boot_id"), "meta: boot_id matches GET info")
+        check(meta.get("config_revision") == state.get("revision", -1) and meta.get("config_revision", 0) >= 2,
+              "meta: config revision equals state revision")
+        late = MQTTClient(client_id="gc-it-late")
+        await late.connect(f"mqtt://127.0.0.1:{BROKER_PORT}", cleansession=True)
+        await late.subscribe([(BASE + "/meta", 1)])
+        late_seen = []
+        await collect(late, 1.0, late_seen)
+        await late.disconnect()
+        check(any(t == BASE + "/meta" and r_ for t, _, r_ in late_seen), "meta is retained (late subscriber receives it)")
+        check(not any(t.startswith("homeassistant/switch/") for t in topics), "discovery: no relay switches")
+
         st, s = http("GET", "status", token=tok)
         check(s["current"] is None, "retained start replayed on connect was ignored")
         st, d = http("GET", "diagnostics", token=tok)
@@ -144,16 +162,25 @@ async def main(sim_path):
         check(s["current"] is not None and s["current"]["zone_id"] == 1, "MQTT start runs zone 1")
         zs = json.loads(last(seen, BASE + "/zone/1/state") or "{}")
         check(zs.get("active") is True, "zone state topic shows active")
+        res = json.loads(last(seen, BASE + "/cmd_result") or "{}")
+        check(res.get("request_id") == "it2" and res.get("proto") == 1 and res.get("boot_id") == meta.get("boot_id"),
+              "cmd_result: request_id, proto, boot_id")
+        evs = [json.loads(p_) for t, p_, r_ in seen if t == BASE + "/event"]
+        check(any(e.get("type") == "zone_started" and e.get("zone_id") == 1 for e in evs), "event stream: zone_started")
+        check(not any(r_ for t, p_, r_ in seen if t == BASE + "/event"), "event stream never retained")
+        seqs = [e["seq"] for e in evs]
+        check(seqs == sorted(seqs) and len(set(seqs)) == len(seqs), "event stream ordered by seq without duplicates")
 
         # Arming via MQTT refused by default.
         await client.publish(BASE + "/cmd/mode", b"auto", qos=1)
         await collect(client, 1.0, seen)
         check(json.loads(last(seen, BASE + "/cmd_result") or "{}").get("result") == "not_allowed", "MQTT arming refused")
 
-        # STOP via MQTT.
+        # STOP via MQTT (JSON with request id, protocol 1).
         t_stop = time.monotonic()
-        await client.publish(BASE + "/cmd/stop", b"PRESS", qos=1)
+        await client.publish(BASE + "/cmd/stop", json.dumps({"request_id": "it-stop"}).encode(), qos=1)
         await collect(client, 1.0, seen)
+        check(json.loads(last(seen, BASE + "/cmd_result") or "{}").get("request_id") == "it-stop", "STOP result echoes request_id")
         st, s = http("GET", "status", token=tok)
         check(s["current"] is None and s["mode"] == "disarmed", "MQTT STOP stops and disarms")
         print(f"       STOP round trip observed within {time.monotonic() - t_stop:.2f} s (incl. 1 s collection window)")

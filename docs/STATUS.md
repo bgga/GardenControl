@@ -1,7 +1,9 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-11 (sesja 3: domknięcie 0.2.0; nadal przed dostawą płytki)
-Status wydania **0.2.0**: **UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS** — oba obrazy ESP32-S3 zbudowane z commitu `f32efde`, testy hosta i symulacje awarii zaliczone; **żaden** element nie był uruchomiony na fizycznej płytce. To nie jest wydanie produkcyjne. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md). Wyniki audytu: `AUDIT_REPORT.md`.
+Ostatnia aktualizacja: 2026-12-11 (sesja 4: pipeline CI/CD GitHub Actions, licencja Apache-2.0 i porządek dokumentacji na gałęzi `feature/ci-cd`; wcześniej sesja 3: domknięcie 0.2.0, architektura hybrydowa; nadal przed dostawą płytki)
+
+- **Wydanie do testów sprzętowych: 0.2.0** — gałąź `master`, tag `v0.2.0`, artefakty `dist/0.2.0` (UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS). Do HIL używać tej wersji (na `master` prompt: `PROMPT_HARDWARE.md` w katalogu głównym).
+- **Wersja rozwojowa: 0.3.0-dev** — gałąź `feature/hybrid-server`: protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Obrazy `dist/0.3.0-dev` zbudowane z commitu `f0ca748` (wyłącznie do przyszłych HIL-21…23, nie zamiast 0.2.0). **Żaden** element nie był uruchomiony na fizycznej płytce. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -16,11 +18,51 @@ Status wydania **0.2.0**: **UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS** — ob
 ## Sesja 2 — audyt v0.1.0 → 0.2.0
 | Krok | Stan |
 |---|---|
-| Audyt przez 6 niezależnych subagentów (architektura/licencje; bezpieczeństwo nawadniania, restarty, zasilanie; pamięć i współbieżność; API/WWW/MQTT i wydajność WWW; harmonogramy; sprzęt Waveshare i RS485) | ukończony — 95 ustaleń + 1 z symulacji awarii, `AUDIT_REPORT.md` |
+| Audyt przez 6 niezależnych subagentów (architektura/licencje; bezpieczeństwo nawadniania, restarty, zasilanie; pamięć i współbieżność; API/WWW/MQTT i wydajność WWW; harmonogramy; sprzęt Waveshare i RS485) | ukończony — 95 ustaleń + 1 z symulacji awarii, [`AUDIT_REPORT.md`](AUDIT_REPORT.md) |
 | Nieblokujący Modbus w osobnym zadaniu FreeRTOS, wyjścia zewnętrzne zablokowane | ukończony (ADR-023), na urządzeniu domyślnie wyłączony, tylko kompilacja |
-| Poprawki ustaleń Wysokich i Średnich | ukończone poza: HW-1 (sprzętowe), LIC-1 (decyzja właściciela), częściowo MEM-2, API-3, RS485-4/5/6 |
+| Poprawki ustaleń Wysokich i Średnich | ukończone poza: HW-1 (sprzętowe), częściowo MEM-2, API-3, RS485-4/5/6; LIC-1 zamknięte w sesji 4 (Apache-2.0, ADR-029) |
 | Rozszerzona regresja + symulacje awarii | ukończone (rozdz. „Wyniki testów”) |
 | Czysty build, `dist/0.2.0`, weryfikacja zgodności z końcowym commitem | ukończone |
+
+## Sesja 3 — architektura hybrydowa (gałąź `feature/hybrid-server`)
+| Krok (kolejność właściciela) | Stan | Dowód |
+|---|---|---|
+| 1. Dokończenie audytu firmware | ukończone: regresja na `HEAD`, kontrolny build bajtowo identyczny z `dist/0.2.0`, RELEASE_NOTES 0.2.0 | commit `88aef9a` (master) |
+| 2. Wersja do testów sprzętowych zachowana | tag `v0.2.0`, `master` bez zmian kodu | — |
+| 3. Dokument architektury hybrydowej | ukończony | `docs/HYBRID_ARCHITECTURE.md`, ADR-024, ADR-026, ADR-027 |
+| 4. Protokół komunikacyjny | ukończony: `proto` 1 (meta, event, tokeny API, `boot_id`, rozszerzony `cmd_result`), schematy JSON | `docs/PROTOCOL.md`, ADR-025, `shared/protocol/`, commit `8320bd8` |
+| 5. Backend | ukończony (FastAPI, SQLite) | `server/backend`, commit `0fd0f48` |
+| 6. Frontend | ukończony (React, TS, Tailwind, komponenty shadcn/ui, ECharts, PWA, PL/EN, jasny/ciemny) | `server/frontend`, commit `da9b9a4` |
+| 7. Integracja z symulatorem | ukończona (`--device-id`, 2 symulatory) | `tests/integration/test_server_sim.py` |
+| 8. Docker Compose | obrazy zbudowane i uruchomione na hoście za zgodą właściciela (2026-12-11): profil `sim` działa, profil `mqtt` sprawdzony; nakładka Traefik tylko zwalidowana (na hoście brak Traefika) | `compose.yaml`, `compose.traefik.yaml`, `server/Dockerfile`, commity `b64765b`, rozdz. „Docker” w wynikach |
+| 9. Testy integracyjne | ukończone, PASS ×3 | rozdz. „Wyniki testów — 0.3.0-dev” |
+| 10. Awarie sieci, brokera i serwera | ukończone w symulatorze, PASS | jw. |
+| 11. Dokumentacja i roadmapa | ukończone | `docs/SERVER.md`, ROADMAP, TESTING, SAFETY, HIL |
+
+## Sesja 4 — CI/CD (gałąź `feature/ci-cd`, od `feature/hybrid-server`)
+| Wymaganie | Realizacja | Weryfikacja lokalna (rzeczywiste przebiegi) |
+|---|---|---|
+| Testy jednostkowe firmware, ASan, UBSan, TSan | `ci.yml` host-tests (macierz 3 wariantów, GCC 14) → `scripts/test.sh --only …` | `GC_TEST_STRICT=1 scripts/test.sh`: 120/120 ×3 |
+| Kompilacja controller + commissioning | `ci.yml` firmware (cache ESP-IDF), `release.yml` (świeży toolchain) | build kontrolny: oba obrazy bajtowo identyczne z `dist/0.3.0-dev` (zmiany w źródłach firmware to wyłącznie komentarze `NOLINT`) |
+| Testy backendu i frontendu | pytest; vitest (nowe: 15 testów) + tsc + build | 32 passed; 15 passed; tsc czysty; build OK |
+| Integracja MQTT z izolowanym brokerem | `ci.yml` mqtt-integration (amqtt na 127.0.0.1) | E2E MQTT PASS, E2E serwera PASS |
+| Analiza statyczna | `scripts/lint.sh`: ruff, shellcheck, clang-tidy, actionlint, zizmor, przypięcia, compose; CodeQL | LINT PASSED (19 ustaleń ruff i 6 clang-tidy przejrzanych: poprawione lub oznaczone z uzasadnieniem) |
+| Podatności i sekrety | gitleaks (PR/push/codziennie), osv-scanner (blokady + obraz z bramką), dependency review, CodeQL | historia 42+ commitów bez wycieków; blokady bez podatności; obraz po `apt-get upgrade`: 0 blokujących (przed: 11 — OpenSSL, glibc, util-linux…) |
+| Obraz Docker | build + smoke test (read-only, cap_drop, uid≠0, healthy) + skan | `docker_smoke.sh` PASS ×3 |
+| GHCR po zatwierdzonym merge do master | `ci.yml` publish-image (`edge`, `sha-…`, SBOM, atestacja, środowisko `ghcr`) | składnia/uprawnienia (actionlint, zizmor); **nie uruchomione** (wymaga GitHub) |
+| GitHub Releases z tagów + binaria, manifest, SHA256, paczki | `release.yml` + `scripts/package_release.py` | paczka 0.3.0-dev: `sha256sum -c` OK, compose paczki serwera zwalidowany; **workflow nie uruchomiony** |
+| Instalator ESP Web Tools (Pages) | `pages.yml` + `scripts/build_installer.py` + `installer/` | strona z `dist/0.2.0` i `dist/0.3.0-dev` w przeglądarce: ESP Web Tools 10.5.2 ładuje się, blokada przycisków działa; **bez flashowania** |
+| Cache, ścieżki, minimalne uprawnienia, przypięte akcje, brak sekretów | rozdz. 1–3 `docs/CI_CD.md` | zizmor online: 0 ustaleń; 16 akcji: tag = SHA, podpis zweryfikowany, na gałęzi głównej |
+| Brak automatycznej wersji stabilnej / wdrożenia | pre-release zawsze; `promote-release.yml` z bramką HIL; brak `latest`, brak deployu | `check_hil_report.py`: raport poprawny → PASS, błędny/brak → odmowa |
+| Lokalna kompilacja bez Actions | wszystkie joby = skrypty repo | `scripts/setup-dev.sh` od zera (narzędzia: SHA-256 OK) |
+
+Przy okazji (wykryte przez nowe kontrole): 35 kodów błędów backendu bez tłumaczeń w UI serwera (dodane PL/EN), walidacja przez `assert` w serwerze (zastąpiona), `atoi` w argumentach symulatora (ścisła walidacja), znane podatności OpenSSL/glibc w obrazie (aktualizacje Debiana w Dockerfile), wyścig SIGPIPE w smoke teście.
+
+**Licencja i dokumentacja (sesja 4, część 2):** Apache-2.0 (`LICENSE`, `REUSE.toml`, ADR-029); nowe `README.md` ze zrzutami ekranu z symulatora (`docs/images/`, statystyki na danych demonstracyjnych), indeks `docs/README.md`, `SECURITY.md`, `CONTRIBUTING.md`; pliki przeniesione do `docs/` (`AUDIT_REPORT.md`, `releases/0.2.0.md`, `development/`).
+
+**Pierwszy przebieg na GitHubie (2026-12-11, run 48731466501, commit `92899ff`): wszystkie joby zielone, `ci-ok` success** — testy hosta Debug/ASan+UBSan/TSan (GCC 14, `vm.mmap_rnd_bits=28`, 120/120), integracja MQTT, pytest, UI, analiza statyczna, skany, obrazy Docker ze smoke testem i skanem, instalator, build firmware (4 min bez cache). Obrazy firmware z CI są **bajtowo identyczne** z lokalnym `dist/0.3.0-dev` (controller `9fcb03f4…`, commissioning `ac766804…`, bootloader, partycje, `ota_data`) — niezależne potwierdzenie odtwarzalności buildu. Push odblokowany po zmianie uprawnień tokenu przez właściciela.
+
+**Nie zweryfikowane jeszcze na GitHubie:** publikacja obrazu (po merge'u do `master`), Release, Pages, Promote. Pierwszy przebieg może ujawnić różnice środowiska runnera (np. obecność `g++-14`, czasy testów TSan), które trzeba będzie poprawić.
 
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
@@ -47,25 +89,53 @@ Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hard
 | Modbus RTU master + sterownik Waveshare Modbus RTU Relay (V3) | host-tested, symulator (`--modbus`) | `test_modbus.cpp` |
 | Asynchroniczny Modbus (`ModbusWorker`, zadanie `gc_modbus`, transport UART RS485) | host-tested (także TSan), symulator, compiled (`CONFIG_GC_MODBUS_ENABLE=y`); **na urządzeniu tylko monitor, zapis zablokowany, domyślnie wyłączony** (ADR-023) | `test_modbus_async.cpp`, `tests/integration/test_fault_sim.py` |
 | Przepływomierz, ciśnienie, microSD, OTA przez WWW, Wi-Fi, mDNS, TLS, role | not implemented | — |
+| Protokół `proto` 1 w firmware: `meta`, `event`, `boot_id`, `cmd_result` z `request_id` dla STOP, tryb JSON, tokeny API | host-tested (120 testów, także ASan/TSan), symulator (E2E MQTT, test serwera), compiled (0.3.0-dev) | `test_mqtt.cpp`, `test_api.cpp`, `test_mqtt_sim.py` |
+| GardenControl Server: rejestr i wykrywanie sterowników, dostępność, polecenia z potwierdzeniami, synchronizacja konfiguracji/historii/alarmów, konflikty | host-tested (pytest 32), symulator (E2E + awarie), Docker (profil `sim`) | `server/backend/tests`, `test_server_sim.py` |
+| Serwer: użytkownicy i role, CSRF, kopie, rejestr firmware, statystyki/koszty, kalendarz, pogoda (wyłączona), webhook | host-tested | `server/backend/tests` |
+| Serwer: UI (pulpit, sterowniki, konfiguracja, historia, statystyki, kalendarz, mapa, alarmy, ustawienia), PWA | typecheck + build, ręcznie Playwright z 2 symulatorami | `server/frontend` |
+| Serwer: Docker Compose, Mosquitto, profil symulatora | obrazy zbudowane i uruchomione (profil `sim`: wykrycie, rejestracja, polecenia, UI; profil `mqtt`: logowanie hasłem, odmowa anonimowych) | `compose.yaml` |
+| Serwer: nakładka Traefik | tylko `docker compose config` (na hoście nie działa Traefik) | `compose.traefik.yaml` |
+| Serwer: OTA sterowników, czujniki przepływu/ciśnienia/wilgotności | not implemented (brak w firmware) — w UI oznaczone jako niedostępne | — |
 
 ## Wyniki testów — 0.2.0 (2026-12-10, rzeczywiste przebiegi)
-Szczegóły i tabele: `AUDIT_REPORT.md`, rozdz. 5–6.
+Szczegóły i tabele: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 5–6.
 - `scripts/test.sh` na `c9053cc`: `gc_tests` **111/111** w trzech wariantach (Debug, ASan+UBSan, TSan), `node --check` OK, E2E MQTT **PASS**. Po dodaniu testu FSIM-1 (`87ffc1a`, `493ea46`): **112/112** (Debug).
 - Symulacje awarii `tests/integration/test_fault_sim.py` (`87ffc1a`): **22/22 PASS** — moduł RS485 offline w trakcie podlewania (STOP 0–1 ms, wyjście zdalne UNKNOWN, FAULT, po powrocie magistrali OFF), błędy CRC (start odrzucony `output_unavailable`, zawór główny zamknięty), moduł bez przełączenia (FAULT), awaria odczytu I2C w trakcie podlewania (FAULT ≈ 3 s), restart w trakcie podlewania (rozbrojony, wyjścia OFF).
 - Panel WWW w symulatorze (Playwright): 1 timer po 6 przełączeniach kart, maks. 1 żądanie w locie, odpytywanie 1 s / 3 s, stabilny przycisk STOP.
 - Build `scripts/build.sh --clean` na `f32efde`: sterownik 0xc28f0 B (75% wolne), commissioning 0x6d1f0 B (86% wolne), wariant Modbus 0xc72e0 B (74% wolne); 0 ostrzeżeń; `dist/0.2.0` — `sha256sum -c` 12/12 OK, manifest `git_commit f32efde`, `git_dirty false`.
 
-Wyniki wydania 0.1.0 (commit `ecb88fc`, 83 testy): RELEASE_NOTES.md w historii Git (commit `1898def`).
+Wyniki wydania 0.1.0 (commit `ecb88fc`, 83 testy): docs/releases/0.2.0.md w historii Git (commit `1898def`).
+
+## Wyniki testów — 0.3.0-dev (2026-12-11, gałąź `feature/hybrid-server`)
+- `scripts/test.sh` (po zmianach `proto` 1): `gc_tests` **120/120** (Debug, ASan+UBSan, TSan), symulacje awarii **22/22 PASS**, E2E MQTT **PASS** (z kontrolą `meta`/`event`/`cmd_result`).
+- `scripts/build.sh` na `f0ca748` (drzewo czyste): sterownik 0xc4390 B (74% wolne), commissioning 0x6d1f0 B (86% wolne), 0 ostrzeżeń; `dist/0.3.0-dev` — `sha256sum -c` 12/12, manifest `git_commit f0ca748`, `git_dirty false`, deskryptor aplikacji `0.3.0-dev`. SHA-256: sterownik `9fcb03f4bfc5ef28fac063b1ad37b1ded8d65fb2c9e5741ed982863c64e55497`, commissioning `ac766804c5e2d45c557ea1b82d049262ef6ba9d060ad7d0140beae3ca108e58e`. `dist/0.2.0` nienaruszony (12/12).
+- Panel WWW sterownika: sekcja „Tokeny API” (System) sprawdzona w przeglądarce z symulatorem (utworzenie, lista, odwołanie).
+- `server/backend`: pytest **30 passed** (3 przebiegi bez niestabilności).
+- `tests/integration/test_server_sim.py` (amqtt + 2 symulatory + serwer na 127.0.0.1): **PASS ×3** — wykrywanie, rejestracja z kontrolą tożsamości, polecenia MQTT/REST z potwierdzeniem, STOP oboma kanałami (0,05 s), zgodność rzeczywistych wiadomości ze schematami, brak retained poleceń, konflikt konfiguracji przy równoczesnej edycji lokalnej, historia i cykle; awarie: broker wyłączony (sterownik kończy podlewanie po 6,1 s bez brokera, polecenia przez REST, uzupełnienie historii po powrocie), serwer wyłączony w trakcie podlewania (sterownik kończy w 5,0 s, historia uzupełniona po restarcie), restart sterownika (nowy `boot_id`, rozbrojony), awaria sterownika (LWT, alarm `device_offline`, starty odrzucane natychmiast).
+- UI: `tsc --noEmit` bez błędów, `vite build` OK (główny pakiet 364 KB / 110 KB gzip, ECharts ładowany tylko na stronie statystyk); ręcznie w Playwright z 2 symulatorami: logowanie, pulpit na żywo, STOP z UI, edycja i wysłanie konfiguracji (revision 1 → 2), statystyki z wykresem, widok 390 px w trybie ciemnym.
+- Docker (2026-12-11, za zgodą właściciela, rootful Docker 29.9.3 na hoście): `docker compose --profile sim build` — `gardencontrol-server:0.3.0-dev` (212 MB) i `gardencontrol-simulator:0.3.0-dev` (119 MB), bez ostrzeżeń kompilacji. Pierwsze uruchomienie ujawniło 2 błędy niewykrywalne przez `docker compose config`, oba poprawione:
+  1. serwer kończył się `IndexError` przy imporcie — szukał `VERSION` o 3 katalogi wyżej, czego w obrazie (`/app/gcserver`) nie ma; teraz `GC_VERSION`, potem najbliższy `VERSION` nad pakietem (test regresji `test_version_lookup_in_image_layout`);
+  2. Mosquitto (`sim-mqtt` i `mqtt`) z `cap_drop: ALL` nie mógł wykonać `chown` ani zrzucić uprawnień roota — teraz od startu jako `mosquitto` (uid 1883), plik haseł w wolumenie na `/mosquitto/config` (katalog należący do `mosquitto` w obrazie).
+  Po poprawkach: `server` **healthy**, `sim-mqtt` i `simulator` działają; skrypt demo: hasło symulatora, sekcje + MQTT, token API, konto admina serwera, wykrycie przez `meta`, rejestracja (`proto` 1), stan `online` (MQTT i REST up) — wszystko PASS; przez serwer w kontenerze: `arm` (REST), `zone_start` (MQTT), STOP (MQTT+REST, 0,04 s), sterownik rozbrojony po STOP; `/api/health` → `0.3.0-dev`, `mqtt_connected: true`; UI w przeglądarce: logowanie, pulpit na żywo, sterownik `online` z oznaczeniem SYMULATOR. Profil `mqtt`: `mosquitto_passwd` w kontenerze OK, logowanie `gcserver` z hasłem — połączono; anonimowo i złym hasłem — odmowa (`Not authorized`); kontener i wolumeny testowe usunięte. Po poprawkach: pytest **32 passed**, `test_server_sim.py` **PASS**.
+- Wcześniej: `pip install -r requirements.lock` w czystym venv + `pip check` OK; `npm ci --ignore-scripts && npm run build` w czystym katalogu OK.
 
 ## Polecenia
 ```bash
 scripts/setup-toolchain.sh        # jednorazowo: ESP-IDF v5.5.6 do .toolchain/ (bez sudo)
-python3 -m venv .venv && .venv/bin/pip install cmake==3.31.6 ninja==1.11.1.4   # narzędzia hosta
-scripts/test.sh [--quick]         # testy hosta (+ASan/UBSan, TSan, JS, symulacje awarii, MQTT E2E)
+scripts/setup-dev.sh              # venvy (.venv, .venv-mqtt, .venv-server, .venv-ci), npm ci, narzędzia .tools/bin
+scripts/test.sh [--quick] [--only etapy]   # testy hosta (+ASan/UBSan, TSan, JS, awarie, MQTT E2E, serwer, UI); GC_TEST_STRICT=1 jak CI
+scripts/lint.sh                   # analiza statyczna (ruff, shellcheck, clang-tidy, actionlint, zizmor, compose)
+scripts/security-scan.sh secrets|deps|image <obraz>   # gitleaks, osv-scanner
 scripts/build.sh [--clean]        # oba obrazy + dist/<wersja>/ (nie flashuje)
 scripts/run-simulator.sh          # symulator: http://127.0.0.1:18080/ (dane: ./sim-data)
 scripts/run-simulator.sh --outputs 16 --modbus   # + symulowany moduł Modbus mb1
 scripts/mqtt-test-broker.sh       # testowy broker 127.0.0.1:18883
+scripts/run-server.sh             # GardenControl Server bez Dockera: http://127.0.0.1:18088/ (docs/SERVER.md)
+(cd server/backend && ../../.venv-server/bin/python -m pytest -q)        # testy backendu
+.venv-server/bin/python -I tests/integration/test_server_sim.py --sim build-host/simulator/gc_simulator
+docker compose config             # walidacja compose (budowa obrazów: docs/SERVER.md)
+GC_MQTT_HOST=sim-mqtt GC_MQTT_USERNAME= GC_MQTT_BASE_TOPICS=gardencontrol-sim docker compose --profile sim up -d --build   # demo w Dockerze
+docker compose --profile sim down  # zatrzymanie demo (dane zostają w wolumenach gcdata/simdata; -v usuwa je)
 ```
 Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytkownik>@<serwer>`, potem http://127.0.0.1:18080/. Kod setup wypisuje symulator na stdout przy pierwszym starcie (pusty `sim-data/`).
 
@@ -76,10 +146,11 @@ Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytko
 - Debian 13 x86_64, gcc/g++ 14.2.0, Python 3.13.5, Node 24 (tylko `node --check`), ASan/UBSan/TSan.
 - `.venv`: cmake 3.31.6, ninja 1.11.1.4. `.venv-mqtt`: amqtt 0.12.2 (lock: `tools/mqtt-test/requirements.lock`).
 - ESP-IDF v5.5.6 (`880a203a…`) w `.toolchain/esp-idf`, xtensa-esp-elf esp-14.2.0_20260121 w `.toolchain/espressif`.
-- Docker rootful dostępny, **nieużywany** (ADR-015). Port 8080 zajęty na hoście → symulator 18080.
+- Docker rootful 29.9.3 (Compose v5.7.1): testy firmware i serwera nadal bez Dockera (ADR-015); obrazy serwera zbudowane i uruchomione za zgodą właściciela (2026-12-11) — projekt compose `gardencontrol`, sieć `gardencontrol`, porty tylko na 127.0.0.1 (8088 serwer, 18080 panel symulatora), etykieta `traefik.enable=false`. Port 8080 zajęty na hoście → symulator 18080, serwer deweloperski 18088.
+- `.venv-server`: zależności z `server/backend/requirements.lock` (FastAPI 0.167, uvicorn 0.56, aiomqtt 2.5.1, httpx 0.29, pytest 9.2). Node 24.21 / npm 11.19; UI: `server/frontend/package-lock.json` (47 pakietów, `ignore-scripts`).
 
 ## Ryzyka i ograniczenia (otwarte)
-Pełna lista z priorytetami: `AUDIT_REPORT.md`, rozdz. 7. Najważniejsze:
+Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Najważniejsze:
 1. **TCA9554 nie ma linii reset (HW-1)**: przekaźnik może pozostać ON podczas resetu MCU/bootloadera (przy panic/WDT także na czas zapisu core dump) aż do `board_early_init()`. Nieusuwalne programowo — HIL-03/04/05 (`restart_raw`, EN, panic, wdt) + niezależne odcięcie wody (zawór główny NC / wyłącznik 24 VAC).
 2. Odczyt rejestru ekspandera ≠ stan styków; sklejony styk jest niewykrywalny bez czujnika przepływu.
 3. Pinout z wiki/ESPHome/kodu producenta; brak schematu PCB (S6). W5500 RST=GPIO39 tylko z kodu demo.
@@ -91,24 +162,41 @@ Pełna lista z priorytetami: `AUDIT_REPORT.md`, rozdz. 7. Najważniejsze:
 9. ESP-IDF: `condition_variable::wait_for` liczy czas zegarem ściennym (RACE-3) — mało prawdopodobne wydłużenie oczekiwania silnika przy skoku SNTP wstecz.
 10. Symulator i testowy broker: wyłącznie loopback; test MQTT z urządzeniem wymaga brokera osiągalnego w LAN — osobna decyzja użytkownika (HIL-18).
 
+### Ryzyka architektury hybrydowej (0.3.0-dev)
+11. Token API sterownika w bazie serwera = pełne sterowanie (poza hasłem) — wolumen `/data` 0700, kopie bez sekretów domyślnie; zmiana hasła sterownika unieważnia tokeny.
+12. Polecenia MQTT wymagają zsynchronizowanego czasu serwera i sterownika (okno `ts` ±30 s); start w ciągu 3 s po (re)połączeniu sterownika jest odrzucany — serwer pokazuje to jako odrzucenie, nie ponawia.
+13. Strumień `event` jest „best effort”; ciągłość zapewnia REST (`history?since=`) — sterownik bez REST (tylko MQTT) może mieć luki w archiwum serwera.
+14. Mosquitto 2.0.23 ostrzega, że podmontowany z hosta plik `acl` nie należy do użytkownika `mosquitto` („przyszłe wersje odmówią”). Przy aktualizacji obrazu Mosquitto trzeba to rozwiązać (np. `chown 1883` pliku na hoście lub kopiowanie ACL do wolumenu); obecna, przypięta wersja działa. Nakładka Traefik nie była testowana z działającym Traefikiem.
+15. amqtt 0.12 (broker testowy) nadmiarowo dopasowuje filtr `+/cmd/#` — test filtruje tematy; produkcyjnie zalecany Mosquitto z ACL.
+
+### Ryzyka CI/CD
+16. Workflowy zweryfikowane lokalnie (actionlint, zizmor, uruchomienie wszystkich skryptów), ale nie na runnerze GitHuba — pierwszy przebieg do obserwacji.
+17. Obraz serwera z `apt-get upgrade` nie jest bit-po-bicie odtwarzalny (zależy od dnia budowy); pochodzenie dokumentują atestacja i SBOM.
+18. UI-1 (kosmetyczne, panel sterownika): na karcie programu włączonego i niedziałającego widać pusty znaczek stanu (`web/app.js`, `viewPrograms`). Poprawka zmienia obraz firmware (panel jest wbudowany) — przy następnej zmianie firmware.
+19. SA-1 (niskie): `Scheduler::import_fired` parsuje własny zapis `sscanf` bez kontroli przepełnienia (zakres sprawdzany po odczycie) — oznaczone `NOLINT`, do poprawy po HIL. clang-tidy `performance-*` (10 wskazówek: kopie zamiast referencji/`std::move`) — nieblokujące, poza bramką, do przeglądu po HIL.
+20. Ustawienia repozytorium (ruleset `master`, środowiska z zatwierdzaniem, Pages ze źródłem „GitHub Actions”, secret scanning) wykonuje właściciel — bez nich publikacja obrazu i wydania nie wymagają dodatkowego zatwierdzenia (`docs/CI_CD.md` rozdz. 7).
+
 ## Pytania do użytkownika (nieblokujące)
 - Czy instalacja ma zawór główny NC lub wyłącznik zasilania zaworów sterowany niezależnie? (wpływa na dopuszczenie do prób z wodą)
 - Jakie napięcie zaworów (24 VAC?) i czy przewidziano tłumiki RC/warystory na stykach?
 - Czy MQTT ma być testowany z urządzeniem na osobnym brokerze w LAN (np. rootless podman/VM)?
 - Czy potrzebna jest rola tylko-do-odczytu w panelu (P1)?
-- Licencja projektu (LIC-1): pod jaką licencją udostępniać własny kod GardenControl (np. MIT/Apache-2.0) albo czy pozostaje on prywatny? Do decyzji brak pliku LICENSE i nagłówków SPDX.
+- Czy scalić `feature/hybrid-server` do `master` (po decyzji, czy HIL ma być wykonany na 0.2.0, czy na 0.3.0-dev)?
+- Czy wypchnąć `feature/ci-cd` (uruchomi CI na GitHubie) i czy zbudować wydanie `v0.2.0` przez Actions → Release (ręcznie, tag istniejący) — da pre-release z instalatorem dla HIL?
 
 ## Następne kroki
-**Pierwsze zadanie następnej sesji (z płytką):** PROMPT_HARDWARE.md → HIL-01 (identyfikacja, flash ID, port USB) bez żadnych obciążeń na stykach, HIL-02 (kopia fabrycznej flash), jednorazowe `erase_region` NVS, potem flash obrazu commissioning z `dist/0.2.0/commissioning` po świadomym zatwierdzeniu i wykonanie HIL-03…HIL-11 oraz HIL-04/05 (`reset_test … restart_raw|panic|wdt`, przycisk EN).
+**Z płytką (bez zmian):** prompt sesji sprzętowej na wydaniu `v0.2.0` (HIL-01…HIL-20) — na `master`/`v0.2.0` plik `PROMPT_HARDWARE.md` w katalogu głównym, na gałęziach rozwojowych `docs/development/PROMPT_HARDWARE.md`. Po HIL firmware 0.3.0-dev: HIL-21…HIL-23 (tokeny API, `meta`/`event` z brokerem testowym, serwer w LAN).
 
-Bez sprzętu (kolejna sesja programistyczna):
-1. Otwarte ustalenia niskie z `AUDIT_REPORT.md` (SCHED-4 log pominiętych startów, ARCH-11 discovery, PERF-6 ETag, PERF-7 PBKDF2, MEM-5/6/7, RACE-3 prymitywy FreeRTOS w rdzeniu).
-2. OTA przez lokalne WWW (tylko rozbrojony, rollback z kontrolą zdrowia już jest).
-3. Przepływomierz (zliczanie impulsów DI) w symulatorze.
-4. Pomiar czasu PBKDF2 i obciążenia HTTP na urządzeniu (po HIL-17).
+Bez sprzętu:
+0. CI/CD: push `feature/ci-cd`, obserwacja pierwszego przebiegu, ustawienia repozytorium (`docs/CI_CD.md` rozdz. 7), ewentualne wydanie `v0.2.0` przez workflow (porównanie SHA-256 z lokalnym `dist/0.2.0` — niezależne potwierdzenie odtwarzalności buildu).
+1. Test nakładki Traefik w docelowym środowisku właściciela (na tym hoście Traefik nie działa); wdrożenie serwera z rzeczywistym brokerem — po HIL.
+2. W firmware: OTA przez WWW (P1) → potem dystrybucja firmware z serwera. (Tokeny API w lokalnym panelu — zrobione, `f0ca748`.)
+3. Przepływomierz (impulsy DI) w firmware i symulatorze → pomiar wody zamiast wydatku nominalnego w serwerze.
+4. Otwarte ustalenia niskie z [`AUDIT_REPORT.md`](AUDIT_REPORT.md) (SCHED-4, ARCH-11, PERF-6, PERF-7, MEM-5/6/7, RACE-3).
+5. Ewentualna migracja firmware do `firmware/` (ADR-026) — dopiero po HIL.
 
 ## Domknięcie wydania 0.2.0 (2026-12-11) — zakończone
 1. `scripts/test.sh` na `0a7705a`: `gc_tests` 112/112 (Debug, ASan+UBSan, TSan), `node --check` OK, symulacje awarii 22/22 PASS, E2E MQTT PASS.
 2. Kontrolna przebudowa `scripts/build.sh --clean` na `0a7705a`: 10/10 plików `.bin`/`.elf` bajtowo identycznych z `dist/0.2.0`, 0 ostrzeżeń; oryginalny `dist/0.2.0` zachowany (`sha256sum -c` 12/12).
-3. `RELEASE_NOTES.md` dla 0.2.0, `AUDIT_REPORT.md` w wersji końcowej.
-4. Lokalny tag `v0.2.0` — wersja do testów sprzętowych. Push wyłącznie za zgodą właściciela.
+3. `docs/releases/0.2.0.md` dla 0.2.0, [`AUDIT_REPORT.md`](AUDIT_REPORT.md) w wersji końcowej.
+4. Tag `v0.2.0` — wersja do testów sprzętowych; wypchnięty do `origin` za zgodą właściciela (2026-12-11) razem z `master` i gałęzią `feature/hybrid-server`.

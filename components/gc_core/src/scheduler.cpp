@@ -140,7 +140,7 @@ void Scheduler::import_fired(const std::string& s) {
         std::string item = s.substr(i, end - i);
         unsigned pid = 0, minute = 0;
         long day = 0;
-        if (std::sscanf(item.c_str(), "%u:%ld:%u", &pid, &day, &minute) == 3 && pid <= kMaxId && minute < 1440) {
+        if (std::sscanf(item.c_str(), "%u:%ld:%u", &pid, &day, &minute) == 3 && pid <= kMaxId && minute < 1440) {  // NOLINT(bugprone-unchecked-string-to-number-conversion): self-written record, range-checked; backlog SA-1
             fired_.push_back({static_cast<uint16_t>(pid), static_cast<int32_t>(day), static_cast<uint16_t>(minute)});
         }
         i = end + 1;

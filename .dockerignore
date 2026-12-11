@@ -1,0 +1,21 @@
+# Build context = repository root (VERSION, server/, simulator sources). Keep it small and secret-free.
+**
+!VERSION
+!server/backend/requirements.lock
+!server/backend/gcserver/**
+!server/frontend/package.json
+!server/frontend/package-lock.json
+!server/frontend/.npmrc
+!server/frontend/index.html
+!server/frontend/tsconfig.json
+!server/frontend/vite.config.ts
+!server/frontend/public/**
+!server/frontend/src/**
+!host/**
+!components/gc_core/**
+!simulator/**
+!tests/**
+!web/**
+!third_party/**
+**/__pycache__
+**/node_modules

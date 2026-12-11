@@ -172,7 +172,7 @@ static void mqtt_start(const gc::MqttCfg& mc) {
         s_net.mqtt_state = "disabled";
         return;
     }
-    s_net.bridge.reset(new gc::MqttBridge(s_net.app->engine, s_net.info, s_transport));
+    s_net.bridge.reset(new gc::MqttBridge(s_net.app->engine, s_net.info, s_transport, &s_net.app->log));
     s_net.bridge->configure(mc);
     s_net.mqtt_uri_host = mc.host;
     s_net.mqtt_user = mc.username;
@@ -499,6 +499,8 @@ void net_start(App& a) {
             gc::jadd_int(q, "enqueue_failed", s_transport.enqueue_failed.load());
             gc::jadd_int(q, "rejected_rate", st.rejected_rate);
             gc::jadd_int(q, "publish_failures", st.publish_failures);
+            gc::jadd_int(q, "events_published", st.events_published);
+            gc::jadd_int(q, "event_gaps", st.event_gaps);
         }
     };
     s_net.api.reset(new gc::ApiRouter(a.engine, a.log, *s_net.auth, s_net.info, a.inv, hooks));

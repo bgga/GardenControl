@@ -1,0 +1,7 @@
+# Direct runtime dependencies of GardenControl Server (exact pins; full lock: requirements.lock)
+fastapi==0.167.0
+uvicorn==0.56.0
+websockets==17.4
+aiomqtt==2.5.1
+httpx==0.29.0
+tzdata==2026.6

@@ -18,6 +18,11 @@ struct DeviceInfo {
     std::string hw_status = "UNVERIFIED_HARDWARE";
 };
 
+// Server <-> controller link protocol version (docs/PROTOCOL.md). Firmware 0.2.0 = 0 (implicit).
+constexpr int kLinkProto = 1;
+// Adds "proto" and "caps" (link capabilities) to a JSON object (GET info, MQTT meta).
+void add_link_info(cJSON* o);
+
 // Remaining seconds (rounded up) of the current zone; 0 if none.
 uint32_t remaining_s(const StatusSnapshot& s, uint64_t now_ms);
 

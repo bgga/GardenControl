@@ -1,4 +1,9 @@
-# Architektura proponowana (do zatwierdzenia technicznego w repozytorium)
+# Architektura firmware sterownika
+
+Opis wewnętrznej architektury firmware: moduły, model danych, maszyna stanów i kontrakty. Dokument powstał jako
+specyfikacja przed implementacją; implementacja go realizuje, a odstępstwa opisują decyzje w
+[DECISIONS.md](DECISIONS.md). Całość systemu (sterownik + opcjonalny serwer): [HYBRID_ARCHITECTURE.md](HYBRID_ARCHITECTURE.md),
+protokół [PROTOCOL.md](PROTOCOL.md), serwer [SERVER.md](SERVER.md).
 
 ## Stack
 ESP-IDF (stabilna, przypięta wersja zgodna z komponentami); C++ dla przenośnego rdzenia, C/C++ dla adapterów ESP; FreeRTOS; NVS, LittleFS lub osadzone statyczne zasoby WWW, opcjonalne microSD; esp_http_server, MQTT, JSON, REST i SSE/WebSocket (wybór z uzasadnieniem). Prosty HTML/CSS/JS bez CDN, opcjonalny lekki build frontendu. Testy hosta CMake/CTest lub równoważne; Docker/rootless lub dedykowany toolchain. Wersje i licencje zależności przypięte, żadnych sekretów w repo.
@@ -43,28 +48,21 @@ BOOT_SAFE → DISARMED → IDLE (po uzbrojeniu) → PREOPEN (opcjonalny master) 
 - Mutacje wymagają uwierzytelnienia i odpowiednich uprawnień, limity rozmiaru/częstotliwości, poprawne kody odpowiedzi; status nie może deklarować fizycznego potwierdzenia, jeśli go brak. Wymagać identyfikatora żądania dla deduplikacji, szczególnie MQTT QoS1.
 - MQTT namespace np. `gardencontrol/<device_id>/state`, `.../availability`, `.../command`; Discovery pod `homeassistant/.../config`. Publikuj retained discovery i uzasadnione stany, nigdy retained start; odrzuć powtórzone/stare polecenia, odrzuć start na reconnect; nie wykonuj surowych poleceń relay on. HA button start/stop i number duration zamiast nieograniczonego switch ON. LWT offline, birth online dopiero po gotowości sterownika. Nie używaj prawdziwego brokera w testach.
 
-## Repozytorium po implementacji
+## Układ repozytorium
 ```
-CLAUDE.md
-README.md
-CHANGELOG.md
-PROMPT_START.md
-PROMPT_HARDWARE.md
-CMakeLists.txt
-sdkconfig.defaults
-partitions.csv
-Dockerfile / compose.yaml (jeżeli potrzebne)
-main/
-components/core/       # scheduler, engine, safety, model
-components/hal/        # interfaces, fake, waveshare
-components/network/    # ethernet, time, mqtt, HTTP
-components/storage/
-boards/waveshare_8di_8ro/
-web/
-simulator/
-tests/
-scripts/
-docs/
-.github/workflows/     # opcjonalnie
+components/gc_core/        przenośny rdzeń C++ (silnik, harmonogramy, bezpieczeństwo, API, MQTT, konfiguracja) + fake HAL
+components/gc_platform/    ESP32-S3: płytka Waveshare, sterowniki, Ethernet, sieć, obraz commissioning
+main/                      punkt wejścia aplikacji ESP-IDF
+web/                       lokalny panel WWW sterownika (wbudowany w obraz)
+simulator/                 SYMULATOR na hoście (ten sam rdzeń, fałszywy sprzęt)
+host/, tests/              build hosta (CMake) i testy jednostkowe/integracyjne
+server/                    GardenControl Server: backend (FastAPI), frontend (React), Dockerfile, konfiguracja wdrożenia
+shared/protocol/           schematy JSON protokołu serwer ↔ sterownik
+installer/                 strona instalatora ESP Web Tools (GitHub Pages)
+scripts/, tools/           build, testy, analiza, pakowanie wydań; przypięte narzędzia
+.github/                   GitHub Actions (CI/CD)
+docs/                      dokumentacja (indeks: docs/README.md)
 ```
+Firmware pozostaje w katalogu głównym (ESP-IDF) do czasu testów HIL — ADR-026.
+
 Dobierz układ partycji na podstawie rzeczywistej kompilacji, 16 MB i marginesu rozwoju: NVS, otadata, phy/init wg potrzeb, dwie aplikacje OTA, przestrzeń WWW/storage. Nie przyjmuj rozmiarów ani offsetów bez kontroli narzędziem ESP-IDF. Artefakty release generuj z rzeczywistego builda. Własny kod rdzenia musi kompilować się na hoście bez zależności od ESP-IDF.

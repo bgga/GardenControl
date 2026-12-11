@@ -52,7 +52,8 @@ bool parse_id(const std::string& s, uint16_t& out) {
 
 }  // namespace
 
-MqttBridge::MqttBridge(Engine& engine, const DeviceInfo& info, IMqttTransport& t) : engine_(engine), info_(info), t_(t) {}
+MqttBridge::MqttBridge(Engine& engine, const DeviceInfo& info, IMqttTransport& t, const EventLog* log)
+    : engine_(engine), info_(info), t_(t), log_(log) {}
 
 void MqttBridge::configure(const MqttCfg& cfg) {
     std::lock_guard<std::mutex> lk(mu_);
@@ -90,6 +91,13 @@ void MqttBridge::on_connected(uint64_t now_ms) {
     t_.subscribe(base_ + "/cmd/#", 1);
     if (cfg_.discovery) t_.subscribe(cfg_.discovery_prefix + "/status", 1);
     subscribed_ms_ = now_ms;
+    // Live event stream starts now; older events are fetched by the server over REST (history?since=).
+    event_seq_ = log_ ? log_->last_seq() : 0;
+    meta_revision_ = 0xFFFFFFFF;
+    if (auto s = engine_.snapshot()) {
+        boot_id_ = s->boot.boot_id;
+        publish_meta(*s, now_ms);
+    }
     // Birth only after subscriptions; the device is fully operational at this point.
     pub(base_ + "/availability", online(), true, 1);
     discovery_revision_ = 0xFFFFFFFF;
@@ -151,6 +159,10 @@ void MqttBridge::handle_command(const std::string& sub, const std::string& paylo
         jadd_str(o.get(), "command", sub);
         jadd_str(o.get(), "result", code);
         if (!request_id.empty()) jadd_str(o.get(), "request_id", request_id);
+        jadd_int(o.get(), "proto", kLinkProto);
+        jadd_str(o.get(), "boot_id", boot_id_);
+        WallTime wt = engine_.clock().wall();
+        jadd_int(o.get(), "ts", wt.valid ? wt.utc : 0);
         pub(result_topic, o.dump(), false);
     };
 
@@ -158,10 +170,17 @@ void MqttBridge::handle_command(const std::string& sub, const std::string& paylo
         // STOP is always honoured (safe direction), even inside the quiet window or as a duplicate.
         uint32_t gen = engine_.bus().request_stop(Origin::Mqtt, engine_.clock().mono_ms());
         ++stats_.commands;
+        // The request id is only echoed for correlation (best effort, after the stop was requested).
+        std::string rid;
+        if (payload[0] == '{') {
+            Json sj = Json::parse(payload);
+            const cJSON* v = sj ? cJSON_GetObjectItemCaseSensitive(sj.get(), "request_id") : nullptr;
+            if (cJSON_IsString(v) && std::strlen(v->valuestring) <= 40) rid = v->valuestring;
+        }
         lk.unlock();  // never hold the bridge lock while waiting for the engine
         bool done = engine_.bus().wait_stop_done(gen, 2000);
         lk.lock();
-        reply(done ? "ok" : "timeout", "");
+        reply(done ? "ok" : "timeout", rid);
         return;
     }
     if (!take_token(now_ms)) {
@@ -172,6 +191,7 @@ void MqttBridge::handle_command(const std::string& sub, const std::string& paylo
 
     // Optional JSON payload: {"request_id": "...", "duration_s": N, "ts": unix}
     std::string request_id;
+    std::string mode_arg;  // "mode" field of a JSON payload (protocol 1)
     int64_t duration = 0, ts = 0;
     bool has_ts = false;
     Json j;
@@ -203,6 +223,12 @@ void MqttBridge::handle_command(const std::string& sub, const std::string& paylo
                 return;
             }
             has_ts = true;
+        }
+        if (cJSON_GetObjectItemCaseSensitive(j.get(), "mode") &&
+            (!jget_str(j.get(), "mode", 16, mode_arg, errs, "", true) || mode_arg.empty())) {
+            ++stats_.rejected_invalid;
+            reply("invalid_mode", request_id);
+            return;
         }
     } else if (!payload.empty() && payload[0] >= '0' && payload[0] <= '9') {
         // Plain integer seconds (HA number entity): digits only, 1..kHardZoneMaxS; no wrap, no decimals.
@@ -241,7 +267,8 @@ void MqttBridge::handle_command(const std::string& sub, const std::string& paylo
 
     bool is_start = n == 3 && seg[2] == "start";
     bool is_mode = n == 1 && seg[0] == "mode";
-    bool is_disarm = is_mode && payload == "disarmed";
+    const std::string mode_str = j ? mode_arg : payload;  // JSON {"mode":...} or the plain-text payload
+    bool is_disarm = is_mode && mode_str == "disarmed";
     if (is_start || (is_mode && !is_disarm)) {
         if (now_ms - subscribed_ms_ < kSubscribeQuietMs) {
             ++stats_.rejected_window;
@@ -267,8 +294,7 @@ void MqttBridge::handle_command(const std::string& sub, const std::string& paylo
     c.origin = Origin::Mqtt;
     c.request_id = request_id;
     if (is_mode) {
-        std::string m = payload;
-        if (!parse_mode(m, c.mode)) {
+        if (!parse_mode(mode_str, c.mode)) {
             ++stats_.rejected_invalid;
             reply("invalid_mode", request_id);
             return;
@@ -477,6 +503,7 @@ void MqttBridge::publish_state(const StatusSnapshot& s, uint64_t now_ms) {
     jadd_int(o.get(), "uptime_s", static_cast<int64_t>(now_ms / 1000));
     jadd_bool(o.get(), "time_valid", s.wall.valid);
     jadd_bool(o.get(), "simulated", info_.simulated);
+    jadd_int(o.get(), "revision", c ? c->revision : 0);
     pub(base_ + "/state", o.dump(), true);
 
     if (!c) return;
@@ -517,11 +544,52 @@ void MqttBridge::publish_state(const StatusSnapshot& s, uint64_t now_ms) {
     }
 }
 
+void MqttBridge::publish_meta(const StatusSnapshot& s, uint64_t now_ms) {
+    Json o = Json::object();
+    add_link_info(o.get());
+    jadd_str(o.get(), "device_id", info_.device_id);
+    jadd_str(o.get(), "fw_version", info_.fw_version);
+    jadd_str(o.get(), "build", info_.build);
+    jadd_str(o.get(), "board", info_.board);
+    jadd_bool(o.get(), "simulated", info_.simulated);
+    jadd_str(o.get(), "hw_status", info_.hw_status);
+    jadd_str(o.get(), "boot_id", s.boot.boot_id);
+    jadd_int(o.get(), "config_revision", s.config ? s.config->revision : 0);
+    jadd_int(o.get(), "history_last_seq", log_ ? log_->last_seq() : 0);
+    jadd_bool(o.get(), "time_valid", s.wall.valid);
+    jadd_int(o.get(), "uptime_s", static_cast<int64_t>(now_ms / 1000));
+    jadd_str(o.get(), "api", "v1");
+    if (!pub(base_ + "/meta", o.dump(), true, 1)) return;
+    meta_revision_ = s.config ? s.config->revision : 0;
+    meta_boot_id_ = s.boot.boot_id;
+    meta_time_valid_ = s.wall.valid;
+    meta_ms_ = now_ms;
+}
+
+void MqttBridge::publish_events() {
+    if (!log_) return;
+    std::vector<Event> evs = log_->since(event_seq_, kEventsPerPoll);
+    if (!evs.empty() && event_seq_ != 0 && evs.front().seq > event_seq_ + 1) ++stats_.event_gaps;
+    for (const Event& e : evs) {
+        Json o = event_json(e);
+        jadd_str(o.get(), "boot_id", boot_id_);
+        if (!pub(base_ + "/event", o.dump(), false, 1)) break;  // outbox full: retried on the next poll
+        event_seq_ = e.seq;
+        ++stats_.events_published;
+    }
+}
+
 void MqttBridge::poll(uint64_t now_ms) {
     std::lock_guard<std::mutex> lk(mu_);
     if (!connected_) return;
     auto s = engine_.snapshot();
     if (!s) return;
+    boot_id_ = s->boot.boot_id;
+    const uint32_t rev = s->config ? s->config->revision : 0;
+    if (rev != meta_revision_ || s->boot.boot_id != meta_boot_id_ || s->wall.valid != meta_time_valid_ ||
+        now_ms - meta_ms_ >= kMetaPeriodMs)
+        publish_meta(*s, now_ms);
+    publish_events();
     if (cfg_.discovery && s->config && discovery_revision_ != s->config->revision) {
         discovery_queue_.clear();
         publish_discovery(*s->config);

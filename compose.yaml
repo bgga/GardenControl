@@ -1,0 +1,107 @@
+# GardenControl Server (docs/SERVER.md). Controllers keep working without any of this (ADR-024).
+#   cp .env.example .env    # set GC_MQTT_HOST etc.
+#   docker compose up -d --build                     # server only, existing broker
+#   docker compose --profile mqtt up -d --build      # + bundled Mosquitto (password auth)
+#   docker compose --profile sim up -d --build       # + SIMULATOR demo (own anonymous broker, internal network)
+#   docker compose -f compose.yaml -f compose.traefik.yaml up -d   # behind an existing Traefik
+name: gardencontrol
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    image: gardencontrol-server:0.3.0-dev
+    restart: unless-stopped
+    environment:
+      GC_MQTT_HOST: ${GC_MQTT_HOST:-}
+      GC_MQTT_PORT: ${GC_MQTT_PORT:-1883}
+      GC_MQTT_USERNAME: ${GC_MQTT_USERNAME:-}
+      GC_MQTT_PASSWORD_FILE: /run/secrets/mqtt_password
+      GC_MQTT_BASE_TOPICS: ${GC_MQTT_BASE_TOPICS:-gardencontrol}
+      GC_SECURE_COOKIES: ${GC_SECURE_COOKIES:-false}
+      GC_ALLOWED_HOSTS: ${GC_ALLOWED_HOSTS:-}
+      GC_FORWARDED_ALLOW_IPS: ${GC_FORWARDED_ALLOW_IPS:-127.0.0.1}
+      GC_LOG_LEVEL: ${GC_LOG_LEVEL:-info}
+    secrets:
+      - mqtt_password
+    volumes:
+      - gcdata:/data
+    ports:
+      - "${GC_HTTP_BIND:-127.0.0.1}:${GC_HTTP_PORT:-8088}:8088"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks: [gc]
+    labels:
+      # Never picked up by a Traefik watching the Docker socket unless the traefik overlay is used.
+      traefik.enable: "false"
+
+  mqtt:
+    profiles: [mqtt]
+    image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
+    restart: unless-stopped
+    # Runs as the image's mosquitto user from the start: no chown/setuid needed, so cap_drop ALL holds.
+    user: "1883:1883"
+    volumes:
+      # Volume over a mosquitto-owned image directory -> writable for mosquitto_passwd (password file lives here).
+      - mqttconf:/mosquitto/config
+      - ./server/deploy/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./server/deploy/mosquitto.acl:/mosquitto/config/acl:ro
+      - mqttdata:/mosquitto/data
+    ports:
+      # Controllers in the LAN must reach the broker: set GC_MQTT_BIND to the host's LAN address consciously.
+      - "${GC_MQTT_BIND:-127.0.0.1}:${GC_MQTT_PUBLISH_PORT:-1883}:1883"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks: [gc]
+
+  # ---- SIMULATOR demo (profile "sim"): never mix with real controllers ------------------------------------
+  sim-mqtt:
+    profiles: [sim]
+    image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
+    user: "1883:1883"
+    volumes:
+      - ./server/deploy/mosquitto-sim.conf:/mosquitto/config/mosquitto.conf:ro
+    ports:
+      - "127.0.0.1:18080:18080"   # simulator UI (shares this network namespace)
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks: [gc]
+
+  simulator:
+    profiles: [sim]
+    build:
+      context: .
+      dockerfile: simulator/Dockerfile
+    image: gardencontrol-simulator:0.3.0-dev
+    # Shares the broker's network namespace: the simulator only talks to a broker on 127.0.0.1 (safety rule).
+    # The server reaches it as http://sim-mqtt:18080 and mqtt://sim-mqtt:1883.
+    network_mode: "service:sim-mqtt"
+    depends_on: [sim-mqtt]
+    volumes:
+      - simdata:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+secrets:
+  mqtt_password:
+    file: ${GC_MQTT_PASSWORD_FILE:-./server/deploy/mqtt_password.example}
+
+volumes:
+  gcdata:
+  mqttconf:
+  mqttdata:
+  simdata:
+
+networks:
+  gc:
+    name: gardencontrol

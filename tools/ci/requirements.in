@@ -1,0 +1,6 @@
+# Static analysis and workflow linting for CI and local use (scripts/lint.sh). Compile with:
+#   pip-compile --generate-hashes --allow-unsafe -o tools/ci/requirements.lock tools/ci/requirements.in
+ruff==0.17.7
+zizmor==1.33.1
+shellcheck-py==0.11.0.1
+clang-tidy==23.1.6

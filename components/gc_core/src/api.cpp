@@ -94,10 +94,10 @@ static HttpResponse ok_result(const CommandResult& cr) {
     return ApiRouter::json(200, o);
 }
 
-bool ApiRouter::authorized(const HttpRequest& r, uint64_t now) {
+Principal ApiRouter::principal(const HttpRequest& r, uint64_t now) {
     static const char kBearer[] = "Bearer ";
-    if (r.authorization.compare(0, sizeof kBearer - 1, kBearer) != 0) return false;
-    return auth_.check(r.authorization.substr(sizeof kBearer - 1), now);
+    if (r.authorization.compare(0, sizeof kBearer - 1, kBearer) != 0) return Principal::None;
+    return auth_.authenticate(r.authorization.substr(sizeof kBearer - 1), now);
 }
 
 bool ApiRouter::take_token(uint64_t now) {
@@ -195,7 +195,9 @@ HttpResponse ApiRouter::auth_routes(const HttpRequest& r, const std::string& sub
         jadd_bool(o.get(), "ok", true);
         return ok_json(std::move(o));
     } else if (sub == "password") {
-        if (!authorized(r, now)) return error(401, "unauthorized");
+        Principal p = principal(r, now);
+        if (p == Principal::None) return error(401, "unauthorized");
+        if (p != Principal::Session) return error(403, "not_allowed", "admin session required");
         std::string cur, next;
         if (!jget_str(body.get(), "current", Auth::kPwMax * 4, cur, errs, "", true) ||
             !jget_str(body.get(), "new", Auth::kPwMax * 4, next, errs, "", true))
@@ -210,6 +212,59 @@ HttpResponse ApiRouter::auth_routes(const HttpRequest& r, const std::string& sub
     Json o = Json::object();
     jadd_str(o.get(), "token", token);
     jadd_int(o.get(), "idle_timeout_s", static_cast<int64_t>(Auth::kIdleMs / 1000));
+    return ok_json(std::move(o));
+}
+
+// API tokens for GardenControl Server (docs/PROTOCOL.md). Managing them needs an admin session.
+HttpResponse ApiRouter::token_routes(const HttpRequest& r, const std::string* seg, size_t n, uint64_t now) {
+    Principal p = principal(r, now);
+    if (p == Principal::None) return error(401, "unauthorized");
+    if (p != Principal::Session) return error(403, "not_allowed", "admin session required");
+    if (n == 2 && r.method == "GET") {
+        Json o = Json::object();
+        Json arr = Json::array();
+        for (const ApiTokenInfo& t : auth_.api_tokens()) {
+            Json x = Json::object();
+            jadd_int(x.get(), "id", t.id);
+            jadd_str(x.get(), "name", t.name);
+            jadd_int(x.get(), "created_utc", t.created_utc);
+            cJSON_AddItemToArray(arr.get(), x.release());
+        }
+        cJSON_AddItemToObject(o.get(), "tokens", arr.release());
+        jadd_int(o.get(), "max", static_cast<int64_t>(Auth::kMaxApiTokens));
+        return ok_json(std::move(o));
+    }
+    if (r.method != "POST") return error(405, "method_not_allowed");
+    if (!take_token(now)) return error(429, "rate_limited");  // each change is a flash write
+    Json body = Json::parse(r.body.empty() ? std::string("{}") : r.body);
+    if (!body || !cJSON_IsObject(body.get())) return error(400, "bad_json");
+    const int64_t utc = engine_.clock().wall().valid ? engine_.clock().wall().utc : 0;
+    if (n == 2) {
+        Errors errs;
+        std::string name;
+        if (!jget_str(body.get(), "name", Auth::kApiTokenNameMax, name, errs, "", true) ||
+            !Auth::api_token_name_ok(name))
+            return error(400, "bad_request", "name: 1-32 characters [A-Za-z0-9 _.-]");
+        ApiTokenInfo info;
+        std::string token;
+        Err e = auth_.create_api_token(name, utc, info, token);
+        if (e == Err::NotAllowed) return error(409, "token_limit", "revoke a token first");
+        if (e != Err::Ok) return error(e);
+        log_.add(Event{0, now, utc, EventType::Auth, Origin::Web, 0, 0, info.id, "api_token_created", name});
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", true);
+        jadd_int(o.get(), "id", info.id);
+        jadd_str(o.get(), "name", info.name);
+        jadd_str(o.get(), "token", token);
+        return ok_json(std::move(o));
+    }
+    uint32_t id = 0;
+    if (n != 4 || seg[3] != "revoke" || !parse_uint(seg[2], 0xFFFFu, id) || id == 0) return error(404, "not_found");
+    Err e = auth_.revoke_api_token(id);
+    if (e != Err::Ok) return error(e);
+    log_.add(Event{0, now, utc, EventType::Auth, Origin::Web, 0, 0, id, "api_token_revoked", ""});
+    Json o = Json::object();
+    jadd_bool(o.get(), "ok", true);
     return ok_json(std::move(o));
 }
 
@@ -407,9 +462,12 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         jadd_bool(o.get(), "setup_active", auth_.setup_active(now));
         jadd_str(o.get(), "api", "v1");
         auto s = engine_.snapshot();
+        add_link_info(o.get());
+        jadd_str(o.get(), "boot_id", s->boot.boot_id);
         jadd_str(o.get(), "language", s->config ? s->config->language : std::string("pl"));
         return ok_json(std::move(o));
     }
+    if (n >= 2 && seg[0] == "auth" && seg[1] == "tokens") return token_routes(r, seg, n, now);
     if (n == 2 && seg[0] == "auth") return auth_routes(r, seg[1], now);
 
     if (seg[0] == "sim") {
@@ -460,6 +518,7 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
 
     if (n == 2 && seg[0] == "config" && seg[1] == "reset") return reset_config(r, now);
     if (n == 2 && seg[0] == "secrets" && seg[1] == "mqtt") {
+        if (principal(r, now) != Principal::Session) return error(403, "not_allowed", "admin session required");
         std::string pw;
         if (!jget_str(body.get(), "password", 128, pw, errs, "", true) || has_control_chars(pw) || !utf8_valid(pw))
             return error(400, "bad_request");

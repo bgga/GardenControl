@@ -2,9 +2,46 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantyczne. Wydania przed walidacją HIL mają status UNVERIFIED_HARDWARE.
 
+## [Unreleased] — 0.3.0-dev (gałąź `feature/hybrid-server`) — UNVERIFIED_HARDWARE
+
+Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server (ADR-024…027).
+
+### Dodano (firmware, addytywnie — rdzeń bezpieczeństwa bez zmian)
+- Protokół serwer↔sterownik `proto` 1 (`docs/PROTOCOL.md`): retained `B/meta` (wersja, `boot_id`, revision, ostatni `seq`, `caps`), strumień `B/event`, `cmd_result` z `proto`/`boot_id`/`ts` i `request_id` także dla STOP, polecenie `mode` w JSON, `revision` w `B/state`, `proto`/`caps`/`boot_id` w `GET info`, `boot_id` w `GET status`.
+- Tokeny API (`gct_…`, maks. 4, w NVS tylko SHA-256): `GET/POST auth/tokens`, `POST auth/tokens/{id}/revoke`; bez prawa do zarządzania hasłem, tokenami i sekretem MQTT; zmiana hasła unieważnia tokeny.
+- Symulator: `--device-id` (kilka symulatorów jednocześnie).
+
+### Dodano (serwer)
+- `server/backend` (FastAPI, SQLite), `server/frontend` (React, TypeScript, Tailwind, komponenty shadcn/ui, ECharts, PWA, PL/EN), `compose.yaml`, `compose.traefik.yaml`, Mosquitto z ACL, profil symulatora, `scripts/run-server.sh`, `docs/SERVER.md`, `shared/protocol/*.schema.json`.
+- Testy: pytest backendu, `tests/integration/test_server_sim.py` (E2E i awarie z dwoma symulatorami).
+
+### Zmieniono
+- CMake ponownie konfiguruje projekt po zmianie `VERSION` (wcześniej przyrostowy build zachowywał starą wersję).
+- Mosquitto w compose (`mqtt`, `sim-mqtt`) działa od startu jako użytkownik `mosquitto` (uid 1883) bez capabilities; plik haseł brokera: `/mosquitto/config/passwd` (wolumen `mqttconf`).
+
+### Dodano (licencja i dokumentacja)
+- Licencja **Apache-2.0** (`LICENSE`, `REUSE.toml`; cJSON pozostaje na MIT) — ADR-029.
+- Nowe README z opisem funkcji, zrzutami ekranu z symulatora, diagramem architektury i szybkim startem; indeks `docs/README.md`; `SECURITY.md`; `CONTRIBUTING.md`.
+- Raport audytu przeniesiony do `docs/AUDIT_REPORT.md`, notatki wydania 0.2.0 do `docs/releases/0.2.0.md`, prompty agenta i opis pracy z Claude Code do `docs/development/`. `DEPLOYMENT.md` przepisany jako instrukcja dla użytkownika.
+
+### Dodano (CI/CD, gałąź `feature/ci-cd`)
+- GitHub Actions: `ci.yml` (testy hosta Debug/ASan+UBSan/TSan, integracja MQTT, pytest, vitest, build firmware, analiza statyczna, gitleaks, osv-scanner, dependency review, obrazy Docker ze smoke testem i skanem, publikacja do GHCR po merge'u do `master`), `codeql.yml`, `security.yml`, `release.yml` (pre-release z tagów z binariami, manifestem, `SHA256SUMS`, paczkami, atestacjami), `pages.yml` (instalator ESP Web Tools), `promote-release.yml` (wersja stabilna tylko po raporcie HIL), Dependabot. Dokumentacja: `docs/CI_CD.md`, ADR-028.
+- Skrypty: `scripts/setup-dev.sh`, `scripts/lint.sh`, `scripts/security-scan.sh`, `scripts/package_release.py`, `scripts/build_installer.py`, `scripts/ci/*`; `scripts/test.sh --only <etapy>` i `GC_TEST_STRICT=1`; konfiguracje `ruff.toml`, `.clang-tidy`, `.github/zizmor.yml`; blokady narzędzi z hashami (`tools/ci`, `tools/host`).
+- Testy UI serwera (vitest): kompletność tłumaczeń (w tym wszystkie kody błędów backendu), formatowanie, klient API.
+
+### Zmieniono (CI/CD)
+- UI serwera: tłumaczenia PL/EN 35 kodów błędów backendu (wcześniej wyświetlany surowy kod).
+- Obraz serwera instaluje aktualizacje bezpieczeństwa Debiana (OpenSSL, glibc, …) wydane po obrazie bazowym.
+- Serwer: walidacja szerokości/długości geograficznej i limitu rozmiaru polecenia bez `assert` (działa także z `python -O`).
+- Symulator: ścisła walidacja liczb w argumentach (`--port`, `--outputs`, `--inputs`).
+
+### Naprawiono
+- Serwer w obrazie Docker kończył się błędem przy starcie (wyszukiwanie `VERSION` zakładało układ repozytorium).
+- Mosquitto z `cap_drop: ALL` nie startował (próba `chown` i zrzucenia uprawnień roota).
+
 ## [0.2.0] — 2026-12-10 — UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS
 
-Wydanie po kompleksowym audycie v0.1.0 (AUDIT_REPORT.md). Nadal bez jakiejkolwiek walidacji na fizycznym urządzeniu.
+Wydanie po kompleksowym audycie v0.1.0 ([raport audytu](docs/AUDIT_REPORT.md), [notatki wydania](docs/releases/0.2.0.md)). Nadal bez jakiejkolwiek walidacji na fizycznym urządzeniu.
 
 ### Dodano
 - Nieblokujący Modbus RTU: `AsyncModbusRelayDriver` + `ModbusWorker`; na urządzeniu osobne zadanie FreeRTOS `gc_modbus` z transportem UART RS485 (GPIO17/18), **tylko monitor — zapis wyjść zewnętrznych zablokowany w kodzie**, domyślnie wyłączony (`CONFIG_GC_MODBUS_ENABLE`). ADR-023.

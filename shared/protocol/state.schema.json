@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gardencontrol.local/protocol/1/state.schema.json",
+  "title": "B/state (retained)",
+  "type": "object",
+  "required": ["mode", "phase", "armed", "zone_id", "remaining_s", "alarm", "alarms", "uptime_s", "time_valid", "simulated"],
+  "properties": {
+    "mode": {"enum": ["disarmed", "auto", "manual", "service", "fault"]},
+    "phase": {"enum": ["idle", "preopen", "watering", "gap", "postclose"]},
+    "armed": {"type": "boolean"},
+    "zone_id": {"type": "integer", "minimum": 0},
+    "zone_name": {"type": "string"},
+    "program_id": {"type": "integer", "minimum": 0},
+    "remaining_s": {"type": "integer", "minimum": 0},
+    "alarm": {"type": "boolean"},
+    "alarms": {"type": "integer", "minimum": 0},
+    "rain": {"type": "boolean"},
+    "next_run": {"type": ["string", "null"]},
+    "uptime_s": {"type": "integer", "minimum": 0},
+    "time_valid": {"type": "boolean"},
+    "simulated": {"type": "boolean"},
+    "revision": {"type": "integer", "minimum": 0}
+  }
+}

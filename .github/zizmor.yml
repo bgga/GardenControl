@@ -1,0 +1,6 @@
+# zizmor configuration (scripts/lint.sh). Every disabled rule needs a reason.
+rules:
+  self-repository:
+    # Same-repository reusable workflows keep the documented `./.github/workflows/...` form: the newer `$/`
+    # syntax (2026-07) is not understood by the pinned actionlint, and `./` remains valid.
+    disable: true

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gardencontrol.local/protocol/1/meta.schema.json",
+  "title": "B/meta (retained)",
+  "type": "object",
+  "required": ["proto", "device_id", "fw_version", "boot_id", "config_revision", "history_last_seq", "caps", "api"],
+  "properties": {
+    "proto": {"type": "integer", "minimum": 1},
+    "device_id": {"type": "string", "pattern": "^gc-[0-9a-z]{2,16}$"},
+    "fw_version": {"type": "string", "maxLength": 32},
+    "build": {"type": "string"},
+    "board": {"type": "string"},
+    "simulated": {"type": "boolean"},
+    "hw_status": {"type": "string"},
+    "boot_id": {"type": "string", "pattern": "^([0-9a-f]{16})?$"},
+    "config_revision": {"type": "integer", "minimum": 0},
+    "history_last_seq": {"type": "integer", "minimum": 0},
+    "time_valid": {"type": "boolean"},
+    "uptime_s": {"type": "integer", "minimum": 0},
+    "api": {"type": "string"},
+    "caps": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+  }
+}

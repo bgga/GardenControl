@@ -11,7 +11,7 @@ Zbuduj autonomiczny, lokalny sterownik nawadniania dla Waveshare ESP32-S3-ETH-8D
 - `docs/ROADMAP.md` — kolejność implementacji i kryteria odbioru.
 - `docs/TESTING.md` — testy hosta, integracyjne i sprzętowe.
 - `docs/DEPLOYMENT.md` — przygotowanie builda i pierwsze uruchomienie.
-- `PROMPT_START.md` — pierwsze zadanie; `PROMPT_HARDWARE.md` — następna sesja ze sprzętem.
+- `docs/development/PROMPT_START.md` — pierwsze zadanie; `docs/development/PROMPT_HARDWARE.md` — następna sesja ze sprzętem.
 - Utwórz i aktualizuj `docs/STATUS.md`, `docs/DECISIONS.md` i `docs/HARDWARE_VALIDATION.md`.
 
 ## Sposób pracy

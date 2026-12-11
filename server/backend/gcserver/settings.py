@@ -1,0 +1,74 @@
+"""Runtime settings from environment variables (12-factor; docs/SERVER.md lists every variable)."""
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def _env(name: str, default: str = "") -> str:
+    """Value of NAME, or the contents of the file named by NAME_FILE (Docker secrets)."""
+    path = os.environ.get(name + "_FILE")
+    if path:
+        return Path(path).read_text(encoding="utf-8").strip()
+    return os.environ.get(name, default)
+
+
+def _bool(name: str, default: bool) -> bool:
+    v = _env(name, "")
+    if not v:
+        return default
+    return v.strip().lower() in ("1", "true", "yes", "on")
+
+
+_TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+@dataclass
+class Settings:
+    data_dir: Path = Path("server-data")
+    static_dir: Path | None = None
+    mqtt_enabled: bool = False
+    mqtt_host: str = "127.0.0.1"
+    mqtt_port: int = 1883
+    mqtt_username: str = ""
+    mqtt_password: str = ""
+    mqtt_client_id: str = ""
+    base_topics: list[str] = field(default_factory=lambda: ["gardencontrol"])
+    secure_cookies: bool = False
+    session_idle_s: int = 24 * 3600
+    session_absolute_s: int = 30 * 24 * 3600
+    # REST fallback polling of devices when MQTT is unavailable for them.
+    rest_poll_s: float = 5.0
+    sync_period_s: float = 300.0
+    command_timeout_s: float = 5.0
+    # Hosts allowed in the Host header (empty = any; behind Traefik set the public host name).
+    allowed_hosts: list[str] = field(default_factory=list)
+    log_level: str = "info"
+    backup_keep: int = 7
+
+    @staticmethod
+    def from_env() -> "Settings":
+        s = Settings()
+        s.data_dir = Path(_env("GC_DATA_DIR", "server-data"))
+        sd = _env("GC_STATIC_DIR", "")
+        s.static_dir = Path(sd) if sd else None
+        s.mqtt_host = _env("GC_MQTT_HOST", "")
+        s.mqtt_enabled = bool(s.mqtt_host) and _bool("GC_MQTT_ENABLED", True)
+        s.mqtt_port = int(_env("GC_MQTT_PORT", "1883"))
+        s.mqtt_username = _env("GC_MQTT_USERNAME", "")
+        s.mqtt_password = _env("GC_MQTT_PASSWORD", "")
+        s.mqtt_client_id = _env("GC_MQTT_CLIENT_ID", "")
+        topics = [t.strip() for t in _env("GC_MQTT_BASE_TOPICS", "gardencontrol").split(",") if t.strip()]
+        for t in topics:
+            if not _TOPIC_RE.match(t):
+                raise ValueError(f"invalid base topic: {t!r}")
+        s.base_topics = topics or ["gardencontrol"]
+        s.secure_cookies = _bool("GC_SECURE_COOKIES", False)
+        s.rest_poll_s = float(_env("GC_REST_POLL_S", "5"))
+        s.sync_period_s = float(_env("GC_SYNC_PERIOD_S", "300"))
+        s.allowed_hosts = [h.strip().lower() for h in _env("GC_ALLOWED_HOSTS", "").split(",") if h.strip()]
+        s.log_level = _env("GC_LOG_LEVEL", "info")
+        s.backup_keep = int(_env("GC_BACKUP_KEEP", "7"))
+        return s

@@ -1,5 +1,6 @@
 // Local authentication: one admin password (PBKDF2-HMAC-SHA256), bearer session tokens in RAM,
-// time-limited setup code for first provisioning, global login backoff (ADR-007).
+// time-limited setup code for first provisioning, global login backoff (ADR-007), and up to four
+// long-lived API tokens for GardenControl Server (docs/PROTOCOL.md; only their SHA-256 is stored).
 #pragma once
 
 #include <cstdint>
@@ -13,6 +14,16 @@
 
 namespace gc {
 
+// Who presented a bearer token: an interactive admin session or an API token (server). API tokens
+// cannot manage credentials (password, tokens, MQTT secret).
+enum class Principal : uint8_t { None, Session, ApiToken };
+
+struct ApiTokenInfo {
+    uint32_t id = 0;
+    std::string name;
+    int64_t created_utc = 0;  // 0 = wall time unknown at creation
+};
+
 class Auth {
 public:
     static constexpr uint32_t kIterations = 10000;
@@ -25,6 +36,8 @@ public:
     static constexpr size_t kPwMax = 64;
     static constexpr uint32_t kFreeFailures = 5;
     static constexpr uint64_t kMaxBackoffMs = 300000;
+    static constexpr size_t kMaxApiTokens = 4;
+    static constexpr size_t kApiTokenNameMax = 32;
 
     Auth(IKvStore& kv, IRandom& rng, uint32_t iterations = kIterations);
 
@@ -37,11 +50,19 @@ public:
 
     Err setup(const std::string& code, const std::string& password, uint64_t now_ms, std::string& token);
     Err login(const std::string& password, uint64_t now_ms, std::string& token, uint32_t& retry_after_s);
-    bool check(const std::string& token, uint64_t now_ms);
+    bool check(const std::string& token, uint64_t now_ms) { return authenticate(token, now_ms) != Principal::None; }
+    Principal authenticate(const std::string& token, uint64_t now_ms);
     void logout(const std::string& token);
-    // Requires the current password; invalidates every session and returns a fresh token.
+    // Requires the current password; invalidates every session and every API token, returns a fresh token.
     Err change_password(const std::string& current, const std::string& next, uint64_t now_ms, std::string& token);
     size_t session_count() const;
+
+    // API tokens ("gct_" + 64 hex). The plain token is returned only here. NotAllowed = limit reached,
+    // BadRequest = invalid name, StorageError = not persisted (token not created).
+    Err create_api_token(const std::string& name, int64_t now_utc, ApiTokenInfo& info, std::string& token);
+    std::vector<ApiTokenInfo> api_tokens() const;
+    Err revoke_api_token(uint32_t id);  // NotFound, StorageError
+    static bool api_token_name_ok(const std::string& name);  // [A-Za-z0-9 _.-]{1,32}
 
     static bool password_ok(const std::string& pw);
 
@@ -51,6 +72,12 @@ private:
         uint64_t created_ms;
         uint64_t last_ms;
     };
+    struct ApiToken {
+        ApiTokenInfo info;
+        uint8_t hash[32];
+    };
+    void load_api_tokens();
+    bool store_api_tokens(const std::vector<ApiToken>& list);
     bool verify(const std::string& pw) const;
     bool store_password(const std::string& pw);
     std::string new_session(uint64_t now_ms);
@@ -71,6 +98,8 @@ private:
     std::vector<Session> sessions_;
     uint32_t failures_ = 0;
     uint64_t blocked_until_ms_ = 0;
+    std::vector<ApiToken> api_;
+    uint32_t next_api_id_ = 1;
 };
 
 }  // namespace gc

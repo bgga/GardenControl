@@ -1,0 +1,12 @@
+# C++ static analysis for the portable core and the simulator (scripts/lint.sh, CI).
+# Blocking set: path-sensitive analyzer + bug-prone patterns. Disabled checks are noisy for byte-level
+# protocol code and produced only false positives here (see docs/CI_CD.md).
+Checks: >
+  -*,
+  clang-analyzer-*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-signed-bitwise,
+  -bugprone-implicit-widening-of-multiplication-result
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/(components|simulator|main)/.*'

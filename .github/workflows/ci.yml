@@ -1,0 +1,421 @@
+# Continuous integration (docs/CI_CD.md). Every job calls the same scripts as a local run:
+#   scripts/setup-dev.sh, scripts/test.sh, scripts/lint.sh, scripts/build.sh, scripts/security-scan.sh
+# Jobs run only for the areas a change touches (scripts/ci/changed_areas.py); `ci-ok` is the single
+# required status check. The server image is published to GHCR only after a merge to master (job publish-image).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master, "feature/**"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHON_VERSION: "3.13"
+  NODE_VERSION: "24.21.0"
+  GC_TEST_STRICT: "1"
+
+jobs:
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      host: ${{ steps.areas.outputs.host }}
+      firmware: ${{ steps.areas.outputs.firmware }}
+      mqtt: ${{ steps.areas.outputs.mqtt }}
+      server: ${{ steps.areas.outputs.server }}
+      frontend: ${{ steps.areas.outputs.frontend }}
+      docker: ${{ steps.areas.outputs.docker }}
+      installer: ${{ steps.areas.outputs.installer }}
+      deps: ${{ steps.areas.outputs.deps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) python3 scripts/ci/changed_areas.py --base "$PR_BASE" --head "$PR_HEAD" ;;
+            push) python3 scripts/ci/changed_areas.py --base "$PUSH_BEFORE" --head "$GITHUB_SHA" ;;
+            *) python3 scripts/ci/changed_areas.py --all ;;
+          esac
+
+  host-tests:
+    name: Host tests (${{ matrix.variant }})
+    needs: changes
+    if: needs.changes.outputs.host == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: debug
+            stages: unit,js,fault
+          - variant: asan-ubsan
+            stages: asan
+          - variant: tsan
+            stages: tsan
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tools/host/requirements.lock
+      - name: Use GCC 14 (same major version as the development host)
+        run: |
+          if command -v g++-14 > /dev/null; then
+            { echo "CC=gcc-14"; echo "CXX=g++-14"; } >> "$GITHUB_ENV"
+          else
+            echo "::warning::g++-14 not found on the runner; using the default compiler"
+          fi
+      - name: Allow TSan memory layout (ephemeral runner only)
+        if: matrix.variant == 'tsan'
+        # Ubuntu 24.04 kernels randomise 32 bits of mmap addresses, which ThreadSanitizer cannot map.
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+      - run: scripts/setup-dev.sh --only host
+      - name: scripts/test.sh
+        env:
+          STAGES: ${{ matrix.stages }}
+        run: scripts/test.sh --only "$STAGES"
+
+  mqtt-integration:
+    name: MQTT integration (isolated broker)
+    needs: changes
+    if: needs.changes.outputs.mqtt == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            tools/host/requirements.lock
+            tools/mqtt-test/requirements.lock
+            server/backend/requirements*.lock
+      - run: scripts/setup-dev.sh --only host,mqtt,server
+      # amqtt broker on 127.0.0.1 only, started and stopped by the tests themselves (ADR-015).
+      - run: scripts/test.sh --only mqtt,server-e2e
+
+  backend:
+    name: Server backend (pytest)
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: server/backend/requirements*.lock
+      - run: scripts/setup-dev.sh --only server
+      - run: scripts/test.sh --only server
+
+  frontend:
+    name: Server UI (typecheck, vitest, build)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: server/frontend/package-lock.json
+      - run: scripts/setup-dev.sh --only frontend
+      - run: scripts/test.sh --only frontend
+      - name: Production build
+        working-directory: server/frontend
+        run: npm run build
+
+  firmware:
+    name: Firmware build (controller + commissioning)
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Cache ESP-IDF toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .toolchain
+            !.toolchain/espressif/dist
+          key: esp-idf-v5.5.6-${{ runner.os }}-py${{ env.PYTHON_VERSION }}-${{ hashFiles('scripts/setup-toolchain.sh') }}
+      - name: ESP-IDF v5.5.6 (pinned commit, verified by the script)
+        run: scripts/setup-toolchain.sh && rm -rf .toolchain/espressif/dist
+      - run: scripts/build.sh
+      - name: Check the packaged images
+        run: |
+          version="$(cat VERSION)"
+          (cd "dist/$version" && sha256sum -c --quiet SHA256SUMS)
+          python3 - "$version" <<'EOF'
+          import json, sys
+          m = json.load(open(f"dist/{sys.argv[1]}/manifest.json"))
+          assert m["version"] == sys.argv[1] and m["status"] == "UNVERIFIED_HARDWARE", m
+          assert set(m["images"]) == {"controller", "commissioning"}, m["images"].keys()
+          print("manifest OK:", m["version"], m["git_commit"], "dirty" if m["git_dirty"] else "clean")
+          EOF
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firmware-${{ github.sha }}
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+  static-analysis:
+    name: Static analysis
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            tools/host/requirements.lock
+            tools/ci/requirements.lock
+      - run: scripts/setup-dev.sh --only host,lint,tools
+      - name: scripts/lint.sh (ruff, shellcheck, clang-tidy, actionlint, zizmor, action pins, compose)
+        env:
+          # Read-only token for zizmor's online audits and the action pin verification (GitHub API reads).
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/lint.sh
+
+  secrets-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: scripts/setup-dev.sh --only tools
+      - env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) scripts/security-scan.sh secrets "$PR_BASE..$PR_HEAD" ;;
+            push) if git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+                    scripts/security-scan.sh secrets "$PUSH_BEFORE..$GITHUB_SHA"
+                  else
+                    scripts/security-scan.sh secrets
+                  fi ;;
+            *) scripts/security-scan.sh secrets ;;
+          esac
+
+  dependency-scan:
+    name: Dependency vulnerabilities (osv-scanner)
+    needs: changes
+    if: needs.changes.outputs.deps == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/setup-dev.sh --only tools
+      - run: scripts/security-scan.sh deps
+
+  dependency-review:
+    name: Dependency review (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  docker:
+    name: Docker images (build, smoke test, scan)
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build server image
+        # No layer cache: the Debian security-update layer must be fresh for the image scan below.
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: server/Dockerfile
+          tags: gardencontrol-server:ci
+          load: true
+          push: false
+      - name: Build simulator image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: simulator/Dockerfile
+          tags: gardencontrol-simulator:ci
+          load: true
+          push: false
+          cache-from: type=gha,scope=simulator
+          cache-to: type=gha,scope=simulator,mode=max
+      - name: Smoke test (hardened container, health endpoint)
+        run: scripts/ci/docker_smoke.sh gardencontrol-server:ci
+      - run: scripts/setup-dev.sh --only tools
+      - name: Image vulnerability scan (OS packages + Python)
+        run: scripts/security-scan.sh image gardencontrol-server:ci
+
+  installer:
+    name: Installer site (build check)
+    needs: changes
+    if: needs.changes.outputs.installer == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the site without releases (vendored ESP Web Tools, integrity check)
+        run: python3 scripts/build_installer.py --out _site && node --check installer/app.js
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [changes, host-tests, mqtt-integration, backend, frontend, firmware, static-analysis, secrets-scan,
+            dependency-scan, dependency-review, docker, installer]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: All required jobs passed or were skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | python3 -c '
+          import json, sys
+          bad = {k: v["result"] for k, v in json.load(sys.stdin).items() if v["result"] not in ("success", "skipped")}
+          print("failed:", bad or "none")
+          sys.exit(1 if bad else 0)'
+
+  publish-image:
+    name: Publish server image (GHCR)
+    needs: [changes, ci-ok]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+      needs.ci-ok.result == 'success' && needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Environment protection rules (e.g. required reviewers) are configured by the owner in the repository settings.
+    environment:
+      name: ghcr
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: image
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: echo "name=ghcr.io/${OWNER,,}/gardencontrol-server" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.image.outputs.name }}
+          # Never `latest`: nothing pulls a new image automatically (no implicit deployment).
+          flavor: latest=false
+          tags: |
+            type=raw,value=edge
+            type=sha,format=long
+          labels: |
+            org.opencontainers.image.title=GardenControl Server
+            org.opencontainers.image.description=Optional central server for GardenControl controllers (development build from master)
+      - id: build
+        # No build cache here: the published image is built from scratch (no cache poisoning).
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: server/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true

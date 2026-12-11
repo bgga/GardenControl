@@ -212,3 +212,97 @@ TEST("audit API-3: foreign Origin/Host and non-JSON bodies are refused") {
     q.host = "attacker.example";
     CHECK_EQ(r.api->handle(q).status, 403);  // DNS rebinding
 }
+
+// ---- API tokens for GardenControl Server (docs/PROTOCOL.md, protocol 1) ----
+
+TEST("api proto1: info reports protocol, capabilities and boot id") {
+    EngineRig r;
+    HttpResponse info = r.get("/api/v1/info", false);
+    REQUIRE(info.status == 200);
+    CHECK_EQ(jstr(info.body, "proto"), std::string("1"));
+    CHECK_EQ(jstr(info.body, "boot_id"), std::string("0011223344556677"));
+    CHECK(info.body.find("\"api_tokens\"") != std::string::npos);
+    CHECK_EQ(jstr(r.get("/api/v1/status").body, "boot_id"), std::string("0011223344556677"));
+}
+
+TEST("api proto1: API token lifecycle, least privilege, persistence, revocation on password change") {
+    EngineRig r;
+    CHECK_EQ(r.get("/api/v1/auth/tokens", false).status, 401);
+    CHECK_EQ(r.post("/api/v1/auth/tokens", "{\"name\":\"bad:name\"}").status, 400);
+    CHECK_EQ(r.post("/api/v1/auth/tokens", "{\"name\":\"\"}").status, 400);
+    HttpResponse cr = r.post("/api/v1/auth/tokens", "{\"name\":\"server\"}");
+    REQUIRE(cr.status == 200);
+    const std::string tok = jstr(cr.body, "token");
+    CHECK_EQ(tok.size(), 68u);
+    CHECK(tok.compare(0, 4, "gct_") == 0);
+    CHECK_EQ(jstr(cr.body, "id"), std::string("1"));
+    // Only the hash is stored.
+    std::string rec;
+    REQUIRE(r.auth_kv.get("api_tokens", rec));
+    CHECK(rec.find(tok.substr(4)) == std::string::npos);
+    CHECK(rec.find("server") != std::string::npos);
+    // The token works for normal operation...
+    const std::string session = r.token;
+    r.token = tok;
+    CHECK_EQ(r.get("/api/v1/status").status, 200);
+    CHECK_EQ(r.get("/api/v1/config").status, 200);
+    CHECK_EQ(r.post("/api/v1/arm", "{\"mode\":\"manual\"}").status, 200);
+    CHECK_EQ(r.post("/api/v1/zones/1/start", "{\"request_id\":\"srv1\",\"duration_s\":5}").status, 200);
+    CHECK_EQ(r.post("/api/v1/stop").status, 200);
+    // ...but cannot manage credentials.
+    CHECK_EQ(r.get("/api/v1/auth/tokens").status, 403);
+    CHECK_EQ(r.post("/api/v1/auth/tokens", "{\"name\":\"more\"}").status, 403);
+    CHECK_EQ(r.post("/api/v1/auth/tokens/1/revoke").status, 403);
+    CHECK_EQ(r.post("/api/v1/auth/password", "{\"current\":\"correct horse battery\",\"new\":\"another long password\"}").status, 403);
+    CHECK_EQ(r.post("/api/v1/secrets/mqtt", "{\"password\":\"x\"}").status, 403);
+    // A forged token with the right shape is rejected.
+    r.token = "gct_" + std::string(64, 'a');
+    CHECK_EQ(r.get("/api/v1/status").status, 401);
+    r.token = session;
+    HttpResponse list = r.get("/api/v1/auth/tokens");
+    REQUIRE(list.status == 200);
+    CHECK(list.body.find("\"name\":\"server\"") != std::string::npos);
+    CHECK(list.body.find(tok.substr(4)) == std::string::npos);
+    // Limit of 4 tokens.
+    for (int i = 2; i <= 4; ++i) CHECK_EQ(r.post("/api/v1/auth/tokens", "{\"name\":\"t" + std::to_string(i) + "\"}").status, 200);
+    CHECK_EQ(jstr(r.post("/api/v1/auth/tokens", "{\"name\":\"t5\"}").body, "error"), std::string("token_limit"));
+    // Persisted across a restart of the auth module (same KV).
+    {
+        Auth again(r.auth_kv, r.rng, 1000);
+        again.init(0);
+        CHECK(again.authenticate(tok, 0) == Principal::ApiToken);
+        CHECK_EQ(again.api_tokens().size(), 4u);
+    }
+    // Revocation.
+    CHECK_EQ(r.post("/api/v1/auth/tokens/4/revoke").status, 200);
+    CHECK_EQ(r.post("/api/v1/auth/tokens/4/revoke").status, 404);
+    CHECK_EQ(r.auth.api_tokens().size(), 3u);
+    // Password change revokes every API token, also in storage.
+    HttpResponse pc = r.post("/api/v1/auth/password", "{\"current\":\"correct horse battery\",\"new\":\"another long password\"}");
+    REQUIRE(pc.status == 200);
+    r.token = jstr(pc.body, "token");
+    CHECK(r.auth.api_tokens().empty());
+    CHECK(r.auth.authenticate(tok, 0) == Principal::None);
+    Auth after(r.auth_kv, r.rng, 1000);
+    after.init(0);
+    CHECK(after.api_tokens().empty());
+}
+
+TEST("api proto1: corrupt token storage grants nothing") {
+    MemKv kv;
+    SeqRandom rng;
+    kv.set("api_tokens", "t1:1:0:zz:server\ngarbage\nt1:0:0:" + std::string(64, '0') + ":x\n");
+    Auth a(kv, rng, 1000);
+    a.init(0);
+    CHECK(a.api_tokens().empty());
+    CHECK(a.authenticate("gct_" + std::string(64, '0'), 0) == Principal::None);
+}
+
+TEST("api proto1: token creation fails closed when storage fails") {
+    EngineRig r;
+    r.auth_kv.fail_writes(true);
+    HttpResponse cr = r.post("/api/v1/auth/tokens", "{\"name\":\"server\"}");
+    CHECK_EQ(cr.status, 500);
+    CHECK(r.auth.api_tokens().empty());
+    r.auth_kv.fail_writes(false);
+}

@@ -35,5 +35,8 @@ Lokalny autonomiczny sterownik ogrodowy z własnym WWW i integracją HA. Podstaw
 - [ ] Dzienny/tygodniowy budżet wody, limity, koszty PLN/m³, optymalizacja, profile sezonowe, różne źródła wody, równoległość po walidacji.
 - [ ] Opcjonalne dalsze profile płytek, profile Modbus, aktualizacje z GitHub, CI, kompletna dokumentacja użytkownika i licencja open source do decyzji właściciela. Nie publikować samodzielnie.
 
+## Serwer centralny (zmiana właściciela 2026-12-11)
+Wymagania GardenControl Server (wiele sterowników, rejestracja, dostępność, sekcje, programy, ręczne sterowanie, historia, statystyki, koszty, pogoda, kalendarz, mapa, alarmy, powiadomienia, użytkownicy, kopie, firmware, PL/EN, jasny/ciemny, PWA) i ich stan: `docs/SERVER.md` rozdz. 8, `docs/STATUS.md`. Zasada nadrzędna: serwer opcjonalny, sterownik autonomiczny (ADR-024).
+
 ## Poza zakresem pierwszego wydania
-Brak chmury, aplikacji mobilnej wymagającej serwera, sterowania bez ograniczeń czasowych, samodzielnych zmian infrastruktury, produkcyjnej pracy przed HIL. Nie zakładać posiadania czujników, modułów rozszerzeń lub elektrozaworów o określonych parametrach.
+Brak chmury, aplikacji mobilnej wymagającej serwera do podstawowej pracy, sterowania bez ograniczeń czasowych, samodzielnych zmian infrastruktury, produkcyjnej pracy przed HIL. Nie zakładać posiadania czujników, modułów rozszerzeń lub elektrozaworów o określonych parametrach.

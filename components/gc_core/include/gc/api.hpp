@@ -69,13 +69,15 @@ public:
 private:
     HttpResponse route(const HttpRequest& r, uint64_t now);
     HttpResponse auth_routes(const HttpRequest& r, const std::string& sub, uint64_t now);
+    HttpResponse token_routes(const HttpRequest& r, const std::string* seg, size_t n, uint64_t now);
     HttpResponse get_config();
     HttpResponse put_config(const HttpRequest& r, uint64_t now);
     HttpResponse reset_config(const HttpRequest& r, uint64_t now);
     HttpResponse diagnostics(uint64_t now);
     HttpResponse history(const HttpRequest& r);
     HttpResponse command(Command c);
-    bool authorized(const HttpRequest& r, uint64_t now);
+    bool authorized(const HttpRequest& r, uint64_t now) { return principal(r, now) != Principal::None; }
+    Principal principal(const HttpRequest& r, uint64_t now);
     bool take_token(uint64_t now);
     HttpResponse apply(ConfigPtr next, uint32_t expected, Origin origin);
 

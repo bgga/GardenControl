@@ -1,0 +1,15 @@
+# Licensing of this repository (https://reuse.software). GardenControl's own code and documentation:
+# Apache-2.0 (LICENSE). Bundled third-party code keeps its own license.
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The GardenControl Authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "third_party/cjson/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2009-2017 Dave Gamble and cJSON contributors"
+SPDX-License-Identifier = "MIT"

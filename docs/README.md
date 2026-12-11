@@ -1,0 +1,50 @@
+# Dokumentacja GardenControl
+
+Dokumentacja jest po polsku. Zacznij od [README projektu](../README.md); poniżej wszystkie dokumenty pogrupowane
+według tego, czego szukasz.
+
+## Użytkowanie i instalacja
+| Dokument | Zawartość |
+|---|---|
+| [SERVER.md](SERVER.md) | GardenControl Server: Docker, broker MQTT, Traefik, dodawanie sterowników, role, kopie, aktualizacje |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Build firmware, symulator, pierwsze uruchomienie płytki, odzyskiwanie |
+| [MQTT.md](MQTT.md) | Tematy MQTT i integracja z Home Assistant (discovery) |
+| [API.md](API.md) | REST API v1 sterownika: uwierzytelnianie, tokeny, zasoby, kody błędów |
+
+## Sprzęt i bezpieczeństwo
+| Dokument | Zawartość |
+|---|---|
+| [SAFETY.md](SAFETY.md) | Inwarianty bezpieczeństwa — nadrzędne wobec wszystkich funkcji |
+| [HARDWARE.md](HARDWARE.md) | Płytka Waveshare ESP32-S3-ETH-8DI-8RO: profil, źródła, ograniczenia elektryczne |
+| [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) | Profil pinów, checklista testów HIL po dostawie płytki |
+| [hil-reports/](hil-reports/README.md) | Raporty HIL — warunek oznaczenia wydania jako stabilnego |
+
+## Architektura i protokoły
+| Dokument | Zawartość |
+|---|---|
+| [HYBRID_ARCHITECTURE.md](HYBRID_ARCHITECTURE.md) | Całość systemu: autonomiczny sterownik + opcjonalny serwer, podział odpowiedzialności, awarie |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Firmware: moduły, model danych, maszyna stanów, układ repozytorium |
+| [PROTOCOL.md](PROTOCOL.md) | Protokół serwer ↔ sterownik (`proto` 1): MQTT, REST, potwierdzenia, ochrona przed powtórzeniem |
+| [REQUIREMENTS.md](REQUIREMENTS.md) | Wymagania funkcjonalne P0/P1/P2 |
+| [DECISIONS.md](DECISIONS.md) | Decyzje architektoniczne (ADR-001…) |
+| [`shared/protocol/`](../shared/protocol/README.md) | Schematy JSON wiadomości protokołu |
+
+## Rozwój, testy i wydania
+| Dokument | Zawartość |
+|---|---|
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | Środowisko deweloperskie, testy, zasady zmian |
+| [TESTING.md](TESTING.md) | Testy hosta, integracyjne, sprzętowe; kryteria odbioru |
+| [CI_CD.md](CI_CD.md) | GitHub Actions: CI, skany bezpieczeństwa, wydania, obraz w GHCR, instalator ESP Web Tools |
+| [ROADMAP.md](ROADMAP.md) | Etapy i bramki jakości |
+| [development/AI_WORKFLOW.md](development/AI_WORKFLOW.md) | Praca z Claude Code: zasady, prompty sesji |
+
+## Stan projektu i historia
+| Dokument | Zawartość |
+|---|---|
+| [STATUS.md](STATUS.md) | Dziennik prac: co zrobione, wyniki testów, ryzyka, pytania, następne kroki |
+| [../CHANGELOG.md](../CHANGELOG.md) | Zmiany w kolejnych wersjach |
+| [releases/0.2.0.md](releases/0.2.0.md) | Informacje o wydaniu 0.2.0 (wersja do testów stołowych) |
+| [AUDIT_REPORT.md](AUDIT_REPORT.md) | Audyt wersji 0.1.0: 96 ustaleń, poprawki, otwarte ryzyka |
+
+## Zrzuty ekranu
+Pliki w [`images/`](images/) — wszystkie z symulatora (bez sprzętu). Opisy: [README projektu](../README.md#zrzuty-ekranu).
