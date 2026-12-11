@@ -93,7 +93,8 @@ def write_notices(out_dir, version, tools):
                                "xtensa-esp-elf", "share", "licenses")
     parts = [f"# GardenControl {version} - third-party notices\n\n"
              "The firmware images contain the third-party components below. GardenControl's own code is "
-             "not covered by these licenses.\n\n| Component | License | Image |\n|---|---|---|\n"]
+             "not covered by these licenses; it is licensed under Apache-2.0 (LICENSE in the source repository)."
+             "\n\n| Component | License | Image |\n|---|---|---|\n"]
     parts += [f"| {n} | {lic} | {img} |\n" for n, lic, img, _ in NOTICES]
     for n, lic, _img, src in NOTICES:
         parts.append(f"\n---\n\n## {n} ({lic})\n\n```\n{notice_text(src, tc_licenses)}```\n")
