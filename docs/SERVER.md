@@ -35,6 +35,9 @@ Kontener: użytkownik bez uprawnień (uid 10001), system plików tylko do odczyt
 | `GC_BACKUP_KEEP` | 7 | liczba automatycznych kopii dobowych |
 | `GC_DATA_DIR`, `GC_STATIC_DIR`, `GC_HTTP_HOST`, `GC_HTTP_PORT` | `/data`, `/app/static`, `0.0.0.0`, 8088 | w obrazie ustawione |
 
+### Z paczki wydania (obraz z GHCR, bez budowania)
+Wydania GitHub z serwerem zawierają `gardencontrol-server-<wersja>.tar.gz` (compose z obrazem `ghcr.io/bgga/gardencontrol-server:<wersja>`, konfiguracja Mosquitto, nakładka Traefik, `INSTALL.md`). Obraz nie ma tagu `latest` — aktualizacja to świadoma zmiana wersji w `compose.yaml`. Pochodzenie: `gh attestation verify oci://ghcr.io/bgga/gardencontrol-server:<wersja> --repo bgga/GardenControl`. Szczegóły: `docs/CI_CD.md`.
+
 ## 3. Broker MQTT
 
 **Istniejący broker:** utwórz konto `gcserver` i konto dla każdego sterownika (nazwa = `device_id`). ACL według `server/deploy/mosquitto.acl`: sterownik — `gardencontrol/<device_id>/#` i swoje tematy Discovery; serwer — odczyt `gardencontrol/#`, zapis wyłącznie `gardencontrol/+/cmd/#`. Serwer niczego nie zmienia w brokerze i nie publikuje wiadomości retained.

@@ -1,0 +1,40 @@
+# Scheduled security scans (docs/CI_CD.md): full git history for secrets and all lock files for newly
+# published vulnerabilities, independent of code changes. A failure here means "act on a new finding".
+name: Security
+
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  secrets:
+    name: Secret scan (full history)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: scripts/setup-dev.sh --only tools
+      - run: scripts/security-scan.sh secrets
+
+  dependencies:
+    name: Dependency vulnerabilities (all lock files)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/setup-dev.sh --only tools
+      - run: scripts/security-scan.sh deps

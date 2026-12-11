@@ -10,15 +10,17 @@ Architektura hybrydowa (od 2026-12-11): sterownik działa samodzielnie; opcjonal
 
 ```bash
 scripts/setup-toolchain.sh                 # ESP-IDF v5.5.6 lokalnie w .toolchain/ (jednorazowo)
-python3 -m venv .venv && .venv/bin/pip install cmake==3.31.6 ninja==1.11.1.4
-scripts/test.sh                            # testy hosta (+sanitizery, MQTT E2E)
+scripts/setup-dev.sh                       # venvy i narzędzia z plików blokad (cmake, ninja, broker testowy, serwer, UI, lint)
+scripts/test.sh                            # testy hosta (+sanitizery, MQTT E2E, serwer, UI)
 scripts/build.sh                           # oba obrazy ESP32-S3 + dist/<wersja>/ (bez flashowania)
 scripts/run-simulator.sh                   # SYMULATOR: http://127.0.0.1:18080/ (kod setup na stdout)
 scripts/run-server.sh                      # GardenControl Server (0.3.0-dev) bez Dockera: http://127.0.0.1:18088/
 docker compose up -d --build               # serwer w Dockerze (docs/SERVER.md)
 ```
 
-Dokumentacja: [STATUS](docs/STATUS.md) · [Architektura hybrydowa](docs/HYBRID_ARCHITECTURE.md) · [Protokół](docs/PROTOCOL.md) · [Serwer](docs/SERVER.md) · [API](docs/API.md) · [MQTT](docs/MQTT.md) · [Decyzje](docs/DECISIONS.md) · [Walidacja sprzętu](docs/HARDWARE_VALIDATION.md) · [Wydanie](RELEASE_NOTES.md) · [Zmiany](CHANGELOG.md)
+CI/CD: GitHub Actions — testy, analiza, skany, wydania (zawsze pre-release do czasu HIL), obraz w GHCR, instalator ESP Web Tools — [docs/CI_CD.md](docs/CI_CD.md). Lokalnie te same kroki: `scripts/setup-dev.sh`, `scripts/test.sh`, `scripts/lint.sh`.
+
+Dokumentacja: [STATUS](docs/STATUS.md) · [CI/CD](docs/CI_CD.md) · [Architektura hybrydowa](docs/HYBRID_ARCHITECTURE.md) · [Protokół](docs/PROTOCOL.md) · [Serwer](docs/SERVER.md) · [API](docs/API.md) · [MQTT](docs/MQTT.md) · [Decyzje](docs/DECISIONS.md) · [Walidacja sprzętu](docs/HARDWARE_VALIDATION.md) · [Wydanie](RELEASE_NOTES.md) · [Zmiany](CHANGELOG.md)
 
 Struktura: `components/gc_core` (przenośny rdzeń + testy hosta w `tests/`), `components/gc_platform` (ESP32-S3, płytka, sieć, commissioning), `main/`, `web/` (panel), `simulator/`, `scripts/`, `tools/mqtt-test/`, `docs/`; serwer: `server/backend` (Python), `server/frontend` (React), `shared/protocol` (schematy), `compose.yaml`.
 

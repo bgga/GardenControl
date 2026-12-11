@@ -15,6 +15,8 @@
 5. Po zaliczeniu testów flash docelowy firmware, wciąż rozbrojony. Sprawdź LAN, ustaw unikalne hasło, strefę Europe/Warsaw, sekcje i ograniczenia. Testowy MQTT najpierw, rzeczywisty broker dopiero po zgodzie i z odrębnym kontem/ACL.
 6. Uruchom rzeczywiste zawory dopiero po weryfikacji zabezpieczeń instalacji i świadomym dopuszczeniu. Na początku pojedyncza sekcja i nadzór. Automatyka na końcu.
 
+Wydania i instalator przeglądarkowy (ESP Web Tools, GitHub Pages): `docs/CI_CD.md`. Wszystkie wydania przed HIL są pre-release `UNVERIFIED_HARDWARE`.
+
 ## Recovery
 Udokumentuj wejście w bootloader dla konkretnego modelu. Jeśli firmware nie startuje: odłącz obciążenia, zachowaj log, wróć do commissioning lub prawidłowej kopii fabrycznej zgodnie ze stanem zabezpieczeń. Nie wymuszaj erase/flash przy niezgodnym chipie lub zabezpieczeniach. Zawsze miej lokalny dostęp USB i kopię konfiguracji bez udostępniania sekretów.
 

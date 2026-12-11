@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-11 (sesja 3: domknięcie 0.2.0, architektura hybrydowa — sterownik + GardenControl Server; nadal przed dostawą płytki)
+Ostatnia aktualizacja: 2026-12-11 (sesja 4: pipeline CI/CD GitHub Actions na gałęzi `feature/ci-cd`; wcześniej sesja 3: domknięcie 0.2.0, architektura hybrydowa; nadal przed dostawą płytki)
 
 - **Wydanie do testów sprzętowych: 0.2.0** — gałąź `master`, tag `v0.2.0`, artefakty `dist/0.2.0` (UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS). Do HIL używać tej wersji (PROMPT_HARDWARE.md).
 - **Wersja rozwojowa: 0.3.0-dev** — gałąź `feature/hybrid-server`: protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Obrazy `dist/0.3.0-dev` zbudowane z commitu `f0ca748` (wyłącznie do przyszłych HIL-21…23, nie zamiast 0.2.0). **Żaden** element nie był uruchomiony na fizycznej płytce. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
@@ -38,6 +38,27 @@ Ostatnia aktualizacja: 2026-12-11 (sesja 3: domknięcie 0.2.0, architektura hybr
 | 9. Testy integracyjne | ukończone, PASS ×3 | rozdz. „Wyniki testów — 0.3.0-dev” |
 | 10. Awarie sieci, brokera i serwera | ukończone w symulatorze, PASS | jw. |
 | 11. Dokumentacja i roadmapa | ukończone | `docs/SERVER.md`, ROADMAP, TESTING, SAFETY, HIL |
+
+## Sesja 4 — CI/CD (gałąź `feature/ci-cd`, od `feature/hybrid-server`)
+| Wymaganie | Realizacja | Weryfikacja lokalna (rzeczywiste przebiegi) |
+|---|---|---|
+| Testy jednostkowe firmware, ASan, UBSan, TSan | `ci.yml` host-tests (macierz 3 wariantów, GCC 14) → `scripts/test.sh --only …` | `GC_TEST_STRICT=1 scripts/test.sh`: 120/120 ×3 |
+| Kompilacja controller + commissioning | `ci.yml` firmware (cache ESP-IDF), `release.yml` (świeży toolchain) | build kontrolny: oba obrazy bajtowo identyczne z `dist/0.3.0-dev` (zmiany w źródłach firmware to wyłącznie komentarze `NOLINT`) |
+| Testy backendu i frontendu | pytest; vitest (nowe: 15 testów) + tsc + build | 32 passed; 15 passed; tsc czysty; build OK |
+| Integracja MQTT z izolowanym brokerem | `ci.yml` mqtt-integration (amqtt na 127.0.0.1) | E2E MQTT PASS, E2E serwera PASS |
+| Analiza statyczna | `scripts/lint.sh`: ruff, shellcheck, clang-tidy, actionlint, zizmor, przypięcia, compose; CodeQL | LINT PASSED (19 ustaleń ruff i 6 clang-tidy przejrzanych: poprawione lub oznaczone z uzasadnieniem) |
+| Podatności i sekrety | gitleaks (PR/push/codziennie), osv-scanner (blokady + obraz z bramką), dependency review, CodeQL | historia 42+ commitów bez wycieków; blokady bez podatności; obraz po `apt-get upgrade`: 0 blokujących (przed: 11 — OpenSSL, glibc, util-linux…) |
+| Obraz Docker | build + smoke test (read-only, cap_drop, uid≠0, healthy) + skan | `docker_smoke.sh` PASS ×3 |
+| GHCR po zatwierdzonym merge do master | `ci.yml` publish-image (`edge`, `sha-…`, SBOM, atestacja, środowisko `ghcr`) | składnia/uprawnienia (actionlint, zizmor); **nie uruchomione** (wymaga GitHub) |
+| GitHub Releases z tagów + binaria, manifest, SHA256, paczki | `release.yml` + `scripts/package_release.py` | paczka 0.3.0-dev: `sha256sum -c` OK, compose paczki serwera zwalidowany; **workflow nie uruchomiony** |
+| Instalator ESP Web Tools (Pages) | `pages.yml` + `scripts/build_installer.py` + `installer/` | strona z `dist/0.2.0` i `dist/0.3.0-dev` w przeglądarce: ESP Web Tools 10.5.2 ładuje się, blokada przycisków działa; **bez flashowania** |
+| Cache, ścieżki, minimalne uprawnienia, przypięte akcje, brak sekretów | rozdz. 1–3 `docs/CI_CD.md` | zizmor online: 0 ustaleń; 16 akcji: tag = SHA, podpis zweryfikowany, na gałęzi głównej |
+| Brak automatycznej wersji stabilnej / wdrożenia | pre-release zawsze; `promote-release.yml` z bramką HIL; brak `latest`, brak deployu | `check_hil_report.py`: raport poprawny → PASS, błędny/brak → odmowa |
+| Lokalna kompilacja bez Actions | wszystkie joby = skrypty repo | `scripts/setup-dev.sh` od zera (narzędzia: SHA-256 OK) |
+
+Przy okazji (wykryte przez nowe kontrole): 35 kodów błędów backendu bez tłumaczeń w UI serwera (dodane PL/EN), walidacja przez `assert` w serwerze (zastąpiona), `atoi` w argumentach symulatora (ścisła walidacja), znane podatności OpenSSL/glibc w obrazie (aktualizacje Debiana w Dockerfile), wyścig SIGPIPE w smoke teście.
+
+**Nie zweryfikowane:** żaden workflow nie został jeszcze uruchomiony na GitHubie (gałąź nie jest wypchnięta). Pierwszy przebieg może ujawnić różnice środowiska runnera (np. obecność `g++-14`, czasy testów TSan), które trzeba będzie poprawić.
 
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
@@ -97,8 +118,10 @@ Wyniki wydania 0.1.0 (commit `ecb88fc`, 83 testy): RELEASE_NOTES.md w historii G
 ## Polecenia
 ```bash
 scripts/setup-toolchain.sh        # jednorazowo: ESP-IDF v5.5.6 do .toolchain/ (bez sudo)
-python3 -m venv .venv && .venv/bin/pip install cmake==3.31.6 ninja==1.11.1.4   # narzędzia hosta
-scripts/test.sh [--quick]         # testy hosta (+ASan/UBSan, TSan, JS, symulacje awarii, MQTT E2E)
+scripts/setup-dev.sh              # venvy (.venv, .venv-mqtt, .venv-server, .venv-ci), npm ci, narzędzia .tools/bin
+scripts/test.sh [--quick] [--only etapy]   # testy hosta (+ASan/UBSan, TSan, JS, awarie, MQTT E2E, serwer, UI); GC_TEST_STRICT=1 jak CI
+scripts/lint.sh                   # analiza statyczna (ruff, shellcheck, clang-tidy, actionlint, zizmor, compose)
+scripts/security-scan.sh secrets|deps|image <obraz>   # gitleaks, osv-scanner
 scripts/build.sh [--clean]        # oba obrazy + dist/<wersja>/ (nie flashuje)
 scripts/run-simulator.sh          # symulator: http://127.0.0.1:18080/ (dane: ./sim-data)
 scripts/run-simulator.sh --outputs 16 --modbus   # + symulowany moduł Modbus mb1
@@ -142,18 +165,26 @@ Pełna lista z priorytetami: `AUDIT_REPORT.md`, rozdz. 7. Najważniejsze:
 14. Mosquitto 2.0.23 ostrzega, że podmontowany z hosta plik `acl` nie należy do użytkownika `mosquitto` („przyszłe wersje odmówią”). Przy aktualizacji obrazu Mosquitto trzeba to rozwiązać (np. `chown 1883` pliku na hoście lub kopiowanie ACL do wolumenu); obecna, przypięta wersja działa. Nakładka Traefik nie była testowana z działającym Traefikiem.
 15. amqtt 0.12 (broker testowy) nadmiarowo dopasowuje filtr `+/cmd/#` — test filtruje tematy; produkcyjnie zalecany Mosquitto z ACL.
 
+### Ryzyka CI/CD
+16. Workflowy zweryfikowane lokalnie (actionlint, zizmor, uruchomienie wszystkich skryptów), ale nie na runnerze GitHuba — pierwszy przebieg do obserwacji.
+17. Obraz serwera z `apt-get upgrade` nie jest bit-po-bicie odtwarzalny (zależy od dnia budowy); pochodzenie dokumentują atestacja i SBOM.
+18. SA-1 (niskie): `Scheduler::import_fired` parsuje własny zapis `sscanf` bez kontroli przepełnienia (zakres sprawdzany po odczycie) — oznaczone `NOLINT`, do poprawy po HIL. clang-tidy `performance-*` (10 wskazówek: kopie zamiast referencji/`std::move`) — nieblokujące, poza bramką, do przeglądu po HIL.
+19. Ustawienia repozytorium (ruleset `master`, środowiska z zatwierdzaniem, Pages ze źródłem „GitHub Actions”, secret scanning) wykonuje właściciel — bez nich publikacja obrazu i wydania nie wymagają dodatkowego zatwierdzenia (`docs/CI_CD.md` rozdz. 7).
+
 ## Pytania do użytkownika (nieblokujące)
 - Czy instalacja ma zawór główny NC lub wyłącznik zasilania zaworów sterowany niezależnie? (wpływa na dopuszczenie do prób z wodą)
 - Jakie napięcie zaworów (24 VAC?) i czy przewidziano tłumiki RC/warystory na stykach?
 - Czy MQTT ma być testowany z urządzeniem na osobnym brokerze w LAN (np. rootless podman/VM)?
 - Czy potrzebna jest rola tylko-do-odczytu w panelu (P1)?
 - Czy scalić `feature/hybrid-server` do `master` (po decyzji, czy HIL ma być wykonany na 0.2.0, czy na 0.3.0-dev)?
+- Czy wypchnąć `feature/ci-cd` (uruchomi CI na GitHubie) i czy zbudować wydanie `v0.2.0` przez Actions → Release (ręcznie, tag istniejący) — da pre-release z instalatorem dla HIL?
 - Licencja projektu (LIC-1): pod jaką licencją udostępniać własny kod GardenControl (np. MIT/Apache-2.0) albo czy pozostaje on prywatny? Do decyzji brak pliku LICENSE i nagłówków SPDX.
 
 ## Następne kroki
 **Z płytką (bez zmian):** PROMPT_HARDWARE.md na wydaniu `v0.2.0` (HIL-01…HIL-20). Po HIL firmware 0.3.0-dev: HIL-21…HIL-23 (tokeny API, `meta`/`event` z brokerem testowym, serwer w LAN).
 
 Bez sprzętu:
+0. CI/CD: push `feature/ci-cd`, obserwacja pierwszego przebiegu, ustawienia repozytorium (`docs/CI_CD.md` rozdz. 7), ewentualne wydanie `v0.2.0` przez workflow (porównanie SHA-256 z lokalnym `dist/0.2.0` — niezależne potwierdzenie odtwarzalności buildu).
 1. Test nakładki Traefik w docelowym środowisku właściciela (na tym hoście Traefik nie działa); wdrożenie serwera z rzeczywistym brokerem — po HIL.
 2. W firmware: OTA przez WWW (P1) → potem dystrybucja firmware z serwera. (Tokeny API w lokalnym panelu — zrobione, `f0ca748`.)
 3. Przepływomierz (impulsy DI) w firmware i symulatorze → pomiar wody zamiast wydatku nominalnego w serwerze.

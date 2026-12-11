@@ -1,0 +1,24 @@
+# Python static analysis (scripts/lint.sh, CI). Bug- and security-focused rules; style is not enforced.
+target-version = "py313"
+line-length = 120
+extend-exclude = [".claude", ".toolchain", "build*", "dist", "sim-data", "server/frontend"]
+
+[lint]
+select = [
+    "F",      # pyflakes: undefined names, unused imports/variables
+    "E4", "E7", "E9",  # pycodestyle errors that are bugs (syntax, imports, comparisons)
+    "B",      # flake8-bugbear: likely bugs
+    "ASYNC",  # blocking calls inside async code (server event loop)
+    "S",      # flake8-bandit: security
+    "PLE",    # pylint errors
+]
+ignore = [
+    "B008",   # FastAPI dependency injection (Depends(...) defaults) is the intended pattern
+]
+
+[lint.per-file-ignores]
+# Tests and test harnesses: asserts, fixed test passwords, subprocesses and blocking helpers are intended.
+"server/backend/tests/**" = ["S101", "S105", "S106", "S108", "S311", "S603", "S607"]
+"tests/integration/**" = ["S101", "S105", "S106", "S108", "S310", "S311", "S603", "S607", "ASYNC"]
+# Build/packaging scripts run trusted local tools (git, idf.py) by design.
+"scripts/**" = ["S603", "S607"]

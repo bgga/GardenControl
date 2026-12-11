@@ -1,0 +1,61 @@
+# Marks a pre-release as stable - manual only, after hardware validation (docs/CI_CD.md):
+#   1. docs/hil-reports/<version>.json on master with result PASS and the SHA-256 of the images that were tested
+#   2. scripts/ci/check_hil_report.py: all HIL-01..HIL-20 PASS, tested images identical to the release assets
+#   3. approval in the `stable-release` environment (protection rules set by the owner)
+# Then the release becomes "Latest" and the installer site is rebuilt. Nothing is deployed anywhere else.
+name: Promote release (after HIL)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Pre-release tag that passed hardware validation, e.g. v0.2.0"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  promote:
+    name: HIL gate + promote
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: stable-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the HIL report against the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then echo "::error::invalid tag"; exit 1; fi
+          version="${BASH_REMATCH[1]}"
+          if [ "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" != "true" ]; then
+            echo "::error::$TAG is not a pre-release"; exit 1
+          fi
+          gh release download "$TAG" --dir "$RUNNER_TEMP/rel" -p SHA256SUMS
+          python3 scripts/ci/check_hil_report.py --tag "$TAG" --report "docs/hil-reports/$version.json" \
+            --sums "$RUNNER_TEMP/rel/SHA256SUMS"
+      - name: Mark stable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: gh release edit "$TAG" --prerelease=false --latest
+
+  pages:
+    name: Installer site
+    needs: promote
+    permissions:
+      contents: read
+      attestations: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

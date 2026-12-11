@@ -1,0 +1,3 @@
+# Vendored into the GitHub Pages installer (no third-party CDN at flash time): name version tarball integrity.
+# Integrity = npm registry dist.integrity (sha512), verified on download by scripts/build_installer.py.
+esp-web-tools 10.5.2 https://registry.npmjs.org/esp-web-tools/-/esp-web-tools-10.5.2.tgz sha512-i5qsHv1bnrb/9gmKEN7qIaDTMOMy6OctrgFVXStrU2s79erY2Z7IKydveNk0eDhQTarfwyR4eXspOUIF6kYawg==

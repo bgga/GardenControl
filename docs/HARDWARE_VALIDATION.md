@@ -46,6 +46,8 @@ Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do 
 
 ## 4. Checklista HIL (do wykonania po dostawie; żadna pozycja nie została wykonana)
 
+Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instalacja przez `FLASHING.md` (esptool) albo instalator ESP Web Tools (GitHub Pages, `docs/CI_CD.md` rozdz. 5). Po zaliczeniu: raport `docs/hil-reports/<wersja>.json` (SHA-256 testowanych obrazów) i ręczny workflow *Promote release* — dopiero wtedy wersja staje się stabilna.
+
 | ID | Test | Metoda | Oczekiwane | Wynik | Data |
 |---|---|---|---|---|---|
 | HIL-01 | Identyfikacja: model, rewizja PCB, moduł, flash ID, PSRAM | oględziny, `esptool chip-id`, `flash-id` | N16R8, 16 MB | not-run | |

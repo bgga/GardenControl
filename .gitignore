@@ -23,3 +23,10 @@ sim-data/
 .venv-server/
 server-data/
 server/frontend/dist/
+# CI/CD tooling and outputs (scripts/setup-dev.sh, package_release.py, build_installer.py)
+.venv-ci/
+.tools/
+release/
+_site/
+_rel/
+_ci/

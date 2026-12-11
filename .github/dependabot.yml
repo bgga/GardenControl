@@ -1,0 +1,27 @@
+# Update proposals as pull requests (they run the full CI; nothing is merged automatically).
+# Python lock files (requirements*.lock, pip-compile with hashes for tools) are refreshed manually and checked
+# daily for vulnerabilities by the Security workflow (osv-scanner).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7
+  - package-ecosystem: npm
+    directory: /server/frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+  - package-ecosystem: docker
+    directories: [/server, /simulator]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

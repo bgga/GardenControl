@@ -19,6 +19,17 @@ Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server
 - CMake ponownie konfiguruje projekt po zmianie `VERSION` (wcześniej przyrostowy build zachowywał starą wersję).
 - Mosquitto w compose (`mqtt`, `sim-mqtt`) działa od startu jako użytkownik `mosquitto` (uid 1883) bez capabilities; plik haseł brokera: `/mosquitto/config/passwd` (wolumen `mqttconf`).
 
+### Dodano (CI/CD, gałąź `feature/ci-cd`)
+- GitHub Actions: `ci.yml` (testy hosta Debug/ASan+UBSan/TSan, integracja MQTT, pytest, vitest, build firmware, analiza statyczna, gitleaks, osv-scanner, dependency review, obrazy Docker ze smoke testem i skanem, publikacja do GHCR po merge'u do `master`), `codeql.yml`, `security.yml`, `release.yml` (pre-release z tagów z binariami, manifestem, `SHA256SUMS`, paczkami, atestacjami), `pages.yml` (instalator ESP Web Tools), `promote-release.yml` (wersja stabilna tylko po raporcie HIL), Dependabot. Dokumentacja: `docs/CI_CD.md`, ADR-028.
+- Skrypty: `scripts/setup-dev.sh`, `scripts/lint.sh`, `scripts/security-scan.sh`, `scripts/package_release.py`, `scripts/build_installer.py`, `scripts/ci/*`; `scripts/test.sh --only <etapy>` i `GC_TEST_STRICT=1`; konfiguracje `ruff.toml`, `.clang-tidy`, `.github/zizmor.yml`; blokady narzędzi z hashami (`tools/ci`, `tools/host`).
+- Testy UI serwera (vitest): kompletność tłumaczeń (w tym wszystkie kody błędów backendu), formatowanie, klient API.
+
+### Zmieniono (CI/CD)
+- UI serwera: tłumaczenia PL/EN 35 kodów błędów backendu (wcześniej wyświetlany surowy kod).
+- Obraz serwera instaluje aktualizacje bezpieczeństwa Debiana (OpenSSL, glibc, …) wydane po obrazie bazowym.
+- Serwer: walidacja szerokości/długości geograficznej i limitu rozmiaru polecenia bez `assert` (działa także z `python -O`).
+- Symulator: ścisła walidacja liczb w argumentach (`--port`, `--outputs`, `--inputs`).
+
 ### Naprawiono
 - Serwer w obrazie Docker kończył się błędem przy starcie (wyszukiwanie `VERSION` zakładało układ repozytorium).
 - Mosquitto z `cap_drop: ALL` nie startował (próba `chown` i zrzucenia uprawnień roota).

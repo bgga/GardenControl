@@ -1,0 +1,4 @@
+# Host build tools for tests and the simulator (scripts/setup-dev.sh). Compile with:
+#   pip-compile --generate-hashes --allow-unsafe -o tools/host/requirements.lock tools/host/requirements.in
+cmake==3.31.6
+ninja==1.11.1.4
