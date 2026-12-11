@@ -3,7 +3,7 @@
 Ostatnia aktualizacja: 2026-12-11 (sesja 3: domknięcie 0.2.0, architektura hybrydowa — sterownik + GardenControl Server; nadal przed dostawą płytki)
 
 - **Wydanie do testów sprzętowych: 0.2.0** — gałąź `master`, tag `v0.2.0`, artefakty `dist/0.2.0` (UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS). Do HIL używać tej wersji (PROMPT_HARDWARE.md).
-- **Wersja rozwojowa: 0.3.0-dev** — gałąź `feature/hybrid-server`: protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Nie zbudowano obrazów `dist/0.3.0-dev`; firmware 0.3.0-dev tylko skompilowany. **Żaden** element nie był uruchomiony na fizycznej płytce. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
+- **Wersja rozwojowa: 0.3.0-dev** — gałąź `feature/hybrid-server`: protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Obrazy `dist/0.3.0-dev` zbudowane z commitu `f0ca748` (wyłącznie do przyszłych HIL-21…23, nie zamiast 0.2.0). **Żaden** element nie był uruchomiony na fizycznej płytce. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -82,7 +82,8 @@ Wyniki wydania 0.1.0 (commit `ecb88fc`, 83 testy): RELEASE_NOTES.md w historii G
 
 ## Wyniki testów — 0.3.0-dev (2026-12-11, gałąź `feature/hybrid-server`)
 - `scripts/test.sh` (po zmianach `proto` 1): `gc_tests` **120/120** (Debug, ASan+UBSan, TSan), symulacje awarii **22/22 PASS**, E2E MQTT **PASS** (z kontrolą `meta`/`event`/`cmd_result`).
-- Build ESP32-S3 (`idf.py build`, sterownik 0.3.0-dev): 0 ostrzeżeń, 0xc4090 B (74% wolne). Commissioning bez zmian.
+- `scripts/build.sh` na `f0ca748` (drzewo czyste): sterownik 0xc4390 B (74% wolne), commissioning 0x6d1f0 B (86% wolne), 0 ostrzeżeń; `dist/0.3.0-dev` — `sha256sum -c` 12/12, manifest `git_commit f0ca748`, `git_dirty false`, deskryptor aplikacji `0.3.0-dev`. SHA-256: sterownik `9fcb03f4bfc5ef28fac063b1ad37b1ded8d65fb2c9e5741ed982863c64e55497`, commissioning `ac766804c5e2d45c557ea1b82d049262ef6ba9d060ad7d0140beae3ca108e58e`. `dist/0.2.0` nienaruszony (12/12).
+- Panel WWW sterownika: sekcja „Tokeny API” (System) sprawdzona w przeglądarce z symulatorem (utworzenie, lista, odwołanie).
 - `server/backend`: pytest **30 passed** (3 przebiegi bez niestabilności).
 - `tests/integration/test_server_sim.py` (amqtt + 2 symulatory + serwer na 127.0.0.1): **PASS ×3** — wykrywanie, rejestracja z kontrolą tożsamości, polecenia MQTT/REST z potwierdzeniem, STOP oboma kanałami (0,05 s), zgodność rzeczywistych wiadomości ze schematami, brak retained poleceń, konflikt konfiguracji przy równoczesnej edycji lokalnej, historia i cykle; awarie: broker wyłączony (sterownik kończy podlewanie po 6,1 s bez brokera, polecenia przez REST, uzupełnienie historii po powrocie), serwer wyłączony w trakcie podlewania (sterownik kończy w 5,0 s, historia uzupełniona po restarcie), restart sterownika (nowy `boot_id`, rozbrojony), awaria sterownika (LWT, alarm `device_offline`, starty odrzucane natychmiast).
 - UI: `tsc --noEmit` bez błędów, `vite build` OK (główny pakiet 364 KB / 110 KB gzip, ECharts ładowany tylko na stronie statystyk); ręcznie w Playwright z 2 symulatorami: logowanie, pulpit na żywo, STOP z UI, edycja i wysłanie konfiguracji (revision 1 → 2), statystyki z wykresem, widok 390 px w trybie ciemnym.
