@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Host regression: unit tests (plain, ASan+UBSan, TSan), JS syntax check, simulator fault simulations,
-# MQTT end-to-end test.
+# MQTT end-to-end test, GardenControl Server tests (pytest + end-to-end/failure test with two simulators).
 # Usage: scripts/test.sh [--quick]   (--quick: plain build only)
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -32,5 +32,13 @@ if [ -x .venv-mqtt/bin/python ]; then
     run .venv-mqtt/bin/python -I tests/integration/test_mqtt_sim.py --sim build-host/simulator/gc_simulator
 else
     echo "== .venv-mqtt missing: MQTT end-to-end test skipped (run scripts/mqtt-test-broker.sh once to create it)"
+fi
+if [ -x .venv-server/bin/python ]; then
+    (cd server/backend && run ../../.venv-server/bin/python -m pytest -q -p no:cacheprovider -W ignore::DeprecationWarning)
+    if [ -x .venv-mqtt/bin/amqtt ]; then
+        run .venv-server/bin/python -I tests/integration/test_server_sim.py --sim build-host/simulator/gc_simulator
+    fi
+else
+    echo "== .venv-server missing: server tests skipped (see docs/SERVER.md)"
 fi
 echo "ALL HOST TESTS PASSED"
