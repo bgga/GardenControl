@@ -45,6 +45,7 @@ według tego, czego szukasz.
 | [../CHANGELOG.md](../CHANGELOG.md) | Zmiany w kolejnych wersjach |
 | [releases/0.2.0.md](releases/0.2.0.md) | Informacje o wydaniu 0.2.0 (wersja do testów stołowych) |
 | [AUDIT_REPORT.md](AUDIT_REPORT.md) | Audyt wersji 0.1.0: 96 ustaleń, poprawki, otwarte ryzyka |
+| [FIRST_FLASH.md](FIRST_FLASH.md) | Pierwsze wgranie firmware na płytkę krok po kroku (esptool, kopia fabryczna, commissioning) |
 | [AUDIT_0.3.0-dev.md](AUDIT_0.3.0-dev.md) | Audyt 0.3.0-dev (firmware `proto` 1, serwer, CI/CD) i alerty CodeQL: 27 ustaleń, poprawki, backlog |
 
 ## Zrzuty ekranu
