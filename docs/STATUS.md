@@ -60,9 +60,9 @@ Przy okazji (wykryte przez nowe kontrole): 35 kodów błędów backendu bez tłu
 
 **Licencja i dokumentacja (sesja 4, część 2):** Apache-2.0 (`LICENSE`, `REUSE.toml`, ADR-029); nowe `README.md` ze zrzutami ekranu z symulatora (`docs/images/`, statystyki na danych demonstracyjnych), indeks `docs/README.md`, `SECURITY.md`, `CONTRIBUTING.md`; pliki przeniesione do `docs/` (`AUDIT_REPORT.md`, `releases/0.2.0.md`, `development/`).
 
-**Push zablokowany:** GitHub odrzucił push `feature/ci-cd` — zapisany token Gita (PAT w `credential.helper store`) nie ma zakresu `workflow`, wymaganego do dodawania plików w `.github/workflows/`. Do decyzji właściciela: token z zakresem `workflow` albo push przez `gh` z tym zakresem.
+**Pierwszy przebieg na GitHubie (2026-12-11, run 48731466501, commit `92899ff`): wszystkie joby zielone, `ci-ok` success** — testy hosta Debug/ASan+UBSan/TSan (GCC 14, `vm.mmap_rnd_bits=28`, 120/120), integracja MQTT, pytest, UI, analiza statyczna, skany, obrazy Docker ze smoke testem i skanem, instalator, build firmware (4 min bez cache). Obrazy firmware z CI są **bajtowo identyczne** z lokalnym `dist/0.3.0-dev` (controller `9fcb03f4…`, commissioning `ac766804…`, bootloader, partycje, `ota_data`) — niezależne potwierdzenie odtwarzalności buildu. Push odblokowany po zmianie uprawnień tokenu przez właściciela.
 
-**Nie zweryfikowane:** żaden workflow nie został jeszcze uruchomiony na GitHubie. Pierwszy przebieg może ujawnić różnice środowiska runnera (np. obecność `g++-14`, czasy testów TSan), które trzeba będzie poprawić.
+**Nie zweryfikowane jeszcze na GitHubie:** publikacja obrazu (po merge'u do `master`), Release, Pages, Promote. Pierwszy przebieg może ujawnić różnice środowiska runnera (np. obecność `g++-14`, czasy testów TSan), które trzeba będzie poprawić.
 
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
