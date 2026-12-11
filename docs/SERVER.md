@@ -1,0 +1,108 @@
+# GardenControl Server — instalacja i obsługa
+
+Status: **0.3.0-dev, wersja rozwojowa** (gałąź `feature/hybrid-server`). Serwer jest opcjonalny: sterowniki pracują bez niego (ADR-024, `docs/HYBRID_ARCHITECTURE.md`). Firmware nadal ma status UNVERIFIED_HARDWARE — serwer tego nie zmienia.
+
+## 1. Wymagania
+
+- Docker Engine z Compose v2.24+ (składnia `!reset` w nakładce Traefik) **albo** Python 3.13 + Node 24 (uruchomienie bez Dockera, `scripts/run-server.sh`).
+- Sterowniki z firmware ≥ 0.3.0 (`proto` 1) dla pełnej funkcjonalności; 0.2.0 tylko w trybie ograniczonym (MQTT).
+- Broker MQTT (istniejący lub z profilu `mqtt`) — opcjonalny; bez brokera serwer działa przez REST (odpytywanie co 5 s).
+
+## 2. Uruchomienie w Dockerze
+
+```bash
+cp .env.example .env                        # ustaw GC_MQTT_HOST, GC_MQTT_USERNAME, plik hasła
+install -m 600 /dev/null secrets/mqtt_password && $EDITOR secrets/mqtt_password   # opcjonalnie
+docker compose up -d --build                # http://127.0.0.1:8088/
+docker compose logs server | grep "SETUP CODE"   # kod do utworzenia konta administratora (ważny 30 min)
+```
+
+Domyślnie port HTTP jest dostępny tylko na `127.0.0.1`. Dostęp zdalny: przez Traefik (rozdz. 4) albo świadomie `GC_HTTP_BIND=<adres LAN>` (bez TLS — tylko zaufana sieć).
+
+Kontener: użytkownik bez uprawnień (uid 10001), system plików tylko do odczytu, `cap_drop: ALL`, `no-new-privileges`, dane w wolumenie `gcdata` (`/data`: baza SQLite, kopie, obrazy firmware). Hasło MQTT jako Docker secret (`GC_MQTT_PASSWORD_FILE`).
+
+### Zmienne środowiskowe
+
+| Zmienna | Domyślnie | Opis |
+|---|---|---|
+| `GC_MQTT_HOST`, `GC_MQTT_PORT` | puste, 1883 | broker; puste = bez MQTT |
+| `GC_MQTT_USERNAME`, `GC_MQTT_PASSWORD(_FILE)` | — | konto serwera w brokerze |
+| `GC_MQTT_BASE_TOPICS` | `gardencontrol` | lista po przecinku (np. `gardencontrol,gardencontrol-sim`) |
+| `GC_SECURE_COOKIES` | `false` | `true` za TLS (Traefik) |
+| `GC_ALLOWED_HOSTS` | puste | dozwolone nagłówki `Host` (np. publiczna nazwa za Traefikiem); adresy loopback zawsze dozwolone |
+| `GC_FORWARDED_ALLOW_IPS` | `127.0.0.1` | zaufane proxy dla `X-Forwarded-*` |
+| `GC_REST_POLL_S`, `GC_SYNC_PERIOD_S` | 5, 300 | odpytywanie REST bez MQTT, okresowa synchronizacja |
+| `GC_BACKUP_KEEP` | 7 | liczba automatycznych kopii dobowych |
+| `GC_DATA_DIR`, `GC_STATIC_DIR`, `GC_HTTP_HOST`, `GC_HTTP_PORT` | `/data`, `/app/static`, `0.0.0.0`, 8088 | w obrazie ustawione |
+
+## 3. Broker MQTT
+
+**Istniejący broker:** utwórz konto `gcserver` i konto dla każdego sterownika (nazwa = `device_id`). ACL według `server/deploy/mosquitto.acl`: sterownik — `gardencontrol/<device_id>/#` i swoje tematy Discovery; serwer — odczyt `gardencontrol/#`, zapis wyłącznie `gardencontrol/+/cmd/#`. Serwer niczego nie zmienia w brokerze i nie publikuje wiadomości retained.
+
+**Broker z compose (profil `mqtt`):**
+```bash
+docker compose --profile mqtt run --rm mqtt mosquitto_passwd -c /mosquitto/passwd/passwd gcserver
+docker compose --profile mqtt run --rm mqtt mosquitto_passwd /mosquitto/passwd/passwd gc-a1b2c3
+# .env: GC_MQTT_HOST=mqtt, GC_MQTT_BIND=<adres LAN hosta, aby sterowniki mogły się połączyć>
+docker compose --profile mqtt up -d
+```
+
+## 4. Traefik
+
+```bash
+# .env: GC_PUBLIC_HOST=ogrod.example.lan, GC_TRAEFIK_NETWORK=<sieć Traefika>, GC_TRAEFIK_ENTRYPOINT, GC_TRAEFIK_CERTRESOLVER
+docker compose -f compose.yaml -f compose.traefik.yaml up -d
+```
+Nakładka usuwa opublikowany port, włącza ciasteczka `Secure`, ustawia `GC_ALLOWED_HOSTS`, dodaje etykiety routera z TLS. W `compose.yaml` jest `traefik.enable=false`, więc Traefik obserwujący Dockera nie wystawi serwera przypadkiem. WebSocket (`/api/ws`) działa przez Traefik bez dodatkowej konfiguracji.
+
+## 5. Dodanie sterownika
+
+1. W lokalnym panelu sterownika (zakładka „System” → „Tokeny API”, od firmware 0.3.0) lub przez `POST /api/v1/auth/tokens` z sesją administratora utwórz token API `gct_…` — widoczny tylko raz.
+2. Sterownik z włączonym MQTT pojawi się w „Sterowniki → Wykryte”. Kliknij „Dodaj sterownik”, podaj adres REST (`http://<IP sterownika>`) i token. Serwer sprawdza, że `GET /api/v1/info` zwraca ten sam `device_id` (token jednego sterownika nie zadziała dla innego).
+3. Bez MQTT: „Dodaj sterownik” z ręcznie wpisanym ID (`gc-xxxxxx`), adresem i tokenem — serwer odpytuje REST.
+4. Zmiana hasła administratora sterownika unieważnia jego tokeny — trzeba je wygenerować ponownie i zaktualizować w serwerze (ponowne „Dodaj sterownik”).
+
+## 6. Użytkownicy i role
+
+| Rola | Uprawnienia |
+|---|---|
+| `viewer` | podgląd |
+| `operator` | + polecenia (STOP, uzbrojenie, start/stop sekcji i programów, potwierdzanie alarmów) |
+| `admin` | + konfiguracja sterowników, dodawanie/usuwanie, użytkownicy, kopie, firmware, ustawienia, dziennik zmian |
+
+Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TLS), token CSRF w nagłówku, limit prób logowania. Każda zmiana i polecenie trafia do dziennika (`Ustawienia → Dziennik zmian`).
+
+## 7. Kopie zapasowe i odtworzenie
+
+- Automatyczna kopia dobowa w `/data/backups` (z tokenami sterowników, prawa 0600), rotacja `GC_BACKUP_KEEP`.
+- Ręcznie: „Ustawienia → Kopie zapasowe” — domyślnie **bez sekretów** (tokeny i sesje usunięte); kopia z sekretami tylko jawnie.
+- Odtworzenie: wgraj plik → serwer sprawdza nagłówek SQLite, `integrity_check`, wersję schematu i tabele → odtworzenie przy następnym starcie (`docker compose restart server`); poprzednia baza trafia do `backups/…-pre-restore.sqlite`.
+- Konfiguracja wykonawcza i tak jest w sterownikach; utrata bazy serwera nie zatrzymuje nawadniania.
+
+## 8. Funkcje i ograniczenia
+
+| Funkcja | Stan |
+|---|---|
+| Wiele sterowników, wykrywanie, rejestracja z weryfikacją tożsamości, dostępność (MQTT + REST) | zaimplementowane, testy |
+| Polecenia z potwierdzeniem, STOP wszystkimi kanałami, brak ponowień startu | zaimplementowane, testy |
+| Konfiguracja sekcji i programów (projekt → sterownik), konflikty | zaimplementowane, testy |
+| Historia, cykle, statystyki, koszty (z wydatkiem sekcji), kalendarz | zaimplementowane, testy |
+| Mapa ogrodu (obraz + obszary sekcji) | zaimplementowane, ręcznie sprawdzone |
+| Alarmy (sterownika i serwera), powiadomienia w aplikacji + webhook | zaimplementowane, testy |
+| Pogoda Open-Meteo | opcjonalne, domyślnie wyłączone; tylko propozycja korekty |
+| Rejestr obrazów firmware | zaimplementowany; **aktualizacja OTA niedostępna** (firmware bez OTA — P1) |
+| PWA, PL/EN, jasny/ciemny | zaimplementowane |
+| Czujniki (przepływ, ciśnienie, wilgotność) | **brak** — firmware ich jeszcze nie obsługuje |
+
+## 9. Bez Dockera (rozwój, testy)
+
+```bash
+scripts/run-server.sh                      # .venv-server + UI z server/frontend/dist, http://127.0.0.1:18088/
+GC_MQTT_HOST=127.0.0.1 GC_MQTT_PORT=18883 GC_MQTT_BASE_TOPICS=gardencontrol-sim scripts/run-server.sh   # z brokerem testowym
+cd server/frontend && npm ci --ignore-scripts && npm run dev   # UI z przeładowaniem, proxy /api -> 127.0.0.1:8088
+```
+Testy: `docs/TESTING.md`.
+
+## 10. Profil demonstracyjny z symulatorem
+
+`docker compose --profile sim up -d --build` uruchamia symulator (`gc-simdocker1`, panel `http://127.0.0.1:18080/`) z własnym anonimowym brokerem w wewnętrznej sieci compose. Serwer musi wtedy używać `GC_MQTT_HOST=sim-mqtt`, `GC_MQTT_BASE_TOPICS=gardencontrol-sim`; w symulatorze ustaw hasło (kod z `docker compose logs simulator`), MQTT `127.0.0.1:1883`, utwórz token i dodaj sterownik z adresem `http://sim-mqtt:18080`. Profil służy wyłącznie do testów — nie łącz go z rzeczywistymi sterownikami.

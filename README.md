@@ -2,6 +2,8 @@
 
 Lokalny, autonomiczny sterownik nawadniania dla **Waveshare ESP32-S3-ETH-8DI-8RO** (bez PoE): własny firmware ESP-IDF, panel WWW, REST API, MQTT/Home Assistant, symulator na serwerze.
 
+Architektura hybrydowa (od 2026-12-11): sterownik działa samodzielnie; opcjonalny **GardenControl Server** (Docker, FastAPI + React PWA) zarządza wieloma sterownikami — `docs/HYBRID_ARCHITECTURE.md`, `docs/SERVER.md`.
+
 > **Status 0.2.0: UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS.** Wydanie po audycie v0.1.0 (`AUDIT_REPORT.md`). Obrazy zbudowane, testy hosta i symulacje awarii zaliczone, **brak testów na płytce**. Nie podłączaj elektrozaworów przed przejściem checklisty docs/HARDWARE_VALIDATION.md.
 
 ## Szybki start (serwer bez płytki)
@@ -12,11 +14,13 @@ python3 -m venv .venv && .venv/bin/pip install cmake==3.31.6 ninja==1.11.1.4
 scripts/test.sh                            # testy hosta (+sanitizery, MQTT E2E)
 scripts/build.sh                           # oba obrazy ESP32-S3 + dist/<wersja>/ (bez flashowania)
 scripts/run-simulator.sh                   # SYMULATOR: http://127.0.0.1:18080/ (kod setup na stdout)
+scripts/run-server.sh                      # GardenControl Server (0.3.0-dev) bez Dockera: http://127.0.0.1:18088/
+docker compose up -d --build               # serwer w Dockerze (docs/SERVER.md)
 ```
 
-Dokumentacja: [STATUS](docs/STATUS.md) · [API](docs/API.md) · [MQTT](docs/MQTT.md) · [Decyzje](docs/DECISIONS.md) · [Walidacja sprzętu](docs/HARDWARE_VALIDATION.md) · [Wydanie](RELEASE_NOTES.md) · [Zmiany](CHANGELOG.md)
+Dokumentacja: [STATUS](docs/STATUS.md) · [Architektura hybrydowa](docs/HYBRID_ARCHITECTURE.md) · [Protokół](docs/PROTOCOL.md) · [Serwer](docs/SERVER.md) · [API](docs/API.md) · [MQTT](docs/MQTT.md) · [Decyzje](docs/DECISIONS.md) · [Walidacja sprzętu](docs/HARDWARE_VALIDATION.md) · [Wydanie](RELEASE_NOTES.md) · [Zmiany](CHANGELOG.md)
 
-Struktura: `components/gc_core` (przenośny rdzeń + testy hosta w `tests/`), `components/gc_platform` (ESP32-S3, płytka, sieć, commissioning), `main/`, `web/` (panel), `simulator/`, `scripts/`, `tools/mqtt-test/`, `docs/`.
+Struktura: `components/gc_core` (przenośny rdzeń + testy hosta w `tests/`), `components/gc_platform` (ESP32-S3, płytka, sieć, commissioning), `main/`, `web/` (panel), `simulator/`, `scripts/`, `tools/mqtt-test/`, `docs/`; serwer: `server/backend` (Python), `server/frontend` (React), `shared/protocol` (schematy), `compose.yaml`.
 
 ---
 

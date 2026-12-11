@@ -68,6 +68,9 @@ Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do 
 | HIL-18 | MQTT na urządzeniu wyłącznie z testowym brokerem | `scripts/mqtt-test-broker.sh` na komputerze w izolowanej sieci (wymaga bind na adresie LAN — osobna decyzja) | availability, discovery, odrzucenie retained, LWT po odłączeniu kabla | not-run | |
 | HIL-19 | Wejście DI z funkcją `stop` | przycisk/zestyk zgodny ze specyfikacją izolacji | STOP ALL, blokada uzbrojenia przy aktywnym wejściu | not-run | |
 | HIL-20 | Trwała historia po zaniku zasilania | odłączenie zasilania w trakcie generowania zdarzeń | po starcie historia odczytywalna, `torn_records` ≤ 1 | not-run | |
+| HIL-21 | Tokeny API (firmware 0.3.0-dev): utworzenie, użycie, odwołanie, unieważnienie po zmianie hasła, trwałość po restarcie (NVS) | `POST/GET /api/v1/auth/tokens`, restart zasilania | token działa po restarcie; po zmianie hasła i odwołaniu — 401; w NVS brak jawnego tokenu | not-run | |
+| HIL-22 | Protokół `proto` 1 z brokerem testowym i serwerem w izolowanej sieci: `meta`, `event`, `cmd_result`, `boot_id` po resecie, praca sterownika przy wyłączonym serwerze/brokerze | `scripts/mqtt-test-broker.sh` + `scripts/run-server.sh` na komputerze w LAN testowym (decyzja właściciela o bind) | jak w `test_server_sim.py`; latencja STOP z serwera zmierzona | not-run | |
+| HIL-23 | Obciążenie: serwer odpytuje REST co 1 s + strumień zdarzeń; latencja STOP, `heap_min_free`, `publish_failures`, `event_gaps` | obraz 0.3.0-dev, `diagnostics` | STOP ≤ 250 ms, brak wycieków pamięci, luki zdarzeń uzupełniane przez REST | not-run | |
 
 Wyniki należy wpisywać wyłącznie po faktycznym pomiarze, z opisem metody i dowodem (log/zdjęcie).
 

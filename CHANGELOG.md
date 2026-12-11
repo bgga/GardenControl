@@ -2,6 +2,22 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantyczne. Wydania przed walidacją HIL mają status UNVERIFIED_HARDWARE.
 
+## [Unreleased] — 0.3.0-dev (gałąź `feature/hybrid-server`) — UNVERIFIED_HARDWARE
+
+Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server (ADR-024…027).
+
+### Dodano (firmware, addytywnie — rdzeń bezpieczeństwa bez zmian)
+- Protokół serwer↔sterownik `proto` 1 (`docs/PROTOCOL.md`): retained `B/meta` (wersja, `boot_id`, revision, ostatni `seq`, `caps`), strumień `B/event`, `cmd_result` z `proto`/`boot_id`/`ts` i `request_id` także dla STOP, polecenie `mode` w JSON, `revision` w `B/state`, `proto`/`caps`/`boot_id` w `GET info`, `boot_id` w `GET status`.
+- Tokeny API (`gct_…`, maks. 4, w NVS tylko SHA-256): `GET/POST auth/tokens`, `POST auth/tokens/{id}/revoke`; bez prawa do zarządzania hasłem, tokenami i sekretem MQTT; zmiana hasła unieważnia tokeny.
+- Symulator: `--device-id` (kilka symulatorów jednocześnie).
+
+### Dodano (serwer)
+- `server/backend` (FastAPI, SQLite), `server/frontend` (React, TypeScript, Tailwind, komponenty shadcn/ui, ECharts, PWA, PL/EN), `compose.yaml`, `compose.traefik.yaml`, Mosquitto z ACL, profil symulatora, `scripts/run-server.sh`, `docs/SERVER.md`, `shared/protocol/*.schema.json`.
+- Testy: pytest backendu, `tests/integration/test_server_sim.py` (E2E i awarie z dwoma symulatorami).
+
+### Zmieniono
+- CMake ponownie konfiguruje projekt po zmianie `VERSION` (wcześniej przyrostowy build zachowywał starą wersję).
+
 ## [0.2.0] — 2026-12-10 — UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS
 
 Wydanie po kompleksowym audycie v0.1.0 (AUDIT_REPORT.md). Nadal bez jakiejkolwiek walidacji na fizycznym urządzeniu.

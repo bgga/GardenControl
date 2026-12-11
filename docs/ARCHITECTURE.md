@@ -1,5 +1,7 @@
 # Architektura proponowana (do zatwierdzenia technicznego w repozytorium)
 
+> Od 2026-12-11 architektura docelowa jest hybrydowa (sterownik + opcjonalny GardenControl Server): `docs/HYBRID_ARCHITECTURE.md`, protokół `docs/PROTOCOL.md`, serwer `docs/SERVER.md`. Poniższy opis firmware pozostaje aktualny.
+
 ## Stack
 ESP-IDF (stabilna, przypięta wersja zgodna z komponentami); C++ dla przenośnego rdzenia, C/C++ dla adapterów ESP; FreeRTOS; NVS, LittleFS lub osadzone statyczne zasoby WWW, opcjonalne microSD; esp_http_server, MQTT, JSON, REST i SSE/WebSocket (wybór z uzasadnieniem). Prosty HTML/CSS/JS bez CDN, opcjonalny lekki build frontendu. Testy hosta CMake/CTest lub równoważne; Docker/rootless lub dedykowany toolchain. Wersje i licencje zależności przypięte, żadnych sekretów w repo.
 

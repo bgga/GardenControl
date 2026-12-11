@@ -1,7 +1,9 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-11 (sesja 3: domknięcie 0.2.0; nadal przed dostawą płytki)
-Status wydania **0.2.0**: **UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS** — oba obrazy ESP32-S3 zbudowane z commitu `f32efde`, testy hosta i symulacje awarii zaliczone; **żaden** element nie był uruchomiony na fizycznej płytce. To nie jest wydanie produkcyjne. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md). Wyniki audytu: `AUDIT_REPORT.md`.
+Ostatnia aktualizacja: 2026-12-11 (sesja 3: domknięcie 0.2.0, architektura hybrydowa — sterownik + GardenControl Server; nadal przed dostawą płytki)
+
+- **Wydanie do testów sprzętowych: 0.2.0** — gałąź `master`, tag `v0.2.0`, artefakty `dist/0.2.0` (UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS). Do HIL używać tej wersji (PROMPT_HARDWARE.md).
+- **Wersja rozwojowa: 0.3.0-dev** — gałąź `feature/hybrid-server`: protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Nie zbudowano obrazów `dist/0.3.0-dev`; firmware 0.3.0-dev tylko skompilowany. **Żaden** element nie był uruchomiony na fizycznej płytce. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -21,6 +23,21 @@ Status wydania **0.2.0**: **UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS** — ob
 | Poprawki ustaleń Wysokich i Średnich | ukończone poza: HW-1 (sprzętowe), LIC-1 (decyzja właściciela), częściowo MEM-2, API-3, RS485-4/5/6 |
 | Rozszerzona regresja + symulacje awarii | ukończone (rozdz. „Wyniki testów”) |
 | Czysty build, `dist/0.2.0`, weryfikacja zgodności z końcowym commitem | ukończone |
+
+## Sesja 3 — architektura hybrydowa (gałąź `feature/hybrid-server`)
+| Krok (kolejność właściciela) | Stan | Dowód |
+|---|---|---|
+| 1. Dokończenie audytu firmware | ukończone: regresja na `HEAD`, kontrolny build bajtowo identyczny z `dist/0.2.0`, RELEASE_NOTES 0.2.0 | commit `88aef9a` (master) |
+| 2. Wersja do testów sprzętowych zachowana | tag `v0.2.0`, `master` bez zmian kodu | — |
+| 3. Dokument architektury hybrydowej | ukończony | `docs/HYBRID_ARCHITECTURE.md`, ADR-024, ADR-026, ADR-027 |
+| 4. Protokół komunikacyjny | ukończony: `proto` 1 (meta, event, tokeny API, `boot_id`, rozszerzony `cmd_result`), schematy JSON | `docs/PROTOCOL.md`, ADR-025, `shared/protocol/`, commit `8320bd8` |
+| 5. Backend | ukończony (FastAPI, SQLite) | `server/backend`, commit `0fd0f48` |
+| 6. Frontend | ukończony (React, TS, Tailwind, komponenty shadcn/ui, ECharts, PWA, PL/EN, jasny/ciemny) | `server/frontend`, commit `da9b9a4` |
+| 7. Integracja z symulatorem | ukończona (`--device-id`, 2 symulatory) | `tests/integration/test_server_sim.py` |
+| 8. Docker Compose | przygotowany i zwalidowany (`docker compose config`); **obrazy nie zbudowane** (rootful Docker na hoście z produkcyjnymi kontenerami — czeka na decyzję właściciela) | `compose.yaml`, `compose.traefik.yaml`, `server/Dockerfile`, commit `b64765b` |
+| 9. Testy integracyjne | ukończone, PASS ×3 | rozdz. „Wyniki testów — 0.3.0-dev” |
+| 10. Awarie sieci, brokera i serwera | ukończone w symulatorze, PASS | jw. |
+| 11. Dokumentacja i roadmapa | ukończone | `docs/SERVER.md`, ROADMAP, TESTING, SAFETY, HIL |
 
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
@@ -47,6 +64,12 @@ Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hard
 | Modbus RTU master + sterownik Waveshare Modbus RTU Relay (V3) | host-tested, symulator (`--modbus`) | `test_modbus.cpp` |
 | Asynchroniczny Modbus (`ModbusWorker`, zadanie `gc_modbus`, transport UART RS485) | host-tested (także TSan), symulator, compiled (`CONFIG_GC_MODBUS_ENABLE=y`); **na urządzeniu tylko monitor, zapis zablokowany, domyślnie wyłączony** (ADR-023) | `test_modbus_async.cpp`, `tests/integration/test_fault_sim.py` |
 | Przepływomierz, ciśnienie, microSD, OTA przez WWW, Wi-Fi, mDNS, TLS, role | not implemented | — |
+| Protokół `proto` 1 w firmware: `meta`, `event`, `boot_id`, `cmd_result` z `request_id` dla STOP, tryb JSON, tokeny API | host-tested (120 testów, także ASan/TSan), symulator (E2E MQTT, test serwera), compiled (0.3.0-dev) | `test_mqtt.cpp`, `test_api.cpp`, `test_mqtt_sim.py` |
+| GardenControl Server: rejestr i wykrywanie sterowników, dostępność, polecenia z potwierdzeniami, synchronizacja konfiguracji/historii/alarmów, konflikty | host-tested (pytest 30), symulator (E2E + awarie) | `server/backend/tests`, `test_server_sim.py` |
+| Serwer: użytkownicy i role, CSRF, kopie, rejestr firmware, statystyki/koszty, kalendarz, pogoda (wyłączona), webhook | host-tested | `server/backend/tests` |
+| Serwer: UI (pulpit, sterowniki, konfiguracja, historia, statystyki, kalendarz, mapa, alarmy, ustawienia), PWA | typecheck + build, ręcznie Playwright z 2 symulatorami | `server/frontend` |
+| Serwer: Docker Compose, Traefik, Mosquitto, profil symulatora | `docker compose config` OK; kroki obrazu sprawdzone natywnie; **obrazy nie zbudowane** | `compose.yaml` |
+| Serwer: OTA sterowników, czujniki przepływu/ciśnienia/wilgotności | not implemented (brak w firmware) — w UI oznaczone jako niedostępne | — |
 
 ## Wyniki testów — 0.2.0 (2026-12-10, rzeczywiste przebiegi)
 Szczegóły i tabele: `AUDIT_REPORT.md`, rozdz. 5–6.
@@ -57,6 +80,14 @@ Szczegóły i tabele: `AUDIT_REPORT.md`, rozdz. 5–6.
 
 Wyniki wydania 0.1.0 (commit `ecb88fc`, 83 testy): RELEASE_NOTES.md w historii Git (commit `1898def`).
 
+## Wyniki testów — 0.3.0-dev (2026-12-11, gałąź `feature/hybrid-server`)
+- `scripts/test.sh` (po zmianach `proto` 1): `gc_tests` **120/120** (Debug, ASan+UBSan, TSan), symulacje awarii **22/22 PASS**, E2E MQTT **PASS** (z kontrolą `meta`/`event`/`cmd_result`).
+- Build ESP32-S3 (`idf.py build`, sterownik 0.3.0-dev): 0 ostrzeżeń, 0xc4090 B (74% wolne). Commissioning bez zmian.
+- `server/backend`: pytest **30 passed** (3 przebiegi bez niestabilności).
+- `tests/integration/test_server_sim.py` (amqtt + 2 symulatory + serwer na 127.0.0.1): **PASS ×3** — wykrywanie, rejestracja z kontrolą tożsamości, polecenia MQTT/REST z potwierdzeniem, STOP oboma kanałami (0,05 s), zgodność rzeczywistych wiadomości ze schematami, brak retained poleceń, konflikt konfiguracji przy równoczesnej edycji lokalnej, historia i cykle; awarie: broker wyłączony (sterownik kończy podlewanie po 6,1 s bez brokera, polecenia przez REST, uzupełnienie historii po powrocie), serwer wyłączony w trakcie podlewania (sterownik kończy w 5,0 s, historia uzupełniona po restarcie), restart sterownika (nowy `boot_id`, rozbrojony), awaria sterownika (LWT, alarm `device_offline`, starty odrzucane natychmiast).
+- UI: `tsc --noEmit` bez błędów, `vite build` OK (główny pakiet 364 KB / 110 KB gzip, ECharts ładowany tylko na stronie statystyk); ręcznie w Playwright z 2 symulatorami: logowanie, pulpit na żywo, STOP z UI, edycja i wysłanie konfiguracji (revision 1 → 2), statystyki z wykresem, widok 390 px w trybie ciemnym.
+- Docker: `docker compose config` OK dla bazowego pliku, profili `mqtt`/`sim` i nakładki Traefik; `pip install -r requirements.lock` w czystym venv + `pip check` OK; `npm ci --ignore-scripts && npm run build` w czystym katalogu OK. Obrazy **nie** budowane.
+
 ## Polecenia
 ```bash
 scripts/setup-toolchain.sh        # jednorazowo: ESP-IDF v5.5.6 do .toolchain/ (bez sudo)
@@ -66,6 +97,10 @@ scripts/build.sh [--clean]        # oba obrazy + dist/<wersja>/ (nie flashuje)
 scripts/run-simulator.sh          # symulator: http://127.0.0.1:18080/ (dane: ./sim-data)
 scripts/run-simulator.sh --outputs 16 --modbus   # + symulowany moduł Modbus mb1
 scripts/mqtt-test-broker.sh       # testowy broker 127.0.0.1:18883
+scripts/run-server.sh             # GardenControl Server bez Dockera: http://127.0.0.1:18088/ (docs/SERVER.md)
+(cd server/backend && ../../.venv-server/bin/python -m pytest -q)        # testy backendu
+.venv-server/bin/python -I tests/integration/test_server_sim.py --sim build-host/simulator/gc_simulator
+docker compose config             # walidacja compose (budowa obrazów: docs/SERVER.md)
 ```
 Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytkownik>@<serwer>`, potem http://127.0.0.1:18080/. Kod setup wypisuje symulator na stdout przy pierwszym starcie (pusty `sim-data/`).
 
@@ -76,7 +111,8 @@ Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytko
 - Debian 13 x86_64, gcc/g++ 14.2.0, Python 3.13.5, Node 24 (tylko `node --check`), ASan/UBSan/TSan.
 - `.venv`: cmake 3.31.6, ninja 1.11.1.4. `.venv-mqtt`: amqtt 0.12.2 (lock: `tools/mqtt-test/requirements.lock`).
 - ESP-IDF v5.5.6 (`880a203a…`) w `.toolchain/esp-idf`, xtensa-esp-elf esp-14.2.0_20260121 w `.toolchain/espressif`.
-- Docker rootful dostępny, **nieużywany** (ADR-015). Port 8080 zajęty na hoście → symulator 18080.
+- Docker rootful dostępny (Compose v5.7.1), **nieużywany do uruchamiania** (ADR-015) — tylko `docker compose config`. Port 8080 zajęty na hoście → symulator 18080, serwer deweloperski 18088.
+- `.venv-server`: zależności z `server/backend/requirements.lock` (FastAPI 0.167, uvicorn 0.56, aiomqtt 2.5.1, httpx 0.29, pytest 9.2). Node 24.21 / npm 11.19; UI: `server/frontend/package-lock.json` (47 pakietów, `ignore-scripts`).
 
 ## Ryzyka i ograniczenia (otwarte)
 Pełna lista z priorytetami: `AUDIT_REPORT.md`, rozdz. 7. Najważniejsze:
@@ -91,21 +127,31 @@ Pełna lista z priorytetami: `AUDIT_REPORT.md`, rozdz. 7. Najważniejsze:
 9. ESP-IDF: `condition_variable::wait_for` liczy czas zegarem ściennym (RACE-3) — mało prawdopodobne wydłużenie oczekiwania silnika przy skoku SNTP wstecz.
 10. Symulator i testowy broker: wyłącznie loopback; test MQTT z urządzeniem wymaga brokera osiągalnego w LAN — osobna decyzja użytkownika (HIL-18).
 
+### Ryzyka architektury hybrydowej (0.3.0-dev)
+11. Token API sterownika w bazie serwera = pełne sterowanie (poza hasłem) — wolumen `/data` 0700, kopie bez sekretów domyślnie; zmiana hasła sterownika unieważnia tokeny.
+12. Polecenia MQTT wymagają zsynchronizowanego czasu serwera i sterownika (okno `ts` ±30 s); start w ciągu 3 s po (re)połączeniu sterownika jest odrzucany — serwer pokazuje to jako odrzucenie, nie ponawia.
+13. Strumień `event` jest „best effort”; ciągłość zapewnia REST (`history?since=`) — sterownik bez REST (tylko MQTT) może mieć luki w archiwum serwera.
+14. Obrazy Docker nie były budowane ani uruchamiane; pierwszy build i uruchomienie — po decyzji właściciela (rootless/VM lub świadoma zgoda na Docker na tym hoście).
+15. amqtt 0.12 (broker testowy) nadmiarowo dopasowuje filtr `+/cmd/#` — test filtruje tematy; produkcyjnie zalecany Mosquitto z ACL.
+
 ## Pytania do użytkownika (nieblokujące)
 - Czy instalacja ma zawór główny NC lub wyłącznik zasilania zaworów sterowany niezależnie? (wpływa na dopuszczenie do prób z wodą)
 - Jakie napięcie zaworów (24 VAC?) i czy przewidziano tłumiki RC/warystory na stykach?
 - Czy MQTT ma być testowany z urządzeniem na osobnym brokerze w LAN (np. rootless podman/VM)?
 - Czy potrzebna jest rola tylko-do-odczytu w panelu (P1)?
+- Czy wolno zbudować i uruchomić obrazy Docker serwera na tym hoście (rootful Docker, kontenery produkcyjne obok) — czy raczej w rootless podman / osobnej VM?
+- Czy scalić `feature/hybrid-server` do `master` (po decyzji, czy HIL ma być wykonany na 0.2.0, czy na 0.3.0-dev)?
 - Licencja projektu (LIC-1): pod jaką licencją udostępniać własny kod GardenControl (np. MIT/Apache-2.0) albo czy pozostaje on prywatny? Do decyzji brak pliku LICENSE i nagłówków SPDX.
 
 ## Następne kroki
-**Pierwsze zadanie następnej sesji (z płytką):** PROMPT_HARDWARE.md → HIL-01 (identyfikacja, flash ID, port USB) bez żadnych obciążeń na stykach, HIL-02 (kopia fabrycznej flash), jednorazowe `erase_region` NVS, potem flash obrazu commissioning z `dist/0.2.0/commissioning` po świadomym zatwierdzeniu i wykonanie HIL-03…HIL-11 oraz HIL-04/05 (`reset_test … restart_raw|panic|wdt`, przycisk EN).
+**Z płytką (bez zmian):** PROMPT_HARDWARE.md na wydaniu `v0.2.0` (HIL-01…HIL-20). Po HIL firmware 0.3.0-dev: HIL-21…HIL-23 (tokeny API, `meta`/`event` z brokerem testowym, serwer w LAN).
 
-Bez sprzętu (kolejna sesja programistyczna):
-1. Otwarte ustalenia niskie z `AUDIT_REPORT.md` (SCHED-4 log pominiętych startów, ARCH-11 discovery, PERF-6 ETag, PERF-7 PBKDF2, MEM-5/6/7, RACE-3 prymitywy FreeRTOS w rdzeniu).
-2. OTA przez lokalne WWW (tylko rozbrojony, rollback z kontrolą zdrowia już jest).
-3. Przepływomierz (zliczanie impulsów DI) w symulatorze.
-4. Pomiar czasu PBKDF2 i obciążenia HTTP na urządzeniu (po HIL-17).
+Bez sprzętu:
+1. Decyzja właściciela o Dockerze → `docker compose build` i uruchomienie z profilem `sim`, test w przeglądarce przez Traefik.
+2. W firmware: zarządzanie tokenami API w lokalnym panelu WWW (dziś tylko przez REST), OTA przez WWW (P1) → potem dystrybucja firmware z serwera.
+3. Przepływomierz (impulsy DI) w firmware i symulatorze → pomiar wody zamiast wydatku nominalnego w serwerze.
+4. Otwarte ustalenia niskie z `AUDIT_REPORT.md` (SCHED-4, ARCH-11, PERF-6, PERF-7, MEM-5/6/7, RACE-3).
+5. Ewentualna migracja firmware do `firmware/` (ADR-026) — dopiero po HIL.
 
 ## Domknięcie wydania 0.2.0 (2026-12-11) — zakończone
 1. `scripts/test.sh` na `0a7705a`: `gc_tests` 112/112 (Debug, ASan+UBSan, TSan), `node --check` OK, symulacje awarii 22/22 PASS, E2E MQTT PASS.

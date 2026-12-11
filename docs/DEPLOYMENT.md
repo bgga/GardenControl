@@ -17,3 +17,6 @@
 
 ## Recovery
 Udokumentuj wejście w bootloader dla konkretnego modelu. Jeśli firmware nie startuje: odłącz obciążenia, zachowaj log, wróć do commissioning lub prawidłowej kopii fabrycznej zgodnie ze stanem zabezpieczeń. Nie wymuszaj erase/flash przy niezgodnym chipie lub zabezpieczeniach. Zawsze miej lokalny dostęp USB i kopię konfiguracji bez udostępniania sekretów.
+
+## GardenControl Server
+Instalacja serwera (Docker Compose, Traefik, broker, kopie): `docs/SERVER.md`. Serwer nie jest potrzebny do pracy sterownika ani do testów HIL-01…HIL-20.

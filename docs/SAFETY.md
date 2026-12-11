@@ -24,6 +24,13 @@
 - **Czas RTC:** PCF85063 uznawany za ważny tylko ze znacznikiem GardenControl, przy działającym oscylatorze i poprawnym BCD — inaczej brak harmonogramu do synchronizacji SNTP.
 - Wszystkie powyższe zachowania mają testy regresji na hoście (`tests/test_audit_regressions.cpp`); żadne nie zostało jeszcze sprawdzone na fizycznym urządzeniu.
 
+## Serwer centralny (architektura hybrydowa, ADR-024)
+- Serwer jest klientem sterownika: każde jego polecenie przechodzi przez tę samą walidację, kolejkę i `SafeOutputs`. Nie istnieje polecenie przekaźnika ani obejście trybu rozbrojenia, FAULT, UNKNOWN, limitów czasu i STOP.
+- Utrata serwera, brokera lub LAN nie zmienia pracy sterownika (deadline, harmonogram, STOP lokalny). Sprawdzone w symulatorze (`test_server_sim.py`), na płytce — HIL-22.
+- Brak store-and-forward: polecenie do niedostępnego sterownika jest odrzucane od razu; start bez potwierdzenia nie jest ponawiany ani wysyłany innym kanałem. Polecenia MQTT nigdy nie są retained, a sterownik odrzuca retained/DUP/przeterminowane/okno po połączeniu.
+- Konfiguracja z serwera trafia do sterownika tylko z aktualnym `expected_revision`; konflikt rozstrzyga użytkownik. Dane serwera (wydatek, mapa, koszty) nie wpływają na sterowanie.
+- Token API sterownika nie pozwala zmienić hasła, tokenów ani sekretu MQTT; zmiana hasła administratora unieważnia wszystkie tokeny.
+
 ## Security
 - Domyślnie żadnej publicznej ekspozycji, brak cloud/telemetrii i uniwersalnych haseł. Provisioning z ograniczonym czasem, lokalnie i bez automatycznego podlewania. Hasła i klucze nigdy w logach, eksportach domyślnych i Git. Bezpieczne przechowywanie, ocena ryzyka HTTP w LAN; nie wystawiać poza zaufaną sieć. TLS lub zaufany reverse proxy, gdy potrzebny.
 - Walidacja każdego polecenia, konfiguracji i importu; limity rozmiarów, rate limit, CSRF dla sesji przeglądarkowej, escaping HTML, brak dynamicznego eval. Broker MQTT z ACL i odrębnymi credentials; symulator własny namespace i broker. Weryfikuj świeżość i deduplikację poleceń; nie używaj wildcardów pozwalających sterować nieznanymi wyjściami.

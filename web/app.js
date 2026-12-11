@@ -692,10 +692,44 @@
           cur.value = ''; nw.value = '';
           if (r.ok) { setToken(r.data.token); toast(t('sys.changed')); } else toast(errText(r), true);
         } }), h('button', { class: 'btn', text: t('logout'), onclick: async () => { await api('POST', 'auth/logout', {}); setToken(''); render(); } })))),
+    tokensPanel(),
     S.info && S.info.device.simulated ? simPanel() : null,
     h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: t('sys.diag') }),
       h('button', { class: 'btn', text: t('sys.refresh'), onclick: load })), pre));
     load();
+  }
+
+  // API tokens for GardenControl Server (docs/PROTOCOL.md). The plain token is shown once, never stored here.
+  function tokensPanel() {
+    const list = h('div');
+    const out = h('div');
+    const name = h('input', { type: 'text', maxlength: 32, value: 'server', pattern: '[A-Za-z0-9 _.\\-]{1,32}' });
+    const load = async () => {
+      const r = await api('GET', 'auth/tokens');
+      clear(list);
+      if (!r.ok) { list.append(h('p', { class: 'muted', text: errText(r) })); return; }
+      if (!r.data.tokens.length) list.append(h('p', { class: 'muted', text: t('sys.tokens_none') }));
+      for (const tk of r.data.tokens) {
+        list.append(h('div', { class: 'row between' },
+          h('span', { text: '#' + tk.id + ' ' + tk.name + (tk.created_utc ? ' · ' + fmtTime(tk.created_utc) : '') }),
+          h('button', { class: 'btn', text: t('sys.token_revoke'), onclick: async () => {
+            const x = await api('POST', 'auth/tokens/' + tk.id + '/revoke', {});
+            if (x.ok) { clear(out); load(); } else toast(errText(x), true);
+          } })));
+      }
+    };
+    const create = async () => {
+      const r = await api('POST', 'auth/tokens', { name: name.value });
+      if (!r.ok) { toast(errText(r), true); return; }
+      const field = h('input', { type: 'text', readonly: true, value: r.data.token, onfocus: (e) => e.target.select() });
+      clear(out).append(F(t('sys.token_created'), field));
+      field.focus();
+      load();
+    };
+    load();
+    return h('section', { class: 'card' }, h('h2', { text: t('sys.tokens') }),
+      h('p', { class: 'muted', text: t('sys.tokens_help') }), list,
+      F(t('sys.token_name'), name), h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.token_create'), onclick: create })), out);
   }
 
   // Simulator-only controls (rendered only when the device reports simulated=true).
