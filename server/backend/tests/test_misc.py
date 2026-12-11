@@ -161,3 +161,24 @@ def test_websocket_hello_and_origin(admin, device):
     with pytest.raises(WebSocketDisconnect):
         with c.tc.websocket_connect("/api/ws", headers={"Origin": "http://evil.example"}) as ws:
             ws.receive_json()
+
+
+@pytest.mark.parametrize("env,expected", [("", "9.8.7-test"), ("1.2.3-env", "1.2.3-env")])
+def test_version_lookup_in_image_layout(tmp_path, env, expected):
+    """The image has /app/gcserver and /app/VERSION (no repo above): import must not fail (regression)."""
+    import os
+    import subprocess
+    import sys
+    pkg = tmp_path / "app" / "gcserver"
+    pkg.mkdir(parents=True)
+    src = Path(__file__).resolve().parents[1] / "gcserver" / "__init__.py"
+    (pkg / "__init__.py").write_text(src.read_text())
+    (tmp_path / "app" / "VERSION").write_text("9.8.7-test\n")
+    run_env = {k: v for k, v in os.environ.items() if k not in ("GC_VERSION", "PYTHONPATH")}
+    if env:
+        run_env["GC_VERSION"] = env
+    code = f"import sys; sys.path.insert(0, {str(tmp_path / 'app')!r}); import gcserver; print(gcserver.__version__)"
+    out = subprocess.run([sys.executable, "-I", "-c", code],
+                         cwd=tmp_path / "app", env=run_env, capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == expected

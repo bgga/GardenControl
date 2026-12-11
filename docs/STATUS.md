@@ -34,7 +34,7 @@ Ostatnia aktualizacja: 2026-12-11 (sesja 3: domknięcie 0.2.0, architektura hybr
 | 5. Backend | ukończony (FastAPI, SQLite) | `server/backend`, commit `0fd0f48` |
 | 6. Frontend | ukończony (React, TS, Tailwind, komponenty shadcn/ui, ECharts, PWA, PL/EN, jasny/ciemny) | `server/frontend`, commit `da9b9a4` |
 | 7. Integracja z symulatorem | ukończona (`--device-id`, 2 symulatory) | `tests/integration/test_server_sim.py` |
-| 8. Docker Compose | przygotowany i zwalidowany (`docker compose config`); **obrazy nie zbudowane** (rootful Docker na hoście z produkcyjnymi kontenerami — czeka na decyzję właściciela) | `compose.yaml`, `compose.traefik.yaml`, `server/Dockerfile`, commit `b64765b` |
+| 8. Docker Compose | obrazy zbudowane i uruchomione na hoście za zgodą właściciela (2026-12-11): profil `sim` działa, profil `mqtt` sprawdzony; nakładka Traefik tylko zwalidowana (na hoście brak Traefika) | `compose.yaml`, `compose.traefik.yaml`, `server/Dockerfile`, commity `b64765b`, rozdz. „Docker” w wynikach |
 | 9. Testy integracyjne | ukończone, PASS ×3 | rozdz. „Wyniki testów — 0.3.0-dev” |
 | 10. Awarie sieci, brokera i serwera | ukończone w symulatorze, PASS | jw. |
 | 11. Dokumentacja i roadmapa | ukończone | `docs/SERVER.md`, ROADMAP, TESTING, SAFETY, HIL |
@@ -65,10 +65,11 @@ Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hard
 | Asynchroniczny Modbus (`ModbusWorker`, zadanie `gc_modbus`, transport UART RS485) | host-tested (także TSan), symulator, compiled (`CONFIG_GC_MODBUS_ENABLE=y`); **na urządzeniu tylko monitor, zapis zablokowany, domyślnie wyłączony** (ADR-023) | `test_modbus_async.cpp`, `tests/integration/test_fault_sim.py` |
 | Przepływomierz, ciśnienie, microSD, OTA przez WWW, Wi-Fi, mDNS, TLS, role | not implemented | — |
 | Protokół `proto` 1 w firmware: `meta`, `event`, `boot_id`, `cmd_result` z `request_id` dla STOP, tryb JSON, tokeny API | host-tested (120 testów, także ASan/TSan), symulator (E2E MQTT, test serwera), compiled (0.3.0-dev) | `test_mqtt.cpp`, `test_api.cpp`, `test_mqtt_sim.py` |
-| GardenControl Server: rejestr i wykrywanie sterowników, dostępność, polecenia z potwierdzeniami, synchronizacja konfiguracji/historii/alarmów, konflikty | host-tested (pytest 30), symulator (E2E + awarie) | `server/backend/tests`, `test_server_sim.py` |
+| GardenControl Server: rejestr i wykrywanie sterowników, dostępność, polecenia z potwierdzeniami, synchronizacja konfiguracji/historii/alarmów, konflikty | host-tested (pytest 32), symulator (E2E + awarie), Docker (profil `sim`) | `server/backend/tests`, `test_server_sim.py` |
 | Serwer: użytkownicy i role, CSRF, kopie, rejestr firmware, statystyki/koszty, kalendarz, pogoda (wyłączona), webhook | host-tested | `server/backend/tests` |
 | Serwer: UI (pulpit, sterowniki, konfiguracja, historia, statystyki, kalendarz, mapa, alarmy, ustawienia), PWA | typecheck + build, ręcznie Playwright z 2 symulatorami | `server/frontend` |
-| Serwer: Docker Compose, Traefik, Mosquitto, profil symulatora | `docker compose config` OK; kroki obrazu sprawdzone natywnie; **obrazy nie zbudowane** | `compose.yaml` |
+| Serwer: Docker Compose, Mosquitto, profil symulatora | obrazy zbudowane i uruchomione (profil `sim`: wykrycie, rejestracja, polecenia, UI; profil `mqtt`: logowanie hasłem, odmowa anonimowych) | `compose.yaml` |
+| Serwer: nakładka Traefik | tylko `docker compose config` (na hoście nie działa Traefik) | `compose.traefik.yaml` |
 | Serwer: OTA sterowników, czujniki przepływu/ciśnienia/wilgotności | not implemented (brak w firmware) — w UI oznaczone jako niedostępne | — |
 
 ## Wyniki testów — 0.2.0 (2026-12-10, rzeczywiste przebiegi)
@@ -87,7 +88,11 @@ Wyniki wydania 0.1.0 (commit `ecb88fc`, 83 testy): RELEASE_NOTES.md w historii G
 - `server/backend`: pytest **30 passed** (3 przebiegi bez niestabilności).
 - `tests/integration/test_server_sim.py` (amqtt + 2 symulatory + serwer na 127.0.0.1): **PASS ×3** — wykrywanie, rejestracja z kontrolą tożsamości, polecenia MQTT/REST z potwierdzeniem, STOP oboma kanałami (0,05 s), zgodność rzeczywistych wiadomości ze schematami, brak retained poleceń, konflikt konfiguracji przy równoczesnej edycji lokalnej, historia i cykle; awarie: broker wyłączony (sterownik kończy podlewanie po 6,1 s bez brokera, polecenia przez REST, uzupełnienie historii po powrocie), serwer wyłączony w trakcie podlewania (sterownik kończy w 5,0 s, historia uzupełniona po restarcie), restart sterownika (nowy `boot_id`, rozbrojony), awaria sterownika (LWT, alarm `device_offline`, starty odrzucane natychmiast).
 - UI: `tsc --noEmit` bez błędów, `vite build` OK (główny pakiet 364 KB / 110 KB gzip, ECharts ładowany tylko na stronie statystyk); ręcznie w Playwright z 2 symulatorami: logowanie, pulpit na żywo, STOP z UI, edycja i wysłanie konfiguracji (revision 1 → 2), statystyki z wykresem, widok 390 px w trybie ciemnym.
-- Docker: `docker compose config` OK dla bazowego pliku, profili `mqtt`/`sim` i nakładki Traefik; `pip install -r requirements.lock` w czystym venv + `pip check` OK; `npm ci --ignore-scripts && npm run build` w czystym katalogu OK. Obrazy **nie** budowane.
+- Docker (2026-12-11, za zgodą właściciela, rootful Docker 29.9.3 na hoście): `docker compose --profile sim build` — `gardencontrol-server:0.3.0-dev` (212 MB) i `gardencontrol-simulator:0.3.0-dev` (119 MB), bez ostrzeżeń kompilacji. Pierwsze uruchomienie ujawniło 2 błędy niewykrywalne przez `docker compose config`, oba poprawione:
+  1. serwer kończył się `IndexError` przy imporcie — szukał `VERSION` o 3 katalogi wyżej, czego w obrazie (`/app/gcserver`) nie ma; teraz `GC_VERSION`, potem najbliższy `VERSION` nad pakietem (test regresji `test_version_lookup_in_image_layout`);
+  2. Mosquitto (`sim-mqtt` i `mqtt`) z `cap_drop: ALL` nie mógł wykonać `chown` ani zrzucić uprawnień roota — teraz od startu jako `mosquitto` (uid 1883), plik haseł w wolumenie na `/mosquitto/config` (katalog należący do `mosquitto` w obrazie).
+  Po poprawkach: `server` **healthy**, `sim-mqtt` i `simulator` działają; skrypt demo: hasło symulatora, sekcje + MQTT, token API, konto admina serwera, wykrycie przez `meta`, rejestracja (`proto` 1), stan `online` (MQTT i REST up) — wszystko PASS; przez serwer w kontenerze: `arm` (REST), `zone_start` (MQTT), STOP (MQTT+REST, 0,04 s), sterownik rozbrojony po STOP; `/api/health` → `0.3.0-dev`, `mqtt_connected: true`; UI w przeglądarce: logowanie, pulpit na żywo, sterownik `online` z oznaczeniem SYMULATOR. Profil `mqtt`: `mosquitto_passwd` w kontenerze OK, logowanie `gcserver` z hasłem — połączono; anonimowo i złym hasłem — odmowa (`Not authorized`); kontener i wolumeny testowe usunięte. Po poprawkach: pytest **32 passed**, `test_server_sim.py` **PASS**.
+- Wcześniej: `pip install -r requirements.lock` w czystym venv + `pip check` OK; `npm ci --ignore-scripts && npm run build` w czystym katalogu OK.
 
 ## Polecenia
 ```bash
@@ -102,6 +107,8 @@ scripts/run-server.sh             # GardenControl Server bez Dockera: http://127
 (cd server/backend && ../../.venv-server/bin/python -m pytest -q)        # testy backendu
 .venv-server/bin/python -I tests/integration/test_server_sim.py --sim build-host/simulator/gc_simulator
 docker compose config             # walidacja compose (budowa obrazów: docs/SERVER.md)
+GC_MQTT_HOST=sim-mqtt GC_MQTT_USERNAME= GC_MQTT_BASE_TOPICS=gardencontrol-sim docker compose --profile sim up -d --build   # demo w Dockerze
+docker compose --profile sim down  # zatrzymanie demo (dane zostają w wolumenach gcdata/simdata; -v usuwa je)
 ```
 Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytkownik>@<serwer>`, potem http://127.0.0.1:18080/. Kod setup wypisuje symulator na stdout przy pierwszym starcie (pusty `sim-data/`).
 
@@ -112,7 +119,7 @@ Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytko
 - Debian 13 x86_64, gcc/g++ 14.2.0, Python 3.13.5, Node 24 (tylko `node --check`), ASan/UBSan/TSan.
 - `.venv`: cmake 3.31.6, ninja 1.11.1.4. `.venv-mqtt`: amqtt 0.12.2 (lock: `tools/mqtt-test/requirements.lock`).
 - ESP-IDF v5.5.6 (`880a203a…`) w `.toolchain/esp-idf`, xtensa-esp-elf esp-14.2.0_20260121 w `.toolchain/espressif`.
-- Docker rootful dostępny (Compose v5.7.1), **nieużywany do uruchamiania** (ADR-015) — tylko `docker compose config`. Port 8080 zajęty na hoście → symulator 18080, serwer deweloperski 18088.
+- Docker rootful 29.9.3 (Compose v5.7.1): testy firmware i serwera nadal bez Dockera (ADR-015); obrazy serwera zbudowane i uruchomione za zgodą właściciela (2026-12-11) — projekt compose `gardencontrol`, sieć `gardencontrol`, porty tylko na 127.0.0.1 (8088 serwer, 18080 panel symulatora), etykieta `traefik.enable=false`. Port 8080 zajęty na hoście → symulator 18080, serwer deweloperski 18088.
 - `.venv-server`: zależności z `server/backend/requirements.lock` (FastAPI 0.167, uvicorn 0.56, aiomqtt 2.5.1, httpx 0.29, pytest 9.2). Node 24.21 / npm 11.19; UI: `server/frontend/package-lock.json` (47 pakietów, `ignore-scripts`).
 
 ## Ryzyka i ograniczenia (otwarte)
@@ -132,7 +139,7 @@ Pełna lista z priorytetami: `AUDIT_REPORT.md`, rozdz. 7. Najważniejsze:
 11. Token API sterownika w bazie serwera = pełne sterowanie (poza hasłem) — wolumen `/data` 0700, kopie bez sekretów domyślnie; zmiana hasła sterownika unieważnia tokeny.
 12. Polecenia MQTT wymagają zsynchronizowanego czasu serwera i sterownika (okno `ts` ±30 s); start w ciągu 3 s po (re)połączeniu sterownika jest odrzucany — serwer pokazuje to jako odrzucenie, nie ponawia.
 13. Strumień `event` jest „best effort”; ciągłość zapewnia REST (`history?since=`) — sterownik bez REST (tylko MQTT) może mieć luki w archiwum serwera.
-14. Obrazy Docker nie były budowane ani uruchamiane; pierwszy build i uruchomienie — po decyzji właściciela (rootless/VM lub świadoma zgoda na Docker na tym hoście).
+14. Mosquitto 2.0.23 ostrzega, że podmontowany z hosta plik `acl` nie należy do użytkownika `mosquitto` („przyszłe wersje odmówią”). Przy aktualizacji obrazu Mosquitto trzeba to rozwiązać (np. `chown 1883` pliku na hoście lub kopiowanie ACL do wolumenu); obecna, przypięta wersja działa. Nakładka Traefik nie była testowana z działającym Traefikiem.
 15. amqtt 0.12 (broker testowy) nadmiarowo dopasowuje filtr `+/cmd/#` — test filtruje tematy; produkcyjnie zalecany Mosquitto z ACL.
 
 ## Pytania do użytkownika (nieblokujące)
@@ -140,7 +147,6 @@ Pełna lista z priorytetami: `AUDIT_REPORT.md`, rozdz. 7. Najważniejsze:
 - Jakie napięcie zaworów (24 VAC?) i czy przewidziano tłumiki RC/warystory na stykach?
 - Czy MQTT ma być testowany z urządzeniem na osobnym brokerze w LAN (np. rootless podman/VM)?
 - Czy potrzebna jest rola tylko-do-odczytu w panelu (P1)?
-- Czy wolno zbudować i uruchomić obrazy Docker serwera na tym hoście (rootful Docker, kontenery produkcyjne obok) — czy raczej w rootless podman / osobnej VM?
 - Czy scalić `feature/hybrid-server` do `master` (po decyzji, czy HIL ma być wykonany na 0.2.0, czy na 0.3.0-dev)?
 - Licencja projektu (LIC-1): pod jaką licencją udostępniać własny kod GardenControl (np. MIT/Apache-2.0) albo czy pozostaje on prywatny? Do decyzji brak pliku LICENSE i nagłówków SPDX.
 
@@ -148,8 +154,8 @@ Pełna lista z priorytetami: `AUDIT_REPORT.md`, rozdz. 7. Najważniejsze:
 **Z płytką (bez zmian):** PROMPT_HARDWARE.md na wydaniu `v0.2.0` (HIL-01…HIL-20). Po HIL firmware 0.3.0-dev: HIL-21…HIL-23 (tokeny API, `meta`/`event` z brokerem testowym, serwer w LAN).
 
 Bez sprzętu:
-1. Decyzja właściciela o Dockerze → `docker compose build` i uruchomienie z profilem `sim`, test w przeglądarce przez Traefik.
-2. W firmware: zarządzanie tokenami API w lokalnym panelu WWW (dziś tylko przez REST), OTA przez WWW (P1) → potem dystrybucja firmware z serwera.
+1. Test nakładki Traefik w docelowym środowisku właściciela (na tym hoście Traefik nie działa); wdrożenie serwera z rzeczywistym brokerem — po HIL.
+2. W firmware: OTA przez WWW (P1) → potem dystrybucja firmware z serwera. (Tokeny API w lokalnym panelu — zrobione, `f0ca748`.)
 3. Przepływomierz (impulsy DI) w firmware i symulatorze → pomiar wody zamiast wydatku nominalnego w serwerze.
 4. Otwarte ustalenia niskie z `AUDIT_REPORT.md` (SCHED-4, ARCH-11, PERF-6, PERF-7, MEM-5/6/7, RACE-3).
 5. Ewentualna migracja firmware do `firmware/` (ADR-026) — dopiero po HIL.

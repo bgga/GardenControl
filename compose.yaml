@@ -44,10 +44,13 @@ services:
     profiles: [mqtt]
     image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
     restart: unless-stopped
+    # Runs as the image's mosquitto user from the start: no chown/setuid needed, so cap_drop ALL holds.
+    user: "1883:1883"
     volumes:
+      # Volume over a mosquitto-owned image directory -> writable for mosquitto_passwd (password file lives here).
+      - mqttconf:/mosquitto/config
       - ./server/deploy/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./server/deploy/mosquitto.acl:/mosquitto/config/acl:ro
-      - mqttconf:/mosquitto/passwd
       - mqttdata:/mosquitto/data
     ports:
       # Controllers in the LAN must reach the broker: set GC_MQTT_BIND to the host's LAN address consciously.
@@ -61,11 +64,15 @@ services:
   sim-mqtt:
     profiles: [sim]
     image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
+    user: "1883:1883"
     volumes:
       - ./server/deploy/mosquitto-sim.conf:/mosquitto/config/mosquitto.conf:ro
     ports:
       - "127.0.0.1:18080:18080"   # simulator UI (shares this network namespace)
+    read_only: true
     cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     networks: [gc]
 
   simulator:

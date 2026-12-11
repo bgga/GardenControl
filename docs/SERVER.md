@@ -41,8 +41,8 @@ Kontener: użytkownik bez uprawnień (uid 10001), system plików tylko do odczyt
 
 **Broker z compose (profil `mqtt`):**
 ```bash
-docker compose --profile mqtt run --rm mqtt mosquitto_passwd -c /mosquitto/passwd/passwd gcserver
-docker compose --profile mqtt run --rm mqtt mosquitto_passwd /mosquitto/passwd/passwd gc-a1b2c3
+docker compose --profile mqtt run --rm mqtt mosquitto_passwd -c /mosquitto/config/passwd gcserver
+docker compose --profile mqtt run --rm mqtt mosquitto_passwd /mosquitto/config/passwd gc-a1b2c3
 # .env: GC_MQTT_HOST=mqtt, GC_MQTT_BIND=<adres LAN hosta, aby sterowniki mogły się połączyć>
 docker compose --profile mqtt up -d
 ```
@@ -105,4 +105,11 @@ Testy: `docs/TESTING.md`.
 
 ## 10. Profil demonstracyjny z symulatorem
 
-`docker compose --profile sim up -d --build` uruchamia symulator (`gc-simdocker1`, panel `http://127.0.0.1:18080/`) z własnym anonimowym brokerem w wewnętrznej sieci compose. Serwer musi wtedy używać `GC_MQTT_HOST=sim-mqtt`, `GC_MQTT_BASE_TOPICS=gardencontrol-sim`; w symulatorze ustaw hasło (kod z `docker compose logs simulator`), MQTT `127.0.0.1:1883`, utwórz token i dodaj sterownik z adresem `http://sim-mqtt:18080`. Profil służy wyłącznie do testów — nie łącz go z rzeczywistymi sterownikami.
+```bash
+GC_MQTT_HOST=sim-mqtt GC_MQTT_USERNAME= GC_MQTT_BASE_TOPICS=gardencontrol-sim \
+  docker compose --profile sim up -d --build
+docker compose --profile sim logs simulator server | grep "SETUP CODE"
+docker compose --profile sim down        # zatrzymanie; z -v także usunięcie danych demo
+```
+
+Uruchamia symulator (`gc-simdocker1`, panel `http://127.0.0.1:18080/`) z własnym anonimowym brokerem w wewnętrznej sieci compose (niepublikowanym na hoście). Zmienne środowiskowe przełączają serwer na ten broker — przy kolejnym `docker compose up` bez nich serwer zostałby odtworzony bez MQTT. W panelu symulatora ustaw hasło (kod z logów), w Konfiguracji MQTT: włączony, `127.0.0.1:1883`, temat bazowy `gardencontrol-sim`; w zakładce System utwórz token API. W serwerze (`http://127.0.0.1:8088/`, konto z kodu setup) sterownik pojawi się na liście wykrytych — dodaj go z adresem `http://sim-mqtt:18080` i tokenem. Profil służy wyłącznie do testów — nie łącz go z rzeczywistymi sterownikami.

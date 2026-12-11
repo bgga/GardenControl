@@ -17,6 +17,11 @@ Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server
 
 ### Zmieniono
 - CMake ponownie konfiguruje projekt po zmianie `VERSION` (wcześniej przyrostowy build zachowywał starą wersję).
+- Mosquitto w compose (`mqtt`, `sim-mqtt`) działa od startu jako użytkownik `mosquitto` (uid 1883) bez capabilities; plik haseł brokera: `/mosquitto/config/passwd` (wolumen `mqttconf`).
+
+### Naprawiono
+- Serwer w obrazie Docker kończył się błędem przy starcie (wyszukiwanie `VERSION` zakładało układ repozytorium).
+- Mosquitto z `cap_drop: ALL` nie startował (próba `chown` i zrzucenia uprawnień roota).
 
 ## [0.2.0] — 2026-12-10 — UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS
 

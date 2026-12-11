@@ -2,5 +2,17 @@
 import os
 from pathlib import Path
 
-_root_version = Path(__file__).resolve().parents[3] / "VERSION"
-__version__ = os.environ.get("GC_VERSION") or (_root_version.read_text().strip() if _root_version.exists() else "0.3.0-dev")
+
+def _find_version() -> str:
+    """GC_VERSION wins; otherwise the nearest VERSION file above the package (repo root, or /app in the image)."""
+    env = os.environ.get("GC_VERSION", "").strip()
+    if env:
+        return env
+    for d in Path(__file__).resolve().parents[1:]:
+        f = d / "VERSION"
+        if f.is_file():
+            return f.read_text().strip()
+    return "unknown"
+
+
+__version__ = _find_version()
