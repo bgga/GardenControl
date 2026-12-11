@@ -1,9 +1,9 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-11 (sesja 4: pipeline CI/CD GitHub Actions, licencja Apache-2.0 i porządek dokumentacji na gałęzi `feature/ci-cd`; wcześniej sesja 3: domknięcie 0.2.0, architektura hybrydowa; nadal przed dostawą płytki)
+Ostatnia aktualizacja: 2026-12-11 (sesja 5: porządki po scaleniu do `master`, diagnoza czerwonego CI na PR-ach Dependabota; wcześniej sesja 4: CI/CD, licencja Apache-2.0; sesja 3: domknięcie 0.2.0, architektura hybrydowa; nadal przed dostawą płytki)
 
-- **Wydanie do testów sprzętowych: 0.2.0** — gałąź `master`, tag `v0.2.0`, artefakty `dist/0.2.0` (UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS). Do HIL używać tej wersji (na `master` prompt: `PROMPT_HARDWARE.md` w katalogu głównym).
-- **Wersja rozwojowa: 0.3.0-dev** — gałąź `feature/hybrid-server`: protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Obrazy `dist/0.3.0-dev` zbudowane z commitu `f0ca748` (wyłącznie do przyszłych HIL-21…23, nie zamiast 0.2.0). **Żaden** element nie był uruchomiony na fizycznej płytce. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
+- **Wydanie do testów sprzętowych: 0.2.0** — tag `v0.2.0`, artefakty `dist/0.2.0` (UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS). Do HIL używać tej wersji (prompt na tagu: `PROMPT_HARDWARE.md` w katalogu głównym; na `master`: `docs/development/PROMPT_HARDWARE.md`).
+- **Wersja rozwojowa: 0.3.0-dev** — gałąź `master` (od scalenia `76a2a30`, 2026-12-11; wcześniej `feature/hybrid-server` i `feature/ci-cd`): protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Obrazy `dist/0.3.0-dev` zbudowane z commitu `f0ca748` (wyłącznie do przyszłych HIL-21…23, nie zamiast 0.2.0). **Żaden** element nie był uruchomiony na fizycznej płytce. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -65,6 +65,14 @@ Przy okazji (wykryte przez nowe kontrole): 35 kodów błędów backendu bez tłu
 **Scalenie do `master` (2026-12-11, za zgodą właściciela, commit `76a2a30`):** CI, CodeQL i Security na `master` zielone. Pierwszy przebieg na `master` ujawnił błąd: job publikacji obrazu był pomijany (niejawne `success()` wymaga sukcesu wszystkich zależności przechodnich, a *Dependency review* jest przy pushu zawsze pominięty; ten sam problem w jobie `pages` wydania dla tagów bez serwera) — poprawione (`c87e91f`). Po poprawce: obraz `ghcr.io/bgga/gardencontrol-server:edge` (+ `sha-c87e91f…`) opublikowany, pakiet dostępny publicznie (pobranie manifestu bez logowania), SBOM i provenance BuildKit w indeksie, `gh attestation verify` → SLSA provenance v1 podpisana przez `ci.yml` z `refs/heads/master`.
 
 **Nie zweryfikowane jeszcze na GitHubie:** Release, Pages, Promote (uruchamiane tagiem lub ręcznie). Pierwszy przebieg może ujawnić różnice środowiska runnera (np. obecność `g++-14`, czasy testów TSan), które trzeba będzie poprawić.
+
+## Sesja 5 — porządki (2026-12-11)
+- **CI na PR-ach Dependabota czerwone.** PR #3 (`node` 24.21.0 → 24.23.0 w `server/Dockerfile`, run 48735914063): obrazy, analiza statyczna, gitleaks i osv-scanner zielone; job *Dependency review* kończy się `Forbidden` (to pierwszy PR w repozytorium — przy pushu ten job jest pomijany), więc `ci-ok` = failure. Przyczyna: w repozytorium wyłączony **Dependency graph** — `GET /repos/bgga/GardenControl/dependency-graph/sbom` i `…/dependency-graph/compare/<base>...<head>` zwracają 404 także bez uwierzytelnienia; Dependabot alerts (`/vulnerability-alerts` → 404) i Private vulnerability reporting (`enabled: false`) też wyłączone. Kodu workflowu nie zmieniano. **Naprawione przez właściciela tego samego dnia:** Dependency graph, Dependabot alerts i Private vulnerability reporting włączone (`dependency-graph/sbom` → 200, `private-vulnerability-reporting` → `enabled: true`; stanu Dependabot alerts token nie odczyta — endpoint wymaga *Administration*); po ponowieniu nieudanych jobów (próba 2) *Dependency review* i `ci-ok` na PR #3 zielone.
+- Usunięte 5 starych katalogów roboczych subagentów audytu (`.claude/worktrees/agent-*`, gałęzie `worktree-agent-*` wskazywały `1898def`, zawarty w `master`). Ich niezacommitowane sondy audytowe (źródła + diffy, bez artefaktów builda) zarchiwizowane w `backups/audit-worktrees-2026-12-11.tar.gz` (ignorowany przez Git). `.claude/worktrees/` dodane do `.gitignore`.
+- Odwołania do gałęzi sprzed scalenia poprawione w `README.md`, `CHANGELOG.md`, `docs/HYBRID_ARCHITECTURE.md`, `docs/ROADMAP.md` (H8), tym pliku. ADR-y bez zmian (zapis historyczny).
+- **Ruleset `master` aktywny** (właściciel, 2026-12-11; sprawdzony przez API): pusta lista obejść, PR wymagany z 0 zatwierdzeń, wymagany status `ci-ok` (GitHub Actions), blokada force-push i usuwania. Bezpośredni push na `master` nie jest już możliwy — zmiany wyłącznie przez PR.
+- **Token agenta rozszerzony przez właściciela:** `gh pr create` i `gh run rerun` działają (bez *Administration*). Pierwszy PR w nowym trybie: #4 (te porządki) — `ci-ok` zielone, do scalenia blokowany do czasu zielonego CI (`mergeStateStatus: BLOCKED` → `CLEAN`).
+- Nie zmieniono: kodu firmware, serwera ani workflowów.
 
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
@@ -172,25 +180,26 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 15. amqtt 0.12 (broker testowy) nadmiarowo dopasowuje filtr `+/cmd/#` — test filtruje tematy; produkcyjnie zalecany Mosquitto z ACL.
 
 ### Ryzyka CI/CD
-16. Workflowy zweryfikowane lokalnie (actionlint, zizmor, uruchomienie wszystkich skryptów), ale nie na runnerze GitHuba — pierwszy przebieg do obserwacji.
+16. `ci.yml`, `codeql.yml`, `security.yml` i publikacja obrazu działają na GitHubie (`master` zielony); *Release*, *Pages* i *Promote* zweryfikowane tylko lokalnie — pierwszy przebieg do obserwacji.
 17. Obraz serwera z `apt-get upgrade` nie jest bit-po-bicie odtwarzalny (zależy od dnia budowy); pochodzenie dokumentują atestacja i SBOM.
 18. UI-1 (kosmetyczne, panel sterownika): na karcie programu włączonego i niedziałającego widać pusty znaczek stanu (`web/app.js`, `viewPrograms`). Poprawka zmienia obraz firmware (panel jest wbudowany) — przy następnej zmianie firmware.
 19. SA-1 (niskie): `Scheduler::import_fired` parsuje własny zapis `sscanf` bez kontroli przepełnienia (zakres sprawdzany po odczycie) — oznaczone `NOLINT`, do poprawy po HIL. clang-tidy `performance-*` (10 wskazówek: kopie zamiast referencji/`std::move`) — nieblokujące, poza bramką, do przeglądu po HIL.
-20. Ustawienia repozytorium (ruleset `master`, środowiska z zatwierdzaniem, Pages ze źródłem „GitHub Actions”, secret scanning) wykonuje właściciel — bez nich publikacja obrazu i wydania nie wymagają dodatkowego zatwierdzenia (`docs/CI_CD.md` rozdz. 7).
+20. Ustawienia repozytorium (ruleset `master`, środowiska z zatwierdzaniem, Pages ze źródłem „GitHub Actions”, Dependency graph, Dependabot alerts, Private vulnerability reporting) wykonuje właściciel — bez nich publikacja obrazu i wydania nie wymagają dodatkowego zatwierdzenia, a każdy PR ma czerwone `ci-ok` przez *Dependency review* (`docs/CI_CD.md` rozdz. 7). Stan 2026-12-11: zrobione — ruleset `master`, secret scanning, push protection, Dependency graph, Dependabot alerts, Private vulnerability reporting; do zrobienia — środowiska `ghcr`/`release`/`stable-release` z zatwierdzaniem, Pages (źródło *GitHub Actions*, tagi `v*` w `github-pages`), *Workflow permissions* tylko do odczytu (rozdz. 7 pkt 2, 3, 5).
 
 ## Pytania do użytkownika (nieblokujące)
 - Czy instalacja ma zawór główny NC lub wyłącznik zasilania zaworów sterowany niezależnie? (wpływa na dopuszczenie do prób z wodą)
 - Jakie napięcie zaworów (24 VAC?) i czy przewidziano tłumiki RC/warystory na stykach?
 - Czy MQTT ma być testowany z urządzeniem na osobnym brokerze w LAN (np. rootless podman/VM)?
 - Czy potrzebna jest rola tylko-do-odczytu w panelu (P1)?
-- Czy scalić `feature/hybrid-server` do `master` (po decyzji, czy HIL ma być wykonany na 0.2.0, czy na 0.3.0-dev)?
-- Czy wypchnąć `feature/ci-cd` (uruchomi CI na GitHubie) i czy zbudować wydanie `v0.2.0` przez Actions → Release (ręcznie, tag istniejący) — da pre-release z instalatorem dla HIL?
+- Czy zbudować wydanie `v0.2.0` przez Actions → Release (ręcznie, tag istniejący) — da pre-release z instalatorem ESP Web Tools dla HIL i pierwszą weryfikację *Release*/*Pages*?
+- Czy usunąć z `origin` scalone gałęzie `feature/hybrid-server` i `feature/ci-cd`?
 
 ## Następne kroki
-**Z płytką (bez zmian):** prompt sesji sprzętowej na wydaniu `v0.2.0` (HIL-01…HIL-20) — na `master`/`v0.2.0` plik `PROMPT_HARDWARE.md` w katalogu głównym, na gałęziach rozwojowych `docs/development/PROMPT_HARDWARE.md`. Po HIL firmware 0.3.0-dev: HIL-21…HIL-23 (tokeny API, `meta`/`event` z brokerem testowym, serwer w LAN).
+**Z płytką (bez zmian):** prompt sesji sprzętowej na wydaniu `v0.2.0` (HIL-01…HIL-20) — na tagu `v0.2.0` plik `PROMPT_HARDWARE.md` w katalogu głównym, na `master` `docs/development/PROMPT_HARDWARE.md`. Po HIL firmware 0.3.0-dev: HIL-21…HIL-23 (tokeny API, `meta`/`event` z brokerem testowym, serwer w LAN).
 
 Bez sprzętu:
-0. CI/CD: push `feature/ci-cd`, obserwacja pierwszego przebiegu, ustawienia repozytorium (`docs/CI_CD.md` rozdz. 7), ewentualne wydanie `v0.2.0` przez workflow (porównanie SHA-256 z lokalnym `dist/0.2.0` — niezależne potwierdzenie odtwarzalności buildu).
+0. CI/CD: pozostałe ustawienia repozytorium (`docs/CI_CD.md` rozdz. 7 pkt 2, 3, 5 — przed pierwszym wydaniem); ewentualne wydanie `v0.2.0` przez workflow (porównanie SHA-256 z lokalnym `dist/0.2.0` — niezależne potwierdzenie odtwarzalności buildu). Po scaleniu PR #3 wyrównać `NODE_VERSION` w `ci.yml`/`release.yml` (24.21.0) z obrazem.
+0a. Przygotowanie dnia HIL (propozycje z sesji 5): interaktywny przewodnik po HIL-01…20 zapisujący logi i obserwacje do `docs/hil-reports/`, lista sprzętu na stół, opcjonalny (domyślnie wyłączony) wariant zerujący TCA9554 w bootloaderze i w obsłudze panic (HW-1) do porównania w HIL-04/05.
 1. Test nakładki Traefik w docelowym środowisku właściciela (na tym hoście Traefik nie działa); wdrożenie serwera z rzeczywistym brokerem — po HIL.
 2. W firmware: OTA przez WWW (P1) → potem dystrybucja firmware z serwera. (Tokeny API w lokalnym panelu — zrobione, `f0ca748`.)
 3. Przepływomierz (impulsy DI) w firmware i symulatorze → pomiar wody zamiast wydatku nominalnego w serwerze.

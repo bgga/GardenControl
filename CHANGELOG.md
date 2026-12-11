@@ -2,7 +2,7 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantyczne. Wydania przed walidacją HIL mają status UNVERIFIED_HARDWARE.
 
-## [Unreleased] — 0.3.0-dev (gałąź `feature/hybrid-server`) — UNVERIFIED_HARDWARE
+## [Unreleased] — 0.3.0-dev (gałąź `master`) — UNVERIFIED_HARDWARE
 
 Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server (ADR-024…027).
 
@@ -24,7 +24,7 @@ Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server
 - Nowe README z opisem funkcji, zrzutami ekranu z symulatora, diagramem architektury i szybkim startem; indeks `docs/README.md`; `SECURITY.md`; `CONTRIBUTING.md`.
 - Raport audytu przeniesiony do `docs/AUDIT_REPORT.md`, notatki wydania 0.2.0 do `docs/releases/0.2.0.md`, prompty agenta i opis pracy z Claude Code do `docs/development/`. `DEPLOYMENT.md` przepisany jako instrukcja dla użytkownika.
 
-### Dodano (CI/CD, gałąź `feature/ci-cd`)
+### Dodano (CI/CD)
 - GitHub Actions: `ci.yml` (testy hosta Debug/ASan+UBSan/TSan, integracja MQTT, pytest, vitest, build firmware, analiza statyczna, gitleaks, osv-scanner, dependency review, obrazy Docker ze smoke testem i skanem, publikacja do GHCR po merge'u do `master`), `codeql.yml`, `security.yml`, `release.yml` (pre-release z tagów z binariami, manifestem, `SHA256SUMS`, paczkami, atestacjami), `pages.yml` (instalator ESP Web Tools), `promote-release.yml` (wersja stabilna tylko po raporcie HIL), Dependabot. Dokumentacja: `docs/CI_CD.md`, ADR-028.
 - Skrypty: `scripts/setup-dev.sh`, `scripts/lint.sh`, `scripts/security-scan.sh`, `scripts/package_release.py`, `scripts/build_installer.py`, `scripts/ci/*`; `scripts/test.sh --only <etapy>` i `GC_TEST_STRICT=1`; konfiguracje `ruff.toml`, `.clang-tidy`, `.github/zizmor.yml`; blokady narzędzi z hashami (`tools/ci`, `tools/host`).
 - Testy UI serwera (vitest): kompletność tłumaczeń (w tym wszystkie kody błędów backendu), formatowanie, klient API.

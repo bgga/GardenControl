@@ -164,8 +164,8 @@ zaworów**. Zgłaszanie podatności: [SECURITY.md](SECURITY.md).
 
 | Wersja | Gdzie | Status |
 |---|---|---|
-| 0.2.0 | gałąź `master`, tag `v0.2.0` | UNVERIFIED_HARDWARE — kandydat do testów stołowych (HIL) |
-| 0.3.0-dev | gałąź `feature/hybrid-server` (+ `feature/ci-cd`) | rozwojowa: serwer, protokół `proto` 1, CI/CD |
+| 0.2.0 | tag `v0.2.0` | UNVERIFIED_HARDWARE — kandydat do testów stołowych (HIL) |
+| 0.3.0-dev | gałąź `master` | rozwojowa: serwer, protokół `proto` 1, CI/CD |
 
 Bieżący stan, wyniki testów i ryzyka: [docs/STATUS.md](docs/STATUS.md). Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 Zmiany: [CHANGELOG.md](CHANGELOG.md).
