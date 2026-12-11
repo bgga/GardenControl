@@ -59,7 +59,7 @@ export function AlarmsPage() {
               {(al.data?.alarms ?? []).map((a) => (
                 <TR key={a.id}>
                   <TD className="whitespace-nowrap">{dateTime(a.raised_at, lang)}</TD>
-                  <TD>{devices[a.device_id]?.name ?? (a.device_id || "—")}</TD>
+                  <TD>{devices.get(a.device_id)?.name ?? (a.device_id || "—")}</TD>
                   <TD>
                     <Badge variant={a.severity === "critical" ? "destructive" : a.severity === "warning" ? "warning" : "muted"}>{a.code}</Badge>{" "}
                     <span className="text-xs text-muted-foreground">{a.detail}</span>
@@ -84,7 +84,7 @@ export function AlarmsPage() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <CardTitle className="flex-1 text-base">{t("notif.title")}</CardTitle>
-            {!!no.data?.unread && (
+            {!!no.data?.unread && user?.role !== "viewer" && (
               <Button size="sm" variant="outline" onClick={markRead}>
                 {t("notif.mark_read")}
               </Button>
@@ -96,7 +96,7 @@ export function AlarmsPage() {
             <div key={n.id} className={`flex flex-wrap gap-2 ${n.read ? "text-muted-foreground" : ""}`}>
               <span className="whitespace-nowrap">{dateTime(n.created_at, lang)}</span>
               <Badge variant={n.level === "critical" ? "destructive" : n.level === "warning" ? "warning" : "muted"}>{n.level}</Badge>
-              <span>{devices[n.device_id]?.name ?? n.device_id}</span>
+              <span>{devices.get(n.device_id)?.name ?? n.device_id}</span>
               <span className="font-medium">{n.code}</span>
               <span>{n.detail}</span>
             </div>

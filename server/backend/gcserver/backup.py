@@ -3,6 +3,7 @@ requested. Restore is staged and applied at the next start (the live database is
 running tasks)."""
 from __future__ import annotations
 
+import json
 import shutil
 import sqlite3
 import time
@@ -34,6 +35,13 @@ def create(db: Database, data_dir: Path, include_secrets: bool, label: str = "ma
         try:
             c.execute("UPDATE devices SET api_token=''")
             c.execute("DELETE FROM sessions")
+            # The webhook URL usually embeds a secret (HA webhook id, ntfy topic, Gotify token) - audit B-3.
+            row = c.execute("SELECT value FROM settings WHERE key='notifications'").fetchone()
+            if row:
+                n = json.loads(row[0])
+                if isinstance(n, dict) and n.get("webhook_url"):
+                    n["webhook_url"] = ""
+                    c.execute("UPDATE settings SET value=? WHERE key='notifications'", (json.dumps(n),))
             c.commit()
             c.execute("VACUUM")
         finally:

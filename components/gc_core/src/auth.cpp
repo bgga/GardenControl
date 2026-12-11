@@ -45,7 +45,10 @@ void Auth::init(uint64_t now_ms) {
     }
     setup_code_.clear();
     setup_attempts_ = 0;
-    load_api_tokens();
+    // Without a password record (first start, or a lost/corrupt one) old API tokens grant nothing: re-provisioning
+    // must not inherit them (audit A-5). setup() also erases them from storage.
+    if (has_pw_) load_api_tokens();
+    else api_.clear();
     if (!has_pw_) {
         uint8_t r[10];
         rng_.fill(r, sizeof r);
@@ -144,6 +147,8 @@ Err Auth::setup(const std::string& code, const std::string& password, uint64_t n
     }
     if (!ct_equal(norm, expect)) return Err::Unauthorized;
     if (!password_ok(password)) return Err::BadRequest;
+    if (!store_api_tokens({})) return Err::StorageError;  // tokens from before the password was lost (A-5)
+    api_.clear();
     if (!store_password(password)) return Err::StorageError;
     setup_code_.clear();
     token = new_session(now_ms);

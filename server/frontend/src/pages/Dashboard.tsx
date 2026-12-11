@@ -19,7 +19,7 @@ export function DashboardPage() {
   useTick();
   const devices = useStore((s) => s.devices);
   const user = useStore((s) => s.user);
-  const list = useMemo(() => Object.values(devices).filter((d) => d.adopted).sort((a, b) => a.name.localeCompare(b.name)), [devices]);
+  const list = useMemo(() => [...devices.values()].filter((d) => d.adopted).sort((a, b) => a.name.localeCompare(b.name)), [devices]);
   const [confirm, setConfirm] = useState(false);
   const midnight = new Date();
   midnight.setHours(0, 0, 0, 0);
@@ -62,7 +62,7 @@ export function DashboardPage() {
             {(alarms.data?.alarms ?? []).slice(0, 6).map((a) => (
               <div key={a.id} className="flex justify-between gap-2">
                 <span className={a.severity === "critical" ? "font-medium text-destructive" : ""}>{a.code}</span>
-                <span className="text-muted-foreground">{devices[a.device_id]?.name ?? a.device_id}</span>
+                <span className="text-muted-foreground">{devices.get(a.device_id)?.name ?? a.device_id}</span>
               </div>
             ))}
             {alarms.data && alarms.data.alarms.length === 0 && <span className="text-muted-foreground">{t("al.none")}</span>}

@@ -20,14 +20,14 @@ UNVERIFIED_HARDWARE — serwer tego nie zmienia.
 
 ```bash
 cp .env.example .env                        # ustaw GC_MQTT_HOST, GC_MQTT_USERNAME, plik hasła
-install -m 600 /dev/null secrets/mqtt_password && $EDITOR secrets/mqtt_password   # opcjonalnie
+install -d -m 700 secrets && install -m 644 /dev/null secrets/mqtt_password && $EDITOR secrets/mqtt_password   # opcjonalnie
 docker compose up -d --build                # http://127.0.0.1:8088/
 docker compose logs server | grep "SETUP CODE"   # kod do utworzenia konta administratora (ważny 30 min)
 ```
 
 Domyślnie port HTTP jest dostępny tylko na `127.0.0.1`. Dostęp zdalny: przez Traefik (rozdz. 4) albo świadomie `GC_HTTP_BIND=<adres LAN>` (bez TLS — tylko zaufana sieć).
 
-Kontener: użytkownik bez uprawnień (uid 10001), system plików tylko do odczytu, `cap_drop: ALL`, `no-new-privileges`, dane w wolumenie `gcdata` (`/data`: baza SQLite, kopie, obrazy firmware). Hasło MQTT jako Docker secret (`GC_MQTT_PASSWORD_FILE`).
+Kontener: użytkownik bez uprawnień (uid 10001), system plików tylko do odczytu, `cap_drop: ALL`, `no-new-privileges`, dane w wolumenie `gcdata` (`/data`: baza SQLite, kopie, obrazy firmware). Hasło MQTT jako Docker secret (`GC_MQTT_PASSWORD_FILE`). Compose bez Swarm montuje plik z właścicielem i uprawnieniami z hosta, a serwer działa jako uid 10001 — dlatego plik ma 644, a przed innymi użytkownikami hosta chroni go katalog `secrets/` z uprawnieniami 700 (alternatywa: `sudo chown 10001` i 600). Plik nieczytelny kończy start serwera czytelnym komunikatem. Katalog `secrets/` jest ignorowany przez Git.
 
 ### Zmienne środowiskowe
 
@@ -38,7 +38,7 @@ Kontener: użytkownik bez uprawnień (uid 10001), system plików tylko do odczyt
 | `GC_MQTT_BASE_TOPICS` | `gardencontrol` | lista po przecinku (np. `gardencontrol,gardencontrol-sim`) |
 | `GC_SECURE_COOKIES` | `false` | `true` za TLS (Traefik) |
 | `GC_ALLOWED_HOSTS` | puste | dozwolone nagłówki `Host` (np. publiczna nazwa za Traefikiem); adresy loopback zawsze dozwolone |
-| `GC_FORWARDED_ALLOW_IPS` | `127.0.0.1` | zaufane proxy dla `X-Forwarded-*` |
+| `GC_FORWARDED_ALLOW_IPS` | `127.0.0.1` | zaufane proxy dla `X-Forwarded-*` (adresy lub podsieci CIDR); nakładka Traefik ustawia je z `GC_TRAEFIK_PROXY_IPS` — podaj podsieć sieci Traefika, bo przy `*` każdy kontener w tej sieci może podać dowolny adres klienta i obejść blokadę logowania |
 | `GC_REST_POLL_S`, `GC_SYNC_PERIOD_S` | 5, 300 | odpytywanie REST bez MQTT, okresowa synchronizacja |
 | `GC_BACKUP_KEEP` | 7 | liczba automatycznych kopii dobowych |
 | `GC_DATA_DIR`, `GC_STATIC_DIR`, `GC_HTTP_HOST`, `GC_HTTP_PORT` | `/data`, `/app/static`, `0.0.0.0`, 8088 | w obrazie ustawione |
@@ -77,16 +77,16 @@ Nakładka usuwa opublikowany port, włącza ciasteczka `Secure`, ustawia `GC_ALL
 
 | Rola | Uprawnienia |
 |---|---|
-| `viewer` | podgląd |
-| `operator` | + polecenia (STOP, uzbrojenie, start/stop sekcji i programów, potwierdzanie alarmów) |
+| `viewer` | podgląd (adres webhooka zamaskowany) |
+| `operator` | + polecenia (STOP, uzbrojenie, start/stop sekcji i programów, potwierdzanie alarmów, oznaczanie powiadomień jako przeczytanych — stan wspólny dla wszystkich) |
 | `admin` | + konfiguracja sterowników, dodawanie/usuwanie, użytkownicy, kopie, firmware, ustawienia, dziennik zmian |
 
-Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TLS), token CSRF w nagłówku, limit prób logowania. Każda zmiana i polecenie trafia do dziennika (`Ustawienia → Dziennik zmian`).
+Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TLS), token CSRF w nagłówku, limit prób logowania (per adres i per istniejące konto; czas odpowiedzi nie zdradza, czy konto istnieje). Odebranie dostępu (wylogowanie, wyłączenie lub usunięcie konta, zmiana hasła, wygaśnięcie sesji) zamyka też otwarty kanał WebSocket w ciągu ok. 5 s. Treść żądań poza przesyłaniem plików: maks. 1 MiB, liczone także dla `Transfer-Encoding: chunked`. Każda zmiana i polecenie trafia do dziennika (`Ustawienia → Dziennik zmian`).
 
 ## 7. Kopie zapasowe i odtworzenie
 
 - Automatyczna kopia dobowa w `/data/backups` (z tokenami sterowników, prawa 0600), rotacja `GC_BACKUP_KEEP`.
-- Ręcznie: „Ustawienia → Kopie zapasowe” — domyślnie **bez sekretów** (tokeny i sesje usunięte); kopia z sekretami tylko jawnie.
+- Ręcznie: „Ustawienia → Kopie zapasowe” — domyślnie **bez sekretów** (tokeny sterowników, sesje i adres webhooka usunięte; zostają skróty haseł użytkowników — scrypt — żeby po odtworzeniu dało się zalogować); kopia z sekretami tylko jawnie.
 - Odtworzenie: wgraj plik → serwer sprawdza nagłówek SQLite, `integrity_check`, wersję schematu i tabele → odtworzenie przy następnym starcie (`docker compose restart server`); poprzednia baza trafia do `backups/…-pre-restore.sqlite`.
 - Konfiguracja wykonawcza i tak jest w sterownikach; utrata bazy serwera nie zatrzymuje nawadniania.
 

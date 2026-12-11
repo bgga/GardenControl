@@ -247,13 +247,15 @@ class Database:
                 detail[:500]))
 
     def backup_to(self, target: Path) -> None:
-        """Consistent online copy (sqlite3 backup API)."""
-        with self._lock:
-            dst = sqlite3.connect(str(target))
-            try:
-                self.conn.backup(dst)
-            finally:
-                dst.close()
+        """Consistent online copy (sqlite3 backup API) through a separate read connection: WAL lets it run beside
+        the live connection, so a backup in a worker thread never holds the lock the event loop needs (audit B-12)."""
+        src = sqlite3.connect(str(self.path), timeout=10)  # used for reading only
+        dst = sqlite3.connect(str(target))
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
 
 
 class _Tx:

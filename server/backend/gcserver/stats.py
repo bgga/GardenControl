@@ -16,8 +16,11 @@ def tz_or_utc(name: str | None) -> ZoneInfo | timezone:
         return timezone.utc
 
 
-def _bucket(ts: int, group: str, tz) -> str:
-    d = datetime.fromtimestamp(ts, tz)
+def _bucket(ts: int, group: str, tz) -> str | None:
+    try:
+        d = datetime.fromtimestamp(ts, tz)
+    except (OverflowError, OSError, ValueError):  # rows stored before ingestion clamped timestamps
+        return None
     if group == "month":
         return d.strftime("%Y-%m")
     if group == "week":
@@ -44,9 +47,12 @@ def stats(db: Database, t_from: int, t_to: int, group: str, device_id: str | Non
     zones: dict[tuple[str, int], dict] = {}
     totals = {"runs": 0, "seconds": 0, "liters": 0.0, "cost": 0.0, "liters_complete": True}
     for r in rows:
+        bucket = _bucket(r["ended_utc"], group, tz)
+        if bucket is None:
+            continue
         liters = (r["actual_s"] / 60.0) * r["flow_lpm"] if r["flow_lpm"] else None
         cost = liters / 1000.0 * price if (liters is not None and price is not None) else None
-        b = series.setdefault(_bucket(r["ended_utc"], group, tz), {"runs": 0, "seconds": 0, "liters": 0.0, "cost": 0.0})
+        b = series.setdefault(bucket, {"runs": 0, "seconds": 0, "liters": 0.0, "cost": 0.0})
         z = zones.setdefault((r["device_id"], r["zone_id"]), {
             "device_id": r["device_id"], "zone_id": r["zone_id"],
             "name": names.get((r["device_id"], r["zone_id"]), f"#{r['zone_id']}"), "flow_lpm": r["flow_lpm"],

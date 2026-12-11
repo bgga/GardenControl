@@ -8,7 +8,9 @@ services:
     environment:
       GC_SECURE_COOKIES: "true"
       GC_ALLOWED_HOSTS: ${GC_PUBLIC_HOST:?set GC_PUBLIC_HOST}
-      GC_FORWARDED_ALLOW_IPS: "*"
+      # Proxies whose X-Forwarded-For is trusted (client address for the login back-off). Set it to the Traefik
+      # network's subnet (e.g. 172.18.0.0/16): with "*" any container on that network can claim any address.
+      GC_FORWARDED_ALLOW_IPS: ${GC_TRAEFIK_PROXY_IPS:-*}
     networks: [gc, traefik]
     labels:
       traefik.enable: "true"

@@ -43,7 +43,7 @@ Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `len
 | `POST auth/login` | `{"password":"…"}` → `{"token":…}`; po 5 nieudanych próbach opóźnienie 1 s·2ⁿ (maks. 300 s) |
 | `POST auth/logout` | unieważnia bieżący token |
 
-Tokeny API dla GardenControl Server (od 0.3.0, `docs/PROTOCOL.md`): `Authorization: Bearer gct_<64 hex>`. Token działa jak sesja administratora, ale **nie** pozwala na `auth/password`, `auth/tokens*` ani `secrets/mqtt` (`403 not_allowed`). Nie wygasa przy bezczynności; zmiana hasła unieważnia wszystkie tokeny. Zarządzanie wymaga sesji (hasła):
+Tokeny API dla GardenControl Server (od 0.3.0, `docs/PROTOCOL.md`): `Authorization: Bearer gct_<64 hex>`. Token działa jak sesja administratora, ale **nie** pozwala na `auth/password`, `auth/tokens*` ani `secrets/mqtt` (`403 not_allowed`). Nie może też zmienić sekcji konfiguracji istotnych dla bezpieczeństwa — `inputs` (wejścia STOP i deszczu), `master`, `limits`, `network`, `mqtt` — ani wykonać `config/reset`: `PUT config` z tokenem musi przesłać te sekcje bez zmian, inaczej `403 session_required` (komunikat wymienia zmienione sekcje). Ich zmiana wymaga lokalnej sesji (hasła). Nie wygasa przy bezczynności; zmiana hasła unieważnia wszystkie tokeny, a utrata zapisu hasła (ponowny `auth/setup`) usuwa je. Zarządzanie wymaga sesji (hasła):
 
 | Metoda i ścieżka | Treść | Odpowiedź |
 |---|---|---|

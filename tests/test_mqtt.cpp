@@ -313,3 +313,17 @@ TEST("mqtt proto1: cmd_result carries protocol, boot id and request id (also for
     CHECK_EQ(m.r.local.physical(), 0u);
     CHECK_EQ(gctest::jstr(m.t.last(m.base + "/cmd_result"), "request_id"), std::string(""));
 }
+
+TEST("audit A-10: MQTT request ids follow the REST rule; an invalid STOP id is not echoed, the STOP still runs") {
+    MqttRig m;
+    m.r.advance(3100);
+    CHECK_EQ(m.cmd("mode", "{\"mode\":\"disarmed\",\"request_id\":\"a b/x\"}"), std::string("bad_request_id"));
+    CHECK_EQ(m.cmd("mode", "{\"mode\":\"disarmed\",\"request_id\":\"01HZX-ok_1\"}"), std::string("ok"));
+    m.r.post("/api/v1/arm", "{\"mode\":\"manual\"}");
+    m.r.post("/api/v1/zones/2/start", "{\"request_id\":\"w9\"}");
+    m.r.advance(10);
+    REQUIRE(m.r.local.physical() & 2u);
+    CHECK_EQ(m.cmd("stop", "{\"request_id\":\"a b/x\"}"), std::string("ok"));
+    CHECK_EQ(m.r.local.physical(), 0u);
+    CHECK_EQ(gctest::jstr(m.t.last(m.base + "/cmd_result"), "request_id"), std::string(""));
+}

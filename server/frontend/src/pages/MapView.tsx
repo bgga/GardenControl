@@ -61,7 +61,7 @@ export function MapPage() {
     }
   };
   const activeKey = (z: MapZone) => {
-    const d = devices[z.device_id];
+    const d = devices.get(z.device_id);
     return d?.state?.phase === "watering" && d.state.zone_id === z.zone_id;
   };
   return (
@@ -84,7 +84,7 @@ export function MapPage() {
             <option value="">{t("map.draw")}…</option>
             {m.data.zones.map((z) => (
               <option key={`${z.device_id}:${z.zone_id}`} value={`${z.device_id}:${z.zone_id}`}>
-                {devices[z.device_id]?.name ?? z.device_id} · #{z.zone_id} {z.name}
+                {devices.get(z.device_id)?.name ?? z.device_id} · #{z.zone_id} {z.name}
               </option>
             ))}
           </Select>

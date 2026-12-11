@@ -63,11 +63,20 @@ public:
     bool set(const std::string& key, const std::string& data) override {
         std::lock_guard<std::mutex> lk(mu_);
         std::string tmp = path(key) + ".tmp";
-        FILE* f = fopen(tmp.c_str(), "wb");
-        if (!f) return false;
-        bool ok = fwrite(data.data(), 1, data.size(), f) == data.size() && fflush(f) == 0 && fsync(fileno(f)) == 0;
-        fclose(f);
-        chmod(tmp.c_str(), 0600);
+        // Owner-only from creation on: the store holds credentials (e.g. the MQTT password). fopen() would create
+        // the file with 0666 & ~umask and leave it readable until a later chmod. fchmod covers a leftover .tmp.
+        int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
+        if (fd < 0) return false;
+        bool ok = fchmod(fd, 0600) == 0;
+        size_t off = 0;
+        while (ok && off < data.size()) {
+            ssize_t n = write(fd, data.data() + off, data.size() - off);
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) ok = false;
+            else off += static_cast<size_t>(n);
+        }
+        ok = ok && fsync(fd) == 0;
+        ok = close(fd) == 0 && ok;
         return ok && rename(tmp.c_str(), path(key).c_str()) == 0;
     }
     bool erase(const std::string& key) override {

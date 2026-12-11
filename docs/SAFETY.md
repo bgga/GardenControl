@@ -30,6 +30,7 @@
 - Brak store-and-forward: polecenie do niedostępnego sterownika jest odrzucane od razu; start bez potwierdzenia nie jest ponawiany ani wysyłany innym kanałem. Polecenia MQTT nigdy nie są retained, a sterownik odrzuca retained/DUP/przeterminowane/okno po połączeniu.
 - Konfiguracja z serwera trafia do sterownika tylko z aktualnym `expected_revision`; konflikt rozstrzyga użytkownik. Dane serwera (wydatek, mapa, koszty) nie wpływają na sterowanie.
 - Token API sterownika nie pozwala zmienić hasła, tokenów ani sekretu MQTT; zmiana hasła administratora unieważnia wszystkie tokeny.
+- Token API (serwer) nie może zmienić wejść STOP/deszczu, zaworu głównego, limitów, sieci ani połączenia MQTT, ani zresetować konfiguracji — tylko lokalna sesja z hasłem. Inaczej serwer mógłby odmapować wciśnięty przycisk STOP i uruchomić sekcję albo przekierować MQTT i przejąć hasło brokera (audyt 0.3.0-dev, A-1/A-2).
 
 ## Security
 - Domyślnie żadnej publicznej ekspozycji, brak cloud/telemetrii i uniwersalnych haseł. Provisioning z ograniczonym czasem, lokalnie i bez automatycznego podlewania. Hasła i klucze nigdy w logach, eksportach domyślnych i Git. Bezpieczne przechowywanie, ocena ryzyka HTTP w LAN; nie wystawiać poza zaufaną sieć. TLS lub zaufany reverse proxy, gdy potrzebny.

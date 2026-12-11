@@ -259,7 +259,7 @@ HttpResponse ApiRouter::token_routes(const HttpRequest& r, const std::string* se
         return ok_json(std::move(o));
     }
     uint32_t id = 0;
-    if (n != 4 || seg[3] != "revoke" || !parse_uint(seg[2], 0xFFFFu, id) || id == 0) return error(404, "not_found");
+    if (n != 4 || seg[3] != "revoke" || !parse_uint(seg[2], 0xFFFFFFFFu, id) || id == 0) return error(404, "not_found");
     Err e = auth_.revoke_api_token(id);
     if (e != Err::Ok) return error(e);
     log_.add(Event{0, now, utc, EventType::Auth, Origin::Web, 0, 0, id, "api_token_revoked", ""});
@@ -343,7 +343,28 @@ HttpResponse ApiRouter::apply(ConfigPtr next, uint32_t expected, Origin origin) 
     return ok_json(std::move(o));
 }
 
-HttpResponse ApiRouter::put_config(const HttpRequest& r, uint64_t) {
+// Configuration sections only a local admin session may change (audit A-1/A-2, SAFETY.md, ADR-024): STOP and rain
+// inputs, the master valve, safety limits, network and the MQTT connection (a token could otherwise unmap a pressed
+// STOP button, or point MQTT at its own listener and receive the stored broker password). An API token - the
+// optional server - may edit zones, programs, adjustment, names and time; it sends these sections back unchanged.
+static const char* const kSessionOnlySections[] = {"inputs", "master", "limits", "network", "mqtt"};
+
+static std::string changed_session_only_sections(const Config& current, const Config& next) {
+    Json a = config_to_json(current);
+    Json b = config_to_json(next);
+    std::string changed;
+    for (const char* s : kSessionOnlySections) {
+        const cJSON* x = cJSON_GetObjectItemCaseSensitive(a.get(), s);
+        const cJSON* y = cJSON_GetObjectItemCaseSensitive(b.get(), s);
+        if ((x == nullptr) != (y == nullptr) || (x && !cJSON_Compare(x, y, 1))) {
+            if (!changed.empty()) changed += ",";
+            changed += s;
+        }
+    }
+    return changed;
+}
+
+HttpResponse ApiRouter::put_config(const HttpRequest& r, uint64_t now) {
     std::lock_guard<std::mutex> lk(cfg_mu_);
     Json body = Json::parse(r.body);
     if (!body || !cJSON_IsObject(body.get())) return error(400, "bad_json");
@@ -358,11 +379,19 @@ HttpResponse ApiRouter::put_config(const HttpRequest& r, uint64_t) {
     body = Json();  // release the request tree before the (heap-hungry) apply + persist
     next->revision = static_cast<uint32_t>(expected) + 1;
     if (!validate_config(*next, inv_, errs)) return validation_error(errs);
+    if (principal(r, now) != Principal::Session) {
+        ConfigPtr current = engine_.snapshot()->config;
+        if (!current) return error(403, "session_required", "local admin session required");
+        std::string changed = changed_session_only_sections(*current, *next);
+        if (!changed.empty()) return error(403, "session_required", "local admin session required for: " + changed);
+    }
     return apply(next, static_cast<uint32_t>(expected), Origin::Web);
 }
 
-HttpResponse ApiRouter::reset_config(const HttpRequest& r, uint64_t) {
+HttpResponse ApiRouter::reset_config(const HttpRequest& r, uint64_t now) {
     std::lock_guard<std::mutex> lk(cfg_mu_);
+    // Factory defaults replace the inputs (a STOP input becomes inert): local admin session only (audit A-1).
+    if (principal(r, now) != Principal::Session) return error(403, "session_required", "local admin session required");
     Json body = Json::parse(r.body);
     if (!body || !cJSON_IsObject(body.get())) return error(400, "bad_json");
     Errors errs;

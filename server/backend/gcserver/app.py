@@ -31,6 +31,44 @@ BODY_LIMIT = 1024 * 1024
 UPLOAD_PATHS = ("/api/firmware", "/api/map/image", "/api/backups/restore")
 
 
+class BodyLimit:
+    """Pure ASGI middleware: bounds the request body by counting the bytes actually received, so a chunked request
+    (no Content-Length) cannot make the application buffer an unbounded body before validation. The body (at most
+    `limit` bytes) is read here and replayed to the application. Upload endpoints enforce their own, larger caps."""
+
+    def __init__(self, app, limit: int, exempt: tuple[str, ...]):
+        self.app = app
+        self.limit = limit
+        self.exempt = exempt
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS") \
+                or scope["path"].startswith(self.exempt):
+            await self.app(scope, receive, send)
+            return
+        chunks: list[bytes] = []
+        size = 0
+        while True:
+            msg = await receive()
+            if msg["type"] == "http.disconnect":
+                return
+            body = msg.get("body", b"")
+            size += len(body)
+            if size > self.limit:
+                await JSONResponse({"error": "payload_too_large"}, status_code=413,
+                                   headers={"Connection": "close", "Cache-Control": "no-store"})(scope, receive, send)
+                return
+            chunks.append(body)
+            if not msg.get("more_body", False):
+                break
+        pending = [{"type": "http.request", "body": b"".join(chunks), "more_body": False}]
+
+        async def replay():
+            return pending.pop() if pending else await receive()
+
+        await self.app(scope, replay, send)
+
+
 class Ctx:
     def __init__(self, settings: Settings, db: Database, hub: Hub, manager: Manager):
         self.settings = settings
@@ -103,9 +141,7 @@ def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | No
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
-        host = request.headers.get("host", "").rsplit(":", 1)[0].lower().strip("[]")
-        # Loopback literals stay allowed (container health check); a DNS-rebinding page never sends them.
-        if settings.allowed_hosts and host not in settings.allowed_hosts and host not in ("127.0.0.1", "::1", "localhost"):
+        if not settings.host_allowed(request.headers.get("host", "")):
             return JSONResponse({"error": "forbidden_host"}, status_code=400)
         if request.method not in ("GET", "HEAD", "OPTIONS"):
             origin = request.headers.get("origin")
@@ -123,20 +159,26 @@ def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | No
             resp.headers.setdefault("Cache-Control", "no-store")
         return resp
 
+    # Added last = outermost: chunked bodies are bounded before any other code reads them (audit B-1).
+    app.add_middleware(BodyLimit, limit=BODY_LIMIT, exempt=UPLOAD_PATHS)
+
     static = settings.static_dir
     if static is not None and static.is_dir():
-        root = static.resolve()
+        root = os.path.realpath(static)
+        index = os.path.join(root, "index.html")
 
         @app.get("/{path:path}", include_in_schema=False)
-        async def spa(path: str):
+        def spa(path: str):  # sync: FastAPI runs it in the thread pool (blocking file system calls)
             if path.startswith("api/"):
                 return JSONResponse({"error": "not_found"}, status_code=404)
-            target = (root / path).resolve() if path else root / "index.html"
-            if path and target.is_file() and root in target.parents:
-                headers = {"Cache-Control": "no-cache"} if target.name in ("sw.js", "manifest.webmanifest") else \
-                    {"Cache-Control": "public, max-age=31536000, immutable"} if "/assets/" in f"/{path}" else {}
+            # Normalise first, check containment, and only then touch the file system. realpath also resolves
+            # symlinks; a NUL byte would make it raise, so such paths fall back to the SPA.
+            target = os.path.realpath(os.path.join(root, path)) if path and "\0" not in path else ""
+            if target.startswith(root + os.sep) and os.path.isfile(target):
+                headers = {"Cache-Control": "no-cache"} if os.path.basename(target) in ("sw.js", "manifest.webmanifest") \
+                    else {"Cache-Control": "public, max-age=31536000, immutable"} if "/assets/" in f"/{path}" else {}
                 return FileResponse(target, headers=headers)
-            return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
     return app
 
 
@@ -148,8 +190,9 @@ async def _maintenance(c: Ctx) -> None:
         await asyncio.sleep(60)
         try:
             if now() - last_backup >= 86400:
-                backup.create(c.db, c.settings.data_dir, include_secrets=True, label="auto")
-                backup.prune(c.settings.data_dir, c.settings.backup_keep)
+                # Off the event loop: a large database must not stall MQTT, REST polling and STOP commands (B-12).
+                await asyncio.to_thread(backup.create, c.db, c.settings.data_dir, True, "auto")
+                await asyncio.to_thread(backup.prune, c.settings.data_dir, c.settings.backup_keep)
                 last_backup = now()
                 c.db.set_setting("last_auto_backup", last_backup)
                 days = int(c.db.get_setting("retention_days", 0) or 0)

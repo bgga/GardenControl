@@ -39,6 +39,13 @@ Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server
 - Serwer w obrazie Docker kończył się błędem przy starcie (wyszukiwanie `VERSION` zakładało układ repozytorium).
 - Mosquitto z `cap_drop: ALL` nie startował (próba `chown` i zrzucenia uprawnień roota).
 
+### Bezpieczeństwo (audyt 0.3.0-dev, [raport](docs/AUDIT_0.3.0-dev.md))
+- Firmware: token API nie może już zmieniać wejść STOP/deszczu, zaworu głównego, limitów, sieci ani MQTT, ani resetować konfiguracji (`403 session_required`) — wcześniej serwer mógł odmapować wciśnięty STOP i włączyć sekcję albo przekierować MQTT i przejąć hasło brokera (A-1, A-2). Utrata zapisu hasła usuwa tokeny (A-5); `request_id` w MQTT sprawdzany jak w REST (A-10).
+- Serwer: limit treści żądania liczony w bajtach także dla `chunked` (B-1), WebSocket zamykany po odebraniu dostępu (B-2), adres webhooka zamaskowany dla ról innych niż admin i usuwany z kopii bez sekretów (B-3), blokada logowania odporna na zalew fałszywych nazw i bez wycieku istnienia kont przez czas odpowiedzi (B-4, B-5), temat bazowy przypięty po przyjęciu sterownika i `cmd_result` akceptowany tylko od adresata (B-6), powiadomienia oznacza jako przeczytane operator (B-8), znaczniki czasu od sterownika i zakresy dat walidowane (B-9, C-1), `GC_ALLOWED_HOSTS` także dla WebSocket (B-10), kopie i przywracanie poza pętlą zdarzeń (B-12).
+- Alerty CodeQL: obsługa plików UI (walidacja ścieżki przed dostępem do plików, bajt NUL nie daje 500), magazyn sterowników w UI jako `Map`, plik stanu symulatora tworzony od razu z prawami 0600.
+- Wydania: bramka HIL wymaga od 0.3.0 także HIL-21…23, sprawdza wszystkie pobrane pliki wydania i obrazy w paczce zip oraz atestację z `release.yml` (A-3, A-4).
+- Docker/dokumentacja: `mem_limit`/`pids_limit` serwera, `max_packet_size` w Mosquitto, poprawna instrukcja pliku hasła MQTT (uid 10001), `secrets/` w `.gitignore`, `GC_TRAEFIK_PROXY_IPS` zamiast zaufania `*` dla `X-Forwarded-For`.
+
 ## [0.2.0] — 2026-12-10 — UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS
 
 Wydanie po kompleksowym audycie v0.1.0 ([raport audytu](docs/AUDIT_REPORT.md), [notatki wydania](docs/releases/0.2.0.md)). Nadal bez jakiejkolwiek walidacji na fizycznym urządzeniu.

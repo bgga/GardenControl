@@ -30,7 +30,7 @@ interface ConfigResp {
 
 export function DevicePage({ id }: { id: string }) {
   const { t, lang } = useT();
-  const d = useStore((s) => s.devices[id]);
+  const d = useStore((s) => s.devices.get(id));
   const user = useStore((s) => s.user);
   const [tab, setTab] = useState<Tab>("control");
   const [rename, setRename] = useState(false);

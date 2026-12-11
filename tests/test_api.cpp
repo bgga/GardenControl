@@ -306,3 +306,86 @@ TEST("api proto1: token creation fails closed when storage fails") {
     CHECK(r.auth.api_tokens().empty());
     r.auth_kv.fail_writes(false);
 }
+
+// GET config -> {"expected_revision": rev, "config": <config after `edit`>} for PUT config.
+static std::string config_put_body(EngineRig& r, const std::function<void(cJSON*)>& edit) {
+    HttpResponse g = r.get("/api/v1/config");
+    Json j = Json::parse(g.body);
+    cJSON* cfg = cJSON_GetObjectItemCaseSensitive(j.get(), "config");
+    edit(cfg);
+    Json out = Json::object();
+    cJSON_AddNumberToObject(out.get(), "expected_revision", cJSON_GetObjectItemCaseSensitive(j.get(), "revision")->valuedouble);
+    cJSON_AddItemToObject(out.get(), "config", cJSON_Duplicate(cfg, 1));
+    return out.dump();
+}
+
+static void set_str(cJSON* obj, const char* key, const char* v) {
+    cJSON_ReplaceItemInObjectCaseSensitive(obj, key, cJSON_CreateString(v));
+}
+
+TEST("audit A-1/A-2: an API token cannot unmap a pressed STOP input, change master/limits/network/MQTT or reset") {
+    Config c = gctest::base_config();
+    c.inputs[2].function = InputFunction::Stop;
+    c.inputs[2].debounce_ms = 0;
+    EngineRig r(c);
+    HttpResponse cr = r.post("/api/v1/auth/tokens", "{\"name\":\"server\"}");
+    REQUIRE(cr.status == 200);
+    const std::string session = r.token;
+    r.token = jstr(cr.body, "token");
+    r.di.set(3, true);  // physical STOP pressed and held
+    for (int i = 0; i < 10; ++i) r.advance(20);
+    CHECK_EQ(jstr(r.post("/api/v1/arm", "{\"mode\":\"manual\"}").body, "error"), std::string("stop_input_active"));
+    // Audit scenario: unmap the STOP input with the token, then arm and start -> refused at the first step.
+    HttpResponse p = r.req("PUT", "/api/v1/config", config_put_body(r, [](cJSON* cfg) {
+        set_str(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(cfg, "inputs"), 2), "function", "none");
+    }));
+    CHECK_EQ(p.status, 403);
+    CHECK_EQ(jstr(p.body, "error"), std::string("session_required"));
+    CHECK_EQ(jstr(r.post("/api/v1/arm", "{\"mode\":\"manual\"}").body, "error"), std::string("stop_input_active"));
+    CHECK_EQ(r.local.physical(), 0u);
+    // Every other session-only section, one at a time (MQTT host: the stored broker password would follow it).
+    const std::vector<std::function<void(cJSON*)>> edits = {
+        [](cJSON* cfg) { set_str(cJSON_GetObjectItemCaseSensitive(cfg, "mqtt"), "host", "203.0.113.9"); },
+        [](cJSON* cfg) { set_str(cJSON_GetObjectItemCaseSensitive(cfg, "network"), "hostname", "other"); },
+        [](cJSON* cfg) {
+            cJSON* l = cJSON_GetObjectItemCaseSensitive(cfg, "limits");
+            cJSON_ReplaceItemInObjectCaseSensitive(l, "gap_s", cJSON_CreateNumber(7));
+        },
+        [](cJSON* cfg) {
+            cJSON* m = cJSON_GetObjectItemCaseSensitive(cfg, "master");
+            cJSON_ReplaceItemInObjectCaseSensitive(m, "lead_s", cJSON_CreateNumber(3));
+        },
+    };
+    for (const auto& e : edits) CHECK_EQ(r.req("PUT", "/api/v1/config", config_put_body(r, e)).status, 403);
+    CHECK_EQ(r.post("/api/v1/config/reset", "{\"confirm\":\"RESET\",\"expected_revision\":0}").status, 403);
+    // What the server legitimately edits still works with the token (session-only sections sent unchanged).
+    p = r.req("PUT", "/api/v1/config", config_put_body(r, [](cJSON* cfg) {
+        set_str(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(cfg, "zones"), 0), "name", "Lawn");
+        cJSON_ReplaceItemInObjectCaseSensitive(cfg, "adjust_pct", cJSON_CreateNumber(80));
+    }));
+    CHECK_EQ(p.status, 200);
+    // The local admin session may change them.
+    r.token = session;
+    p = r.req("PUT", "/api/v1/config", config_put_body(r, [](cJSON* cfg) {
+        set_str(cJSON_GetObjectItemCaseSensitive(cfg, "network"), "hostname", "garden2");
+    }));
+    CHECK_EQ(p.status, 200);
+}
+
+TEST("audit A-5: API tokens do not survive the loss of the password record (re-provisioning)") {
+    EngineRig r;
+    HttpResponse cr = r.post("/api/v1/auth/tokens", "{\"name\":\"server\"}");
+    REQUIRE(cr.status == 200);
+    const std::string tok = jstr(cr.body, "token");
+    r.auth_kv.set("auth", "corrupt");  // password record lost or unreadable
+    r.auth.init(r.clock.mono_ms());
+    r.token = tok;
+    CHECK_EQ(r.get("/api/v1/status").status, 401);
+    HttpResponse s = r.post("/api/v1/auth/setup",
+                            "{\"code\":\"" + r.auth.setup_code() + "\",\"password\":\"a brand new password\"}", false);
+    REQUIRE(s.status == 200);
+    CHECK_EQ(r.get("/api/v1/config").status, 401);
+    CHECK(r.auth.api_tokens().empty());
+    std::string rec;
+    CHECK(!r.auth_kv.get("api_tokens", rec) || rec.find("server") == std::string::npos);
+}

@@ -117,8 +117,9 @@ setup/test/lint, `tools/ci`, `tools/host`) uruchamia wszystko.
 5. **Wersja stabilna po HIL:**
    1. dodaj `docs/hil-reports/<wersja>.json` na `master` (format: `docs/hil-reports/README.md`);
    2. Actions → *Promote release (after HIL)* → tag;
-   3. `scripts/ci/check_hil_report.py` sprawdza `PASS` dla HIL-01…20 i zgodność SHA-256 testowanych obrazów
-      z zasobami wydania;
+   3. `scripts/ci/check_hil_report.py` sprawdza `PASS` dla testów wymaganych dla wersji (HIL-01…20, od 0.3.0
+      także HIL-21…23), zgodność wszystkich pobranych plików wydania z `SHA256SUMS`, zgodność testowanych obrazów
+      z plikami wydania i z obrazami w paczce zip; workflow weryfikuje też atestację z `release.yml`;
    4. po zatwierdzeniu w środowisku `stable-release` wydanie staje się *Latest*.
 
    Zasobów wydania stabilnego nie da się już nadpisać (release.yml odmawia).

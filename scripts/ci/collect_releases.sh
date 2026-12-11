@@ -20,7 +20,9 @@ gh release list --exclude-drafts --limit "$max" --json tagName,isPrerelease \
         echo "skip $tag: no firmware zip in the release" >&2; continue
     fi
     (cd "$dir" && grep " gardencontrol-firmware-$version.zip\$" SHA256SUMS | sha256sum -c --quiet -) >&2
-    gh attestation verify "$dir/gardencontrol-firmware-$version.zip" --repo "$repo" > /dev/null
+    # Built by the release workflow of this repository, not just by any workflow in it (audit A-4).
+    gh attestation verify "$dir/gardencontrol-firmware-$version.zip" --repo "$repo" \
+        --signer-workflow "$repo/.github/workflows/release.yml" > /dev/null
     echo "verified $tag (sha256 + attestation)" >&2
     unzip -q -o "$dir/gardencontrol-firmware-$version.zip" -d "$dir/x"
     status=$([ "$pre" = "true" ] && echo prerelease || echo stable)
