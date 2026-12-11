@@ -72,7 +72,8 @@ Przy okazji (wykryte przez nowe kontrole): 35 kodów błędów backendu bez tłu
 - Odwołania do gałęzi sprzed scalenia poprawione w `README.md`, `CHANGELOG.md`, `docs/HYBRID_ARCHITECTURE.md`, `docs/ROADMAP.md` (H8), tym pliku. ADR-y bez zmian (zapis historyczny).
 - **Ruleset `master` aktywny** (właściciel, 2026-12-11; sprawdzony przez API): pusta lista obejść, PR wymagany z 0 zatwierdzeń, wymagany status `ci-ok` (GitHub Actions), blokada force-push i usuwania. Bezpośredni push na `master` nie jest już możliwy — zmiany wyłącznie przez PR.
 - **Token agenta rozszerzony przez właściciela:** `gh pr create` i `gh run rerun` działają (bez *Administration*). Pierwszy PR w nowym trybie: #4 (te porządki) — `ci-ok` zielone, do scalenia blokowany do czasu zielonego CI (`mergeStateStatus: BLOCKED` → `CLEAN`).
-- Nie zmieniono: kodu firmware, serwera ani workflowów.
+- Nie zmieniono: kodu firmware ani serwera. Workflowy: tylko `NODE_VERSION` 24.21.0 → 24.23.0 (PR #5, po PR #3 z obrazem `node:24.23.0`).
+- **Serwer w Dockerze dostępny w LAN** (decyzja właściciela 2026-12-11: „na razie tylko lokalnie, możemy wystawić do LAN”): lokalny, nieśledzony `.env` (0600) — `GC_HTTP_BIND=<adres LAN hosta>`, `GC_ALLOWED_HOSTS=<adres LAN>,<nazwa hosta>` i zmienne brokera profilu `sim`; odtworzony wyłącznie kontener `server` (wolumen `gcdata` zachowany). Sprawdzone: `http://<adres LAN>:8088/api/health` → `ok`, `mqtt_connected: true`; UI 200; obcy nagłówek `Host` → 400 `forbidden_host`; `127.0.0.1:8088` już nie nasłuchuje. Zwykłe HTTP bez TLS — tylko zaufana sieć; adres z DHCP (jeśli się zmieni, kontener nie wystartuje — zalecana rezerwacja w routerze). Panel symulatora nadal tylko `127.0.0.1:18080`.
 
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
@@ -156,7 +157,7 @@ Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytko
 - Debian 13 x86_64, gcc/g++ 14.2.0, Python 3.13.5, Node 24 (tylko `node --check`), ASan/UBSan/TSan.
 - `.venv`: cmake 3.31.6, ninja 1.11.1.4. `.venv-mqtt`: amqtt 0.12.2 (lock: `tools/mqtt-test/requirements.lock`).
 - ESP-IDF v5.5.6 (`880a203a…`) w `.toolchain/esp-idf`, xtensa-esp-elf esp-14.2.0_20260121 w `.toolchain/espressif`.
-- Docker rootful 29.9.3 (Compose v5.7.1): testy firmware i serwera nadal bez Dockera (ADR-015); obrazy serwera zbudowane i uruchomione za zgodą właściciela (2026-12-11) — projekt compose `gardencontrol`, sieć `gardencontrol`, porty tylko na 127.0.0.1 (8088 serwer, 18080 panel symulatora), etykieta `traefik.enable=false`. Port 8080 zajęty na hoście → symulator 18080, serwer deweloperski 18088.
+- Docker rootful 29.9.3 (Compose v5.7.1): testy firmware i serwera nadal bez Dockera (ADR-015); obrazy serwera zbudowane i uruchomione za zgodą właściciela (2026-12-11) — projekt compose `gardencontrol`, sieć `gardencontrol`, serwer na adresie LAN hosta, port 8088 (przez `.env`, od 2026-12-11), panel symulatora tylko na `127.0.0.1:18080`, etykieta `traefik.enable=false`. Port 8080 zajęty na hoście → symulator 18080, serwer deweloperski 18088.
 - `.venv-server`: zależności z `server/backend/requirements.lock` (FastAPI 0.167, uvicorn 0.56, aiomqtt 2.5.1, httpx 0.29, pytest 9.2). Node 24.21 / npm 11.19; UI: `server/frontend/package-lock.json` (47 pakietów, `ignore-scripts`).
 
 ## Ryzyka i ograniczenia (otwarte)
@@ -198,7 +199,7 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 **Z płytką (bez zmian):** prompt sesji sprzętowej na wydaniu `v0.2.0` (HIL-01…HIL-20) — na tagu `v0.2.0` plik `PROMPT_HARDWARE.md` w katalogu głównym, na `master` `docs/development/PROMPT_HARDWARE.md`. Po HIL firmware 0.3.0-dev: HIL-21…HIL-23 (tokeny API, `meta`/`event` z brokerem testowym, serwer w LAN).
 
 Bez sprzętu:
-0. CI/CD: pozostałe ustawienia repozytorium (`docs/CI_CD.md` rozdz. 7 pkt 2, 3, 5 — przed pierwszym wydaniem); ewentualne wydanie `v0.2.0` przez workflow (porównanie SHA-256 z lokalnym `dist/0.2.0` — niezależne potwierdzenie odtwarzalności buildu). Po scaleniu PR #3 wyrównać `NODE_VERSION` w `ci.yml`/`release.yml` (24.21.0) z obrazem.
+0. CI/CD: pozostałe ustawienia repozytorium (`docs/CI_CD.md` rozdz. 7 pkt 2, 3, 5 — przed pierwszym wydaniem); ewentualne wydanie `v0.2.0` przez workflow (porównanie SHA-256 z lokalnym `dist/0.2.0` — niezależne potwierdzenie odtwarzalności buildu).
 0a. Przygotowanie dnia HIL (propozycje z sesji 5): interaktywny przewodnik po HIL-01…20 zapisujący logi i obserwacje do `docs/hil-reports/`, lista sprzętu na stół, opcjonalny (domyślnie wyłączony) wariant zerujący TCA9554 w bootloaderze i w obsłudze panic (HW-1) do porównania w HIL-04/05.
 1. Test nakładki Traefik w docelowym środowisku właściciela (na tym hoście Traefik nie działa); wdrożenie serwera z rzeczywistym brokerem — po HIL.
 2. W firmware: OTA przez WWW (P1) → potem dystrybucja firmware z serwera. (Tokeny API w lokalnym panelu — zrobione, `f0ca748`.)
