@@ -160,7 +160,13 @@ python3 scripts/ci/changed_areas.py --base origin/master          # które joby 
    „Zatwierdzony merge”, czyli warunek publikacji obrazu, oznacza merge PR-u przy spełnionych regułach.
 2. **Środowiska:** utwórz `ghcr`, `release` i `stable-release`, każde z *Required reviewers* (właściciel).
    `ghcr` i `release` mogą ograniczać wdrożenia do `master` i tagów `v*`. `github-pages` tworzy się automatycznie.
-3. **Pages:** Settings → Pages → Source: *GitHub Actions*.
+3. **Pages:** Settings → Pages → Source: *GitHub Actions*. W środowisku `github-pages` dopuść też tagi `v*`
+   (*Deployment branches and tags*), bo przy wydaniu strona jest wdrażana z przebiegu tagu.
+
+**Kiedy co działa:** testy z `ci.yml` uruchamiają się od pierwszego pushu gałęzi. Ręczne workflowy
+(`workflow_dispatch`), czyli *Release* dla istniejącego tagu, *Promote release* i *Pages*, GitHub udostępnia
+dopiero wtedy, gdy plik workflow jest na gałęzi domyślnej (`master`). Na `master` działa też publikacja obrazu
+`edge`. Workflow *Release* z pushu nowego tagu działa, jeśli otagowany commit zawiera `release.yml`.
 4. **Security:** włącz Dependabot alerts, Secret scanning + Push protection, Code scanning (CodeQL wysyła wyniki sam).
 5. **Actions → General:** *Workflow permissions: Read repository contents* (domyślne tylko do odczytu). Opcjonalnie
    *Require actions to be pinned to a full-length commit SHA*.
