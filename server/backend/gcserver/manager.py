@@ -1,0 +1,922 @@
+"""Device registry, live state, link status, commands with acknowledgements and synchronisation of configuration,
+history and alarms (docs/PROTOCOL.md). The controller is the source of truth; nothing here can bypass its
+safety rules: every action is a request through the controller's own command queue."""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
+
+from . import protocol as P
+from .db import Database, now
+from .hub import Hub
+from .rest_client import DeviceNoAnswer, DeviceRest, DeviceUnreachable
+from .settings import Settings
+
+log = logging.getLogger("gcserver.manager")
+
+MAX_DISCOVERED = 64          # unadopted devices remembered (bounds DB growth from a noisy broker)
+STALE_IDLE_S = 150.0         # state topic: 60 s idle period + margin
+STALE_ACTIVE_S = 10.0        # state topic: 1 s while watering + margin
+HISTORY_PAGE = 100
+HISTORY_MAX_PAGES = 200      # per sync run
+DRAFT_RETRY_S = 30
+DRAFT_MAX_ATTEMPTS = 20
+
+
+@dataclass
+class Runtime:
+    device_id: str
+    base_topic: str = ""
+    meta: dict = field(default_factory=dict)
+    state: dict = field(default_factory=dict)
+    state_source: str = ""
+    state_at: float = 0.0               # monotonic, any source
+    mqtt_state_at: float = 0.0          # monotonic, B/state only
+    zones: dict[int, dict] = field(default_factory=dict)
+    programs: dict[int, dict] = field(default_factory=dict)
+    availability: str | None = None     # MQTT birth/LWT
+    rest_ok: bool | None = None         # last REST call outcome (None = never tried / not configured)
+    rest_at: float = 0.0
+    rest_error: str = ""
+    rest_inflight: bool = False
+    stream_seq: int = 0                 # last seq seen on B/event in this boot
+    boot_id: str = ""
+    expected: dict | None = None
+    last_status: str = "unknown"
+    sync_requested: bool = False
+    alarms: list[dict] = field(default_factory=list)
+
+
+class Manager:
+    def __init__(self, settings: Settings, db: Database, hub: Hub,
+                 rest_transport: httpx.AsyncBaseTransport | None = None):
+        self.s = settings
+        self.db = db
+        self.hub = hub
+        self.rest_transport = rest_transport
+        self.mqtt = None  # MqttLink, set by the app
+        self.rt: dict[str, Runtime] = {}
+        self._rest: dict[str, DeviceRest] = {}
+        self._pending: dict[str, asyncio.Future[str]] = {}
+        self._pending_stop: dict[str, list[asyncio.Future[str]]] = {}
+        self._sync_locks: dict[str, asyncio.Lock] = {}
+        self._tasks: set[asyncio.Task] = set()
+        self._loops: list[asyncio.Task] = []
+        self.notifier = None  # notify.Notifier, set by the app
+        self.loop: asyncio.AbstractEventLoop | None = None
+        for r in db.q("SELECT device_id, base_topic, boot_id FROM devices"):
+            self.rt[r["device_id"]] = Runtime(r["device_id"], r["base_topic"], boot_id=r["boot_id"])
+
+    # ---- lifecycle -------------------------------------------------------------------------------------------
+    async def start(self) -> None:
+        self.loop = asyncio.get_running_loop()
+        self.hub.loop = self.loop
+        self._loops = [asyncio.create_task(self._rest_loop(), name="rest-loop"),
+                       asyncio.create_task(self._watch_loop(), name="watch-loop")]
+        for dev in self.adopted_ids():
+            self.request_sync(dev, "startup")
+
+    async def stop(self) -> None:
+        for t in self._loops:
+            t.cancel()
+        for t in list(self._tasks):
+            t.cancel()
+        await asyncio.gather(*self._loops, *self._tasks, return_exceptions=True)
+        for c in self._rest.values():
+            await c.close()
+        self._rest.clear()
+
+    def spawn(self, coro, name: str = "") -> asyncio.Task | None:
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            # Called from a worker thread: schedule on the event loop (never run a second loop).
+            if self.loop is None:
+                coro.close()
+                return None
+            self.loop.call_soon_threadsafe(lambda: self.spawn(coro, name))
+            return None
+        t = asyncio.create_task(coro, name=name or None)
+        self._tasks.add(t)
+        t.add_done_callback(self._tasks.discard)
+        return t
+
+    # ---- registry --------------------------------------------------------------------------------------------
+    def device_row(self, device_id: str):
+        return self.db.one("SELECT * FROM devices WHERE device_id=?", (device_id,))
+
+    def adopted_ids(self) -> list[str]:
+        return [r["device_id"] for r in self.db.q("SELECT device_id FROM devices WHERE adopted=1")]
+
+    def _discover(self, device_id: str, base: str) -> Runtime | None:
+        rt = self.rt.get(device_id)
+        if rt:
+            if base and rt.base_topic != base:
+                rt.base_topic = base
+                self.db.x("UPDATE devices SET base_topic=? WHERE device_id=?", (base, device_id))
+            return rt
+        n = self.db.one("SELECT COUNT(*) AS n FROM devices WHERE adopted=0")["n"]
+        if n >= MAX_DISCOVERED:
+            return None
+        self.db.x("INSERT OR IGNORE INTO devices(device_id,name,base_topic,first_seen,last_seen) VALUES(?,?,?,?,?)",
+                  (device_id, device_id, base, now(), now()))
+        rt = Runtime(device_id, base)
+        self.rt[device_id] = rt
+        self.hub.publish("device", self.summary(device_id))
+        return rt
+
+    def rest_client(self, device_id: str) -> DeviceRest | None:
+        row = self.device_row(device_id)
+        if not row or not row["adopted"] or not row["rest_url"] or not row["api_token"]:
+            return None
+        c = self._rest.get(device_id)
+        if c is None or c.base != row["rest_url"].rstrip("/") + "/api/v1/" or c.token != row["api_token"]:
+            if c is not None:
+                self.spawn(c.close())
+            c = DeviceRest(row["rest_url"], row["api_token"], self.rest_transport)
+            self._rest[device_id] = c
+        return c
+
+    async def adopt(self, device_id: str, name: str, rest_url: str, api_token: str, user: dict | None) -> dict:
+        """Bind a controller to this server. With REST, the identity is verified: GET info must report the
+        same device id (a token for one controller can never be attached to another one)."""
+        if not P.DEVICE_ID_RE.match(device_id):
+            return {"error": "invalid_device_id"}
+        info: dict = {}
+        if rest_url:
+            probe = DeviceRest(rest_url, api_token, self.rest_transport)
+            try:
+                r = await probe.get("info", auth=False)
+                if not r.ok:
+                    return {"error": "device_info_failed", "status": r.status}
+                info = r.body
+                dev = info.get("device", {}) if isinstance(info.get("device"), dict) else {}
+                if dev.get("id") != device_id:
+                    return {"error": "device_id_mismatch", "reported": str(dev.get("id", ""))[:32]}
+                if api_token:
+                    a = await probe.get("status")
+                    if a.status == 401:
+                        return {"error": "token_rejected"}
+                    if not a.ok:
+                        return {"error": "device_status_failed", "status": a.status}
+            except (DeviceUnreachable, DeviceNoAnswer) as e:
+                return {"error": "device_unreachable", "detail": str(e)}
+            finally:
+                await probe.close()
+        row = self.device_row(device_id)
+        if row is None:
+            self.db.x("INSERT INTO devices(device_id,name,first_seen,last_seen) VALUES(?,?,?,?)",
+                      (device_id, name or device_id, now(), now()))
+            self.rt.setdefault(device_id, Runtime(device_id))
+        dev = info.get("device", {}) if isinstance(info.get("device"), dict) else {}
+        self.db.x("""UPDATE devices SET adopted=1, name=?, rest_url=?, api_token=?,
+                     proto=MAX(proto, ?), simulated=CASE WHEN ? THEN 1 ELSE simulated END,
+                     fw_version=CASE WHEN ?<>'' THEN ? ELSE fw_version END WHERE device_id=?""",
+                  (name or device_id, rest_url, api_token, int(info.get("proto", 0) or 0),
+                   bool(dev.get("simulated")), str(dev.get("fw_version", ""))[:32],
+                   str(dev.get("fw_version", ""))[:32], device_id))
+        self.db.audit("device_adopt", user, device_id, rest_url)
+        self.request_sync(device_id, "adopted")
+        s = self.summary(device_id)
+        self.hub.publish("device", s)
+        return {"ok": True, "device": s}
+
+    def forget(self, device_id: str, user: dict | None) -> None:
+        self.db.x("DELETE FROM devices WHERE device_id=?", (device_id,))
+        self.db.x("DELETE FROM events WHERE device_id=?", (device_id,))
+        self.db.x("DELETE FROM runs WHERE device_id=?", (device_id,))
+        self.db.x("DELETE FROM alarms WHERE device_id=?", (device_id,))
+        self.db.x("DELETE FROM history_gaps WHERE device_id=?", (device_id,))
+        self.rt.pop(device_id, None)
+        c = self._rest.pop(device_id, None)
+        if c:
+            self.spawn(c.close())
+        self.db.audit("device_forget", user, device_id)
+        self.hub.publish("device_removed", {"device_id": device_id})
+
+    # ---- link status -----------------------------------------------------------------------------------------
+    def mqtt_channel(self, rt: Runtime) -> str:
+        if self.mqtt is None or rt.availability is None:
+            return "unused"
+        if not self.mqtt.connected:
+            return "down"
+        if rt.availability != "online":
+            return "down"
+        watering = rt.state.get("phase") in ("preopen", "watering", "gap", "postclose")
+        limit = STALE_ACTIVE_S if watering and rt.state_source == "mqtt" else STALE_IDLE_S
+        if not rt.mqtt_state_at:
+            return "down"
+        return "up" if time.monotonic() - rt.mqtt_state_at <= limit else "down"
+
+    def rest_channel(self, device_id: str, rt: Runtime) -> str:
+        row = self.device_row(device_id)
+        if not row or not row["adopted"] or not row["rest_url"] or not row["api_token"]:
+            return "unused"
+        if rt.rest_ok is None:
+            return "unused" if not rt.rest_at else "down"
+        return "up" if rt.rest_ok else "down"
+
+    def link(self, device_id: str) -> dict:
+        rt = self.rt.get(device_id) or Runtime(device_id)
+        m, r = self.mqtt_channel(rt), self.rest_channel(device_id, rt)
+        chans = [m, r]
+        if all(c == "unused" for c in chans):
+            st = "unknown"
+        elif "up" in chans:
+            st = "degraded" if "down" in chans else "online"
+        else:
+            st = "offline"
+        return {"status": st, "mqtt": m, "rest": r, "rest_error": rt.rest_error,
+                "state_age_s": round(time.monotonic() - rt.state_at, 1) if rt.state_at else None}
+
+    # ---- summaries -------------------------------------------------------------------------------------------
+    def zone_names(self, device_id: str) -> dict[int, dict]:
+        row = self.device_row(device_id)
+        out: dict[int, dict] = {}
+        if row and row["reported_config"]:
+            try:
+                cfg = json.loads(row["reported_config"])
+                for z in cfg.get("zones", []):
+                    out[int(z["id"])] = {"name": z.get("name", ""), "max_s": z.get("max_s"),
+                                         "default_s": z.get("default_s"), "enabled": z.get("enabled", True),
+                                         "type": z.get("type", "")}
+            except (ValueError, KeyError, TypeError):
+                pass
+        return out
+
+    def summary(self, device_id: str) -> dict:
+        row = self.device_row(device_id)
+        rt = self.rt.get(device_id) or Runtime(device_id)
+        names = self.zone_names(device_id)
+        zones = []
+        for zid in sorted(set(names) | set(rt.zones)):
+            z = dict(rt.zones.get(zid, {}))
+            z.update({"id": zid, **names.get(zid, {})})
+            zones.append(z)
+        programs = [{"id": pid, **p} for pid, p in sorted(rt.programs.items())]
+        draft = self.db.one("SELECT status, base_revision FROM config_drafts WHERE device_id=?", (device_id,))
+        d = {
+            "device_id": device_id,
+            "name": row["name"] if row else device_id,
+            "adopted": bool(row["adopted"]) if row else False,
+            "simulated": bool(row["simulated"]) if row else bool(rt.meta.get("simulated")),
+            "proto": row["proto"] if row else 0,
+            "fw_version": row["fw_version"] if row else "",
+            "base_topic": rt.base_topic,
+            "rest_configured": bool(row and row["rest_url"] and row["api_token"]),
+            "rest_url": row["rest_url"] if row else "",
+            "boot_id": rt.boot_id,
+            "hw_status": rt.meta.get("hw_status", ""),
+            "link": self.link(device_id),
+            "state": {**rt.state, "source": rt.state_source} if rt.state else None,
+            "zones": zones,
+            "programs": programs,
+            "alarms": rt.alarms,
+            "expected": rt.expected,
+            "divergence": self.divergence(rt),
+            "config": {"reported_revision": row["reported_revision"] if row else None,
+                       "draft": dict(draft) if draft else None},
+            "synced_seq": row["synced_seq"] if row else 0,
+            "last_seen": row["last_seen"] if row else None,
+        }
+        return d
+
+    def divergence(self, rt: Runtime) -> str | None:
+        """Expected (from an acknowledged command) vs. reported state; shown, never auto-corrected."""
+        e = rt.expected
+        if not e or not rt.state:
+            return None
+        t = time.time()
+        if t > e["until"]:
+            rt.expected = None
+            return None
+        if t - e["since"] < 4:
+            return None
+        if rt.state.get("zone_id") == e["zone_id"] and rt.state.get("phase") in ("preopen", "watering", "gap"):
+            return None
+        return "expected_running_not_reported"
+
+    def all_summaries(self) -> list[dict]:
+        return [self.summary(r["device_id"]) for r in self.db.q("SELECT device_id FROM devices ORDER BY adopted DESC, name")]
+
+    # ---- MQTT ingestion --------------------------------------------------------------------------------------
+    async def on_mqtt(self, topic: str, payload: bytes, retain: bool) -> None:
+        t = P.parse_topic(topic, self.s.base_topics)
+        if t is None:
+            return
+        if t.kind == "availability":
+            rt = self._discover(t.device_id, t.base)
+            if rt is None:
+                return
+            v = payload.decode("utf-8", "replace").strip()
+            if v in ("online", "offline"):
+                prev = rt.availability
+                rt.availability = v
+                self._touch(t.device_id)
+                if v == "online" and prev != "online":
+                    self.request_sync(t.device_id, "mqtt_online")
+                self.hub.publish("device", self.summary(t.device_id))
+            return
+        obj = P.parse_json_object(payload)
+        if obj is None:
+            return
+        rt = self._discover(t.device_id, t.base)
+        if rt is None:
+            return
+        if t.kind == "meta":
+            await self._on_meta(t.device_id, rt, obj)
+        elif t.kind == "state":
+            rt.state = _clean_state(obj)
+            rt.state_source = "mqtt"
+            rt.state_at = time.monotonic()
+            rt.mqtt_state_at = rt.state_at
+            self._touch(t.device_id)
+            row = self.device_row(t.device_id)
+            rev = obj.get("revision")
+            if row and row["adopted"] and isinstance(rev, int) and rev != row["reported_revision"]:
+                self.request_sync(t.device_id, "revision")
+            self._check_alarm_count(t.device_id, rt)
+            self.hub.publish("device", self.summary(t.device_id))
+        elif t.kind == "zone_state":
+            rt.zones[t.object_id] = {k: obj[k] for k in ("active", "output_state", "remaining_s", "manual_duration_s")
+                                     if k in obj}
+            self.hub.publish("device", self.summary(t.device_id))
+        elif t.kind == "program_state":
+            rt.programs[t.object_id] = {k: obj[k] for k in ("running", "next_run") if k in obj}
+            self.hub.publish("device", self.summary(t.device_id))
+        elif t.kind == "event":
+            await self._on_event(t.device_id, rt, obj)
+        elif t.kind == "cmd_result":
+            self._on_cmd_result(t.device_id, obj)
+
+    def _touch(self, device_id: str) -> None:
+        self.db.x("UPDATE devices SET last_seen=? WHERE device_id=?", (now(), device_id))
+
+    async def _on_meta(self, device_id: str, rt: Runtime, m: dict) -> None:
+        if m.get("device_id") not in (None, device_id):
+            return  # topic/body mismatch: ignore
+        rt.meta = {k: m[k] for k in ("proto", "fw_version", "build", "board", "simulated", "hw_status", "boot_id",
+                                     "config_revision", "history_last_seq", "time_valid", "caps") if k in m}
+        proto = m.get("proto") if isinstance(m.get("proto"), int) else 0
+        boot = str(m.get("boot_id", ""))[:16]
+        self.db.x("UPDATE devices SET proto=?, fw_version=?, simulated=?, boot_id=?, last_seen=? WHERE device_id=?",
+                  (proto, str(m.get("fw_version", ""))[:32], 1 if m.get("simulated") else 0, boot, now(), device_id))
+        if boot and rt.boot_id and boot != rt.boot_id:
+            self._on_reboot(device_id, rt)
+        rt.boot_id = boot or rt.boot_id
+        row = self.device_row(device_id)
+        if row and row["adopted"]:
+            if m.get("config_revision") != row["reported_revision"] or \
+                    int(m.get("history_last_seq", 0) or 0) > row["synced_seq"]:
+                self.request_sync(device_id, "meta")
+        self.hub.publish("device", self.summary(device_id))
+
+    def _on_reboot(self, device_id: str, rt: Runtime) -> None:
+        """New boot_id: the controller restarted (always disarmed, outputs OFF - ADR-013)."""
+        rt.expected = None
+        rt.stream_seq = 0
+        rt.zones.clear()
+        rt.programs.clear()
+        self.notify("info", "device_restarted", device_id, "")
+        self.request_sync(device_id, "reboot")
+
+    async def _on_event(self, device_id: str, rt: Runtime, e: dict) -> None:
+        row = self.device_row(device_id)
+        if not row or not row["adopted"]:
+            return
+        seq = e.get("seq")
+        if not isinstance(seq, int) or seq < 1:
+            return
+        boot = str(e.get("boot_id", ""))[:16]
+        if boot and rt.boot_id and boot != rt.boot_id:
+            self._on_reboot(device_id, rt)
+            rt.boot_id = boot
+        if rt.stream_seq and seq > rt.stream_seq + 1:
+            self.request_sync(device_id, "event_gap")
+        rt.stream_seq = max(rt.stream_seq, seq)
+        inserted = self.store_events(device_id, row["history_epoch"], [e])
+        if inserted:
+            self.hub.publish("event", {"device_id": device_id, **_event_out(e)})
+            if e.get("type") in ("alarm_raised", "alarm_cleared", "alarm_acked"):
+                self.request_sync(device_id, "alarm_event")
+        if not rt.sync_requested and row["synced_seq"] and seq == row["synced_seq"] + 1 and inserted:
+            # Contiguous with the REST view: advance the sync point without a round trip.
+            self.db.x("UPDATE devices SET synced_seq=? WHERE device_id=? AND synced_seq=?", (seq, device_id, seq - 1))
+
+    def _on_cmd_result(self, device_id: str, r: dict) -> None:
+        rid = r.get("request_id")
+        res = str(r.get("result", ""))[:40]
+        if isinstance(rid, str) and rid in self._pending:
+            f = self._pending.pop(rid)
+            if not f.done():
+                f.set_result(res)
+            return
+        if r.get("command") == "stop" and not rid:
+            lst = self._pending_stop.get(device_id) or []
+            while lst:
+                f = lst.pop(0)
+                if not f.done():
+                    f.set_result(res)
+                    break
+
+    def _check_alarm_count(self, device_id: str, rt: Runtime) -> None:
+        n = rt.state.get("alarms")
+        if isinstance(n, int) and n != len([a for a in rt.alarms if a.get("source") == "device"]):
+            self.request_sync(device_id, "alarm_count")
+
+    # ---- events, runs ---------------------------------------------------------------------------------------
+    def store_events(self, device_id: str, epoch: int, events: list[dict]) -> int:
+        n = 0
+        with self.db.tx() as c:
+            for e in events:
+                seq = e.get("seq")
+                if not isinstance(seq, int) or seq < 1:
+                    continue
+                utc = e.get("utc") if isinstance(e.get("utc"), int) and e.get("utc") > 0 else None
+                cur = c.execute(
+                    """INSERT OR IGNORE INTO events(device_id,epoch,seq,utc,boot_id,type,origin,zone_id,program_id,
+                       value,code,detail,received_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (device_id, epoch, seq, utc, str(e.get("boot_id", ""))[:16], str(e.get("type", ""))[:32],
+                     str(e.get("origin", ""))[:16], _int(e.get("zone_id")), _int(e.get("program_id")),
+                     _int(e.get("value")), str(e.get("code", ""))[:64], str(e.get("detail", ""))[:128], now()))
+                if cur.rowcount:
+                    n += 1
+                    if e.get("type") == "zone_stopped" and _int(e.get("zone_id")):
+                        planned = c.execute(
+                            """SELECT value FROM events WHERE device_id=? AND epoch=? AND seq<? AND type='zone_started'
+                               AND zone_id=? ORDER BY seq DESC LIMIT 1""",
+                            (device_id, epoch, seq, e.get("zone_id"))).fetchone()
+                        actual = _int(e.get("value")) or 0
+                        c.execute("""INSERT OR IGNORE INTO runs(device_id,epoch,stop_seq,zone_id,program_id,origin,
+                                     started_utc,ended_utc,planned_s,actual_s,reason) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                                  (device_id, epoch, seq, e.get("zone_id"), _int(e.get("program_id")) or None,
+                                   str(e.get("origin", ""))[:16], utc - actual if utc else None, utc,
+                                   planned["value"] if planned else None, actual, str(e.get("code", ""))[:64]))
+        return n
+
+    # ---- synchronisation -------------------------------------------------------------------------------------
+    def request_sync(self, device_id: str, reason: str) -> None:
+        rt = self.rt.get(device_id)
+        if rt is None:
+            return
+        rt.sync_requested = True
+        lock = self._sync_locks.setdefault(device_id, asyncio.Lock())
+        if not lock.locked():
+            self.spawn(self._sync(device_id, reason), f"sync-{device_id}")
+
+    async def _sync(self, device_id: str, reason: str) -> None:
+        lock = self._sync_locks.setdefault(device_id, asyncio.Lock())
+        async with lock:
+            rt = self.rt.get(device_id)
+            while rt is not None and rt.sync_requested:
+                rt.sync_requested = False
+                rest = self.rest_client(device_id)
+                if rest is None:
+                    return
+                try:
+                    await self.sync_history(device_id, rest)
+                    await self.sync_config(device_id, rest)
+                    await self.sync_alarms(device_id, rest)
+                    self._rest_result(rt, True, "")
+                except (DeviceUnreachable, DeviceNoAnswer) as e:
+                    self._rest_result(rt, False, str(e))
+                    return
+                except Exception:
+                    log.exception("sync %s failed (%s)", device_id, reason)
+                    return
+                await self.retry_draft(device_id)
+                self.hub.publish("device", self.summary(device_id))
+
+    def _rest_result(self, rt: Runtime, ok: bool, err: str) -> None:
+        rt.rest_ok = ok
+        rt.rest_at = time.monotonic()
+        rt.rest_error = "" if ok else err[:120]
+
+    async def sync_history(self, device_id: str, rest: DeviceRest) -> None:
+        for _ in range(HISTORY_MAX_PAGES):
+            row = self.device_row(device_id)
+            if row is None:
+                return
+            synced, epoch = row["synced_seq"], row["history_epoch"]
+            r = await rest.get(f"history?since={synced}&limit={HISTORY_PAGE}")
+            if r.status == 401:
+                raise DeviceUnreachable("token_rejected")
+            if not r.ok:
+                return
+            last_seq = r.body.get("last_seq")
+            events = [e for e in r.body.get("events", []) if isinstance(e, dict) and isinstance(e.get("seq"), int)]
+            if isinstance(last_seq, int) and last_seq < synced:
+                # The controller's history restarted (flash erased): archive under a new epoch.
+                self.db.x("UPDATE devices SET history_epoch=history_epoch+1, synced_seq=0 WHERE device_id=?",
+                          (device_id,))
+                self.db.x("""INSERT OR IGNORE INTO history_gaps(device_id,epoch,after_seq,before_seq,reason,detected_at)
+                             VALUES(?,?,?,?,?,?)""", (device_id, epoch, synced, 0, "history_reset", now()))
+                continue
+            if not events:
+                return
+            first = events[0]["seq"]
+            if synced and first > synced + 1:
+                self.db.x("""INSERT OR IGNORE INTO history_gaps(device_id,epoch,after_seq,before_seq,reason,detected_at)
+                             VALUES(?,?,?,?,?,?)""", (device_id, epoch, synced, first, "seq_gap", now()))
+            self.store_events(device_id, epoch, events)
+            self.db.x("UPDATE devices SET synced_seq=MAX(synced_seq, ?) WHERE device_id=?", (events[-1]["seq"], device_id))
+            if len(events) < HISTORY_PAGE:
+                return
+
+    async def sync_config(self, device_id: str, rest: DeviceRest) -> None:
+        r = await rest.get("config")
+        if not r.ok or not isinstance(r.body.get("config"), dict):
+            return
+        rev = r.body.get("revision")
+        inv = {"inventory": r.body.get("inventory"), "hard_limits": r.body.get("hard_limits"),
+               "secrets": r.body.get("secrets")}
+        self.db.x("""UPDATE devices SET reported_revision=?, reported_config=?, reported_config_at=?,
+                     reported_inventory=? WHERE device_id=?""",
+                  (rev, json.dumps(r.body["config"]), now(), json.dumps(inv), device_id))
+
+    async def sync_alarms(self, device_id: str, rest: DeviceRest) -> None:
+        st = await rest.get("status")  # alarms are part of the status document
+        if not st.ok:
+            return
+        self.apply_status(device_id, st.body, from_rest=False)
+
+    def apply_status(self, device_id: str, st: dict, from_rest: bool) -> None:
+        """Device alarms (and, as REST fallback, the state) from GET status."""
+        rt = self.rt.get(device_id)
+        if rt is None:
+            return
+        alarms = [a for a in st.get("alarms", []) if isinstance(a, dict)]
+        seen = set()
+        for a in alarms:
+            aid = _int(a.get("id")) or 0
+            code = str(a.get("code", ""))[:48]
+            seen.add((code, aid))
+            prev = self.db.one("SELECT id, active FROM alarms WHERE device_id=? AND source='device' AND code=? "
+                               "AND device_alarm_id=?", (device_id, code, aid))
+            active = 1 if (a.get("active") or not a.get("acked")) else 0
+            if prev is None:
+                self.db.x("""INSERT INTO alarms(device_id,source,code,severity,detail,device_alarm_id,active,acked,
+                             raised_at) VALUES(?,?,?,?,?,?,?,?,?)""",
+                          (device_id, "device", code, str(a.get("severity", "warning"))[:16],
+                           str(a.get("detail", ""))[:128], aid, active, 1 if a.get("acked") else 0,
+                           _int(a.get("raised_utc")) or now()))
+                self.notify("critical" if a.get("severity") == "critical" else "warning", "device_alarm", device_id,
+                            code)
+            else:
+                self.db.x("UPDATE alarms SET active=?, acked=?, detail=?, cleared_at=NULL WHERE id=?",
+                          (active, 1 if a.get("acked") else 0, str(a.get("detail", ""))[:128], prev["id"]))
+        for r in self.db.q("SELECT id, code, device_alarm_id FROM alarms WHERE device_id=? AND source='device' "
+                           "AND cleared_at IS NULL", (device_id,)):
+            if (r["code"], r["device_alarm_id"]) not in seen:
+                self.db.x("UPDATE alarms SET active=0, cleared_at=? WHERE id=?", (now(), r["id"]))
+        rt.alarms = [{"source": "device", "id": _int(a.get("id")), "code": a.get("code"),
+                      "severity": a.get("severity"), "active": a.get("active"), "acked": a.get("acked"),
+                      "detail": a.get("detail", "")} for a in alarms]
+        if from_rest:
+            cur = st.get("current") if isinstance(st.get("current"), dict) else None
+            next_runs = [n.get("utc") for n in st.get("next_runs", []) if isinstance(n, dict) and n.get("utc")]
+            rt.state = {
+                "mode": st.get("mode"), "phase": st.get("phase"), "armed": st.get("armed"),
+                "zone_id": cur.get("zone_id", 0) if cur else 0, "program_id": cur.get("program_id", 0) if cur else 0,
+                "remaining_s": cur.get("remaining_s", 0) if cur else 0,
+                "alarm": any(a.get("active") or not a.get("acked") for a in alarms), "alarms": len(alarms),
+                "rain": bool((st.get("rain") or {}).get("active")), "time_valid": bool((st.get("time") or {}).get("valid")),
+                "next_run": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(min(next_runs))) if next_runs else None,
+                "uptime_s": st.get("uptime_s"), "revision": st.get("revision"),
+                "simulated": bool((st.get("device") or {}).get("simulated")),
+            }
+            rt.state_source = "rest"
+            rt.state_at = time.monotonic()
+            for o in st.get("outputs", []):
+                if isinstance(o, dict) and o.get("role") == "zone" and _int(o.get("zone_id")):
+                    zid = int(o["zone_id"])
+                    z = rt.zones.setdefault(zid, {})
+                    z["output_state"] = o.get("state")
+                    z["active"] = bool(cur and cur.get("zone_id") == zid and st.get("phase") == "watering")
+                    z["remaining_s"] = cur.get("remaining_s", 0) if z["active"] else 0
+            boot = str(st.get("boot_id", ""))[:16]
+            if boot and rt.boot_id and boot != rt.boot_id:
+                self._on_reboot(device_id, rt)
+            if boot:
+                rt.boot_id = boot
+
+    # ---- configuration drafts ------------------------------------------------------------------------------
+    def save_draft(self, device_id: str, config: dict, base_revision: int, user: dict | None) -> dict:
+        row = self.device_row(device_id)
+        if not row or row["reported_config"] is None:
+            return {"error": "no_reported_config"}
+        if base_revision != row["reported_revision"]:
+            return {"error": "stale_base", "reported_revision": row["reported_revision"]}
+        self.db.x("""INSERT INTO config_drafts(device_id,base_revision,base_config,config,status,detail,attempts,
+                     updated_at,updated_by) VALUES(?,?,?,?, 'draft','',0,?,?)
+                     ON CONFLICT(device_id) DO UPDATE SET base_revision=excluded.base_revision,
+                     base_config=excluded.base_config, config=excluded.config, status='draft', detail='',
+                     attempts=0, updated_at=excluded.updated_at, updated_by=excluded.updated_by""",
+                  (device_id, base_revision, row["reported_config"], json.dumps(config), now(),
+                   user["id"] if user else None))
+        self.db.audit("config_draft_saved", user, device_id, f"base_revision={base_revision}")
+        return {"ok": True}
+
+    async def apply_draft(self, device_id: str, user: dict | None, automatic: bool = False) -> dict:
+        d = self.db.one("SELECT * FROM config_drafts WHERE device_id=?", (device_id,))
+        if d is None:
+            return {"error": "no_draft"}
+        rest = self.rest_client(device_id)
+        if rest is None:
+            return {"error": "rest_not_configured"}
+        try:
+            r = await rest.call("PUT", "config", {"expected_revision": d["base_revision"], "config": json.loads(d["config"])})
+        except DeviceUnreachable as e:
+            return {"error": "device_unreachable", "detail": str(e)}
+        except DeviceNoAnswer as e:
+            # Unknown whether it was applied: the next sync compares revisions.
+            self.request_sync(device_id, "apply_unknown")
+            return {"error": "no_answer", "detail": str(e)}
+        status, detail = "draft", ""
+        result: dict[str, Any]
+        if r.ok:
+            self.db.x("DELETE FROM config_drafts WHERE device_id=?", (device_id,))
+            self.db.audit("config_applied", user, device_id, f"revision={r.body.get('revision')}")
+            self.clear_server_alarm(device_id, "config_conflict")
+            await self.sync_config(device_id, rest)
+            result = {"ok": True, "revision": r.body.get("revision"), "persisted": r.body.get("persisted")}
+        elif r.error == "revision_conflict":
+            status, detail = "conflict", ""
+            await self.sync_config(device_id, rest)
+            self.raise_server_alarm(device_id, "config_conflict", "warning", "")
+            result = {"error": "revision_conflict"}
+        elif r.error == "busy":
+            status, detail = "pending", "busy"
+            result = {"error": "busy", "pending": True}
+        elif r.error == "invalid_config":
+            status, detail = "rejected", json.dumps(r.body.get("fields", []))[:2000]
+            result = {"error": "invalid_config", "fields": r.body.get("fields", [])}
+        else:
+            status, detail = ("pending" if r.status in (429, 503) else "rejected"), r.error or str(r.status)
+            result = {"error": r.error or "http_" + str(r.status)}
+        if not r.ok:
+            self.db.x("UPDATE config_drafts SET status=?, detail=?, attempts=attempts+?, last_attempt=? WHERE device_id=?",
+                      (status, detail, 1 if automatic else 0, now(), device_id))
+            if not automatic:
+                self.db.audit("config_apply_failed", user, device_id, result.get("error", ""))
+        self.hub.publish("device", self.summary(device_id))
+        return result
+
+    async def retry_draft(self, device_id: str) -> None:
+        """A draft refused with 409 busy is retried when the controller reports idle (never a conflict)."""
+        d = self.db.one("SELECT status, attempts, last_attempt FROM config_drafts WHERE device_id=?", (device_id,))
+        rt = self.rt.get(device_id)
+        if not d or d["status"] != "pending" or rt is None:
+            return
+        if d["attempts"] >= DRAFT_MAX_ATTEMPTS or (d["last_attempt"] and now() - d["last_attempt"] < DRAFT_RETRY_S):
+            return
+        if rt.state.get("phase") != "idle" or rt.state.get("zone_id"):
+            return
+        await self.apply_draft(device_id, None, automatic=True)
+
+    def rebase_draft(self, device_id: str, user: dict | None) -> dict:
+        row = self.device_row(device_id)
+        d = self.db.one("SELECT * FROM config_drafts WHERE device_id=?", (device_id,))
+        if not row or not d:
+            return {"error": "no_draft"}
+        self.db.x("""UPDATE config_drafts SET base_revision=?, base_config=?, status='draft', detail='', attempts=0,
+                     updated_at=? WHERE device_id=?""", (row["reported_revision"], row["reported_config"], now(), device_id))
+        self.db.audit("config_draft_rebased", user, device_id, f"base_revision={row['reported_revision']}")
+        self.clear_server_alarm(device_id, "config_conflict")
+        return {"ok": True}
+
+    def discard_draft(self, device_id: str, user: dict | None) -> None:
+        self.db.x("DELETE FROM config_drafts WHERE device_id=?", (device_id,))
+        self.clear_server_alarm(device_id, "config_conflict")
+        self.db.audit("config_draft_discarded", user, device_id)
+
+    # ---- commands --------------------------------------------------------------------------------------------
+    async def command(self, device_id: str, spec: P.CommandSpec, user: dict | None) -> dict:
+        row = self.device_row(device_id)
+        if not row or not row["adopted"]:
+            return {"status": "failed", "result": "not_adopted"}
+        err = spec.validate()
+        if err:
+            return {"status": "failed", "result": err}
+        rt = self.rt.setdefault(device_id, Runtime(device_id))
+        rid = P.new_request_id()
+        args = {"object_id": spec.object_id, "duration_s": spec.duration_s, "mode": spec.mode}
+        self.db.x("""INSERT INTO commands(request_id,device_id,command,args,status,user_id,created_at)
+                     VALUES(?,?,?,?, 'created', ?, ?)""",
+                  (rid, device_id, spec.name, json.dumps(args), user["id"] if user else None, now()))
+        link = self.link(device_id)
+        mqtt_up = link["mqtt"] == "up" and self.mqtt is not None and self.mqtt.connected
+        rest = self.rest_client(device_id)
+        topic_suffix = spec.mqtt_topic_suffix()
+        results: list[tuple[str, str, str]] = []  # (channel, status, result)
+        if spec.name == "stop":
+            # Safe direction: every available channel, concurrently (STOP is never deduplicated).
+            jobs = []
+            if mqtt_up:
+                jobs.append(self._via_mqtt(device_id, rt, spec, rid))
+            if rest is not None:
+                jobs.append(self._via_rest(rest, spec, rid))
+            if jobs:
+                results = list(await asyncio.gather(*jobs))
+        else:
+            if link["status"] == "offline":
+                results = [("", "failed", "device_offline")]
+            else:
+                use_rest_first = spec.name in ("arm", "ack") or topic_suffix is None
+                if use_rest_first and rest is not None:
+                    results = [await self._via_rest(rest, spec, rid)]
+                elif mqtt_up and topic_suffix is not None:
+                    results = [await self._via_mqtt(device_id, rt, spec, rid)]
+                elif rest is not None and link["rest"] != "down":
+                    results = [await self._via_rest(rest, spec, rid)]
+                elif rest is not None:
+                    results = [("rest", "failed", "device_offline")]
+        if not results:
+            results = [("", "failed", "no_channel")]
+        order = ["ok", "duplicate", "rejected", "device_timeout", "unconfirmed", "failed"]
+        best = min(results, key=lambda x: order.index(x[1]) if x[1] in order else 99)
+        channel = "+".join(c for c, _, _ in results if c)
+        status, result = best[1], best[2]
+        self.db.x("UPDATE commands SET channel=?, status=?, result=?, done_at=? WHERE request_id=?",
+                  (channel, status, result, now(), rid))
+        self.db.audit("command", user, device_id, f"{spec.name} {spec.object_id or ''} -> {status}:{result}")
+        if status in ("ok", "duplicate"):
+            self._update_expected(rt, spec)
+        elif status == "unconfirmed":
+            self.notify("warning", "command_unconfirmed", device_id, spec.name)
+        out = {"request_id": rid, "device_id": device_id, "command": spec.name, "object_id": spec.object_id,
+               "channel": channel, "status": status, "result": result}
+        self.hub.publish("command", out)
+        self.hub.publish("device", self.summary(device_id))
+        return out
+
+    def _update_expected(self, rt: Runtime, spec: P.CommandSpec) -> None:
+        if spec.name == "zone_start":
+            dur = spec.duration_s or int(rt.zones.get(spec.object_id, {}).get("manual_duration_s", 0) or 0)
+            if dur:
+                rt.expected = {"zone_id": spec.object_id, "since": time.time(), "until": time.time() + dur}
+        elif spec.name in ("stop", "disarm", "zone_stop", "program_stop"):
+            rt.expected = None
+
+    async def _via_mqtt(self, device_id: str, rt: Runtime, spec: P.CommandSpec, rid: str) -> tuple[str, str, str]:
+        assert self.mqtt is not None
+        proto = int(self.device_row(device_id)["proto"] or 0)
+        topic = f"{rt.base_topic}/{device_id}/cmd/{spec.mqtt_topic_suffix()}"
+        fut: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+        self._pending[rid] = fut
+        if spec.name == "stop" and proto < 1:
+            self._pending_stop.setdefault(device_id, []).append(fut)
+        try:
+            await self.mqtt.publish_command(topic, spec.mqtt_payload(rid, proto))
+        except Exception as e:  # noqa: BLE001 - transport errors are reported, never raised to the user
+            self._pending.pop(rid, None)
+            return "mqtt", "failed", "transport:" + type(e).__name__
+        try:
+            res = await asyncio.wait_for(fut, timeout=self.s.command_timeout_s)
+        except asyncio.TimeoutError:
+            return "mqtt", "unconfirmed", "no_result"
+        finally:
+            self._pending.pop(rid, None)
+            lst = self._pending_stop.get(device_id)
+            if lst and fut in lst:
+                lst.remove(fut)
+        return ("mqtt",) + _classify(res)
+
+    async def _via_rest(self, rest: DeviceRest, spec: P.CommandSpec, rid: str) -> tuple[str, str, str]:
+        method, path, body = spec.rest_call(rid)
+        try:
+            r = await rest.call(method, path, body)
+        except DeviceUnreachable:
+            return "rest", "failed", "device_unreachable"
+        except DeviceNoAnswer:
+            return "rest", "unconfirmed", "no_answer"
+        if r.ok:
+            if path == "stop" and r.body.get("ok") is False:
+                return "rest", "device_timeout", "timeout"
+            return "rest", ("duplicate" if r.body.get("duplicate") else "ok"), "duplicate" if r.body.get("duplicate") else "ok"
+        if r.status == 503:
+            return "rest", "device_timeout", r.error or "timeout"
+        return "rest", "rejected", r.error or f"http_{r.status}"
+
+    # ---- server alarms & notifications ---------------------------------------------------------------------
+    def raise_server_alarm(self, device_id: str, code: str, severity: str, detail: str) -> None:
+        prev = self.db.one("SELECT id, active FROM alarms WHERE device_id=? AND source='server' AND code=?",
+                           (device_id, code))
+        if prev and prev["active"]:
+            return
+        if prev:
+            self.db.x("UPDATE alarms SET active=1, acked=0, raised_at=?, cleared_at=NULL, detail=? WHERE id=?",
+                      (now(), detail, prev["id"]))
+        else:
+            self.db.x("""INSERT INTO alarms(device_id,source,code,severity,detail,device_alarm_id,active,raised_at)
+                         VALUES(?, 'server', ?, ?, ?, 0, 1, ?)""", (device_id, code, severity, detail, now()))
+        self.notify(severity, code, device_id, detail)
+
+    def clear_server_alarm(self, device_id: str, code: str) -> None:
+        # Server alarms describe conditions; once the condition is gone they are done (history: notifications).
+        self.db.x("UPDATE alarms SET active=0, acked=1, cleared_at=? WHERE device_id=? AND source='server' AND code=? AND active=1",
+                  (now(), device_id, code))
+
+    def notify(self, level: str, code: str, device_id: str, detail: str) -> None:
+        cur = self.db.x("INSERT INTO notifications(created_at,level,device_id,code,detail) VALUES(?,?,?,?,?)",
+                        (now(), level, device_id, code, detail[:200]))
+        n = {"id": cur.lastrowid, "created_at": now(), "level": level, "device_id": device_id, "code": code,
+             "detail": detail[:200], "read": False}
+        self.hub.publish("notification", n)
+        if self.notifier is not None:
+            self.spawn(self.notifier.deliver(n), "notify")
+
+    # ---- background loops ------------------------------------------------------------------------------------
+    async def _rest_loop(self) -> None:
+        """REST status polling: every rest_poll_s while MQTT is not up for the device, otherwise every 60 s
+        (keeps the REST channel status honest). Also periodic full sync."""
+        last_sync: dict[str, float] = {}
+        while True:
+            await asyncio.sleep(1.0)
+            for dev in self.adopted_ids():
+                rt = self.rt.setdefault(dev, Runtime(dev))
+                rest = self.rest_client(dev)
+                if rest is None or rt.rest_inflight:
+                    continue
+                interval = 60.0 if self.mqtt_channel(rt) == "up" else self.s.rest_poll_s
+                if time.monotonic() - rt.rest_at >= interval:
+                    rt.rest_inflight = True
+                    self.spawn(self._poll_status(dev, rt, rest), f"poll-{dev}")
+                if time.monotonic() - last_sync.get(dev, 0) >= self.s.sync_period_s:
+                    last_sync[dev] = time.monotonic()
+                    self.request_sync(dev, "periodic")
+
+    async def _poll_status(self, dev: str, rt: Runtime, rest: DeviceRest) -> None:
+        try:
+            r = await rest.get("status")
+            if r.ok:
+                self._rest_result(rt, True, "")
+                use_state = self.mqtt_channel(rt) != "up"
+                self.apply_status(dev, r.body, from_rest=use_state)
+                self._touch(dev)
+                row = self.device_row(dev)
+                if row and r.body.get("revision") != row["reported_revision"]:
+                    self.request_sync(dev, "revision")
+                await self.retry_draft(dev)
+            else:
+                self._rest_result(rt, False, f"http_{r.status}")
+        except (DeviceUnreachable, DeviceNoAnswer) as e:
+            self._rest_result(rt, False, str(e))
+        finally:
+            rt.rest_inflight = False
+            self.hub.publish("device", self.summary(dev))
+
+    async def _watch_loop(self) -> None:
+        """Link status transitions -> server alarm device_offline + notifications."""
+        while True:
+            await asyncio.sleep(2.0)
+            for dev in self.adopted_ids():
+                rt = self.rt.setdefault(dev, Runtime(dev))
+                st = self.link(dev)["status"]
+                if st != rt.last_status:
+                    prev, rt.last_status = rt.last_status, st
+                    if st == "offline":
+                        self.raise_server_alarm(dev, "device_offline", "warning", "")
+                    elif prev == "offline" and st in ("online", "degraded"):
+                        self.clear_server_alarm(dev, "device_offline")
+                        self.notify("info", "device_online", dev, "")
+                    self.hub.publish("device", self.summary(dev))
+                if rt.expected and time.time() > rt.expected["until"]:
+                    rt.expected = None
+
+
+def _int(v: Any) -> int | None:
+    return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
+def _classify(res: str) -> tuple[str, str]:
+    if res == "ok":
+        return "ok", "ok"
+    if res == "duplicate":
+        return "duplicate", "duplicate"
+    if res == "timeout":
+        return "device_timeout", "timeout"
+    return "rejected", res or "unknown"
+
+
+_STATE_KEYS = ("mode", "phase", "armed", "zone_id", "zone_name", "program_id", "remaining_s", "alarm", "alarms",
+               "rain", "next_run", "uptime_s", "time_valid", "simulated", "revision")
+
+
+def _clean_state(o: dict) -> dict:
+    out = {}
+    for k in _STATE_KEYS:
+        if k in o and isinstance(o[k], (str, int, float, bool, type(None))):
+            v = o[k]
+            out[k] = v[:64] if isinstance(v, str) else v
+    return out
+
+
+def _event_out(e: dict) -> dict:
+    return {k: e.get(k) for k in ("seq", "utc", "type", "origin", "zone_id", "program_id", "value", "code", "detail")}

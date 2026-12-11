@@ -21,3 +21,4 @@ sim-data/
 .playwright-mcp/
 .venv-mqtt/
 .venv-server/
+server-data/
