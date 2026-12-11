@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "gc/api.hpp"  // valid_request_id
 #include "gc/tz.hpp"
 
 namespace gc {
@@ -175,7 +176,8 @@ void MqttBridge::handle_command(const std::string& sub, const std::string& paylo
         if (payload[0] == '{') {
             Json sj = Json::parse(payload);
             const cJSON* v = sj ? cJSON_GetObjectItemCaseSensitive(sj.get(), "request_id") : nullptr;
-            if (cJSON_IsString(v) && std::strlen(v->valuestring) <= 40) rid = v->valuestring;
+            // Same rule as REST (audit A-10); an invalid id is not echoed, the STOP itself is never refused.
+            if (cJSON_IsString(v) && valid_request_id(v->valuestring)) rid = v->valuestring;
         }
         lk.unlock();  // never hold the bridge lock while waiting for the engine
         bool done = engine_.bus().wait_stop_done(gen, 2000);
@@ -204,7 +206,7 @@ void MqttBridge::handle_command(const std::string& sub, const std::string& paylo
         }
         Errors errs;
         if (cJSON_GetObjectItemCaseSensitive(j.get(), "request_id")) {
-            if (!jget_str(j.get(), "request_id", 40, request_id, errs, "", true) || request_id.empty()) {
+            if (!jget_str(j.get(), "request_id", 40, request_id, errs, "", true) || !valid_request_id(request_id)) {
                 ++stats_.rejected_invalid;
                 reply("bad_request_id", "");
                 return;
