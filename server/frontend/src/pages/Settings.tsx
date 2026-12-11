@@ -34,7 +34,7 @@ export function SettingsPage({ onLang }: { onLang: (l: Lang) => void }) {
   ];
   return (
     <div className="grid gap-4">
-      <h1 className="text-2xl font-semibold">{t("set.title")}</h1>
+      <h1 className="text-2xl font-bold md:text-[1.75rem]">{t("set.title")}</h1>
       <Tabs<Tab> value={tab} onChange={setTab} items={items} />
       {tab === "general" && <General isAdmin={isAdmin} />}
       {tab === "account" && <Account onLang={onLang} />}

@@ -1,14 +1,16 @@
-import { Octagon, Play, RefreshCw, Square, Trash2 } from "lucide-react";
+import { CalendarClock, CheckCheck, ChevronLeft, Octagon, Pencil, Play, RefreshCw, ShieldCheck, ShieldOff, Sprout, Square, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { errorText, sendCommand } from "@/lib/commands";
 import { dateTime, duration, relative } from "@/lib/format";
 import { useApi, useTick } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
-import { navigate } from "@/lib/router";
+import { Link, navigate } from "@/lib/router";
 import { store, useStore } from "@/lib/store";
 import { remainingNow, type ControllerConfig, type Device, type Program } from "@/lib/types";
 import { LinkBadge, ModeBadge, OutputBadge, SimBadge } from "@/components/Badges";
+import { EmptyState, PageHeader, Progress, StatusDot } from "@/components/Kit";
+import { cn } from "@/lib/utils";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,28 +40,43 @@ export function DevicePage({ id }: { id: string }) {
   if (!d) return <Alert>{t("common.loading")}</Alert>;
   const isAdmin = user?.role === "admin";
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-semibold">{d.name}</h1>
-        <SimBadge d={d} />
-        <LinkBadge d={d} />
-        <ModeBadge mode={d.state?.mode} />
-        <span className="flex-1" />
-        {user?.role !== "viewer" && d.rest_configured && (
-          <Button variant="outline" size="sm" onClick={() => api.post(`devices/${id}/sync`).then(() => store.toast("ok", t("dev.sync")))}>
-            <RefreshCw /> {t("dev.sync")}
-          </Button>
-        )}
-        {isAdmin && (
-          <>
-            <Button variant="outline" size="sm" onClick={() => setRename(true)}>
-              {t("dev.rename")}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setForget(true)} aria-label={t("dev.forget")}>
-              <Trash2 />
-            </Button>
-          </>
-        )}
+    <div className="grid gap-5">
+      <div className="grid gap-2">
+        <Link to="/devices" className="inline-flex w-fit items-center gap-1 text-sm font-medium text-muted-foreground hover:text-primary">
+          <ChevronLeft className="size-4" /> {t("nav.devices")}
+        </Link>
+        <PageHeader
+          title={
+            <>
+              <span className="min-w-0">{d.name}</span>
+              <span className="flex flex-wrap items-center gap-1.5 text-base font-normal">
+                <LinkBadge d={d} />
+                <ModeBadge mode={d.state?.mode} />
+                <SimBadge d={d} />
+              </span>
+            </>
+          }
+          description={<span className="font-mono text-xs">{d.device_id}</span>}
+          actions={
+            <>
+              {user?.role !== "viewer" && d.rest_configured && (
+                <Button variant="outline" size="sm" onClick={() => api.post(`devices/${id}/sync`).then(() => store.toast("ok", t("dev.sync")))}>
+                  <RefreshCw /> {t("dev.sync")}
+                </Button>
+              )}
+              {isAdmin && (
+                <>
+                  <Button variant="outline" size="sm" onClick={() => setRename(true)}>
+                    <Pencil /> {t("dev.rename")}
+                  </Button>
+                  <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setForget(true)} aria-label={t("dev.forget")} title={t("dev.forget")}>
+                    <Trash2 />
+                  </Button>
+                </>
+              )}
+            </>
+          }
+        />
       </div>
       {!d.adopted && <Alert kind="warn">{t("dev.discovered")}</Alert>}
       {d.proto < 1 && <Alert kind="warn">{t("dev.proto0")}</Alert>}
@@ -83,7 +100,7 @@ export function DevicePage({ id }: { id: string }) {
         <RenameForm d={d} onDone={() => setRename(false)} />
       </Dialog>
       <Dialog open={forget} onClose={() => setForget(false)} title={t("dev.forget")}>
-        <p className="mb-4 text-sm">{t("dev.forget_confirm", { id })}</p>
+        <p className="mb-5 text-sm">{t("dev.forget_confirm", { id })}</p>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => setForget(false)}>
             {t("common.cancel")}
@@ -99,7 +116,7 @@ export function DevicePage({ id }: { id: string }) {
               }
             }}
           >
-            {t("dev.forget")}
+            <Trash2 /> {t("dev.forget")}
           </Button>
         </div>
       </Dialog>
@@ -133,6 +150,10 @@ function RenameForm({ d, onDone }: { d: Device; onDone: () => void }) {
   );
 }
 
+function minutesOf(s: number): string {
+  return String(Math.round((s / 60) * 10) / 10);
+}
+
 function Control({ d, canControl }: { d: Device; canControl: boolean }) {
   const { t, tr, lang } = useT();
   useTick();
@@ -142,49 +163,51 @@ function Control({ d, canControl }: { d: Device; canControl: boolean }) {
   const rem = remainingNow(d);
   const cmd = (command: string, extra: Record<string, unknown> = {}) => sendCommand(lang, d.device_id, command, extra);
   const progNames = useProgramNames(d.device_id, d.config.reported_revision);
+  const zone = d.zones.find((z) => z.id === s?.zone_id);
+  const watering = s?.phase === "watering";
+  const total = d.expected && d.expected.zone_id === s?.zone_id ? d.expected.until - d.expected.since : null;
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card className="lg:col-span-1">
-        <CardHeader>
-          <CardTitle className="text-base">{t("common.status")}</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3 text-sm">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-            <dt className="text-muted-foreground">{t("common.status")}</dt>
-            <dd>{tr("phase", s?.phase)}</dd>
-            {s?.phase === "watering" && (
-              <>
-                <dt className="text-muted-foreground">{t("common.zone")}</dt>
-                <dd className="font-medium text-primary">
-                  {d.zones.find((z) => z.id === s.zone_id)?.name ?? `#${s.zone_id}`} · {duration(rem)}
-                </dd>
-              </>
+    <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid gap-4">
+        <Card className={cn(watering && "border-water/40")}>
+          <CardHeader>
+            <CardTitle className="text-base">{t("common.status")}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            {watering ? (
+              <div className="rounded-xl border border-water/25 bg-water/8 p-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-water">
+                  <StatusDot tone="water" live /> {t("dev.watering_now")}
+                </div>
+                <div className="mt-1 truncate text-lg font-semibold">{zone?.name ?? `#${s?.zone_id}`}</div>
+                <div className="text-4xl font-bold tabular-nums text-water">{duration(rem)}</div>
+                {total && rem !== null && <div className="mt-3"><Progress value={1 - rem / total} label={t("dash.remaining", { t: duration(rem) })} /></div>}
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-4">
+                <StatusDot tone={s?.mode === "fault" ? "destructive" : "muted"} className="size-3 [&>span]:size-3" />
+                <div>
+                  <div className="text-lg font-semibold">{tr("phase", s?.phase)}</div>
+                  <div className="text-xs text-muted-foreground">{tr("mode", s?.mode)}</div>
+                </div>
+              </div>
             )}
-            <dt className="text-muted-foreground">{t("link.mqtt")}</dt>
-            <dd>{tr("chan", d.link.mqtt)}</dd>
-            <dt className="text-muted-foreground">{t("link.rest")}</dt>
-            <dd>
-              {tr("chan", d.link.rest)}
-              {d.link.rest_error && <span className="text-xs text-muted-foreground"> ({d.link.rest_error})</span>}
-            </dd>
-            <dt className="text-muted-foreground">{t("dev.state_source")}</dt>
-            <dd>{s?.source ?? "—"}</dd>
-            <dt className="text-muted-foreground">{t("dev.fw")}</dt>
-            <dd>
-              {d.fw_version || "—"} · {t("dev.proto")} {d.proto}
-            </dd>
-            <dt className="text-muted-foreground">{t("dev.boot")}</dt>
-            <dd className="font-mono text-xs">{d.boot_id || "—"}</dd>
-            <dt className="text-muted-foreground">{t("dev.last_seen")}</dt>
-            <dd>{relative(d.last_seen, lang)}</dd>
-          </dl>
-          {d.hw_status === "UNVERIFIED_HARDWARE" && <Badge variant="warning">{t("dev.hw_unverified")}</Badge>}
-          {s?.time_valid === false && <Alert kind="warn">time_valid=false</Alert>}
-          {canControl && (
-            <div className="grid gap-2">
-              <Button variant="destructive" size="lg" onClick={() => cmd("stop")}>
+            {d.hw_status === "UNVERIFIED_HARDWARE" && <Badge variant="warning" className="w-fit">{t("dev.hw_unverified")}</Badge>}
+            {s?.time_valid === false && <Alert kind="warn">time_valid=false</Alert>}
+            {canControl && (
+              <Button variant="destructive" size="lg" className="w-full" onClick={() => cmd("stop")}>
                 <Octagon /> {t("dev.stop")}
               </Button>
+            )}
+          </CardContent>
+        </Card>
+
+        {canControl && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t("dev.mode_title")}</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-2.5">
               <div className="flex gap-2">
                 <Select value={armMode} onChange={(e) => setArmMode(e.target.value)} aria-label={t("dev.arm")} className="flex-1">
                   {["manual", "auto", "service"].map((m) => (
@@ -193,23 +216,53 @@ function Control({ d, canControl }: { d: Device; canControl: boolean }) {
                     </option>
                   ))}
                 </Select>
-                <Button variant="outline" onClick={() => cmd("arm", { mode: armMode })}>
-                  {t("dev.arm")}
+                <Button onClick={() => cmd("arm", { mode: armMode })}>
+                  <ShieldCheck /> {t("dev.arm")}
                 </Button>
               </div>
-              <div className="flex gap-2">
-                <Button variant="outline" className="flex-1" onClick={() => cmd("disarm")}>
-                  {t("dev.disarm")}
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" onClick={() => cmd("disarm")}>
+                  <ShieldOff /> {t("dev.disarm")}
                 </Button>
-                <Button variant="outline" className="flex-1" onClick={() => cmd("ack_all")}>
-                  {t("dev.ack_all")}
+                <Button variant="outline" onClick={() => cmd("ack_all")}>
+                  <CheckCheck /> {t("dev.ack_all")}
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">{t("al.ack_note")}</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        )}
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("dev.details")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+              <dt className="text-muted-foreground">{t("link.mqtt")}</dt>
+              <dd className="flex items-center gap-2">
+                <StatusDot tone={d.link.mqtt === "up" ? "success" : d.link.mqtt === "down" ? "destructive" : "muted"} /> {tr("chan", d.link.mqtt)}
+              </dd>
+              <dt className="text-muted-foreground">{t("link.rest")}</dt>
+              <dd className="flex flex-wrap items-center gap-2">
+                <StatusDot tone={d.link.rest === "up" ? "success" : d.link.rest === "down" ? "destructive" : "muted"} /> {tr("chan", d.link.rest)}
+                {d.link.rest_error && <span className="text-xs text-muted-foreground">({d.link.rest_error})</span>}
+              </dd>
+              <dt className="text-muted-foreground">{t("dev.state_source")}</dt>
+              <dd>{s?.source ?? "—"}</dd>
+              <dt className="text-muted-foreground">{t("dev.fw")}</dt>
+              <dd>
+                {d.fw_version || "—"} · {t("dev.proto")} {d.proto}
+              </dd>
+              <dt className="text-muted-foreground">{t("dev.boot")}</dt>
+              <dd className="truncate font-mono text-xs leading-5">{d.boot_id || "—"}</dd>
+              <dt className="text-muted-foreground">{t("dev.last_seen")}</dt>
+              <dd>{relative(d.last_seen, lang)}</dd>
+            </dl>
+          </CardContent>
+        </Card>
+      </div>
+
       <div className="grid gap-4 lg:col-span-2">
         <Card>
           <CardHeader>
@@ -217,38 +270,58 @@ function Control({ d, canControl }: { d: Device; canControl: boolean }) {
           </CardHeader>
           <CardContent className="grid gap-2">
             {d.zones.map((z) => {
-              const active = s?.phase === "watering" && s.zone_id === z.id;
-              const dur = durations[z.id] ?? String(z.manual_duration_s || z.default_s || 60);
+              const active = watering && s?.zone_id === z.id;
+              const max = z.max_s ?? 7200;
+              const dur = durations[z.id] ?? minutesOf(z.manual_duration_s || z.default_s || 60);
+              const seconds = Math.min(max, Math.max(1, Math.round((parseFloat(dur.replace(",", ".")) || 0) * 60)));
               return (
-                <div key={z.id} className={`flex flex-wrap items-center gap-2 rounded-lg border p-2 ${active ? "border-primary bg-primary/5" : ""}`}>
-                  <span className="w-6 text-xs text-muted-foreground">#{z.id}</span>
-                  <span className="min-w-28 flex-1 font-medium">{z.name || "—"}</span>
-                  <OutputBadge state={z.output_state} />
-                  {active && <span className="text-sm font-medium text-primary">{duration(rem)}</span>}
-                  {z.enabled === false && <Badge variant="muted">off</Badge>}
+                <div
+                  key={z.id}
+                  className={cn(
+                    "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border p-3 transition-colors",
+                    active ? "border-water/40 bg-water/8" : "hover:bg-muted/40",
+                  )}
+                >
+                  <StatusDot tone={z.output_state === "on" ? "water" : z.output_state === "unknown" ? "destructive" : "muted"} live={active} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-muted-foreground tabular-nums">#{z.id}</span>
+                      <span className="truncate font-semibold">{z.name || "—"}</span>
+                      {z.enabled === false && <Badge variant="muted">off</Badge>}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-2 text-xs">
+                      <OutputBadge state={z.output_state} />
+                      {active && <span className="font-bold tabular-nums text-water">{duration(rem)}</span>}
+                    </div>
+                  </div>
                   {canControl && (
-                    <>
-                      <Input
-                        type="number"
-                        min={1}
-                        max={z.max_s ?? 7200}
-                        value={dur}
-                        onChange={(e) => setDurations({ ...durations, [z.id]: e.target.value })}
-                        className="w-24"
-                        aria-label={t("dev.duration_s")}
-                      />
-                      <Button size="sm" onClick={() => cmd("zone_start", { object_id: z.id, duration_s: Number(dur) || 0 })} aria-label={`${t("dev.start")} ${z.name}`}>
+                    <div className="flex w-full items-center gap-2 sm:w-auto">
+                      <div className="relative flex-1 sm:w-28 sm:flex-none">
+                        <Input
+                          type="number"
+                          inputMode="decimal"
+                          min={0.5}
+                          step={0.5}
+                          max={max / 60}
+                          value={dur}
+                          onChange={(e) => setDurations({ ...durations, [z.id]: e.target.value })}
+                          className="pr-11"
+                          aria-label={`${t("dev.duration_min")} · ${z.name}`}
+                        />
+                        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">{t("unit.min")}</span>
+                      </div>
+                      <Button onClick={() => cmd("zone_start", { object_id: z.id, duration_s: seconds })} aria-label={`${t("dev.start")} ${z.name}`}>
                         <Play /> {t("dev.start")}
                       </Button>
-                      <Button size="sm" variant="outline" onClick={() => cmd("zone_stop", { object_id: z.id })} aria-label={`STOP ${z.name}`}>
-                        <Square />
+                      <Button variant="outline" onClick={() => cmd("zone_stop", { object_id: z.id })} aria-label={`${t("dev.stop_zone")} ${z.name}`}>
+                        <Square /> <span className="hidden sm:inline">{t("dev.stop_zone")}</span>
                       </Button>
-                    </>
+                    </div>
                   )}
                 </div>
               );
             })}
-            {d.zones.length === 0 && <p className="text-sm text-muted-foreground">{t("common.none")}</p>}
+            {d.zones.length === 0 && <EmptyState icon={Sprout} title={t("common.none")} />}
           </CardContent>
         </Card>
         <Card>
@@ -257,41 +330,52 @@ function Control({ d, canControl }: { d: Device; canControl: boolean }) {
           </CardHeader>
           <CardContent className="grid gap-2">
             {d.programs.map((p) => (
-              <div key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm">
-                <span className="flex-1 font-medium">{progNames[p.id] ?? `#${p.id}`}</span>
-                {p.running && <Badge variant="success">{t("dev.running")}</Badge>}
-                <span className="text-muted-foreground">{p.next_run ? new Date(p.next_run).toLocaleString(lang === "pl" ? "pl-PL" : "en-GB") : "—"}</span>
+              <div key={p.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm", p.running && "border-water/40 bg-water/8")}>
+                <CalendarClock className="size-4 text-muted-foreground" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-semibold">{progNames[p.id] ?? `#${p.id}`}</span>
+                    {p.running && <Badge variant="water">{t("dev.running")}</Badge>}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {p.next_run ? new Date(p.next_run).toLocaleString(lang === "pl" ? "pl-PL" : "en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}
+                  </div>
+                </div>
                 {canControl && (
-                  <>
+                  <div className="flex gap-2">
                     <Button size="sm" onClick={() => cmd("program_start", { object_id: p.id })}>
                       <Play /> {t("dev.start")}
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => cmd("program_stop", { object_id: p.id })}>
-                      <Square />
+                    <Button size="sm" variant="outline" onClick={() => cmd("program_stop", { object_id: p.id })} aria-label={`${t("dev.stop_zone")} ${progNames[p.id] ?? p.id}`}>
+                      <Square /> <span className="hidden sm:inline">{t("dev.stop_zone")}</span>
                     </Button>
-                  </>
+                  </div>
                 )}
               </div>
             ))}
-            {d.programs.length === 0 && <p className="text-sm text-muted-foreground">{t("common.none")}</p>}
+            {d.programs.length === 0 && <EmptyState icon={CalendarClock} title={t("common.none")} />}
           </CardContent>
         </Card>
         {d.alarms.length > 0 && (
-          <Card>
+          <Card className="border-destructive/30">
             <CardHeader>
               <CardTitle className="text-base">{t("nav.alarms")}</CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-1 text-sm">
+            <CardContent className="grid gap-2 text-sm">
               {d.alarms.map((a) => (
-                <div key={`${a.code}-${a.id}`} className="flex flex-wrap items-center gap-2">
+                <div key={`${a.code}-${a.id}`} className="flex flex-wrap items-center gap-2 rounded-xl border p-3">
                   <Badge variant={a.severity === "critical" ? "destructive" : "warning"}>{a.severity}</Badge>
-                  <span className="font-medium">{a.code}</span>
+                  <span className="font-semibold">{a.code}</span>
                   <span className="text-muted-foreground">{a.detail}</span>
                   <span className="flex-1" />
-                  {a.acked ? <Badge variant="muted">ack</Badge> : canControl && (
-                    <Button size="sm" variant="outline" onClick={() => cmd("ack", { object_id: a.id })}>
-                      {t("al.ack")}
-                    </Button>
+                  {a.acked ? (
+                    <Badge variant="muted">ack</Badge>
+                  ) : (
+                    canControl && (
+                      <Button size="sm" variant="outline" onClick={() => cmd("ack", { object_id: a.id })}>
+                        {t("al.ack")}
+                      </Button>
+                    )
                   )}
                 </div>
               ))}

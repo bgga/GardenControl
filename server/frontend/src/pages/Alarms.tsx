@@ -1,3 +1,4 @@
+import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/commands";
@@ -6,6 +7,7 @@ import { useApi } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 import { store, useStore } from "@/lib/store";
 import type { CommandResult, Notification, ServerAlarm } from "@/lib/types";
+import { EmptyState } from "@/components/Kit";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,7 +40,7 @@ export function AlarmsPage() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="flex-1 text-2xl font-semibold">{t("al.title")}</h1>
+        <h1 className="flex-1 text-2xl font-bold md:text-[1.75rem]">{t("al.title")}</h1>
         <Tabs<"1" | "0"> value={scope} onChange={setScope} items={[{ value: "1", label: t("al.active") }, { value: "0", label: t("al.history") }]} />
       </div>
       <Alert>{t("al.ack_note")}</Alert>
@@ -77,7 +79,7 @@ export function AlarmsPage() {
               ))}
             </TBody>
           </Table>
-          {al.data && al.data.alarms.length === 0 && <p className="py-2 text-sm text-muted-foreground">{t("al.none")}</p>}
+          {al.data && al.data.alarms.length === 0 && <EmptyState icon={ShieldCheck} title={t("al.none")} />}
         </CardContent>
       </Card>
       <Card>

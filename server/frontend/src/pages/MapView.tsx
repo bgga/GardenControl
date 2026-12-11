@@ -67,7 +67,7 @@ export function MapPage() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="flex-1 text-2xl font-semibold">{t("map.title")}</h1>
+        <h1 className="flex-1 text-2xl font-bold md:text-[1.75rem]">{t("map.title")}</h1>
         {isAdmin && (
           <>
             <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />

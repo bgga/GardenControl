@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Cpu, Plus, Radar } from "lucide-react";
 import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/commands";
@@ -8,6 +8,7 @@ import { Link } from "@/lib/router";
 import { store, useStore } from "@/lib/store";
 import type { Device } from "@/lib/types";
 import { LinkBadge, ModeBadge, SimBadge } from "@/components/Badges";
+import { EmptyState } from "@/components/Kit";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,8 +26,8 @@ export function DevicesPage() {
   const isAdmin = user?.role === "admin";
   return (
     <div className="grid gap-4">
-      <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-2xl font-semibold">{t("dev.title")}</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="flex-1 text-2xl font-bold md:text-[1.75rem]">{t("dev.title")}</h1>
         {isAdmin && (
           <Button onClick={() => setAdopting("")}>
             <Plus /> {t("dev.adopt")}
@@ -70,7 +71,7 @@ export function DevicesPage() {
               ))}
             </TBody>
           </Table>
-          {adopted.length === 0 && <p className="py-2 text-sm text-muted-foreground">{t("common.none")}</p>}
+          {adopted.length === 0 && <EmptyState icon={Cpu} title={t("common.none")} />}
         </CardContent>
       </Card>
       <Card>
@@ -94,7 +95,7 @@ export function DevicesPage() {
               )}
             </div>
           ))}
-          {discovered.length === 0 && <p className="text-sm text-muted-foreground">{t("common.none")}</p>}
+          {discovered.length === 0 && <EmptyState icon={Radar} title={t("common.none")} className="py-3" />}
         </CardContent>
       </Card>
       <Dialog open={adopting !== null} onClose={() => setAdopting(null)} title={t("dev.adopt")}>

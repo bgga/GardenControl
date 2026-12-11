@@ -1,4 +1,4 @@
-import { CloudSun } from "lucide-react";
+import { CloudRain, CloudSun, Thermometer } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/commands";
@@ -53,13 +53,11 @@ export function WeatherCard({ compact }: { compact?: boolean }) {
             {!compact && w.data.daily?.time && (
               <div className="grid grid-cols-3 gap-2 text-xs">
                 {w.data.daily.time.map((d, i) => (
-                  <div key={d} className="rounded-md bg-muted p-2">
-                    <div className="font-medium">{d}</div>
-                    <div>🌧 {w.data!.daily!.precipitation_sum?.[i]} mm</div>
-                    <div>ET0 {w.data!.daily!.et0_fao_evapotranspiration?.[i]} mm</div>
-                    <div>
-                      {w.data!.daily!.temperature_2m_min?.[i]}…{w.data!.daily!.temperature_2m_max?.[i]} °C
-                    </div>
+                  <div key={d} className="grid gap-0.5 rounded-lg bg-muted p-2.5 tabular-nums">
+                    <div className="font-semibold">{new Date(`${d}T12:00:00`).toLocaleDateString(lang === "pl" ? "pl-PL" : "en-GB", { weekday: "short", day: "numeric", month: "short" })}</div>
+                    <div className="flex items-center gap-1 text-water"><CloudRain className="size-3.5" aria-hidden /> {w.data!.daily!.precipitation_sum?.[i]} mm</div>
+                    <div className="text-muted-foreground">ET0 {w.data!.daily!.et0_fao_evapotranspiration?.[i]} mm</div>
+                    <div className="flex items-center gap-1"><Thermometer className="size-3.5 text-muted-foreground" aria-hidden /> {w.data!.daily!.temperature_2m_min?.[i]}…{w.data!.daily!.temperature_2m_max?.[i]} °C</div>
                   </div>
                 ))}
               </div>
