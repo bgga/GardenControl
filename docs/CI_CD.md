@@ -170,7 +170,8 @@ python3 scripts/ci/changed_areas.py --base origin/master          # które joby 
 (`workflow_dispatch`), czyli *Release* dla istniejącego tagu, *Promote release* i *Pages*, GitHub udostępnia
 dopiero wtedy, gdy plik workflow jest na gałęzi domyślnej (`master`). Na `master` działa też publikacja obrazu
 `edge`. Workflow *Release* z pushu nowego tagu działa, jeśli otagowany commit zawiera `release.yml`.
-4. **Security:** włącz Private vulnerability reporting (używa go `SECURITY.md`), Dependabot alerts, Secret scanning + Push protection, Code scanning (CodeQL wysyła wyniki sam).
+4. **Security:** włącz **Dependency graph** (bez niego job *Dependency review* na PR kończy się `Forbidden`
+   i blokuje `ci-ok`), Private vulnerability reporting (używa go `SECURITY.md`), Dependabot alerts, Secret scanning + Push protection, Code scanning (CodeQL wysyła wyniki sam).
 5. **Actions → General:** *Workflow permissions: Read repository contents* (domyślne tylko do odczytu). Opcjonalnie
    *Require actions to be pinned to a full-length commit SHA*.
 6. **Pakiet GHCR:** po pierwszej publikacji sprawdź widoczność pakietu `gardencontrol-server` i jego powiązanie z repozytorium.

@@ -25,3 +25,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # Runtime lines change only deliberately: the server lock file targets Python 3.13 (cp313 wheels) and the
+      # UI build/CI use Node 24 LTS. Patch releases and digest refreshes still come through.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
