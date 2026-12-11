@@ -1,6 +1,7 @@
 # Marks a pre-release as stable - manual only, after hardware validation (docs/CI_CD.md):
 #   1. docs/hil-reports/<version>.json on master with result PASS and the SHA-256 of the images that were tested
-#   2. scripts/ci/check_hil_report.py: all HIL-01..HIL-20 PASS, tested images identical to the release assets
+#   2. scripts/ci/check_hil_report.py: all HIL tests required for the version PASS, tested images identical to the
+#      downloaded release assets (and to the images inside the firmware zip); provenance from release.yml
 #   3. approval in the `stable-release` environment (protection rules set by the owner)
 # Then the release becomes "Latest" and the installer site is rebuilt. Nothing is deployed anywhere else.
 name: Promote release (after HIL)
@@ -25,6 +26,7 @@ jobs:
       name: stable-release
     permissions:
       contents: write
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,9 +42,15 @@ jobs:
           if [ "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" != "true" ]; then
             echo "::error::$TAG is not a pre-release"; exit 1
           fi
-          gh release download "$TAG" --dir "$RUNNER_TEMP/rel" -p SHA256SUMS
+          # All assets, not only the checksum list: the files themselves must be the tested ones (audit A-4).
+          gh release download "$TAG" --dir "$RUNNER_TEMP/rel"
           python3 scripts/ci/check_hil_report.py --tag "$TAG" --report "docs/hil-reports/$version.json" \
-            --sums "$RUNNER_TEMP/rel/SHA256SUMS"
+            --sums "$RUNNER_TEMP/rel/SHA256SUMS" --assets "$RUNNER_TEMP/rel"
+          for f in "gardencontrol-firmware-$version.zip" "gardencontrol-controller-$version.bin" \
+                   "gardencontrol-commissioning-$version.bin"; do
+            gh attestation verify "$RUNNER_TEMP/rel/$f" --repo "$GH_REPO" \
+              --signer-workflow "$GH_REPO/.github/workflows/release.yml" > /dev/null
+          done
       - name: Mark stable
         env:
           GH_TOKEN: ${{ github.token }}
