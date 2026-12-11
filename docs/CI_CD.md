@@ -63,7 +63,8 @@ setup/test/lint, `tools/ci`, `tools/host`) uruchamia wszystko.
     ze znakiem, poszerzanie małych iloczynów. Dały wyłącznie fałszywe alarmy;
   - workflowy: actionlint, zizmor (`.github/zizmor.yml`; w CI także audyty online),
     `scripts/ci/verify_action_pins.py`;
-  - compose: `docker compose config` (profile, nakładka Traefik, compose z paczki instalacyjnej).
+  - compose: `docker compose config` (profile, nakładka Traefik, compose z paczki instalacyjnej);
+  - dokumentacja: odnośniki względne i kotwice nagłówków w plikach Markdown (`scripts/ci/check_md_links.py`).
 - **CodeQL** (`security-extended`): wyniki w zakładce Security repozytorium.
 
 ## 3. Bezpieczeństwo łańcucha dostaw
@@ -124,6 +125,8 @@ setup/test/lint, `tools/ci`, `tools/host`) uruchamia wszystko.
 
 ## 5. Instalator ESP Web Tools (GitHub Pages)
 
+![Instalator firmware (lokalny podgląd z wydaniem 0.2.0)](images/installer.png)
+
 `scripts/build_installer.py` + `installer/`: statyczna strona PL/EN z ESP Web Tools 10.5.2. Biblioteka jest
 dołączona do strony, bez CDN; CSP `script-src 'self'`.
 
@@ -167,7 +170,7 @@ python3 scripts/ci/changed_areas.py --base origin/master          # które joby 
 (`workflow_dispatch`), czyli *Release* dla istniejącego tagu, *Promote release* i *Pages*, GitHub udostępnia
 dopiero wtedy, gdy plik workflow jest na gałęzi domyślnej (`master`). Na `master` działa też publikacja obrazu
 `edge`. Workflow *Release* z pushu nowego tagu działa, jeśli otagowany commit zawiera `release.yml`.
-4. **Security:** włącz Dependabot alerts, Secret scanning + Push protection, Code scanning (CodeQL wysyła wyniki sam).
+4. **Security:** włącz Private vulnerability reporting (używa go `SECURITY.md`), Dependabot alerts, Secret scanning + Push protection, Code scanning (CodeQL wysyła wyniki sam).
 5. **Actions → General:** *Workflow permissions: Read repository contents* (domyślne tylko do odczytu). Opcjonalnie
    *Require actions to be pinned to a full-length commit SHA*.
 6. **Pakiet GHCR:** po pierwszej publikacji sprawdź widoczność pakietu `gardencontrol-server` i jego powiązanie z repozytorium.

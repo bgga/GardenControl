@@ -1,6 +1,14 @@
 # GardenControl Server — instalacja i obsługa
 
-Status: **0.3.0-dev, wersja rozwojowa** (gałąź `feature/hybrid-server`). Serwer jest opcjonalny: sterowniki pracują bez niego (ADR-024, `docs/HYBRID_ARCHITECTURE.md`). Firmware nadal ma status UNVERIFIED_HARDWARE — serwer tego nie zmienia.
+Centralna aplikacja do zarządzania wieloma sterownikami GardenControl: pulpit, sterowanie, konfiguracja,
+historia, statystyki zużycia wody i kosztów, kalendarz, mapa ogrodu, alarmy, użytkownicy. Działa w Dockerze, jako PWA
+na telefonie, po polsku i angielsku.
+
+Serwer jest **opcjonalny**: sterowniki pracują bez niego, a on nie omija ich zabezpieczeń
+([HYBRID_ARCHITECTURE.md](HYBRID_ARCHITECTURE.md), ADR-024). Wersja: **0.3.0-dev** (rozwojowa). Firmware nadal ma status
+UNVERIFIED_HARDWARE — serwer tego nie zmienia.
+
+![Widok sterownika w serwerze (symulator)](images/server-device.png)
 
 ## 1. Wymagania
 

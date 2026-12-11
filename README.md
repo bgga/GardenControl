@@ -1,70 +1,194 @@
 # GardenControl
 
-Lokalny, autonomiczny sterownik nawadniania dla **Waveshare ESP32-S3-ETH-8DI-8RO** (bez PoE): własny firmware ESP-IDF, panel WWW, REST API, MQTT/Home Assistant, symulator na serwerze.
+Lokalny, autonomiczny sterownik nawadniania ogrodu na płytce **Waveshare ESP32-S3-ETH-8DI-8RO**:
+- własny firmware ESP-IDF z panelem WWW, REST API i MQTT / Home Assistant;
+- opcjonalny **GardenControl Server** do zarządzania wieloma sterownikami z jednego miejsca.
 
-Architektura hybrydowa (od 2026-12-11): sterownik działa samodzielnie; opcjonalny **GardenControl Server** (Docker, FastAPI + React PWA) zarządza wieloma sterownikami — `docs/HYBRID_ARCHITECTURE.md`, `docs/SERVER.md`.
+[![Licencja: Apache-2.0](https://img.shields.io/badge/licencja-Apache--2.0-blue)](LICENSE)
+[![Sprzęt: niezweryfikowany](https://img.shields.io/badge/sprz%C4%99t-UNVERIFIED__HARDWARE-orange)](docs/HARDWARE_VALIDATION.md)
+[![ESP-IDF v5.5.6](https://img.shields.io/badge/ESP--IDF-v5.5.6-red)](https://github.com/espressif/esp-idf/tree/v5.5.6)
+[![CI](https://github.com/bgga/GardenControl/actions/workflows/ci.yml/badge.svg)](https://github.com/bgga/GardenControl/actions/workflows/ci.yml)
 
-> **Status 0.2.0: UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS.** Wydanie po audycie v0.1.0 (`AUDIT_REPORT.md`). Obrazy zbudowane, testy hosta i symulacje awarii zaliczone, **brak testów na płytce**. Nie podłączaj elektrozaworów przed przejściem checklisty docs/HARDWARE_VALIDATION.md.
+> [!WARNING]
+> **Projekt przed testami na fizycznej płytce.**
+> - Firmware przeszedł testy na komputerze (testy jednostkowe, sanitizery, symulacje awarii) i w symulatorze,
+>   ale **jeszcze nie działał na płytce**.
+> - Nie podłączaj elektrozaworów ani instalacji wodnej, dopóki nie przejdziesz checklisty
+>   [testów sprzętowych (HIL)](docs/HARDWARE_VALIDATION.md).
+> - Wszystkie wydania mają status *pre-release* `UNVERIFIED_HARDWARE`.
 
-## Szybki start (serwer bez płytki)
+**In English:** GardenControl is a local, autonomous garden irrigation controller for the Waveshare
+ESP32-S3-ETH-8DI-8RO board. It has its own ESP-IDF firmware with a web panel, REST API and MQTT/Home Assistant
+integration, plus an optional server (FastAPI + React PWA, Docker) to manage several controllers. Watering never
+depends on the server, the network or the Internet. The firmware has **not been validated on real hardware yet**.
+Documentation is in Polish; code and commit messages are in English. Licensed under Apache-2.0.
 
-```bash
-scripts/setup-toolchain.sh                 # ESP-IDF v5.5.6 lokalnie w .toolchain/ (jednorazowo)
-scripts/setup-dev.sh                       # venvy i narzędzia z plików blokad (cmake, ninja, broker testowy, serwer, UI, lint)
-scripts/test.sh                            # testy hosta (+sanitizery, MQTT E2E, serwer, UI)
-scripts/build.sh                           # oba obrazy ESP32-S3 + dist/<wersja>/ (bez flashowania)
-scripts/run-simulator.sh                   # SYMULATOR: http://127.0.0.1:18080/ (kod setup na stdout)
-scripts/run-server.sh                      # GardenControl Server (0.3.0-dev) bez Dockera: http://127.0.0.1:18088/
-docker compose up -d --build               # serwer w Dockerze (docs/SERVER.md)
+## Spis treści
+- [Co potrafi](#co-potrafi)
+- [Zrzuty ekranu](#zrzuty-ekranu)
+- [Jak to działa](#jak-to-działa)
+- [Szybki start](#szybki-start)
+- [Bezpieczeństwo](#bezpieczeństwo)
+- [Stan projektu](#stan-projektu)
+- [Dokumentacja](#dokumentacja)
+- [Rozwój i licencja](#rozwój-i-licencja)
+
+## Co potrafi
+
+**Sterownik (firmware ESP32-S3)**
+- **Sekcje i wyjścia:** 8 sekcji na przekaźnikach płytki, rozszerzenie przez Modbus RTU (RS485). Na urządzeniu
+  Modbus na razie tylko monitoruje.
+- **Programy:** kroki, dni tygodnia, wiele godzin startu, korekta procentowa; poprawna obsługa zmiany czasu (DST)
+  bez nadrabiania pominiętych startów.
+- **Tryby pracy:** rozbrojony, automatyczny, ręczny, serwis oraz zatrzask awarii. Po każdym starcie sterownik
+  jest rozbrojony, a wszystkie wyjścia wyłączone.
+- **Zabezpieczenia:** jedna sekcja naraz, przerwa między zaworami, twardy limit czasu włączenia, priorytetowy STOP
+  (także przyciskiem), czujnik deszczu.
+- **Interfejsy:** lokalny panel WWW (PL/EN), REST API v1 z tokenami API, MQTT z automatycznym wykrywaniem
+  w Home Assistant.
+- **Dane i czas:** historia zdarzeń w pamięci flash, RTC i SNTP, Ethernet W5500.
+- **Obraz `commissioning`** do testów płytki na stole: przekaźniki, wejścia, RTC, Ethernet, testy restartów.
+
+**GardenControl Server (opcjonalny, Docker)**
+- **Sterowniki:** wiele naraz — wykrywanie przez MQTT, dodawanie z weryfikacją tożsamości, monitorowanie
+  dostępności.
+- **Sterowanie:** ręczne, polecenia z potwierdzeniem, STOP wszystkimi kanałami, edycja konfiguracji
+  z wykrywaniem konfliktów.
+- **Dane:** historia i statystyki zużycia wody oraz kosztów, kalendarz, mapa ogrodu, alarmy i powiadomienia
+  (webhook).
+- **Administracja:** użytkownicy z rolami, kopie zapasowe.
+- **Aplikacja:** PWA na telefon, PL/EN, tryb jasny i ciemny; działa za Traefikiem.
+
+**Narzędzia**
+- **Symulator:** ten sam rdzeń co firmware, uruchamiany na komputerze bez płytki.
+- **Pipeline GitHub Actions:** testy, analiza, skany bezpieczeństwa, wydania.
+- **Instalator przeglądarkowy:** firmware wgrywany przez ESP Web Tools.
+
+Jeszcze nie zaimplementowane: przepływomierz i czujnik ciśnienia, karta microSD, OTA przez WWW, Wi-Fi, mDNS, TLS.
+
+## Zrzuty ekranu
+
+Wszystkie zrzuty pochodzą z **symulatora** (bez sprzętu). Statystyki pokazują przykładowe dane demonstracyjne.
+
+**GardenControl Server — pulpit:** dwa sterowniki online, trwające podlewanie, plan na dziś.
+
+![Pulpit serwera](docs/images/server-dashboard.png)
+
+| Sterownik w serwerze: stan, sekcje, programy, STOP | Telefon, tryb ciemny |
+|---|---|
+| <img src="docs/images/server-device.png" alt="Widok sterownika w serwerze" width="640"> | <img src="docs/images/server-mobile-dark.png" alt="Widok na telefonie w trybie ciemnym" width="240"> |
+
+**Statystyki:** minuty podlewania, zużycie wody i koszt z 30 dni, z podziałem na sekcje (dane demonstracyjne).
+
+![Statystyki](docs/images/server-stats.png)
+
+| Lokalny panel WWW sterownika (działa bez serwera) | Instalator firmware w przeglądarce (ESP Web Tools) |
+|---|---|
+| <img src="docs/images/panel-dashboard.png" alt="Panel WWW sterownika" width="440"> | <img src="docs/images/installer.png" alt="Instalator ESP Web Tools" width="440"> |
+
+## Jak to działa
+
+```mermaid
+flowchart LR
+  user([Przeglądarka / telefon])
+  subgraph site[Ogród]
+    ctrl["Sterownik ESP32-S3<br/>harmonogramy, zabezpieczenia,<br/>panel WWW, REST, MQTT"]
+    valves[[Elektrozawory]]
+    inputs[[Czujnik deszczu, przycisk STOP]]
+  end
+  broker[(Broker MQTT)]
+  ha[Home Assistant]
+  server["GardenControl Server<br/>(opcjonalny, Docker)"]
+
+  inputs --> ctrl
+  ctrl -->|przekaźniki| valves
+  user -->|panel lokalny| ctrl
+  user --> server
+  ctrl <-->|MQTT| broker
+  broker <--> ha
+  broker <-->|MQTT| server
+  server -->|REST + token API| ctrl
 ```
 
-CI/CD: GitHub Actions — testy, analiza, skany, wydania (zawsze pre-release do czasu HIL), obraz w GHCR, instalator ESP Web Tools — [docs/CI_CD.md](docs/CI_CD.md). Lokalnie te same kroki: `scripts/setup-dev.sh`, `scripts/test.sh`, `scripts/lint.sh`.
+- **Sterownik jest autonomiczny.** Harmonogramy, limity i zabezpieczenia działają lokalnie, także bez sieci,
+  brokera, Home Assistant i serwera.
+- **Serwer tylko pośredniczy.** Wysyła polecenia z potwierdzeniem, ale nie omija zabezpieczeń sterownika.
+  O stanie wyjść zawsze decyduje sterownik.
+- **Ten sam rdzeń C++ wszędzie.** Działa w firmware, w symulatorze i w testach, więc testy sprawdzają dokładnie tę
+  logikę, która trafia do urządzenia.
 
-Dokumentacja: [STATUS](docs/STATUS.md) · [CI/CD](docs/CI_CD.md) · [Architektura hybrydowa](docs/HYBRID_ARCHITECTURE.md) · [Protokół](docs/PROTOCOL.md) · [Serwer](docs/SERVER.md) · [API](docs/API.md) · [MQTT](docs/MQTT.md) · [Decyzje](docs/DECISIONS.md) · [Walidacja sprzętu](docs/HARDWARE_VALIDATION.md) · [Wydanie](RELEASE_NOTES.md) · [Zmiany](CHANGELOG.md)
+Szczegóły: [architektura hybrydowa](docs/HYBRID_ARCHITECTURE.md), [firmware](docs/ARCHITECTURE.md),
+[protokół serwer ↔ sterownik](docs/PROTOCOL.md).
 
-Struktura: `components/gc_core` (przenośny rdzeń + testy hosta w `tests/`), `components/gc_platform` (ESP32-S3, płytka, sieć, commissioning), `main/`, `web/` (panel), `simulator/`, `scripts/`, `tools/mqtt-test/`, `docs/`; serwer: `server/backend` (Python), `server/frontend` (React), `shared/protocol` (schematy), `compose.yaml`.
+## Szybki start
 
----
+Wymagania: Linux x86_64, Python 3.13, Node 24 (tylko serwer/UI), Docker (opcjonalnie). Wszystko instaluje się
+w katalogu projektu, bez `sudo`.
 
-## Pakiet startowy (oryginalny opis)
-
-Specyfikacja i prompty dla własnego sterownika nawadniania. Ten pakiet **nie zawiera gotowego firmware'u**. Claude ma stworzyć kod, testy, symulator i obrazy na serwerze przed dostawą urządzenia.
-
-## Start na serwerze
-Prześlij `GardenControl_Claude_Starter.zip` na serwer do katalogu roboczego i wykonaj:
-
+**1. Symulator i testy (bez płytki)**
 ```bash
-unzip GardenControl_Claude_Starter.zip
-cd GardenControl
-git init
-claude --version
-claude --help
-```
-Jeżeli to istniejące repozytorium, nie twórz drugiego; skopiuj pliki po sprawdzeniu konfliktów.
-
-Zalecane: uruchom w sesji tmux (jeżeli zainstalowany) na dedykowanym koncie, w izolowanym środowisku bez dostępu do produkcyjnych usług i sekretów:
-
-```bash
-tmux new -s gardencontrol
-claude --permission-mode acceptEdits "$(cat PROMPT_START.md)"
+scripts/setup-dev.sh          # środowiska z przypiętych plików blokad (cmake, ninja, broker testowy, serwer, UI)
+scripts/test.sh --quick       # testy (pełne, z ASan/TSan: scripts/test.sh)
+scripts/run-simulator.sh      # SYMULATOR: http://127.0.0.1:18080/ — kod konfiguracyjny pojawi się w konsoli
 ```
 
-Odłącz: Ctrl+B, potem D. Powrót: `tmux attach -t gardencontrol`. Sprawdź na początku wymagane zgody na narzędzia. `acceptEdits` nie oznacza zgody na wszystkie polecenia shell; sesja może się zatrzymać na pytaniu o uprawnienia. Nie uruchamiaj globalnego bypass na swoim serwerze z homelabem. Jeżeli zależy Ci na pełnej pracy bez nadzoru, skonfiguruj dozwolone polecenia w odizolowanej VM według `claude --help` i dokumentacji używanej wersji; unikaj szerokich wildcardów i dostępu do hosta. Limity modelu, sesji i zasobów mogą przerwać pracę. Nie ma gwarancji zakończenia do jutra.
+**2. Serwer z symulatorem w Dockerze**
+```bash
+GC_MQTT_HOST=sim-mqtt GC_MQTT_USERNAME= GC_MQTT_BASE_TOPICS=gardencontrol-sim \
+  docker compose --profile sim up -d --build    # serwer: http://127.0.0.1:8088/
+```
+Konfiguracja, dodanie sterownika i instalacja produkcyjna: [docs/SERVER.md](docs/SERVER.md).
 
-Jeżeli sesja się skończy, uruchom kolejną z poleceniem: „Przeczytaj CLAUDE.md i docs/STATUS.md, sprawdź stan Git i kontynuuj od następnego niewykonanego kroku PROMPT_START.md. Nie zaczynaj od nowa.”
+**3. Firmware**
+```bash
+scripts/setup-toolchain.sh    # ESP-IDF v5.5.6 lokalnie w .toolchain/ (jednorazowo)
+scripts/build.sh              # obrazy controller + commissioning -> dist/<wersja>/ (nic nie flashuje)
+```
+Gotowe obrazy są w [wydaniach GitHub](https://github.com/bgga/GardenControl/releases). Instalacja: `FLASHING.md`
+w paczce wydania (esptool) albo instalator przeglądarkowy (GitHub Pages). **Zawsze najpierw obraz
+`commissioning` i testy na stole, bez podłączonych zaworów.**
 
-## Pliki
-- `CLAUDE.md` — trwałe instrukcje projektu, granice autonomii.
-- `PROMPT_START.md` — pierwsza sesja, implementacja bez płytki.
-- `PROMPT_HARDWARE.md` — kontynuacja po dostawie urządzenia.
-- `docs/REQUIREMENTS.md` — pełny zakres P0–P2.
-- `docs/HARDWARE.md` — wstępnie zweryfikowany profil sprzętowy.
-- `docs/ARCHITECTURE.md` — architektura, stan i kontrakty.
-- `docs/SAFETY.md` — inwarianty bezpieczeństwa.
-- `docs/ROADMAP.md` — etapy i bramki odbioru.
-- `docs/TESTING.md` — scenariusze host/HIL i odbiór.
-- `docs/DEPLOYMENT.md` — build, symulator, flash i recovery.
+## Bezpieczeństwo
 
-Jutro użyj PROMPT_HARDWARE.md w tym samym repozytorium; przed podłączeniem elektrozaworów przejdź testy HIL. Oczekuj gotowości do testów, nie gwarantowanego wdrożenia produkcyjnego.
+Nadrzędne zasady ([SAFETY.md](docs/SAFETY.md)):
+- po starcie i każdym restarcie wszystkie wyjścia są wyłączone, a sterownik rozbrojony;
+- naraz pracuje co najwyżej jedna sekcja, z twardym limitem czasu;
+- STOP ma pierwszeństwo przed wszystkim;
+- polecenie startu nigdy nie jest ponawiane automatycznie.
 
-Źródła Claude Code: https://code.claude.com/docs/en/cli-reference oraz https://code.claude.com/docs/en/permission-modes .
+Znane ograniczenie sprzętowe: ekspander wyjść płytki nie ma linii resetu, więc przekaźnik może pozostać włączony
+przez chwilę podczas restartu procesora. Dlatego zalecany jest **niezależny zawór główny lub wyłącznik zasilania
+zaworów**. Zgłaszanie podatności: [SECURITY.md](SECURITY.md).
+
+## Stan projektu
+
+| Wersja | Gdzie | Status |
+|---|---|---|
+| 0.2.0 | gałąź `master`, tag `v0.2.0` | UNVERIFIED_HARDWARE — kandydat do testów stołowych (HIL) |
+| 0.3.0-dev | gałąź `feature/hybrid-server` (+ `feature/ci-cd`) | rozwojowa: serwer, protokół `proto` 1, CI/CD |
+
+Bieżący stan, wyniki testów i ryzyka: [docs/STATUS.md](docs/STATUS.md). Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
+Zmiany: [CHANGELOG.md](CHANGELOG.md).
+
+## Dokumentacja
+
+Pełny indeks według odbiorcy: **[docs/README.md](docs/README.md)**. Najczęściej potrzebne:
+
+| Chcę… | Dokument |
+|---|---|
+| zainstalować i obsługiwać serwer | [SERVER.md](docs/SERVER.md) |
+| przetestować płytkę po dostawie | [HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md) |
+| połączyć z Home Assistant / MQTT | [MQTT.md](docs/MQTT.md) |
+| używać REST API | [API.md](docs/API.md) |
+| zrozumieć architekturę | [HYBRID_ARCHITECTURE.md](docs/HYBRID_ARCHITECTURE.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| uruchomić testy, CI, wydać wersję | [TESTING.md](docs/TESTING.md), [CI_CD.md](docs/CI_CD.md) |
+
+## Rozwój i licencja
+
+- **Rozwój:** [CONTRIBUTING.md](CONTRIBUTING.md) opisuje środowisko, testy i zasady. Projekt jest rozwijany
+  z pomocą Claude Code — [docs/development/AI_WORKFLOW.md](docs/development/AI_WORKFLOW.md).
+- **Licencja:** [Apache License 2.0](LICENSE). Dołączony kod firm trzecich zachowuje własne licencje
+  (cJSON — MIT, [`REUSE.toml`](REUSE.toml)). Licencje komponentów w obrazach firmware opisuje
+  `THIRD_PARTY_NOTICES.md` w każdym wydaniu.
+- **Gwarancja:** oprogramowanie jest dostarczane „tak jak jest”, bez gwarancji (sekcje 7–8 licencji). Sterowanie
+  wodą wymaga niezależnego zabezpieczenia hydraulicznego.

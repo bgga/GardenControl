@@ -1,4 +1,4 @@
-// Regression tests for findings of the v0.1.0 audit (AUDIT_REPORT.md). Each test reproduced the defect
+// Regression tests for findings of the v0.1.0 audit (docs/AUDIT_REPORT.md). Each test reproduced the defect
 // before the fix.
 #include "gc/api.hpp"
 #include "gc/config_boot.hpp"

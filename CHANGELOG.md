@@ -19,6 +19,11 @@ Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server
 - CMake ponownie konfiguruje projekt po zmianie `VERSION` (wcześniej przyrostowy build zachowywał starą wersję).
 - Mosquitto w compose (`mqtt`, `sim-mqtt`) działa od startu jako użytkownik `mosquitto` (uid 1883) bez capabilities; plik haseł brokera: `/mosquitto/config/passwd` (wolumen `mqttconf`).
 
+### Dodano (licencja i dokumentacja)
+- Licencja **Apache-2.0** (`LICENSE`, `REUSE.toml`; cJSON pozostaje na MIT) — ADR-029.
+- Nowe README z opisem funkcji, zrzutami ekranu z symulatora, diagramem architektury i szybkim startem; indeks `docs/README.md`; `SECURITY.md`; `CONTRIBUTING.md`.
+- Raport audytu przeniesiony do `docs/AUDIT_REPORT.md`, notatki wydania 0.2.0 do `docs/releases/0.2.0.md`, prompty agenta i opis pracy z Claude Code do `docs/development/`. `DEPLOYMENT.md` przepisany jako instrukcja dla użytkownika.
+
 ### Dodano (CI/CD, gałąź `feature/ci-cd`)
 - GitHub Actions: `ci.yml` (testy hosta Debug/ASan+UBSan/TSan, integracja MQTT, pytest, vitest, build firmware, analiza statyczna, gitleaks, osv-scanner, dependency review, obrazy Docker ze smoke testem i skanem, publikacja do GHCR po merge'u do `master`), `codeql.yml`, `security.yml`, `release.yml` (pre-release z tagów z binariami, manifestem, `SHA256SUMS`, paczkami, atestacjami), `pages.yml` (instalator ESP Web Tools), `promote-release.yml` (wersja stabilna tylko po raporcie HIL), Dependabot. Dokumentacja: `docs/CI_CD.md`, ADR-028.
 - Skrypty: `scripts/setup-dev.sh`, `scripts/lint.sh`, `scripts/security-scan.sh`, `scripts/package_release.py`, `scripts/build_installer.py`, `scripts/ci/*`; `scripts/test.sh --only <etapy>` i `GC_TEST_STRICT=1`; konfiguracje `ruff.toml`, `.clang-tidy`, `.github/zizmor.yml`; blokady narzędzi z hashami (`tools/ci`, `tools/host`).
@@ -36,7 +41,7 @@ Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server
 
 ## [0.2.0] — 2026-12-10 — UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS
 
-Wydanie po kompleksowym audycie v0.1.0 (AUDIT_REPORT.md). Nadal bez jakiejkolwiek walidacji na fizycznym urządzeniu.
+Wydanie po kompleksowym audycie v0.1.0 ([raport audytu](docs/AUDIT_REPORT.md), [notatki wydania](docs/releases/0.2.0.md)). Nadal bez jakiejkolwiek walidacji na fizycznym urządzeniu.
 
 ### Dodano
 - Nieblokujący Modbus RTU: `AsyncModbusRelayDriver` + `ModbusWorker`; na urządzeniu osobne zadanie FreeRTOS `gc_modbus` z transportem UART RS485 (GPIO17/18), **tylko monitor — zapis wyjść zewnętrznych zablokowany w kodzie**, domyślnie wyłączony (`CONFIG_GC_MODBUS_ENABLE`). ADR-023.

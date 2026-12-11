@@ -19,10 +19,12 @@ Nie zaczynaj P2 przed stabilizacją P0. Realizuj P1 małymi fragmentami; nie blo
 | H1 | Architektura hybrydowa, protokół `proto` 1 | dokumenty + addytywne zmiany firmware z testami i buildem bez ostrzeżeń | ukończona (0.3.0-dev) |
 | H2 | Backend serwera | pytest, test E2E z symulatorami | ukończona |
 | H3 | Frontend (PWA, PL/EN, jasny/ciemny) | typecheck, build, sprawdzenie w przeglądarce | ukończona |
-| H4 | Docker Compose, Traefik, broker | `docker compose config`; **build i uruchomienie po decyzji właściciela** | częściowo |
+| H4 | Docker Compose, Traefik, broker | obrazy zbudowane i uruchomione (profil `sim`, `mqtt`); Traefik tylko walidacja | ukończona (bez testu z Traefikiem) |
 | H5 | Testy awarii sieci, brokera, serwera, sterownika | test E2E PASS | ukończona (symulator) |
 | H6 | HIL protokołu `proto` 1 na płytce (HIL-21…23) | po HIL-01…20 | nie rozpoczęta |
-| H7 | Tokeny API w panelu sterownika, OTA (P1) → dystrybucja firmware z serwera; czujniki przepływu → pomiar wody | każda funkcja testowana; sprzętowo niezweryfikowane wyłączone | nie rozpoczęta |
+| H7 | Tokeny API w panelu sterownika | panel + test w przeglądarce | ukończona |
+| H8 | CI/CD: GitHub Actions, wydania, obraz GHCR, instalator ESP Web Tools (ADR-028) | lint + pełna regresja lokalnie; pierwszy przebieg na GitHubie | przygotowana (gałąź `feature/ci-cd`) |
+| H9 | OTA (P1) → dystrybucja firmware z serwera; przepływomierz → pomiar wody | każda funkcja testowana; sprzętowo niezweryfikowane wyłączone | nie rozpoczęta |
 
 Serwer nie przesuwa bramek bezpieczeństwa: sterownik bez HIL pozostaje UNVERIFIED_HARDWARE niezależnie od stanu serwera. Wydanie 0.3.0 (firmware + serwer) dopiero po scaleniu gałęzi i decyzji, na której wersji firmware wykonano HIL.
 

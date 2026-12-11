@@ -16,7 +16,7 @@ Używaj deterministycznego zegara i fake HAL. Testy mają sprawdzać inwarianty,
 
 ## Realizacja (v0.2.0)
 - `scripts/test.sh` uruchamia kolejno: testy jednostkowe `gc_tests` (zwykłe, ASan+UBSan, TSan), `node --check` dla JS, symulacje awarii `tests/integration/test_fault_sim.py` (symulator `--outputs 16 --modbus` na 127.0.0.1:18124: moduł RS485 offline w trakcie podlewania, błędy CRC, moduł potwierdzający zapis bez przełączenia, awaria odczytu lokalnych wyjść, restart w trakcie podlewania) oraz test E2E MQTT z izolowanym brokerem amqtt.
-- Testy regresji ustaleń audytu v0.1.0: `tests/test_audit_regressions.cpp` (każdy test odtwarzał błąd przed poprawką). Wyniki: `AUDIT_REPORT.md` i `docs/STATUS.md`.
+- Testy regresji ustaleń audytu v0.1.0: `tests/test_audit_regressions.cpp` (każdy test odtwarzał błąd przed poprawką). Wyniki: [`AUDIT_REPORT.md`](AUDIT_REPORT.md) i `docs/STATUS.md`.
 
 ## GardenControl Server (0.3.0-dev)
 - `server/backend/tests` (pytest, `.venv-server`): uwierzytelnianie i role, CSRF/Origin/Host, limity logowania, rejestracja z kontrolą tożsamości, polecenia (REST i MQTT z fałszywym łączem: potwierdzenia, odrzucenia, brak potwierdzenia bez ponowień, STOP wieloma kanałami), synchronizacja historii (luki, reset historii → nowa epoka, cykle), konfiguracja (konflikt, przeniesienie, `busy` → ponowienie, błędy pól), alarmy i powiadomienia, statystyki/koszty, kalendarz z DST, pogoda (brak ruchu sieciowego przy wyłączonej), kopie bez sekretów i walidacja przywracania, rejestr firmware (magia obrazu, deskryptor, chip), mapa (odrzucenie SVG), WebSocket z kontrolą Origin, odporność na śmieci z MQTT i ograniczenie wykrywania.

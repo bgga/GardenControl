@@ -1,8 +1,8 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-11 (sesja 4: pipeline CI/CD GitHub Actions na gałęzi `feature/ci-cd`; wcześniej sesja 3: domknięcie 0.2.0, architektura hybrydowa; nadal przed dostawą płytki)
+Ostatnia aktualizacja: 2026-12-11 (sesja 4: pipeline CI/CD GitHub Actions, licencja Apache-2.0 i porządek dokumentacji na gałęzi `feature/ci-cd`; wcześniej sesja 3: domknięcie 0.2.0, architektura hybrydowa; nadal przed dostawą płytki)
 
-- **Wydanie do testów sprzętowych: 0.2.0** — gałąź `master`, tag `v0.2.0`, artefakty `dist/0.2.0` (UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS). Do HIL używać tej wersji (PROMPT_HARDWARE.md).
+- **Wydanie do testów sprzętowych: 0.2.0** — gałąź `master`, tag `v0.2.0`, artefakty `dist/0.2.0` (UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS). Do HIL używać tej wersji (na `master` prompt: `PROMPT_HARDWARE.md` w katalogu głównym).
 - **Wersja rozwojowa: 0.3.0-dev** — gałąź `feature/hybrid-server`: protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Obrazy `dist/0.3.0-dev` zbudowane z commitu `f0ca748` (wyłącznie do przyszłych HIL-21…23, nie zamiast 0.2.0). **Żaden** element nie był uruchomiony na fizycznej płytce. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
 
 ## Fazy sesji 1
@@ -18,9 +18,9 @@ Ostatnia aktualizacja: 2026-12-11 (sesja 4: pipeline CI/CD GitHub Actions na ga�
 ## Sesja 2 — audyt v0.1.0 → 0.2.0
 | Krok | Stan |
 |---|---|
-| Audyt przez 6 niezależnych subagentów (architektura/licencje; bezpieczeństwo nawadniania, restarty, zasilanie; pamięć i współbieżność; API/WWW/MQTT i wydajność WWW; harmonogramy; sprzęt Waveshare i RS485) | ukończony — 95 ustaleń + 1 z symulacji awarii, `AUDIT_REPORT.md` |
+| Audyt przez 6 niezależnych subagentów (architektura/licencje; bezpieczeństwo nawadniania, restarty, zasilanie; pamięć i współbieżność; API/WWW/MQTT i wydajność WWW; harmonogramy; sprzęt Waveshare i RS485) | ukończony — 95 ustaleń + 1 z symulacji awarii, [`AUDIT_REPORT.md`](AUDIT_REPORT.md) |
 | Nieblokujący Modbus w osobnym zadaniu FreeRTOS, wyjścia zewnętrzne zablokowane | ukończony (ADR-023), na urządzeniu domyślnie wyłączony, tylko kompilacja |
-| Poprawki ustaleń Wysokich i Średnich | ukończone poza: HW-1 (sprzętowe), LIC-1 (decyzja właściciela), częściowo MEM-2, API-3, RS485-4/5/6 |
+| Poprawki ustaleń Wysokich i Średnich | ukończone poza: HW-1 (sprzętowe), częściowo MEM-2, API-3, RS485-4/5/6; LIC-1 zamknięte w sesji 4 (Apache-2.0, ADR-029) |
 | Rozszerzona regresja + symulacje awarii | ukończone (rozdz. „Wyniki testów”) |
 | Czysty build, `dist/0.2.0`, weryfikacja zgodności z końcowym commitem | ukończone |
 
@@ -58,7 +58,11 @@ Ostatnia aktualizacja: 2026-12-11 (sesja 4: pipeline CI/CD GitHub Actions na ga�
 
 Przy okazji (wykryte przez nowe kontrole): 35 kodów błędów backendu bez tłumaczeń w UI serwera (dodane PL/EN), walidacja przez `assert` w serwerze (zastąpiona), `atoi` w argumentach symulatora (ścisła walidacja), znane podatności OpenSSL/glibc w obrazie (aktualizacje Debiana w Dockerfile), wyścig SIGPIPE w smoke teście.
 
-**Nie zweryfikowane:** żaden workflow nie został jeszcze uruchomiony na GitHubie (gałąź nie jest wypchnięta). Pierwszy przebieg może ujawnić różnice środowiska runnera (np. obecność `g++-14`, czasy testów TSan), które trzeba będzie poprawić.
+**Licencja i dokumentacja (sesja 4, część 2):** Apache-2.0 (`LICENSE`, `REUSE.toml`, ADR-029); nowe `README.md` ze zrzutami ekranu z symulatora (`docs/images/`, statystyki na danych demonstracyjnych), indeks `docs/README.md`, `SECURITY.md`, `CONTRIBUTING.md`; pliki przeniesione do `docs/` (`AUDIT_REPORT.md`, `releases/0.2.0.md`, `development/`).
+
+**Push zablokowany:** GitHub odrzucił push `feature/ci-cd` — zapisany token Gita (PAT w `credential.helper store`) nie ma zakresu `workflow`, wymaganego do dodawania plików w `.github/workflows/`. Do decyzji właściciela: token z zakresem `workflow` albo push przez `gh` z tym zakresem.
+
+**Nie zweryfikowane:** żaden workflow nie został jeszcze uruchomiony na GitHubie. Pierwszy przebieg może ujawnić różnice środowiska runnera (np. obecność `g++-14`, czasy testów TSan), które trzeba będzie poprawić.
 
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
@@ -94,13 +98,13 @@ Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hard
 | Serwer: OTA sterowników, czujniki przepływu/ciśnienia/wilgotności | not implemented (brak w firmware) — w UI oznaczone jako niedostępne | — |
 
 ## Wyniki testów — 0.2.0 (2026-12-10, rzeczywiste przebiegi)
-Szczegóły i tabele: `AUDIT_REPORT.md`, rozdz. 5–6.
+Szczegóły i tabele: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 5–6.
 - `scripts/test.sh` na `c9053cc`: `gc_tests` **111/111** w trzech wariantach (Debug, ASan+UBSan, TSan), `node --check` OK, E2E MQTT **PASS**. Po dodaniu testu FSIM-1 (`87ffc1a`, `493ea46`): **112/112** (Debug).
 - Symulacje awarii `tests/integration/test_fault_sim.py` (`87ffc1a`): **22/22 PASS** — moduł RS485 offline w trakcie podlewania (STOP 0–1 ms, wyjście zdalne UNKNOWN, FAULT, po powrocie magistrali OFF), błędy CRC (start odrzucony `output_unavailable`, zawór główny zamknięty), moduł bez przełączenia (FAULT), awaria odczytu I2C w trakcie podlewania (FAULT ≈ 3 s), restart w trakcie podlewania (rozbrojony, wyjścia OFF).
 - Panel WWW w symulatorze (Playwright): 1 timer po 6 przełączeniach kart, maks. 1 żądanie w locie, odpytywanie 1 s / 3 s, stabilny przycisk STOP.
 - Build `scripts/build.sh --clean` na `f32efde`: sterownik 0xc28f0 B (75% wolne), commissioning 0x6d1f0 B (86% wolne), wariant Modbus 0xc72e0 B (74% wolne); 0 ostrzeżeń; `dist/0.2.0` — `sha256sum -c` 12/12 OK, manifest `git_commit f32efde`, `git_dirty false`.
 
-Wyniki wydania 0.1.0 (commit `ecb88fc`, 83 testy): RELEASE_NOTES.md w historii Git (commit `1898def`).
+Wyniki wydania 0.1.0 (commit `ecb88fc`, 83 testy): docs/releases/0.2.0.md w historii Git (commit `1898def`).
 
 ## Wyniki testów — 0.3.0-dev (2026-12-11, gałąź `feature/hybrid-server`)
 - `scripts/test.sh` (po zmianach `proto` 1): `gc_tests` **120/120** (Debug, ASan+UBSan, TSan), symulacje awarii **22/22 PASS**, E2E MQTT **PASS** (z kontrolą `meta`/`event`/`cmd_result`).
@@ -146,7 +150,7 @@ Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytko
 - `.venv-server`: zależności z `server/backend/requirements.lock` (FastAPI 0.167, uvicorn 0.56, aiomqtt 2.5.1, httpx 0.29, pytest 9.2). Node 24.21 / npm 11.19; UI: `server/frontend/package-lock.json` (47 pakietów, `ignore-scripts`).
 
 ## Ryzyka i ograniczenia (otwarte)
-Pełna lista z priorytetami: `AUDIT_REPORT.md`, rozdz. 7. Najważniejsze:
+Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Najważniejsze:
 1. **TCA9554 nie ma linii reset (HW-1)**: przekaźnik może pozostać ON podczas resetu MCU/bootloadera (przy panic/WDT także na czas zapisu core dump) aż do `board_early_init()`. Nieusuwalne programowo — HIL-03/04/05 (`restart_raw`, EN, panic, wdt) + niezależne odcięcie wody (zawór główny NC / wyłącznik 24 VAC).
 2. Odczyt rejestru ekspandera ≠ stan styków; sklejony styk jest niewykrywalny bez czujnika przepływu.
 3. Pinout z wiki/ESPHome/kodu producenta; brak schematu PCB (S6). W5500 RST=GPIO39 tylko z kodu demo.
@@ -168,8 +172,9 @@ Pełna lista z priorytetami: `AUDIT_REPORT.md`, rozdz. 7. Najważniejsze:
 ### Ryzyka CI/CD
 16. Workflowy zweryfikowane lokalnie (actionlint, zizmor, uruchomienie wszystkich skryptów), ale nie na runnerze GitHuba — pierwszy przebieg do obserwacji.
 17. Obraz serwera z `apt-get upgrade` nie jest bit-po-bicie odtwarzalny (zależy od dnia budowy); pochodzenie dokumentują atestacja i SBOM.
-18. SA-1 (niskie): `Scheduler::import_fired` parsuje własny zapis `sscanf` bez kontroli przepełnienia (zakres sprawdzany po odczycie) — oznaczone `NOLINT`, do poprawy po HIL. clang-tidy `performance-*` (10 wskazówek: kopie zamiast referencji/`std::move`) — nieblokujące, poza bramką, do przeglądu po HIL.
-19. Ustawienia repozytorium (ruleset `master`, środowiska z zatwierdzaniem, Pages ze źródłem „GitHub Actions”, secret scanning) wykonuje właściciel — bez nich publikacja obrazu i wydania nie wymagają dodatkowego zatwierdzenia (`docs/CI_CD.md` rozdz. 7).
+18. UI-1 (kosmetyczne, panel sterownika): na karcie programu włączonego i niedziałającego widać pusty znaczek stanu (`web/app.js`, `viewPrograms`). Poprawka zmienia obraz firmware (panel jest wbudowany) — przy następnej zmianie firmware.
+19. SA-1 (niskie): `Scheduler::import_fired` parsuje własny zapis `sscanf` bez kontroli przepełnienia (zakres sprawdzany po odczycie) — oznaczone `NOLINT`, do poprawy po HIL. clang-tidy `performance-*` (10 wskazówek: kopie zamiast referencji/`std::move`) — nieblokujące, poza bramką, do przeglądu po HIL.
+20. Ustawienia repozytorium (ruleset `master`, środowiska z zatwierdzaniem, Pages ze źródłem „GitHub Actions”, secret scanning) wykonuje właściciel — bez nich publikacja obrazu i wydania nie wymagają dodatkowego zatwierdzenia (`docs/CI_CD.md` rozdz. 7).
 
 ## Pytania do użytkownika (nieblokujące)
 - Czy instalacja ma zawór główny NC lub wyłącznik zasilania zaworów sterowany niezależnie? (wpływa na dopuszczenie do prób z wodą)
@@ -178,21 +183,20 @@ Pełna lista z priorytetami: `AUDIT_REPORT.md`, rozdz. 7. Najważniejsze:
 - Czy potrzebna jest rola tylko-do-odczytu w panelu (P1)?
 - Czy scalić `feature/hybrid-server` do `master` (po decyzji, czy HIL ma być wykonany na 0.2.0, czy na 0.3.0-dev)?
 - Czy wypchnąć `feature/ci-cd` (uruchomi CI na GitHubie) i czy zbudować wydanie `v0.2.0` przez Actions → Release (ręcznie, tag istniejący) — da pre-release z instalatorem dla HIL?
-- Licencja projektu (LIC-1): pod jaką licencją udostępniać własny kod GardenControl (np. MIT/Apache-2.0) albo czy pozostaje on prywatny? Do decyzji brak pliku LICENSE i nagłówków SPDX.
 
 ## Następne kroki
-**Z płytką (bez zmian):** PROMPT_HARDWARE.md na wydaniu `v0.2.0` (HIL-01…HIL-20). Po HIL firmware 0.3.0-dev: HIL-21…HIL-23 (tokeny API, `meta`/`event` z brokerem testowym, serwer w LAN).
+**Z płytką (bez zmian):** prompt sesji sprzętowej na wydaniu `v0.2.0` (HIL-01…HIL-20) — na `master`/`v0.2.0` plik `PROMPT_HARDWARE.md` w katalogu głównym, na gałęziach rozwojowych `docs/development/PROMPT_HARDWARE.md`. Po HIL firmware 0.3.0-dev: HIL-21…HIL-23 (tokeny API, `meta`/`event` z brokerem testowym, serwer w LAN).
 
 Bez sprzętu:
 0. CI/CD: push `feature/ci-cd`, obserwacja pierwszego przebiegu, ustawienia repozytorium (`docs/CI_CD.md` rozdz. 7), ewentualne wydanie `v0.2.0` przez workflow (porównanie SHA-256 z lokalnym `dist/0.2.0` — niezależne potwierdzenie odtwarzalności buildu).
 1. Test nakładki Traefik w docelowym środowisku właściciela (na tym hoście Traefik nie działa); wdrożenie serwera z rzeczywistym brokerem — po HIL.
 2. W firmware: OTA przez WWW (P1) → potem dystrybucja firmware z serwera. (Tokeny API w lokalnym panelu — zrobione, `f0ca748`.)
 3. Przepływomierz (impulsy DI) w firmware i symulatorze → pomiar wody zamiast wydatku nominalnego w serwerze.
-4. Otwarte ustalenia niskie z `AUDIT_REPORT.md` (SCHED-4, ARCH-11, PERF-6, PERF-7, MEM-5/6/7, RACE-3).
+4. Otwarte ustalenia niskie z [`AUDIT_REPORT.md`](AUDIT_REPORT.md) (SCHED-4, ARCH-11, PERF-6, PERF-7, MEM-5/6/7, RACE-3).
 5. Ewentualna migracja firmware do `firmware/` (ADR-026) — dopiero po HIL.
 
 ## Domknięcie wydania 0.2.0 (2026-12-11) — zakończone
 1. `scripts/test.sh` na `0a7705a`: `gc_tests` 112/112 (Debug, ASan+UBSan, TSan), `node --check` OK, symulacje awarii 22/22 PASS, E2E MQTT PASS.
 2. Kontrolna przebudowa `scripts/build.sh --clean` na `0a7705a`: 10/10 plików `.bin`/`.elf` bajtowo identycznych z `dist/0.2.0`, 0 ostrzeżeń; oryginalny `dist/0.2.0` zachowany (`sha256sum -c` 12/12).
-3. `RELEASE_NOTES.md` dla 0.2.0, `AUDIT_REPORT.md` w wersji końcowej.
+3. `docs/releases/0.2.0.md` dla 0.2.0, [`AUDIT_REPORT.md`](AUDIT_REPORT.md) w wersji końcowej.
 4. Tag `v0.2.0` — wersja do testów sprzętowych; wypchnięty do `origin` za zgodą właściciela (2026-12-11) razem z `master` i gałęzią `feature/hybrid-server`.
