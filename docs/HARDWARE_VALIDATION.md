@@ -73,7 +73,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-17 | Obraz sterownika: kod setup na konsoli USB, panel WWW, logowanie, konfiguracja, restart → rozbrojony | przeglądarka w LAN, `GET /api/v1/diagnostics` | zgodnie z docs/API.md | partial — logowanie, konfiguracja zachowana po restarcie, start rozbrojony, sekcja 1 min, STOP; `diagnostics` nie odczytane | 2026-12-13 |
 | HIL-18 | MQTT na urządzeniu wyłącznie z testowym brokerem | `scripts/mqtt-test-broker.sh` na komputerze w izolowanej sieci (wymaga bind na adresie LAN — osobna decyzja) | availability, discovery, odrzucenie retained, LWT po odłączeniu kabla | not-run | |
 | HIL-19 | Wejście DI z funkcją `stop` | przycisk/zestyk zgodny ze specyfikacją izolacji | STOP ALL, blokada uzbrojenia przy aktywnym wejściu | not-run | |
-| HIL-20 | Trwała historia po zaniku zasilania | odłączenie zasilania w trakcie generowania zdarzeń | po starcie historia odczytywalna, `torn_records` ≤ 1 | not-run | |
+| HIL-20 | Trwała historia po zaniku zasilania | odłączenie zasilania w trakcie generowania zdarzeń | po starcie historia odczytywalna, `torn_records` ≤ 1 | pass — zanik zasilania w trakcie sekcji, `torn_records` 0 (jedna próba, bez obciążenia zdarzeniami) | 2026-12-13 |
 | HIL-21 | Tokeny API (firmware 0.3.0-dev): utworzenie, użycie, odwołanie, unieważnienie po zmianie hasła, trwałość po restarcie (NVS); token nie zmienia wejść STOP/deszczu, zaworu głównego, limitów, sieci ani MQTT i nie resetuje konfiguracji (audyt A-1/A-2) | `POST/GET /api/v1/auth/tokens`, restart zasilania; `PUT config` z tokenem zmieniający funkcję wejścia STOP przy wciśniętym przycisku | token działa po restarcie; po zmianie hasła i odwołaniu — 401; w NVS brak jawnego tokenu; zmiana sekcji chronionej — `403 session_required`, sterownika nie da się uzbroić przy wciśniętym STOP | not-run | |
 | HIL-22 | Protokół `proto` 1 z brokerem testowym i serwerem w izolowanej sieci: `meta`, `event`, `cmd_result`, `boot_id` po resecie, praca sterownika przy wyłączonym serwerze/brokerze | `scripts/mqtt-test-broker.sh` + `scripts/run-server.sh` na komputerze w LAN testowym (decyzja właściciela o bind) | jak w `test_server_sim.py`; latencja STOP z serwera zmierzona | not-run | |
 | HIL-23 | Obciążenie: serwer odpytuje REST co 1 s + strumień zdarzeń; latencja STOP, `heap_min_free`, `publish_failures`, `event_gaps` | obraz 0.3.0-dev, `diagnostics` | STOP ≤ 250 ms, brak wycieków pamięci, luki zdarzeń uzupełniane przez REST | not-run | |
@@ -208,3 +208,14 @@ jest poprawnie odrzucany.
   Latencja pod obciążeniem HTTP/MQTT to osobny test (HIL-12).
 - Uwaga do backlogu: `last_stop_latency_ms: 0` znaczy zarówno „STOP poniżej 1 ms”, jak i „STOP jeszcze nie było”.
   Do rozważenia `null` przed pierwszym STOP albo rozdzielczość w µs.
+
+**HIL-20, zanik zasilania w trakcie sekcji** (sekcja K1 na 60 s, po około 10 s wyjęte USB, po kilku sekundach włożone):
+- Po starcie: sterownik rozbrojony, K1 wyłączony (obserwacja właściciela i panel).
+- Historia (od najnowszych): `Alarm ustąpił — Czas nieustalony`, `Czas time_valid` (po SNTP), `Alarm — Czas
+  nieustalony — harmonogram wstrzymany`, `Start systemu poweron · outputs_off · 2` (rewizja konfiguracji 2), wcześniej
+  `Start sekcji Test1 · manual · 60` i zmiany trybu. Zdarzenia sprzed zaniku zasilania zachowane, przed SNTP zdarzenia
+  mają czas względny (`+0 s`).
+- `torn_records: 0`, `rtc_valid_at_boot: false`: bez baterii czas po zaniku zasilania odrzucony, harmonogram
+  wstrzymany do SNTP.
+- Uwaga do backlogu: po starcie historia nie zaznacza, że sekcja przerwana zanikiem zasilania nie dobiegła końca
+  (jest `Start sekcji`, brak `Stop sekcji`). Do rozważenia zdarzenie „przerwane przez restart” przy starcie.
