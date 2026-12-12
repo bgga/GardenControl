@@ -194,3 +194,11 @@ jest poprawnie odrzucany.
   sterownik rozbrojony. Po uzbrojeniu ręczny start sekcji na 1 minutę: K1 załączył się i sam wyłączył po minucie.
   Ponowny start i STOP w panelu: K1 wyłączony, sterownik rozbrojony, zgodnie z SAFETY.md („STOP … domyślnie
   rozbraja”). Latencji STOP nie mierzono (HIL-12).
+- `GET diagnostics` (zakładka System, uptime 405 s): `reset_reason: poweron` (ESP32-S3 zgłasza tak też reset
+  przyciskiem RESET/EN), `rtc_valid_at_boot: true`, `sntp_synced: true`, `relays_ok: true`, `tca9554_errors: 0`,
+  `tca9554_reinit: 0`, `heap_min_free: 256040`, `largest_block: 229376`, `alloc_failures: 0`, `history.dropped: 0`,
+  `write_errors: 0`, `torn_records: 0`, `command_queue_dropped: 0`, `link_changes: 1`, Modbus wyłączony
+  z zablokowanymi wyjściami, MQTT wyłączone.
+- `last_stop_latency_ms: 0`: STOP był przed tym restartem, a wartość nie przetrwa restartu. Do powtórzenia.
+- Diagnostyka wymaga tokenu w nagłówku (`Authorization: Bearer`). Adres wpisany ręcznie w nowej karcie
+  zwraca `{"error":"unauthorized"}`, zgodnie z API.md. Odczyt przez panel: zakładka System.
