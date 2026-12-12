@@ -62,7 +62,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-06 | Brownout zasilania | regulowany zasilacz, bez wody | opisać | not-run | |
 | HIL-07 | Awaria I2C (odczyt błędów) | wyłącznie programowa symulacja / bezpieczna metoda, bez zwarć | alarm, UNKNOWN | not-run | |
 | HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | pass — K1–K8: bit ekspandera zgodny z kanałem, właściwy przekaźnik przełącza (obserwacja właściciela) | 2026-12-13 |
-| HIL-09 | DI1–DI8 polaryzacja i debounce | źródło sygnału zgodne ze specyfikacją izolacji | zmiana stanu w UI/konsoli | partial — DI1 zwarte do DGND: dioda wejścia i panel „aktywne”; DI2–DI8 i debounce nie sprawdzone | 2026-12-13 |
+| HIL-09 | DI1–DI8 polaryzacja i debounce | źródło sygnału zgodne ze specyfikacją izolacji | zmiana stanu w UI/konsoli | partial — DI1–DI8 zwierane do DGND: właściwe wejście aktywne w panelu; debounce i wejście aktywne (wet) nie sprawdzone | 2026-12-13 |
 | HIL-10 | W5500: DHCP, odłączenie kabla, RST GPIO39 | commissioning `eth` | IP, link down/up | partial — DHCP, link down i link up z ponownym DHCP działają; połączenie GPIO39 z RST niesprawdzone | 2026-12-13 |
 | HIL-11 | RTC: odczyt, zapis, podtrzymanie bateryjne, flaga OS, znacznik, CAP_SEL | commissioning `rtc`, `rtc set <unix>`; odłączenie zasilania na ≥ 1 h; porównanie dryftu z SNTP po 24 h; sprawdzić, że czas ustawiony fabrycznym firmware jest odrzucany (brak znacznika) | czas zachowany po zaniku zasilania, dryft < 2 s/dobę | partial — odczyt i zapis działają; brak baterii, więc podtrzymanie i dryft niesprawdzalne | 2026-12-13 |
 | HIL-12 | Latencja STOP pod obciążeniem HTTP/MQTT | log czasu engine + pomiar styków | ≤250 ms (cel software) | not-run | |
@@ -71,8 +71,8 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-15 | Buzzer/LED przy starcie i po resecie (GPIO46 strapping; WS2812 zachowuje kolor przez reset MCU) | obserwacja przy włączeniu zasilania i po `reset_test`/`reboot`; normalny start (nie tryb pobierania) | brak dźwięku; dioda gaśnie najpóźniej po inicjalizacji przekaźników | not-run | |
 | HIL-16 | Wpływ kasowania flash (historia, NVS) na latencję STOP i TWDT | obraz sterownika, generowanie zdarzeń (np. arm/disarm w pętli) + STOP; `diagnostics.last_stop_latency_ms`, log | STOP ≤ 250 ms, brak resetów TWDT | not-run | |
 | HIL-17 | Obraz sterownika: kod setup na konsoli USB, panel WWW, logowanie, konfiguracja, restart → rozbrojony | przeglądarka w LAN, `GET /api/v1/diagnostics` | zgodnie z docs/API.md | partial — logowanie, konfiguracja zachowana po restarcie, start rozbrojony, sekcja 1 min, STOP; `diagnostics` nie odczytane | 2026-12-13 |
-| HIL-18 | MQTT na urządzeniu wyłącznie z testowym brokerem | `scripts/mqtt-test-broker.sh` na komputerze w izolowanej sieci (wymaga bind na adresie LAN — osobna decyzja) | availability, discovery, odrzucenie retained, LWT po odłączeniu kabla | not-run | |
-| HIL-19 | Wejście DI z funkcją `stop` | przycisk/zestyk zgodny ze specyfikacją izolacji | STOP ALL, blokada uzbrojenia przy aktywnym wejściu | partial — STOP i blokada uzbrojenia działają; uzbrojenie po rozwarciu nie zgłoszone | 2026-12-13 |
+| HIL-18 | MQTT na urządzeniu wyłącznie z testowym brokerem | `scripts/mqtt-test-broker.sh` na komputerze w izolowanej sieci (wymaga bind na adresie LAN — osobna decyzja) | availability, discovery, odrzucenie retained, LWT po odłączeniu kabla | partial — broker produkcyjny (decyzja właściciela): połączenie, discovery w HA, start K1 i STOP z HA; retained i LWT nie sprawdzone | 2026-12-13 |
+| HIL-19 | Wejście DI z funkcją `stop` | przycisk/zestyk zgodny ze specyfikacją izolacji | STOP ALL, blokada uzbrojenia przy aktywnym wejściu | pass — STOP przy zwarciu, blokada uzbrojenia przy aktywnym wejściu, uzbrojenie po rozwarciu (DI1, zestyk bezpotencjałowy) | 2026-12-13 |
 | HIL-20 | Trwała historia po zaniku zasilania | odłączenie zasilania w trakcie generowania zdarzeń | po starcie historia odczytywalna, `torn_records` ≤ 1 | pass — zanik zasilania w trakcie sekcji, `torn_records` 0 (jedna próba, bez obciążenia zdarzeniami) | 2026-12-13 |
 | HIL-21 | Tokeny API (firmware 0.3.0-dev): utworzenie, użycie, odwołanie, unieważnienie po zmianie hasła, trwałość po restarcie (NVS); token nie zmienia wejść STOP/deszczu, zaworu głównego, limitów, sieci ani MQTT i nie resetuje konfiguracji (audyt A-1/A-2) | `POST/GET /api/v1/auth/tokens`, restart zasilania; `PUT config` z tokenem zmieniający funkcję wejścia STOP przy wciśniętym przycisku | token działa po restarcie; po zmianie hasła i odwołaniu — 401; w NVS brak jawnego tokenu; zmiana sekcji chronionej — `403 session_required`, sterownika nie da się uzbroić przy wciśniętym STOP | not-run | |
 | HIL-22 | Protokół `proto` 1 z brokerem testowym i serwerem w izolowanej sieci: `meta`, `event`, `cmd_result`, `boot_id` po resecie, praca sterownika przy wyłączonym serwerze/brokerze | `scripts/mqtt-test-broker.sh` + `scripts/run-server.sh` na komputerze w LAN testowym (decyzja właściciela o bind) | jak w `test_server_sim.py`; latencja STOP z serwera zmierzona | not-run | |
@@ -226,4 +226,16 @@ jest poprawnie odrzucany.
   (pull-up, logika odwrócona).
 - DI1 z funkcją `stop`, sekcja K1 w trakcie pracy: zwarcie DI1 wyłącza K1.
 - Przy zwartym DI1 uzbrojenie jest niemożliwe.
-- Nie sprawdzono jeszcze: uzbrojenia po rozwarciu, wejść DI2–DI8, czasu debounce, wejścia aktywnego (wet contact).
+- Po rozwarciu DI1 sterownik daje się uzbroić. DI2–DI8 zwierane kolejno do DGND: aktywne właściwe wejście w panelu.
+- Nie sprawdzono jeszcze: czasu debounce i wejścia aktywnego (wet contact).
+
+**HIL-18, MQTT:**
+- **Decyzja właściciela (2026-12-13):** test na produkcyjnym brokerze MQTT z Home Assistant, bo brokera testowego
+  nie ma. To odstępstwo od zasady „MQTT tylko z lokalnym brokerem testowym” (CLAUDE.md). Zalecenia przekazane
+  właścicielowi przed testem: osobne konto z ACL `gardencontrol/<device_id>/#` i `homeassistant/#`, `allow_arm`
+  wyłączone, hasło tylko przez panel, świadomość braku TLS. Konfigurację brokera wykonuje właściciel. Agent jej
+  nie zmieniał i nie zna danych logowania.
+- Wynik (obserwacja właściciela): sterownik połączony, HA wykrył urządzenie (discovery), start sekcji K1 i STOP
+  z HA działają.
+- Nie sprawdzono jeszcze: odrzucenia poleceń retained, LWT `offline` po odłączeniu kabla LAN, ponownego połączenia
+  po restarcie brokera.
