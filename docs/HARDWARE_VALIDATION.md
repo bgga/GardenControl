@@ -54,17 +54,17 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 
 | ID | Test | Metoda | Oczekiwane | Wynik | Data |
 |---|---|---|---|---|---|
-| HIL-01 | Identyfikacja: model, rewizja PCB, moduł, flash ID, PSRAM | oględziny, `esptool chip-id`, `flash-id` | N16R8, 16 MB | partial — układ, PSRAM i flash zgodne; napis na PCB „ESP32-S3-POE-ETH-8DI-8RO”, wariant do wyjaśnienia (rozdz. 5) | 2026-12-12 |
+| HIL-01 | Identyfikacja: model, rewizja PCB, moduł, flash ID, PSRAM | oględziny, `esptool chip-id`, `flash-id` | N16R8, 16 MB | partial — układ, PSRAM i flash zgodne; wariant bez PoE (moduł PoE niewlutowany); brak odczytu modułu i rewizji PCB (rozdz. 5) | 2026-12-12 |
 | HIL-02 | Backup fabrycznej flash (jeżeli dozwolone) | `esptool read-flash` po potwierdzeniu rozmiaru | plik + SHA256 prywatnie | pass — 2 odczyty po 16 777 216 B, ten sam SHA-256 | 2026-12-12 |
 | HIL-03 | Stan 8 przekaźników po podaniu zasilania (fabryczny firmware i commissioning) | miernik ciągłości COM–NO, bez obciążeń | wszystkie OFF | partial — commissioning: rejestry TCA9554 = 0x00 (stan logiczny); styków nie mierzono | 2026-12-12 |
 | HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning: `relay_pulse` nie wystarcza (wyłącza po czasie) — użyć `reset_test <n> restart_raw CONFIRM` z przytrzymanym BOOT **oraz** osobno: kanał ON przez `reset_test`, następnie przytrzymać BOOT i nacisnąć EN (reset sprzętowy, shutdown handler nie działa). Tryb `restart` (z handlerem) **nie** jest miarodajny — dałby fałszywe PASS | opisać faktyczny stan i czas dla każdego wariantu | not-run | |
 | HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `reset_test <n> restart_raw\|panic\|wdt CONFIRM` (wdt ≈ 5 s TWDT), po starcie `relays` i `info`; dla `panic`/`wdt` zmierzyć osobno czas zapisu core dump do flash (styki pozostają ON przez cały ten czas) | OFF po inicjalizacji; zmierzyć czas ON po resecie (oscyloskop/miernik na COM–NO) | not-run | |
 | HIL-06 | Brownout zasilania | regulowany zasilacz, bez wody | opisać | not-run | |
 | HIL-07 | Awaria I2C (odczyt błędów) | wyłącznie programowa symulacja / bezpieczna metoda, bez zwarć | alarm, UNKNOWN | not-run | |
-| HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | not-run | |
+| HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | partial — K1–K8: bit ekspandera zgodny z kanałem; obserwacja styków nie zgłoszona | 2026-12-13 |
 | HIL-09 | DI1–DI8 polaryzacja i debounce | źródło sygnału zgodne ze specyfikacją izolacji | zmiana stanu w UI/konsoli | partial — tylko spoczynek bez podłączeń | 2026-12-12 |
-| HIL-10 | W5500: DHCP, odłączenie kabla, RST GPIO39 | commissioning `eth` | IP, link down/up | partial — link i DHCP działają; odłączenie kabla nie sprawdzone | 2026-12-12 |
-| HIL-11 | RTC: odczyt, zapis, podtrzymanie bateryjne, flaga OS, znacznik, CAP_SEL | commissioning `rtc`, `rtc set <unix>`; odłączenie zasilania na ≥ 1 h; porównanie dryftu z SNTP po 24 h; sprawdzić, że czas ustawiony fabrycznym firmware jest odrzucany (brak znacznika) | czas zachowany po zaniku zasilania, dryft < 2 s/dobę | partial — pierwszy odczyt: czas odrzucony (INVALID), zgodnie z oczekiwaniem | 2026-12-12 |
+| HIL-10 | W5500: DHCP, odłączenie kabla, RST GPIO39 | commissioning `eth` | IP, link down/up | partial — DHCP, link down i link up z ponownym DHCP działają; połączenie GPIO39 z RST niesprawdzone | 2026-12-13 |
+| HIL-11 | RTC: odczyt, zapis, podtrzymanie bateryjne, flaga OS, znacznik, CAP_SEL | commissioning `rtc`, `rtc set <unix>`; odłączenie zasilania na ≥ 1 h; porównanie dryftu z SNTP po 24 h; sprawdzić, że czas ustawiony fabrycznym firmware jest odrzucany (brak znacznika) | czas zachowany po zaniku zasilania, dryft < 2 s/dobę | partial — odczyt i zapis działają; brak baterii, więc podtrzymanie i dryft niesprawdzalne | 2026-12-13 |
 | HIL-12 | Latencja STOP pod obciążeniem HTTP/MQTT | log czasu engine + pomiar styków | ≤250 ms (cel software) | not-run | |
 | HIL-13 | RS485 z rzeczywistym modułem Modbus RTU Relay — obraz z `CONFIG_GC_MODBUS_ENABLE=y` (monitor, zapisy zablokowane) | 1) echo: czy odbiornik widzi własną ramkę (`modbus.worker[].crc_errors`/`timeouts` w `diagnostics`; jeśli tak — `CONFIG_GC_RS485_ECHO=y`); 2) odczyt wersji 0x8000 i adresu 0x4000 **przed** jakimkolwiek zapisem; 3) timeout pierwszego bajtu vs prędkość (9600 i docelowa); 4) odpięcie A/B, restart MCU, zanik zasilania modułu — stan przekaźników po każdym zdarzeniu. Zapisy (przełączanie bez obciążenia) dopiero po osobnej zmianie kodu odblokowującej wyjścia (ADR-023) | zachowanie opisane; bez potwierdzonego odcięcia wody moduł nie steruje zaworami | not-run | |
 | HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | not-run | |
@@ -103,6 +103,8 @@ Adres MAC i adres IP nie są zapisywane w repozytorium.
   versions”; port PoE „can be connected to PoE module (PoE port version only)”), ale nie podaje, jak je odróżnić. Do
   sprawdzenia: czy moduł PoE jest wlutowany i jaki SKU jest na opakowaniu. Jeśli moduł jest, a switch podaje PoE,
   płytka ma dwa źródła zasilania naraz.
+- Moduł PoE **nie jest wlutowany** (oględziny właściciela). Płytka to więc wariant bez PoE na wspólnej PCB, zgodny
+  z zamówieniem. Jedno źródło zasilania (USB-C).
 - Nie odczytano jeszcze: napisu na module ESP32-S3 i rewizji PCB.
 - Wniosek: układ z 8 MB PSRAM w obudowie i 16 MB flash jest zgodny z N16R8. Firmware nie używa PSRAM (ADR-016).
 
@@ -132,3 +134,29 @@ Adres MAC i adres IP nie są zapisywane w repozytorium.
 - Po HIL-02 (kopia fabrycznej flash) i przed pierwszym wgraniem GardenControl wyczyścić jednorazowo partycję NVS: `python -m esptool --chip esp32s3 -p PORT erase_region 0x9000 0x20000` (adres i rozmiar z `partitions.csv` — sprawdzić przed wykonaniem). Pozostałości fabrycznego firmware w NVS nie mogą być interpretowane jako konfiguracja. Partycja `history` (0x630000) nie wymaga czyszczenia: sektory bez nagłówka `GCH1` są traktowane jako puste (ADR-020).
 - HIL-12/HIL-16: zmierzyć latencję STOP także przy burzy pakietów broadcast w LAN (zadanie silnika ma priorytet 16, odbiór W5500 15 — ADR-023) i odnotować `diagnostics.memory.heap_min_free` oraz `alloc_failures` po teście `PUT config` z maksymalną konfiguracją.
 - Okno między resetem MCU a `board_early_init` (HW-1) jest ryzykiem sprzętowym: jeśli HIL-04/05 pokażą przekaźnik ON w bootloaderze, rozważyć hook bootloadera zerujący TCA9554 i obowiązkowo niezależne odcięcie zasilania zaworów.
+
+### Sesja stołowa 1, ciąg dalszy — 2026-12-13
+
+**HIL-08, `relay_pulse <n> 1000 CONFIRM` dla K1–K8:**
+- Każdy kanał: `readback during pulse: ok mask=` równy dokładnie bitowi kanału (K1 `0x01` … K8 `0x80`),
+  po impulsie `mask=0x00 OK`. Bity P0–P7 odpowiadają K1–K8, aktywny stan wysoki.
+- Wyjątek w logu: dla K2 brak linii `readback after` i `Note`. Kod drukuje te trzy linie razem, po wyłączeniu kanału.
+  Następne polecenie (K3) przeszło kontrolę wstępną „wszystkie wyjścia OFF”. Wniosek: K2 był wyłączony, a w logu
+  zabrakło wydruku albo fragmentu wklejenia. Do powtórzenia.
+- To potwierdzenie logiczne (poziom pinów ekspandera). Czy klika właściwy przekaźnik i czy przełączają się styki
+  COM–NO/COM–NC, wymaga obserwacji albo miernika. Nie zgłoszone.
+
+**HIL-10, odłączenie kabla LAN:**
+- `W gc.eth: link down` po wyjęciu kabla, `eth` → `link=0`, po włożeniu `I gc.eth: link up` i po około 2 s
+  ponownie adres z DHCP.
+- Uwaga: przy `link=0` polecenie `eth` nadal pokazuje ostatni adres IP. W commissioning to tylko informacja.
+  Sterownik ma zgłaszać brak łączności według stanu linku (do sprawdzenia w HIL-17).
+
+**HIL-11, RTC:**
+- `rtc set 1797116544` → `ESP_OK`, `2026-12-12T23:02:24Z`. Po 8 s `rtc` → `utc=1797116552`, czas biegnie.
+- **W gnieździe nie ma baterii** i właściciel nie ma jej teraz pod ręką. Podtrzymania czasu i dryftu po zaniku
+  zasilania nie da się sprawdzić. Bez baterii czas po każdym zaniku zasilania musi zostać odrzucony (flaga OS),
+  a sterownik bierze czas z SNTP.
+- Typ baterii: wiki podaje tylko „RTC battery header”. Na stronie produktu, w części, której nie udało się odczytać
+  dosłownie, jest zapis „1220 … supports only rechargeable 3V~3.3V Batt”. Przed zakupem potwierdzić u producenta.
+  Do czasu potwierdzenia nie wkładać zwykłej, nieładowalnej CR1220.

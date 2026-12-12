@@ -302,5 +302,8 @@ Bez sprzętu:
 - Problem i poprawka instrukcji: `miniterm` na Windows kończy się błędem `ClearCommError` po każdym resecie
   (wbudowane USB odłącza się przy resecie układu). [`FIRST_FLASH.md`](FIRST_FLASH.md) zaleca teraz esp-idf-monitor
   1.11.0, który łączy się ponownie sam, i ma kroki dla Windows 11 (PowerShell, `"16MB"` w cudzysłowie, podwójny odczyt kopii).
-- Kolejne kroki: wariant płytki (moduł PoE), oznaczenie modułu, urządzenie 0x53; HIL-03 i HIL-08 z obserwacją
-  styków; HIL-10 (odłączenie kabla); HIL-11 (`rtc set`, bateria); potem HIL-04/05 (przekaźnik przez reset) z miernikiem.
+- 2026-12-13: moduł PoE niewlutowany, więc to wariant bez PoE. HIL-08 logicznie zgodny (K1–K8 = bity P0–P7, aktywny
+  stan wysoki), bez zgłoszonej obserwacji styków. HIL-10: link down/up i ponowny DHCP działają. HIL-11: zapis
+  i odczyt RTC działają, baterii brak.
+- Kolejne kroki: obserwacja styków K1–K8 (HIL-03/08); test zaniku zasilania bez baterii (RTC ma być INVALID);
+  oznaczenie modułu, urządzenie 0x53; potem HIL-04/05 (przekaźnik przez reset) z miernikiem.
