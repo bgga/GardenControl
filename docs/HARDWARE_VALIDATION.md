@@ -57,8 +57,8 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-01 | Identyfikacja: model, rewizja PCB, moduł, flash ID, PSRAM | oględziny, `esptool chip-id`, `flash-id` | N16R8, 16 MB | partial — układ, PSRAM i flash zgodne; wariant bez PoE (moduł PoE niewlutowany); brak odczytu modułu i rewizji PCB (rozdz. 5) | 2026-12-12 |
 | HIL-02 | Backup fabrycznej flash (jeżeli dozwolone) | `esptool read-flash` po potwierdzeniu rozmiaru | plik + SHA256 prywatnie | pass — 2 odczyty po 16 777 216 B, ten sam SHA-256 | 2026-12-12 |
 | HIL-03 | Stan 8 przekaźników po podaniu zasilania (fabryczny firmware i commissioning) | miernik ciągłości COM–NO, bez obciążeń | wszystkie OFF | partial — commissioning: rejestry TCA9554 = 0x00 (stan logiczny); styków nie mierzono | 2026-12-12 |
-| HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning: `relay_pulse` nie wystarcza (wyłącza po czasie) — użyć `reset_test <n> restart_raw CONFIRM` z przytrzymanym BOOT **oraz** osobno: kanał ON przez `reset_test`, następnie przytrzymać BOOT i nacisnąć EN (reset sprzętowy, shutdown handler nie działa). Tryb `restart` (z handlerem) **nie** jest miarodajny — dałby fałszywe PASS | opisać faktyczny stan i czas dla każdego wariantu | not-run | |
-| HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `reset_test <n> restart_raw\|panic\|wdt CONFIRM` (wdt ≈ 5 s TWDT), po starcie `relays` i `info`; dla `panic`/`wdt` zmierzyć osobno czas zapisu core dump do flash (styki pozostają ON przez cały ten czas) | OFF po inicjalizacji; zmierzyć czas ON po resecie (oscyloskop/miernik na COM–NO) | not-run | |
+| HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning: `relay_pulse` nie wystarcza (wyłącza po czasie) — użyć `reset_test <n> restart_raw CONFIRM` z przytrzymanym BOOT **oraz** osobno: kanał ON przez `reset_test`, następnie przytrzymać BOOT i nacisnąć EN (reset sprzętowy, shutdown handler nie działa). Tryb `restart` (z handlerem) **nie** jest miarodajny — dałby fałszywe PASS | opisać faktyczny stan i czas dla każdego wariantu | not-run — odłożony przez właściciela 2026-12-13 | |
+| HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `reset_test <n> restart_raw\|panic\|wdt CONFIRM` (wdt ≈ 5 s TWDT), po starcie `relays` i `info`; dla `panic`/`wdt` zmierzyć osobno czas zapisu core dump do flash (styki pozostają ON przez cały ten czas) | OFF po inicjalizacji; zmierzyć czas ON po resecie (oscyloskop/miernik na COM–NO) | partial — `restart_raw`, `panic`, `wdt`: restart i ponowna inicjalizacja według logu; czasu styków nie mierzono (rozdz. 5) | 2026-12-13 |
 | HIL-06 | Brownout zasilania | regulowany zasilacz, bez wody | opisać | not-run | |
 | HIL-07 | Awaria I2C (odczyt błędów) | wyłącznie programowa symulacja / bezpieczna metoda, bez zwarć | alarm, UNKNOWN | not-run | |
 | HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | pass — K1–K8: bit ekspandera zgodny z kanałem, właściwy przekaźnik przełącza (obserwacja właściciela) | 2026-12-13 |
@@ -160,3 +160,17 @@ Adres MAC i adres IP nie są zapisywane w repozytorium.
 - Typ baterii: wiki podaje tylko „RTC battery header”. Na stronie produktu, w części, której nie udało się odczytać
   dosłownie, jest zapis „1220 … supports only rechargeable 3V~3.3V Batt”. Przed zakupem potwierdzić u producenta.
   Do czasu potwierdzenia nie wkładać zwykłej, nieładowalnej CR1220.
+
+**HIL-11, zanik zasilania bez baterii:** po odłączeniu USB na około 10 s i ponownym podłączeniu `rtc` →
+`rtc time INVALID (oscillator stop flag or implausible)`, `info` → `rtc present=1 valid=0`. Czas bez baterii
+jest poprawnie odrzucany.
+
+**HIL-05, `reset_test 1 <tryb> CONFIRM`** (K1 załączony, reset po 1 s):
+- `restart_raw`: `rst:0xc (RTC_SW_CPU_RST)`, `gc.board: reset=sw` po 189 ms od startu bootloadera.
+- `panic`: `abort()`, zapis core dump do flash około 40 ms (`11743` → `11784`), `reset=panic` po 207 ms od startu.
+- `wdt`: TWDT po około 5 s, zapis core dump około 80 ms (`12808` → `12888`), `reset=task_wdt` po 206 ms od startu.
+- Po resecie programowym USB się nie odłącza, monitor pokazał cały log bez ponownego łączenia.
+- Wniosek z logów (nie pomiar): K1 może pozostać załączony od resetu do `board_early_init`, czyli w przybliżeniu
+  zapis core dump plus około 0,2 s startu. Czy styki faktycznie tak się zachowują, wymaga obserwacji K1
+  albo miernika. Po restarcie nie wpisano `relays`.
+- HIL-04 (tryb pobierania) odłożony przez właściciela.
