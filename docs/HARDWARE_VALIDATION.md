@@ -202,3 +202,9 @@ jest poprawnie odrzucany.
 - `last_stop_latency_ms: 0`: STOP był przed tym restartem, a wartość nie przetrwa restartu. Do powtórzenia.
 - Diagnostyka wymaga tokenu w nagłówku (`Authorization: Bearer`). Adres wpisany ręcznie w nowej karcie
   zwraca `{"error":"unauthorized"}`, zgodnie z API.md. Odczyt przez panel: zakładka System.
+- STOP z panelu w trakcie sekcji (bez obciążenia sieci): odpowiedź API `latency_ms` = **3 ms** (od przyjęcia żądania
+  HTTP do potwierdzenia wyłączenia wyjść), `last_stop_latency_ms` = **0** (od zgłoszenia STOP do `all_off` w silniku,
+  rozdzielczość 1 ms, czyli poniżej 1 ms). Oba czasy to pomiar programowy bez czasu zwolnienia styków przekaźnika.
+  Latencja pod obciążeniem HTTP/MQTT to osobny test (HIL-12).
+- Uwaga do backlogu: `last_stop_latency_ms: 0` znaczy zarówno „STOP poniżej 1 ms”, jak i „STOP jeszcze nie było”.
+  Do rozważenia `null` przed pierwszym STOP albo rozdzielczość w µs.
