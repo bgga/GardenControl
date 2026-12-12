@@ -70,7 +70,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | not-run | |
 | HIL-15 | Buzzer/LED przy starcie i po resecie (GPIO46 strapping; WS2812 zachowuje kolor przez reset MCU) | obserwacja przy włączeniu zasilania i po `reset_test`/`reboot`; normalny start (nie tryb pobierania) | brak dźwięku; dioda gaśnie najpóźniej po inicjalizacji przekaźników | not-run | |
 | HIL-16 | Wpływ kasowania flash (historia, NVS) na latencję STOP i TWDT | obraz sterownika, generowanie zdarzeń (np. arm/disarm w pętli) + STOP; `diagnostics.last_stop_latency_ms`, log | STOP ≤ 250 ms, brak resetów TWDT | not-run | |
-| HIL-17 | Obraz sterownika: kod setup na konsoli USB, panel WWW, logowanie, konfiguracja, restart → rozbrojony | przeglądarka w LAN, `GET /api/v1/diagnostics` | zgodnie z docs/API.md | partial — kod setup, ustawienie hasła, logowanie, panel rozbrojony; konfiguracja i restart do sprawdzenia | 2026-12-13 |
+| HIL-17 | Obraz sterownika: kod setup na konsoli USB, panel WWW, logowanie, konfiguracja, restart → rozbrojony | przeglądarka w LAN, `GET /api/v1/diagnostics` | zgodnie z docs/API.md | partial — logowanie, konfiguracja zachowana po restarcie, start rozbrojony, sekcja 1 min, STOP; `diagnostics` nie odczytane | 2026-12-13 |
 | HIL-18 | MQTT na urządzeniu wyłącznie z testowym brokerem | `scripts/mqtt-test-broker.sh` na komputerze w izolowanej sieci (wymaga bind na adresie LAN — osobna decyzja) | availability, discovery, odrzucenie retained, LWT po odłączeniu kabla | not-run | |
 | HIL-19 | Wejście DI z funkcją `stop` | przycisk/zestyk zgodny ze specyfikacją izolacji | STOP ALL, blokada uzbrojenia przy aktywnym wejściu | not-run | |
 | HIL-20 | Trwała historia po zaniku zasilania | odłączenie zasilania w trakcie generowania zdarzeń | po starcie historia odczytywalna, `torn_records` ≤ 1 | not-run | |
@@ -190,3 +190,7 @@ jest poprawnie odrzucany.
 - Kod setup wypisany na konsoli USB (`W gc.net: *** SETUP CODE …`). Kod wylosowany przy pierwszym starcie
   przepadł po RESET, bo monitor połączył się ponownie dopiero po jego wypisaniu. Kod z kolejnego startu zadziałał.
 - Właściciel ustawił hasło i zalogował się. Panel pokazuje: rozbrojony, sprzęt niezweryfikowany, przekaźniki wyłączone.
+- Ciąg dalszy (obserwacja właściciela): konfiguracja z sekcją testową na K1 zachowana po restarcie, po starcie
+  sterownik rozbrojony. Po uzbrojeniu ręczny start sekcji na 1 minutę: K1 załączył się i sam wyłączył po minucie.
+  Ponowny start i STOP w panelu: K1 wyłączony, sterownik rozbrojony, zgodnie z SAFETY.md („STOP … domyślnie
+  rozbraja”). Latencji STOP nie mierzono (HIL-12).
