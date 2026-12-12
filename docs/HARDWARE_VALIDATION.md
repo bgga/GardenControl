@@ -70,7 +70,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | not-run | |
 | HIL-15 | Buzzer/LED przy starcie i po resecie (GPIO46 strapping; WS2812 zachowuje kolor przez reset MCU) | obserwacja przy włączeniu zasilania i po `reset_test`/`reboot`; normalny start (nie tryb pobierania) | brak dźwięku; dioda gaśnie najpóźniej po inicjalizacji przekaźników | not-run | |
 | HIL-16 | Wpływ kasowania flash (historia, NVS) na latencję STOP i TWDT | obraz sterownika, generowanie zdarzeń (np. arm/disarm w pętli) + STOP; `diagnostics.last_stop_latency_ms`, log | STOP ≤ 250 ms, brak resetów TWDT | not-run | |
-| HIL-17 | Obraz sterownika: kod setup na konsoli USB, panel WWW, logowanie, konfiguracja, restart → rozbrojony | przeglądarka w LAN, `GET /api/v1/diagnostics` | zgodnie z docs/API.md | not-run | |
+| HIL-17 | Obraz sterownika: kod setup na konsoli USB, panel WWW, logowanie, konfiguracja, restart → rozbrojony | przeglądarka w LAN, `GET /api/v1/diagnostics` | zgodnie z docs/API.md | partial — kod setup, ustawienie hasła, logowanie, panel rozbrojony; konfiguracja i restart do sprawdzenia | 2026-12-13 |
 | HIL-18 | MQTT na urządzeniu wyłącznie z testowym brokerem | `scripts/mqtt-test-broker.sh` na komputerze w izolowanej sieci (wymaga bind na adresie LAN — osobna decyzja) | availability, discovery, odrzucenie retained, LWT po odłączeniu kabla | not-run | |
 | HIL-19 | Wejście DI z funkcją `stop` | przycisk/zestyk zgodny ze specyfikacją izolacji | STOP ALL, blokada uzbrojenia przy aktywnym wejściu | not-run | |
 | HIL-20 | Trwała historia po zaniku zasilania | odłączenie zasilania w trakcie generowania zdarzeń | po starcie historia odczytywalna, `torn_records` ≤ 1 | not-run | |
@@ -182,3 +182,11 @@ jest poprawnie odrzucany.
 - Niezgodność do wyjaśnienia: w trybie `wdt` log pokazuje około 6 s od załączenia do resetu (`t=6737` → `12881` ms).
   Oszacowanie „około sekundę” jest więc niedokładne albo dotyczyło innego testu. Do powtórzenia ze stoperem
   albo miernikiem.
+
+**HIL-17, obraz sterownika 0.2.0** (`gardencontrol-controller-0.2.0.bin`, `ELF file SHA256: 25320886a...`, zgodny z `dist/0.2.0`):
+- Start: `reset=usb relays=1 inputs=1 rtc=1/0 nvs=1`, `config load: empty rev=0`, `history: … torn records 0`,
+  `wall time invalid until SNTP sync - scheduler inactive`, `http server on port 80`, link i DHCP po około 3 s.
+- Po około 30 s `rtc updated from sntp: ESP_OK`.
+- Kod setup wypisany na konsoli USB (`W gc.net: *** SETUP CODE …`). Kod wylosowany przy pierwszym starcie
+  przepadł po RESET, bo monitor połączył się ponownie dopiero po jego wypisaniu. Kod z kolejnego startu zadziałał.
+- Właściciel ustawił hasło i zalogował się. Panel pokazuje: rozbrojony, sprzęt niezweryfikowany, przekaźniki wyłączone.
