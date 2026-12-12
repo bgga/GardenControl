@@ -1,9 +1,9 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-11 (sesja 6: audyt 0.3.0-dev przez 2 subagentów i alerty CodeQL — [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md); sesja 5: porządki po scaleniu do `master`, diagnoza czerwonego CI na PR-ach Dependabota; wcześniej sesja 4: CI/CD, licencja Apache-2.0; sesja 3: domknięcie 0.2.0, architektura hybrydowa; nadal przed dostawą płytki)
+Ostatnia aktualizacja: 2026-12-12 (sesja 10: płytka dostarczona, pierwsza sesja stołowa — kopia fabrycznej flash, commissioning 0.2.0 na płytce; wcześniej sesja 9: skille Claude Code; sesja 6: audyt 0.3.0-dev — [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md))
 
 - **Wydanie do testów sprzętowych: 0.2.0** — tag `v0.2.0`, artefakty `dist/0.2.0` (UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS). Do HIL używać tej wersji (prompt na tagu: `PROMPT_HARDWARE.md` w katalogu głównym; na `master`: `docs/development/PROMPT_HARDWARE.md`).
-- **Wersja rozwojowa: 0.3.0-dev** — gałąź `master` (od scalenia `76a2a30`, 2026-12-11; wcześniej `feature/hybrid-server` i `feature/ci-cd`): protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Obrazy `dist/0.3.0-dev` zbudowane z commitu `f0ca748` (wyłącznie do przyszłych HIL-21…23, nie zamiast 0.2.0). **Żaden** element nie był uruchomiony na fizycznej płytce. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
+- **Wersja rozwojowa: 0.3.0-dev** — gałąź `master` (od scalenia `76a2a30`, 2026-12-11; wcześniej `feature/hybrid-server` i `feature/ci-cd`): protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Obrazy `dist/0.3.0-dev` zbudowane z commitu `f0ca748` (wyłącznie do przyszłych HIL-21…23, nie zamiast 0.2.0). Na płytce działał dotąd tylko obraz commissioning 0.2.0 (sesja 10). Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -287,3 +287,20 @@ Bez sprzętu:
 2. Kontrolna przebudowa `scripts/build.sh --clean` na `0a7705a`: 10/10 plików `.bin`/`.elf` bajtowo identycznych z `dist/0.2.0`, 0 ostrzeżeń; oryginalny `dist/0.2.0` zachowany (`sha256sum -c` 12/12).
 3. `docs/releases/0.2.0.md` dla 0.2.0, [`AUDIT_REPORT.md`](AUDIT_REPORT.md) w wersji końcowej.
 4. Tag `v0.2.0` — wersja do testów sprzętowych; wypchnięty do `origin` za zgodą właściciela (2026-12-11) razem z `master` i gałęzią `feature/hybrid-server`.
+
+## Sesja 10 — pierwsza sesja stołowa na płytce (2026-12-12, gałąź `feature/hil-bench-1`)
+- Płytka dostarczona. Podłączona przez USB do komputera właściciela z Windows 11, nie do serwera z repozytorium.
+  Polecenia wykonuje właściciel, wyniki wkleja do sesji. Zasilanie tylko z USB-C, bez obciążeń.
+- Przed startem sprawdzone na serwerze: `sha256sum -c` w `dist/0.2.0` i `dist/0.3.0-dev` (wszystko OK), adresy
+  w poleceniach zgodne z `partitions.csv`, esptool w toolchainie 4.14.0, esp-idf-monitor 1.11.0.
+- Wykonane (szczegóły i cytaty z logów: [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md), rozdz. 5):
+  - HIL-01 częściowo: ESP32-S3 rev v0.2, PSRAM 8 MB w obudowie, flash 16 MB, Secure Boot i Flash Encryption
+    wyłączone. **Napis na PCB „ESP32-S3-POE-ETH-8DI-8RO”** (zamówiony wariant bez PoE) — do wyjaśnienia.
+  - HIL-02: kopia fabrycznej flash, 2 zgodne odczyty, SHA-256 `e237d550…c988`, u właściciela.
+  - Commissioning 0.2.0 wgrany i uruchomiony: `info`, `i2c_scan`, `relays`, `di`, `rtc`, `eth` odpowiadają.
+    Na I2C dodatkowo nieznane urządzenie `0x53`.
+- Problem i poprawka instrukcji: `miniterm` na Windows kończy się błędem `ClearCommError` po każdym resecie
+  (wbudowane USB odłącza się przy resecie układu). [`FIRST_FLASH.md`](FIRST_FLASH.md) zaleca teraz esp-idf-monitor
+  1.11.0, który łączy się ponownie sam, i ma kroki dla Windows 11 (PowerShell, `"16MB"` w cudzysłowie, podwójny odczyt kopii).
+- Kolejne kroki: wariant płytki (moduł PoE), oznaczenie modułu, urządzenie 0x53; HIL-03 i HIL-08 z obserwacją
+  styków; HIL-10 (odłączenie kabla); HIL-11 (`rtc set`, bateria); potem HIL-04/05 (przekaźnik przez reset) z miernikiem.

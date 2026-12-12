@@ -1,7 +1,8 @@
 # Walidacja sprzętu — Waveshare ESP32-S3-ETH-8DI-8RO (bez PoE, RS485)
 
-Status: **UNVERIFIED_HARDWARE** — płytka nie była jeszcze fizycznie dostępna (stan na 2026-12-10). Wszystkie dane poniżej pochodzą z dokumentacji
-i kodu producenta. Żaden wiersz nie jest wynikiem pomiaru.
+Status: **UNVERIFIED_HARDWARE**. Płytka jest dostępna od 2026-12-12, podłączona przez USB do komputera właściciela
+z Windows 11 (nie do serwera z repozytorium). Rozdziały 1–3 pochodzą z dokumentacji i kodu producenta. Wyniki
+z płytki są wyłącznie w rozdz. 4 i 5, każdy z datą i dowodem.
 
 ## 1. Źródła przeanalizowane (2026-12-10)
 
@@ -20,11 +21,11 @@ Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do 
 
 | Funkcja | Wartość w firmware | Źródła zgodne | Rozbieżności / niepewność | Do sprawdzenia na stole (HIL) |
 |---|---|---|---|---|
-| Moduł | wg źródeł ESP32-S3-WROOM-1U-N16R8; firmware: flash 16 MB **DIO** 80 MHz, **PSRAM wyłączony** (ADR-016) | S2, S3 | S2: „customizable for other modules” | `esptool flash-id`, `chip-id`, oznaczenie na module; log PSRAM przy starcie |
+| Moduł | wg źródeł ESP32-S3-WROOM-1U-N16R8; firmware: flash 16 MB **DIO** 80 MHz, **PSRAM wyłączony** (ADR-016) | S2, S3 | S2: „customizable for other modules” | odczyt 2026-12-12: układ z PSRAM 8 MB w obudowie, flash 16 MB (HIL-01); oznaczenie na module — do odczytania |
 | Przekaźniki 1–8 | TCA9554 @0x20, bity P0–P7 = przekaźnik 1–8, **aktywny stan wysoki** | S1 (EXIO1–8), S3 (`inverted: false`), S4 (ALL_ON = high) | brak schematu toru transoptor/tranzystor | polaryzacja i stan przy power-on/reset/bootloaderze/brownout/awarii I2C dla każdego kanału |
 | Inicjalizacja TCA9554 | OUTPUT=0x00 → POLARITY=0x00 → CONFIG=0x00, odczyt kontrolny wszystkich trzech | S4 `TCA9554PWR_Init()`: `Set_EXIOS(0)` przed `Mode_EXIOS(0)` | po power-on TCA9554 ma piny jako wejścia z wewnętrznymi podciągnięciami (dane katalogowe TI) — czy to wystarcza do wysterowania transoptora, nieznane | stan styków w oknie od podania zasilania do inicjalizacji firmware; czas tego okna |
 | Reset TCA9554 | brak linii reset z MCU (TCA9554 nie ma pinu RESET) | S4 brak obsługi resetu | **ekspander zachowuje stan wyjść podczas resetu MCU** (watchdog, panic, esp_restart, bootloader) | zmierzyć, jak długo przekaźnik pozostaje ON po resecie MCU w trakcie pracy |
-| I2C | SDA GPIO42, SCL GPIO41, 100 kHz | S1, S3, S5 | — | przebieg/pull-upy; odporność na zakłócenia od przekaźników |
+| I2C | SDA GPIO42, SCL GPIO41, 100 kHz | S1, S3, S5 | 2026-12-12: na magistrali odpowiada też **0x53** — urządzenie nieopisane w S1/S2, nieznane | przebieg/pull-upy; odporność na zakłócenia od przekaźników; co jest pod 0x53 |
 | RTC | PCF85063ATL @0x51, INT GPIO40 | S1 (INT GPIO40), S3, S4 | S4 liczy rok od 1970 (niestandardowo) i nie ustawia CAP_SEL; firmware GardenControl (v0.2.0) liczy od 2000, uznaje czas za ważny tylko ze znacznikiem 0xA5 w RAM_byte (0x03), przy STOP=0, trybie 24 h, OS=0 i poprawnym BCD, w latach 2025–2099; ustawia CAP_SEL = 12,5 pF (`CONFIG_GC_PCF85063_CAP_12P5`, do potwierdzenia z kwarcem na płytce). Czas zapisany kodem producenta będzie przez GardenControl odrzucony do synchronizacji SNTP | flaga OS, podtrzymanie bateryjne, dryft przy CAP_SEL 7 pF vs 12,5 pF |
 | DI1–DI8 | GPIO4–GPIO11, pull-up, aktywne niskie (odwrócone) | S1, S3 (`INPUT_PULLUP`, `inverted: true`), S4 | parametry izolacji (napięcia, prąd, max częstotliwość) nieznane | poziomy, NPN/PNP, czas reakcji, max częstotliwość (dla przepływomierza) |
 | W5500 | SPI2: SCLK15, MOSI13, MISO14, CS16, INT12, **RST GPIO39** | S1, S3, S5 (bez RST); **RST tylko S4** (`ETH_PHY_RST 39`) | GPIO39 nie występuje w tabelach wiki; przyjęto za S4 | czy GPIO39 jest podłączony do RST W5500; DHCP, link down/up |
@@ -45,23 +46,25 @@ Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do 
 6. Dioda stanu i brzęczyk (od 0.3.0, ADR-030) są tylko informacyjne. `board_early_init()` gasi diodę zaraz po bezpiecznej inicjalizacji przekaźników (WS2812 zachowuje ostatni kolor przez reset MCU, więc bez tego po restarcie mogłaby dalej pokazywać „podlewanie”) i trzyma brzęczyk w ciszy. Zadanie sygnalizacji (priorytet 2, poza task watchdog) czyta tylko migawkę stanu i dziennik zdarzeń — nie może opóźnić STOP ani przełączania wyjść; błąd RMT/LEDC jest tylko zliczany w `diagnostics.hardware.signal_errors`.
 5. Okno „przekaźnik zachowuje stan podczas resetu MCU” jest **ryzykiem sprzętowym niemożliwym do usunięcia programowo** — wymaga pomiaru HIL i, przy instalacji wodnej, niezależnego odcięcia (zawór główny NC / wyłącznik zasilania 24 VAC).
 
-## 4. Checklista HIL (do wykonania po dostawie; żadna pozycja nie została wykonana)
+## 4. Checklista HIL
+
+Stan kolumny „Wynik”: `not-run`, `partial` (wykonana część metody, opis w rozdz. 5), `pass`, `fail`.
 
 Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instalacja przez `FLASHING.md` (esptool) albo instalator ESP Web Tools (GitHub Pages, `docs/CI_CD.md` rozdz. 5). Po zaliczeniu: raport `docs/hil-reports/<wersja>.json` (SHA-256 testowanych obrazów) i ręczny workflow *Promote release* — dopiero wtedy wersja staje się stabilna.
 
 | ID | Test | Metoda | Oczekiwane | Wynik | Data |
 |---|---|---|---|---|---|
-| HIL-01 | Identyfikacja: model, rewizja PCB, moduł, flash ID, PSRAM | oględziny, `esptool chip-id`, `flash-id` | N16R8, 16 MB | not-run | |
-| HIL-02 | Backup fabrycznej flash (jeżeli dozwolone) | `esptool read-flash` po potwierdzeniu rozmiaru | plik + SHA256 prywatnie | not-run | |
-| HIL-03 | Stan 8 przekaźników po podaniu zasilania (fabryczny firmware i commissioning) | miernik ciągłości COM–NO, bez obciążeń | wszystkie OFF | not-run | |
+| HIL-01 | Identyfikacja: model, rewizja PCB, moduł, flash ID, PSRAM | oględziny, `esptool chip-id`, `flash-id` | N16R8, 16 MB | partial — układ, PSRAM i flash zgodne; napis na PCB „ESP32-S3-POE-ETH-8DI-8RO”, wariant do wyjaśnienia (rozdz. 5) | 2026-12-12 |
+| HIL-02 | Backup fabrycznej flash (jeżeli dozwolone) | `esptool read-flash` po potwierdzeniu rozmiaru | plik + SHA256 prywatnie | pass — 2 odczyty po 16 777 216 B, ten sam SHA-256 | 2026-12-12 |
+| HIL-03 | Stan 8 przekaźników po podaniu zasilania (fabryczny firmware i commissioning) | miernik ciągłości COM–NO, bez obciążeń | wszystkie OFF | partial — commissioning: rejestry TCA9554 = 0x00 (stan logiczny); styków nie mierzono | 2026-12-12 |
 | HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning: `relay_pulse` nie wystarcza (wyłącza po czasie) — użyć `reset_test <n> restart_raw CONFIRM` z przytrzymanym BOOT **oraz** osobno: kanał ON przez `reset_test`, następnie przytrzymać BOOT i nacisnąć EN (reset sprzętowy, shutdown handler nie działa). Tryb `restart` (z handlerem) **nie** jest miarodajny — dałby fałszywe PASS | opisać faktyczny stan i czas dla każdego wariantu | not-run | |
 | HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `reset_test <n> restart_raw\|panic\|wdt CONFIRM` (wdt ≈ 5 s TWDT), po starcie `relays` i `info`; dla `panic`/`wdt` zmierzyć osobno czas zapisu core dump do flash (styki pozostają ON przez cały ten czas) | OFF po inicjalizacji; zmierzyć czas ON po resecie (oscyloskop/miernik na COM–NO) | not-run | |
 | HIL-06 | Brownout zasilania | regulowany zasilacz, bez wody | opisać | not-run | |
 | HIL-07 | Awaria I2C (odczyt błędów) | wyłącznie programowa symulacja / bezpieczna metoda, bez zwarć | alarm, UNKNOWN | not-run | |
 | HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | not-run | |
-| HIL-09 | DI1–DI8 polaryzacja i debounce | źródło sygnału zgodne ze specyfikacją izolacji | zmiana stanu w UI/konsoli | not-run | |
-| HIL-10 | W5500: DHCP, odłączenie kabla, RST GPIO39 | commissioning `eth` | IP, link down/up | not-run | |
-| HIL-11 | RTC: odczyt, zapis, podtrzymanie bateryjne, flaga OS, znacznik, CAP_SEL | commissioning `rtc`, `rtc set <unix>`; odłączenie zasilania na ≥ 1 h; porównanie dryftu z SNTP po 24 h; sprawdzić, że czas ustawiony fabrycznym firmware jest odrzucany (brak znacznika) | czas zachowany po zaniku zasilania, dryft < 2 s/dobę | not-run | |
+| HIL-09 | DI1–DI8 polaryzacja i debounce | źródło sygnału zgodne ze specyfikacją izolacji | zmiana stanu w UI/konsoli | partial — tylko spoczynek bez podłączeń | 2026-12-12 |
+| HIL-10 | W5500: DHCP, odłączenie kabla, RST GPIO39 | commissioning `eth` | IP, link down/up | partial — link i DHCP działają; odłączenie kabla nie sprawdzone | 2026-12-12 |
+| HIL-11 | RTC: odczyt, zapis, podtrzymanie bateryjne, flaga OS, znacznik, CAP_SEL | commissioning `rtc`, `rtc set <unix>`; odłączenie zasilania na ≥ 1 h; porównanie dryftu z SNTP po 24 h; sprawdzić, że czas ustawiony fabrycznym firmware jest odrzucany (brak znacznika) | czas zachowany po zaniku zasilania, dryft < 2 s/dobę | partial — pierwszy odczyt: czas odrzucony (INVALID), zgodnie z oczekiwaniem | 2026-12-12 |
 | HIL-12 | Latencja STOP pod obciążeniem HTTP/MQTT | log czasu engine + pomiar styków | ≤250 ms (cel software) | not-run | |
 | HIL-13 | RS485 z rzeczywistym modułem Modbus RTU Relay — obraz z `CONFIG_GC_MODBUS_ENABLE=y` (monitor, zapisy zablokowane) | 1) echo: czy odbiornik widzi własną ramkę (`modbus.worker[].crc_errors`/`timeouts` w `diagnostics`; jeśli tak — `CONFIG_GC_RS485_ECHO=y`); 2) odczyt wersji 0x8000 i adresu 0x4000 **przed** jakimkolwiek zapisem; 3) timeout pierwszego bajtu vs prędkość (9600 i docelowa); 4) odpięcie A/B, restart MCU, zanik zasilania modułu — stan przekaźników po każdym zdarzeniu. Zapisy (przełączanie bez obciążenia) dopiero po osobnej zmianie kodu odblokowującej wyjścia (ADR-023) | zachowanie opisane; bez potwierdzonego odcięcia wody moduł nie steruje zaworami | not-run | |
 | HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | not-run | |
@@ -78,6 +81,52 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-25 | Brzęczyk (firmware 0.3.0): słyszalność, częstotliwość, sygnały | commissioning: `beep 200`, `beep 200 1000`, `beep 200 4000` (pasywny czy aktywny, najlepsza częstotliwość → `CONFIG_GC_BUZZER_FREQ_HZ`); obraz sterownika: STOP z panelu, nowy alarm krytyczny, potwierdzenie, cisza nocna; latencja STOP mierzona w trakcie sygnału | STOP: jeden dźwięk 400 ms; alarm: 3 krótkie, powtórka po 10 min, potwierdzenie wycisza; w ciszy nocnej tylko potwierdzenie STOP; STOP ≤ 250 ms także podczas sygnału | not-run | |
 
 Wyniki należy wpisywać wyłącznie po faktycznym pomiarze, z opisem metody i dowodem (log/zdjęcie).
+
+## 5. Wyniki z płytki
+
+### Sesja stołowa 1 — 2026-12-12
+
+Warunki: zasilanie wyłącznie z USB-C komputera właściciela (Windows 11), bez obciążeń na przekaźnikach, kabel LAN
+podłączony. Narzędzia: esptool 4.14.0, esp-idf-monitor 1.11.0 (te same wersje co w ESP-IDF v5.5.6 projektu).
+Polecenia według [FIRST_FLASH.md](FIRST_FLASH.md). Dowód: logi konsoli wklejone przez właściciela do sesji Claude Code.
+Adres MAC i adres IP nie są zapisywane w repozytorium.
+
+**HIL-01, identyfikacja (`chip_id`, `flash_id`, `get_security_info`):**
+- Układ: `ESP32-S3 (QFN56) (revision v0.2)`, `Features: WiFi, BLE, Embedded PSRAM 8MB (AP_3v3)`, kwarc 40 MHz.
+- USB: `USB mode: USB-Serial/JTAG`, port COM z `VID_303A`. Mostka USB-UART brak, zgodnie z ADR-016.
+- Flash: `Manufacturer: 46`, `Device: 4018`, `Detected flash size: 16MB`, `Flash type set in eFuse: quad`,
+  `Flash voltage set by eFuse to 3.3V`. Bootloader GardenControl: `SPI Flash Size : 16MB`, `spi_flash: detected chip: generic`.
+- Zabezpieczenia: `Secure Boot: Disabled`, `Flash Encryption: Disabled`, `SPI_BOOT_CRYPT_CNT: 0x0`,
+  `BLOCK_KEY0…5 - USER/EMPTY`. eFuse nie zmieniano.
+- Oznaczenie PCB (odczyt właściciela): **„ESP32-S3-POE-ETH-8DI-8RO”**. Zamówiony był wariant bez PoE. Wiki
+  producenta opisuje jedną płytkę w dwóch wersjach („includes both common network port and POE Ethernet port
+  versions”; port PoE „can be connected to PoE module (PoE port version only)”), ale nie podaje, jak je odróżnić. Do
+  sprawdzenia: czy moduł PoE jest wlutowany i jaki SKU jest na opakowaniu. Jeśli moduł jest, a switch podaje PoE,
+  płytka ma dwa źródła zasilania naraz.
+- Nie odczytano jeszcze: napisu na module ESP32-S3 i rewizji PCB.
+- Wniosek: układ z 8 MB PSRAM w obudowie i 16 MB flash jest zgodny z N16R8. Firmware nie używa PSRAM (ADR-016).
+
+**HIL-02, kopia fabrycznej flash:**
+- Dwa odczyty `read_flash 0 0x1000000`, każdy 16 777 216 B w 384 s.
+- Oba pliki: SHA-256 `e237d55046a1919f7879ea7a493fdadbb270265996cc63b1a8ebef5a65b5c988`.
+- Kopia jest u właściciela, poza repozytorium.
+- Do potwierdzenia: że kopia powstała przed wgraniem GardenControl (zawiera program producenta) i że NVS
+  wyczyszczono (`erase_region 0x9000 0x20000`) przed wgraniem commissioning.
+
+**Commissioning 0.2.0** (`gardencontrol-commissioning-0.2.0.bin`, SHA-256 `f6980559…`):
+- Wgranie: 4× `Hash of data verified`, start z `ota_0`.
+- Log startu: `App version: 0.2.0`, `ELF file SHA256: 0f5c188fb...` (zgodny z `dist/0.2.0`),
+  `gc.board: reset=usb relays=1 inputs=1 rtc=1/0 nvs=1`.
+- `info`: `chip: esp32s3 rev 0.2 cores=2 flash=16777216 bytes`, `reset: usb abnormal=0`, `heap free=348880`.
+- `i2c_scan`: `0x20` (TCA9554), `0x51` (PCF85063) i dodatkowo **`0x53`**. Urządzenie pod 0x53 nie jest opisane
+  w źródłach S1–S5. Firmware go nie adresuje. Do zidentyfikowania (oględziny układów przy RTC, schemat od producenta).
+- `relays`: `input=0x00 output=0x00 polarity=0x00 config=0x00`, K1–K8 `latch=0 pin=0`. To stan logiczny ekspandera,
+  nie pomiar styków (HIL-03 nadal wymaga miernika albo obserwacji).
+- `di`: `energised=00000000`, `raw_levels=0xff`, nic nie podłączone. Zgodne z pull-up i logiką odwróconą.
+- `rtc`: `rtc time INVALID (oscillator stop flag or implausible)`. Zgodne z oczekiwaniem: czasu nie ustawiał
+  GardenControl (brak znacznika), a flaga OS mogła zostać po montażu. Bateria podtrzymująca: do sprawdzenia.
+- `eth`: `link up` około 2 s po starcie interfejsu, adres z DHCP w LAN, `rst_gpio=39`. Działanie z resetem na GPIO39
+  nie dowodzi jeszcze, że GPIO39 jest połączony z RST W5500.
 
 ### Uwagi do kolejności (audyt v0.2.0)
 - Po HIL-02 (kopia fabrycznej flash) i przed pierwszym wgraniem GardenControl wyczyścić jednorazowo partycję NVS: `python -m esptool --chip esp32s3 -p PORT erase_region 0x9000 0x20000` (adres i rozmiar z `partitions.csv` — sprawdzić przed wykonaniem). Pozostałości fabrycznego firmware w NVS nie mogą być interpretowane jako konfiguracja. Partycja `history` (0x630000) nie wymaga czyszczenia: sektory bez nagłówka `GCH1` są traktowane jako puste (ADR-020).

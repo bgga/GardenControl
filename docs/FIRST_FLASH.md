@@ -35,8 +35,26 @@ python3 -m venv ~/esptool-venv
 alias esptool="$HOME/esptool-venv/bin/python -m esptool"
 ```
 
-Windows (PowerShell): `py -m venv esptool-venv`, potem `esptool-venv\Scripts\pip install "esptool==4.14.0"`.
-W komendach poniżej zamiast `esptool` wpisuj `esptool-venv\Scripts\python -m esptool`.
+Do konsoli (rozdz. 9) w tym samym środowisku instalujesz monitor Espressif, tej samej wersji co w ESP-IDF projektu:
+
+```bash
+~/esptool-venv/bin/pip install "esp-idf-monitor==1.11.0"
+```
+
+**Windows 11 (PowerShell, sprawdzone 2026-12-12):**
+
+```powershell
+mkdir C:\GardenControl; cd C:\GardenControl
+py -m venv esptool-venv
+.\esptool-venv\Scripts\python -m pip install "esptool==4.14.0" "esp-idf-monitor==1.11.0"
+function esptool { & C:\GardenControl\esptool-venv\Scripts\python.exe -m esptool @args }
+esptool version
+```
+
+- Funkcja `esptool` działa do zamknięcia okna. Po ponownym otwarciu wpisz ją jeszcze raz.
+- PowerShell zamienia `16MB` w argumencie na liczbę 16777216. W poleceniach `write_flash` pisz `--flash_size "16MB"`
+  w cudzysłowie. Adresy szesnastkowe (`0x9000`) zamieniają się na liczby dziesiętne, co esptool przyjmuje.
+- Pliki z komputera z repozytorium skopiujesz wbudowanym w Windows 11 `scp` (składnia jak wyżej).
 
 ## 3. Sprawdzenie plików
 
@@ -47,7 +65,12 @@ cd gardencontrol-0.2.0
 sha256sum -c SHA256SUMS          # wszystkie linie: OK / DOBRZE
 ```
 
-Windows: `Get-FileHash commissioning\gardencontrol-commissioning-0.2.0.bin` i porównaj ręcznie z `SHA256SUMS`.
+Windows (PowerShell), wszystkie linie naraz:
+
+```powershell
+Get-Content SHA256SUMS | ForEach-Object { $h, $f = $_ -split '\s+', 2; if ((Get-FileHash $f).Hash -eq $h) { "OK    $f" } else { "BLAD  $f" } }
+```
+
 Jeśli jakaś suma się nie zgadza, nie wgrywaj.
 
 ## 4. Port
@@ -57,7 +80,10 @@ Podłącz płytkę i znajdź jej port:
 - **Linux:** `ls -l /dev/serial/by-id/`. Zwykle `/dev/ttyACM0` (wbudowany USB ESP32-S3) albo `/dev/ttyUSB0` (mostek
   USB-UART). Brak dostępu? Użytkownik musi być w grupie `dialout` (`sudo usermod -aG dialout $USER`, potem
   wyloguj się i zaloguj).
-- **Windows:** Menedżer urządzeń → Porty (COM i LPT) → np. `COM5`.
+- **Windows:** Menedżer urządzeń → Porty (COM i LPT) → np. `COM5`. W PowerShell:
+  `Get-PnpDevice -Class Ports -PresentOnly | Format-Table -AutoSize FriendlyName, InstanceId` — płytka to wpis
+  z `VID_303A` (Espressif, USB-Serial/JTAG). Ustaw `$PORT = "COM5"` i wpisuj `-p $PORT`. Żółty wpis
+  „USB JTAG/serial debug unit” w „Inne urządzenia” to interfejs JTAG, nie przeszkadza.
 - **macOS:** `ls /dev/cu.usbmodem* /dev/cu.usbserial*`.
 
 Dalej `PORT` oznacza ten port.
@@ -78,11 +104,13 @@ esptool --chip esp32s3 -p PORT get_security_info
 
 ## 6. Kopia fabrycznego firmware (HIL-02)
 
-Cała pamięć 16 MB, trwa kilka minut:
+Cała pamięć 16 MB, odczytana dwa razy. Kopia jest pewna tylko wtedy, gdy oba odczyty mają ten sam SHA-256.
+Jeden odczyt przez USB-Serial/JTAG trwa około 6,5 minuty (zmierzone: 384 s):
 
 ```bash
-esptool --chip esp32s3 -p PORT -b 460800 read_flash 0 0x1000000 fabryczny-flash.bin
-sha256sum fabryczny-flash.bin
+esptool --chip esp32s3 -p PORT -b 460800 read_flash 0 0x1000000 fabryczny-flash-1.bin
+esptool --chip esp32s3 -p PORT -b 460800 read_flash 0 0x1000000 fabryczny-flash-2.bin
+sha256sum fabryczny-flash-1.bin fabryczny-flash-2.bin     # Windows: Get-FileHash fabryczny-flash-1.bin, fabryczny-flash-2.bin
 ```
 
 Przechowuj ją prywatnie, poza repozytorium, bo może zawierać dane fabrycznego firmware. Dzięki niej zawsze możesz
@@ -112,16 +140,27 @@ esptool --chip esp32s3 -p PORT -b 460800 --before default_reset --after hard_res
 
 Na końcu esptool pisze `Hash of data verified` dla każdego pliku i restartuje płytkę.
 
+Windows (PowerShell): całe polecenie w jednej linii, bez `\`, z `--flash_size "16MB"` w cudzysłowie (rozdz. 2)
+i ścieżkami `commissioning\...`.
+
 ## 9. Konsola i pierwsze testy
 
-Konsola przez USB (`pyserial` instaluje się razem z esptool, wyjście: `Ctrl+]`):
+Konsola przez USB, monitor Espressif z rozdz. 2 (wyjście: `Ctrl+]`):
 
 ```bash
-~/esptool-venv/bin/python -m serial.tools.miniterm --dtr 0 --rts 0 PORT 115200
+~/esptool-venv/bin/python -m esp_idf_monitor --target esp32s3 -p PORT
 ```
 
-Po starcie zobaczysz `*** GardenControl COMMISSIONING firmware - DISARMED, no schedules, no remote control ***`.
-Jeśli po otwarciu konsoli płytka się restartuje albo zatrzymuje w bootloaderze, naciśnij **RESET**. Potem wpisz:
+Windows: `C:\GardenControl\esptool-venv\Scripts\python -m esp_idf_monitor --target esp32s3 -p $PORT`.
+
+- Monitor przy starcie resetuje płytkę, więc widać cały log od bootloadera.
+- USB jest wbudowane w ESP32-S3. Każdy reset (przycisk RESET, `reboot`, `reset_test`) odłącza urządzenie od
+  komputera. Monitor czeka (`Waiting for the device to reconnect`) i łączy się sam.
+- Zwykłe terminale tego nie potrafią. `miniterm` na Windows kończy się wtedy błędem
+  `ClearCommError failed (PermissionError(13, …))`.
+- Ostrzeżenie o braku pliku ELF można zignorować. Backtrace z ewentualnego błędu odkodujesz plikiem `.elf` z `dist/`.
+
+Po starcie zobaczysz `*** GardenControl COMMISSIONING firmware - DISARMED, no schedules, no remote control ***`. Wpisz:
 
 | Polecenie | Co sprawdza | Oczekiwane |
 |---|---|---|
@@ -143,7 +182,7 @@ komputera, na którym działa sesja; w maszynie wirtualnej potrzebne jest przeka
 ## 10. Powrót do fabrycznego firmware
 
 ```bash
-esptool --chip esp32s3 -p PORT -b 460800 write_flash 0 fabryczny-flash.bin
+esptool --chip esp32s3 -p PORT -b 460800 write_flash 0 fabryczny-flash-1.bin
 ```
 
 ## 11. Obraz sterownika (dopiero po zaliczeniu testów)
