@@ -1,7 +1,7 @@
 # Python static analysis (scripts/lint.sh, CI). Bug- and security-focused rules; style is not enforced.
 target-version = "py313"
 line-length = 120
-extend-exclude = [".claude", ".toolchain", "build*", "dist", "sim-data", "server/frontend"]
+extend-exclude = [".claude/worktrees", ".toolchain", "build*", "dist", "sim-data", "server/frontend"]
 
 [lint]
 select = [
@@ -22,3 +22,5 @@ ignore = [
 "tests/integration/**" = ["S101", "S105", "S106", "S108", "S310", "S311", "S603", "S607", "ASYNC"]
 # Build/packaging scripts run trusted local tools (git, idf.py) by design.
 "scripts/**" = ["S603", "S607"]
+# Claude Code skill helpers: local dev tools that run git/test scripts and drive a local demo over HTTP.
+".claude/skills/**" = ["S310", "S311", "S602", "S603", "S607"]

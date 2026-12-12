@@ -17,6 +17,21 @@ Każda faza kończy się aktualizacją [`docs/STATUS.md`](../STATUS.md), która 
 | [`PROMPT_START.md`](PROMPT_START.md) | Pierwsza sesja: implementacja i testy bez płytki. |
 | [`PROMPT_HARDWARE.md`](PROMPT_HARDWARE.md) | Sesja po dostawie płytki: testy HIL według [`HARDWARE_VALIDATION.md`](../HARDWARE_VALIDATION.md). |
 
+## Skille projektu (`.claude/skills/`)
+
+Claude Code ładuje je sam, gdy pasują do zadania. Można je też wywołać ręcznie (`/gc-verify` itd.). Opisują powtarzalne czynności, żeby kolejne sesje nie odkrywały repozytorium od nowa i zużywały mniej tokenów. Gotowe skrypty leżą obok `SKILL.md`.
+
+| Skill | Do czego |
+|---|---|
+| `gc-map` | mapa repozytorium: co gdzie leży, które pliki zmieniają się razem, pułapki |
+| `gc-verify` | dobór testów do zmienionych plików (to samo mapowanie co w CI) i wyniki skrócone do podsumowań |
+| `gc-ship` | gałąź, commit ze skanem adresu LAN i tokenów, PR, oczekiwanie na `ci-ok`, scalenie, CI na `master` i atestacja obrazu |
+| `gc-firmware-feature` | lista kroków dla nowej funkcji firmware: rdzeń, konfiguracja, REST, sterownik, symulator, panel, testy, HIL, dokumentacja |
+| `gc-ui-check` | sprawdzanie UI i zrzuty do README w odizolowanym środowisku demo (dwa symulatory, osobny serwer) |
+| `gc-lan-redeploy` | przebudowa lokalnego kontenera serwera z kopią do wycofania i kontrolą zdrowia (adres z `.env`) |
+
+Skrypty skilli sprawdzają `scripts/lint.sh` (ruff, shellcheck) i CI.
+
 ## Uruchomienie sesji
 
 Zalecane: osobne konto lub odizolowana maszyna wirtualna bez dostępu do produkcyjnych usług i sekretów, sesja w `tmux`:

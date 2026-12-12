@@ -2,7 +2,7 @@
 # Static analysis (same commands locally and in CI). Prerequisites: scripts/setup-dev.sh --only host,lint,tools
 # Usage: scripts/lint.sh [--only python,shell,cpp,workflows,compose,docs]
 #   python     ruff (ruff.toml: bugs + security rules)
-#   shell      shellcheck scripts/*.sh
+#   shell      shellcheck scripts/*.sh, scripts/ci/*.sh, .claude/skills/*/*.sh
 #   cpp        clang-tidy on the portable core + simulator (.clang-tidy, compile_commands from a host build)
 #   workflows  actionlint + zizmor on .github/workflows, action pins (scripts/ci/verify_action_pins.py)
 #   compose    docker compose config (skipped when docker is not installed)
@@ -20,7 +20,7 @@ if want python; then
     run ruff check --no-cache --output-format concise .
 fi
 if want shell; then
-    run shellcheck scripts/*.sh scripts/ci/*.sh
+    run shellcheck scripts/*.sh scripts/ci/*.sh .claude/skills/*/*.sh
 fi
 if want cpp; then
     run cmake -S host -B build-host-tidy -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON > /dev/null

@@ -136,6 +136,18 @@ Pełny raport: [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md). 27 ustaleń: 1 wysoki
   - stan GPIO46 przy starcie.
   - Wszystko to sprawdzą HIL-15, HIL-24 i HIL-25.
 
+## Sesja 9 — skille Claude Code dla projektu (2026-12-12, gałąź `feature/claude-skills`)
+- Prośba właściciela: skille, które ułatwią pracę z projektem i zmniejszą zużycie tokenów.
+- Sześć skilli w `.claude/skills/`, opisanych w [`development/AI_WORKFLOW.md`](development/AI_WORKFLOW.md). Każdy ma krótki opis; szczegóły i skrypty ładują się dopiero przy użyciu.
+- Skrypty sprawdzone na żywo:
+  - `checks.py`: plan dla zmian względem `master` i uruchomienie lintu;
+  - `scan_staged.sh`: wykrył próbny plik z adresem LAN, zwrócił kod 1;
+  - `sim.sh`: start, `GET status`, zatrzymanie, port zamknięty;
+  - `demo_env.py` + `seed_demo_runs.py` (147 przebiegów) + `readme_shots.js` + `ui_audit.js`: 9 stron, bez przewijania w poziomie, bez błędów konsoli i czcionek;
+  - demo zatrzymane, porty zamknięte.
+  - `redeploy.sh` nieuruchamiany (wymaga zgody właściciela); powtarza kroki ręcznej przebudowy z sesji 7.
+- `ruff.toml`: wykluczenie zawężone do `.claude/worktrees`, a skrypty skilli dostały reguły per-plik jak harnessy testowe. `scripts/lint.sh` sprawdza je shellcheckiem.
+
 ## Stan funkcji
 Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
 
