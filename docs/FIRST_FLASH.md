@@ -158,6 +158,9 @@ Windows: `C:\GardenControl\esptool-venv\Scripts\python -m esp_idf_monitor --targ
   komputera. Monitor czeka (`Waiting for the device to reconnect`) i łączy się sam.
 - Zwykłe terminale tego nie potrafią. `miniterm` na Windows kończy się wtedy błędem
   `ClearCommError failed (PermissionError(13, …))`.
+- Na Windows 11 (2026-12-12) monitor po RESET nie zawsze wraca: kropki po `Waiting for the device to reconnect`
+  lecą bez końca. Wtedy zamknij go (`Ctrl+]`, a jeśli nie reaguje, zamknij okno) i uruchom ponownie z `--no-reset`.
+  Bez tej opcji monitor sam zrestartuje płytkę i zmieni stan, który chcesz odczytać.
 - Ostrzeżenie o braku pliku ELF można zignorować. Backtrace z ewentualnego błędu odkodujesz plikiem `.elf` z `dist/`.
 
 Po starcie zobaczysz `*** GardenControl COMMISSIONING firmware - DISARMED, no schedules, no remote control ***`. Wpisz:

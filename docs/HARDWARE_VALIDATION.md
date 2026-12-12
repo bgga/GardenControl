@@ -61,7 +61,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `reset_test <n> restart_raw\|panic\|wdt CONFIRM` (wdt ≈ 5 s TWDT), po starcie `relays` i `info`; dla `panic`/`wdt` zmierzyć osobno czas zapisu core dump do flash (styki pozostają ON przez cały ten czas) | OFF po inicjalizacji; zmierzyć czas ON po resecie (oscyloskop/miernik na COM–NO) | not-run | |
 | HIL-06 | Brownout zasilania | regulowany zasilacz, bez wody | opisać | not-run | |
 | HIL-07 | Awaria I2C (odczyt błędów) | wyłącznie programowa symulacja / bezpieczna metoda, bez zwarć | alarm, UNKNOWN | not-run | |
-| HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | partial — K1–K8: bit ekspandera zgodny z kanałem; obserwacja styków nie zgłoszona | 2026-12-13 |
+| HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | pass — K1–K8: bit ekspandera zgodny z kanałem, właściwy przekaźnik przełącza (obserwacja właściciela) | 2026-12-13 |
 | HIL-09 | DI1–DI8 polaryzacja i debounce | źródło sygnału zgodne ze specyfikacją izolacji | zmiana stanu w UI/konsoli | partial — tylko spoczynek bez podłączeń | 2026-12-12 |
 | HIL-10 | W5500: DHCP, odłączenie kabla, RST GPIO39 | commissioning `eth` | IP, link down/up | partial — DHCP, link down i link up z ponownym DHCP działają; połączenie GPIO39 z RST niesprawdzone | 2026-12-13 |
 | HIL-11 | RTC: odczyt, zapis, podtrzymanie bateryjne, flaga OS, znacznik, CAP_SEL | commissioning `rtc`, `rtc set <unix>`; odłączenie zasilania na ≥ 1 h; porównanie dryftu z SNTP po 24 h; sprawdzić, że czas ustawiony fabrycznym firmware jest odrzucany (brak znacznika) | czas zachowany po zaniku zasilania, dryft < 2 s/dobę | partial — odczyt i zapis działają; brak baterii, więc podtrzymanie i dryft niesprawdzalne | 2026-12-13 |
@@ -143,8 +143,8 @@ Adres MAC i adres IP nie są zapisywane w repozytorium.
 - Wyjątek w logu: dla K2 brak linii `readback after` i `Note`. Kod drukuje te trzy linie razem, po wyłączeniu kanału.
   Następne polecenie (K3) przeszło kontrolę wstępną „wszystkie wyjścia OFF”. Wniosek: K2 był wyłączony, a w logu
   zabrakło wydruku albo fragmentu wklejenia. Do powtórzenia.
-- To potwierdzenie logiczne (poziom pinów ekspandera). Czy klika właściwy przekaźnik i czy przełączają się styki
-  COM–NO/COM–NC, wymaga obserwacji albo miernika. Nie zgłoszone.
+- Powtórzenie z obserwacją płytki: właściciel potwierdził, że dla każdego kanału przełącza się właściwy przekaźnik
+  („wszystko jest ok”). Metoda pomiaru styków (miernik czy obserwacja) nie została opisana.
 
 **HIL-10, odłączenie kabla LAN:**
 - `W gc.eth: link down` po wyjęciu kabla, `eth` → `link=0`, po włożeniu `I gc.eth: link up` i po około 2 s
