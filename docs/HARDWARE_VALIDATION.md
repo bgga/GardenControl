@@ -56,7 +56,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 |---|---|---|---|---|---|
 | HIL-01 | Identyfikacja: model, rewizja PCB, moduł, flash ID, PSRAM | oględziny, `esptool chip-id`, `flash-id` | N16R8, 16 MB | partial — układ, PSRAM i flash zgodne; wariant bez PoE (moduł PoE niewlutowany); brak odczytu modułu i rewizji PCB (rozdz. 5) | 2026-12-12 |
 | HIL-02 | Backup fabrycznej flash (jeżeli dozwolone) | `esptool read-flash` po potwierdzeniu rozmiaru | plik + SHA256 prywatnie | pass — 2 odczyty po 16 777 216 B, ten sam SHA-256 | 2026-12-12 |
-| HIL-03 | Stan 8 przekaźników po podaniu zasilania (fabryczny firmware i commissioning) | miernik ciągłości COM–NO, bez obciążeń | wszystkie OFF | partial — commissioning: rejestry TCA9554 = 0x00 (stan logiczny); styków nie mierzono | 2026-12-12 |
+| HIL-03 | Stan 8 przekaźników po podaniu zasilania (fabryczny firmware i commissioning) | miernik ciągłości COM–NO, bez obciążeń | wszystkie OFF | partial — commissioning: przy podłączeniu USB żaden przekaźnik nie klika, rejestry 0x00; fabryczny firmware nie obserwowany, miernika nie użyto | 2026-12-13 |
 | HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning: `relay_pulse` nie wystarcza (wyłącza po czasie) — użyć `reset_test <n> restart_raw CONFIRM` z przytrzymanym BOOT **oraz** osobno: kanał ON przez `reset_test`, następnie przytrzymać BOOT i nacisnąć EN (reset sprzętowy, shutdown handler nie działa). Tryb `restart` (z handlerem) **nie** jest miarodajny — dałby fałszywe PASS | opisać faktyczny stan i czas dla każdego wariantu | not-run — odłożony przez właściciela 2026-12-13 | |
 | HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `reset_test <n> restart_raw\|panic\|wdt CONFIRM` (wdt ≈ 5 s TWDT), po starcie `relays` i `info`; dla `panic`/`wdt` zmierzyć osobno czas zapisu core dump do flash (styki pozostają ON przez cały ten czas) | OFF po inicjalizacji; zmierzyć czas ON po resecie (oscyloskop/miernik na COM–NO) | partial — `restart_raw`, `panic`, `wdt`: restart i ponowna inicjalizacja według logu; czasu styków nie mierzono (rozdz. 5) | 2026-12-13 |
 | HIL-06 | Brownout zasilania | regulowany zasilacz, bez wody | opisać | not-run | |
@@ -174,3 +174,11 @@ jest poprawnie odrzucany.
   zapis core dump plus około 0,2 s startu. Czy styki faktycznie tak się zachowują, wymaga obserwacji K1
   albo miernika. Po restarcie nie wpisano `relays`.
 - HIL-04 (tryb pobierania) odłożony przez właściciela.
+
+**HIL-03 i HIL-05, obserwacja właściciela:**
+- Przy podłączeniu USB (commissioning) żaden przekaźnik nie klika.
+- Przy `reset_test 1 restart_raw|panic|wdt` K1 był załączony „około sekundę” i wyłączył się po resecie, po czym
+  `relays` → `output=0x00`, K1–K8 `latch=0`.
+- Niezgodność do wyjaśnienia: w trybie `wdt` log pokazuje około 6 s od załączenia do resetu (`t=6737` → `12881` ms).
+  Oszacowanie „około sekundę” jest więc niedokładne albo dotyczyło innego testu. Do powtórzenia ze stoperem
+  albo miernikiem.
