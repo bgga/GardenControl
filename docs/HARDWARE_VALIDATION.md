@@ -71,7 +71,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-15 | Buzzer/LED przy starcie i po resecie (GPIO46 strapping; WS2812 zachowuje kolor przez reset MCU) | obserwacja przy włączeniu zasilania i po `reset_test`/`reboot`; normalny start (nie tryb pobierania) | brak dźwięku; dioda gaśnie najpóźniej po inicjalizacji przekaźników | not-run | |
 | HIL-16 | Wpływ kasowania flash (historia, NVS) na latencję STOP i TWDT | obraz sterownika, generowanie zdarzeń (np. arm/disarm w pętli) + STOP; `diagnostics.last_stop_latency_ms`, log | STOP ≤ 250 ms, brak resetów TWDT | not-run | |
 | HIL-17 | Obraz sterownika: kod setup na konsoli USB, panel WWW, logowanie, konfiguracja, restart → rozbrojony | przeglądarka w LAN, `GET /api/v1/diagnostics` | zgodnie z docs/API.md | partial — logowanie, konfiguracja zachowana po restarcie, start rozbrojony, sekcja 1 min, STOP; `diagnostics` nie odczytane | 2026-12-13 |
-| HIL-18 | MQTT na urządzeniu wyłącznie z testowym brokerem | `scripts/mqtt-test-broker.sh` na komputerze w izolowanej sieci (wymaga bind na adresie LAN — osobna decyzja) | availability, discovery, odrzucenie retained, LWT po odłączeniu kabla | partial — broker produkcyjny (decyzja właściciela): połączenie, discovery w HA, start K1 i STOP z HA; retained i LWT nie sprawdzone | 2026-12-13 |
+| HIL-18 | MQTT na urządzeniu wyłącznie z testowym brokerem | `scripts/mqtt-test-broker.sh` na komputerze w izolowanej sieci (wymaga bind na adresie LAN — osobna decyzja) | availability, discovery, odrzucenie retained, LWT po odłączeniu kabla | partial — broker produkcyjny (decyzja właściciela): discovery, start K1 i STOP z HA, LWT po odłączeniu LAN, powrót po restarcie; odrzucenie retained nie sprawdzone na płytce | 2026-12-13 |
 | HIL-19 | Wejście DI z funkcją `stop` | przycisk/zestyk zgodny ze specyfikacją izolacji | STOP ALL, blokada uzbrojenia przy aktywnym wejściu | pass — STOP przy zwarciu, blokada uzbrojenia przy aktywnym wejściu, uzbrojenie po rozwarciu (DI1, zestyk bezpotencjałowy) | 2026-12-13 |
 | HIL-20 | Trwała historia po zaniku zasilania | odłączenie zasilania w trakcie generowania zdarzeń | po starcie historia odczytywalna, `torn_records` ≤ 1 | pass — zanik zasilania w trakcie sekcji, `torn_records` 0 (jedna próba, bez obciążenia zdarzeniami) | 2026-12-13 |
 | HIL-21 | Tokeny API (firmware 0.3.0-dev): utworzenie, użycie, odwołanie, unieważnienie po zmianie hasła, trwałość po restarcie (NVS); token nie zmienia wejść STOP/deszczu, zaworu głównego, limitów, sieci ani MQTT i nie resetuje konfiguracji (audyt A-1/A-2) | `POST/GET /api/v1/auth/tokens`, restart zasilania; `PUT config` z tokenem zmieniający funkcję wejścia STOP przy wciśniętym przycisku | token działa po restarcie; po zmianie hasła i odwołaniu — 401; w NVS brak jawnego tokenu; zmiana sekcji chronionej — `403 session_required`, sterownika nie da się uzbroić przy wciśniętym STOP | not-run | |
@@ -237,5 +237,9 @@ jest poprawnie odrzucany.
   nie zmieniał i nie zna danych logowania.
 - Wynik (obserwacja właściciela): sterownik połączony, HA wykrył urządzenie (discovery), start sekcji K1 i STOP
   z HA działają.
-- Nie sprawdzono jeszcze: odrzucenia poleceń retained, LWT `offline` po odłączeniu kabla LAN, ponownego połączenia
-  po restarcie brokera.
+- Odłączenie kabla LAN: po pewnym czasie encje w HA niedostępne (LWT). Po podłączeniu wracają same.
+- Start K1 z HA przy rozbrojonym sterowniku: nie uruchamia się. HA nie pokazuje żadnego komunikatu (wynik trafia
+  tylko do `B/cmd_result`). Uwaga do backlogu: brak informacji zwrotnej w HA o odrzuconym poleceniu.
+- Odłączenie i ponowne podłączenie zasilania: MQTT łączy się samo.
+- Nie sprawdzono na płytce: odrzucenia poleceń retained i z flagą DUP (wymaga klienta MQTT; pokryte testami
+  hosta i E2E symulatora), restartu brokera, czasu wykrycia LWT.
