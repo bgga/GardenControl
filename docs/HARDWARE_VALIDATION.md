@@ -468,3 +468,20 @@ sesji Claude Code (adresy IP i MAC pominięte).
   zalogowaniu, kilku stronach Historii i ponownym zalogowaniu `internal_min_free` 104 484 B bez zmian (63 s → 147 s),
   a `heap_min_free` spadł o około 44 KB (8 403 020 → 8 358 488 B) — dokumenty JSON trafiły do PSRAM;
   `alloc_failures` 0.
+
+### Kontrola obrazów wydania `v0.4.0` — 2026-12-13
+
+Obrazy pobrane z wydania GitHub `v0.4.0` (pre-release), sumy zgodne z `SHA256SUMS`, atestacja pochodzenia z
+`release.yml` (commit `f76d19e`); paczka bez `CONFIG_GC_BENCH_FAULT_INJECT` i bez `CONFIG_GC_MODBUS_ENABLE`.
+Wgrane przez USB bez czyszczenia NVS, zawory odłączone.
+
+- Commissioning `gardencontrol-commissioning-0.4.0.bin` (SHA-256 `d36c462a…8b70da`): `info` — 0.4.0, I2C, ekspander,
+  wejścia, RTC (`valid=1`), NVS OK, PSRAM 8 MB; `relays` — wszystkie wyłączone (`0x00`) po starcie;
+  `relay_pulse 1 500 CONFIRM` ×2 — odczyt w trakcie `0x01`, po `0x00`.
+- Sterownik `gardencontrol-controller-0.4.0.bin` (SHA-256 `32f20b56…de05a`): `fw_version` 0.4.0, `ota_0`,
+  `pending_verify` false; logowanie, uzbrojenie, sekcja K1, STOP, pulsacja diody, wersja w GardenControl Server —
+  działają (właściciel). Diagnostyka: `alloc_failures` 0, `internal_min_free` 109 388 B, `torn_records` 0,
+  `tca9554_errors` 0, Wi-Fi i Ethernet (tryb `both`), MQTT połączone, `event_gaps` 0.
+- Raport bramki: `docs/hil-reports/0.4.0.json` (`check_hil_report.py`: 26 testów PASS, HIL-04 ACCEPTED, obrazy
+  zgodne z wydaniem).
+
