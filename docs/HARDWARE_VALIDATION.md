@@ -65,7 +65,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-09 | DI1–DI8 polaryzacja i debounce | źródło sygnału zgodne ze specyfikacją izolacji | zmiana stanu w UI/konsoli | partial — DI1–DI8 zwierane do DGND: właściwe wejście aktywne w panelu; debounce i wejście aktywne (wet) nie sprawdzone | 2026-12-13 |
 | HIL-10 | W5500: DHCP, odłączenie kabla, RST GPIO39 | commissioning `eth` | IP, link down/up | partial — DHCP, link down i link up z ponownym DHCP działają; połączenie GPIO39 z RST niesprawdzone | 2026-12-13 |
 | HIL-11 | RTC: odczyt, zapis, podtrzymanie bateryjne, flaga OS, znacznik, CAP_SEL | commissioning `rtc`, `rtc set <unix>`; odłączenie zasilania na ≥ 1 h; porównanie dryftu z SNTP po 24 h; sprawdzić, że czas ustawiony fabrycznym firmware jest odrzucany (brak znacznika) | czas zachowany po zaniku zasilania, dryft < 2 s/dobę | partial — odczyt i zapis działają; brak baterii, więc podtrzymanie i dryft niesprawdzalne | 2026-12-13 |
-| HIL-12 | Latencja STOP pod obciążeniem HTTP/MQTT | log czasu engine + pomiar styków | ≤250 ms (cel software) | not-run | |
+| HIL-12 | Latencja STOP pod obciążeniem HTTP/MQTT | log czasu engine + pomiar styków | ≤250 ms (cel software) | pass (programowo) — obciążenie HTTP około 66 zapytań/s: STOP z panelu 6 ms (silnik < 1 ms), DI1 i HA bez zauważalnego opóźnienia; czas styków nie mierzony | 2026-12-13 |
 | HIL-13 | RS485 z rzeczywistym modułem Modbus RTU Relay — obraz z `CONFIG_GC_MODBUS_ENABLE=y` (monitor, zapisy zablokowane) | 1) echo: czy odbiornik widzi własną ramkę (`modbus.worker[].crc_errors`/`timeouts` w `diagnostics`; jeśli tak — `CONFIG_GC_RS485_ECHO=y`); 2) odczyt wersji 0x8000 i adresu 0x4000 **przed** jakimkolwiek zapisem; 3) timeout pierwszego bajtu vs prędkość (9600 i docelowa); 4) odpięcie A/B, restart MCU, zanik zasilania modułu — stan przekaźników po każdym zdarzeniu. Zapisy (przełączanie bez obciążenia) dopiero po osobnej zmianie kodu odblokowującej wyjścia (ADR-023) | zachowanie opisane; bez potwierdzonego odcięcia wody moduł nie steruje zaworami | not-run | |
 | HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | not-run | |
 | HIL-15 | Buzzer/LED przy starcie i po resecie (GPIO46 strapping; WS2812 zachowuje kolor przez reset MCU) | obserwacja przy włączeniu zasilania i po `reset_test`/`reboot`; normalny start (nie tryb pobierania) | brak dźwięku; dioda gaśnie najpóźniej po inicjalizacji przekaźników | pass — commissioning 0.3.0-dev: przy RESET i podłączeniu USB brak dźwięku i błysku; dioda zapalona przed RESET gaśnie po starcie | 2026-12-13 |
@@ -289,3 +289,15 @@ cisza nocna aktywna, `brightness_pct: 3`):
   `{"error":"session_required","message":"local admin session required for: inputs"}` (poprawka audytu A-1
   działa na płytce). Po zmianie hasła w panelu ten sam token → `{"error":"unauthorized"}`.
 - Nie sprawdzono: czy w NVS nie ma jawnego tokenu (wymaga odczytu partycji `nvs` przez esptool).
+
+**HIL-12, STOP pod obciążeniem HTTP** (sterownik 0.3.0-dev, cisza nocna, MQTT połączone z brokerem produkcyjnym):
+- Obciążenie: serwer w LAN, skrypt w katalogu tymczasowym sesji (nie w repozytorium), 5 równoległych połączeń
+  przez 300 s, tylko odczyty bez tokenu (`GET info`, `GET /`, `GET status` → 401). Wynik: około 66 zapytań/s,
+  18 493+ odpowiedzi w 280 s, 0 błędów HTTP i 0 nieudanych połączeń, p50 około 75 ms, p95 80–92 ms, maksimum 134 ms.
+- W trakcie obciążenia: STOP z panelu → „Zatrzymano wszystko (6 ms)”, `last_stop_latency_ms: 0`; STOP przez
+  zwarcie DI1 i STOP z HA (`mqtt.commands` 0 → 1) — K1 wyłączony bez zauważalnego opóźnienia (obserwacja właściciela).
+  Panel działał płynnie.
+- Diagnostyka po teście: `heap_min_free: 143516` (bez obciążenia 256 040), `alloc_failures: 0`, `largest_block:
+  176128`, `history.dropped/write_errors/torn_records: 0`, `tca9554_errors: 0`, `signal_errors: 0`,
+  `mqtt.publish_failures: 0`, `event_gaps: 0`, `outbox_full: 0`.
+- Nie sprawdzono: obciążenia MQTT i burzy broadcastów w LAN, czasu zwolnienia styków.
