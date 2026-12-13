@@ -507,4 +507,7 @@ Bez sprzętu:
   Test `signals: optional breathing of calm states`; symulator: `blink` `breathe` po włączeniu.
 - `VERSION` 0.4.0-rc.2-dev (obraz do testów na płytce, odróżnialny od `v0.4.0-rc.1`).
 - `gc-verify`: 151 przypadków ×3, lint, firmware 0 ostrzeżeń (sterownik 1 199 168 B).
+- Właściciel: przewijanie w panelu i pulsacja diody działają na płytce. Decyzja: wydanie `v0.4.0` jako pierwsze
+  wydanie stabilne. `VERSION` 0.4.0, CHANGELOG `[0.4.0]`. Dalej: tag, obrazy z wydania na płytce (krótka kontrola),
+  `docs/hil-reports/0.4.0.json`, Promote.
 

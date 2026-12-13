@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-13 — pre-release do walidacji, kandydat na pierwsze wydanie stabilne
+
+Pierwsze wydanie po pełnej sesji stołowej (sesje 1–3, `docs/HARDWARE_VALIDATION.md`). Status UNVERIFIED_HARDWARE
+do czasu powtórnej kontroli obrazów z tego wydania na płytce, raportu `docs/hil-reports/0.4.0.json` i workflow
+„Promote release”. HIL-04 przyjęte jako ograniczenie sprzętu (ADR-035): przekaźnik może pozostać załączony
+w trybie pobierania i przy awarii I2C (HIL-07) — nie podłączaj zaworów bez niezależnego odcięcia ich zasilania
+(`docs/SAFETY.md`, ADR-031). Modbus RTU poza zakresem tego wydania.
+
 ### Dodano
 - **Obraz testowy z symulacją awarii I2C (ADR-036):** `scripts/build-bench.sh` → `dist/<wersja>-bench/`, opcja
   `CONFIG_GC_BENCH_FAULT_INJECT`, `POST /api/v1/bench/i2c_fault` (tylko sesja hasła), `hw_status` `BENCH_TEST`,
