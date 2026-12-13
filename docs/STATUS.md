@@ -510,4 +510,8 @@ Bez sprzętu:
 - Właściciel: przewijanie w panelu i pulsacja diody działają na płytce. Decyzja: wydanie `v0.4.0` jako pierwsze
   wydanie stabilne. `VERSION` 0.4.0, CHANGELOG `[0.4.0]`. Dalej: tag, obrazy z wydania na płytce (krótka kontrola),
   `docs/hil-reports/0.4.0.json`, Promote.
+- PR #23 scalony (`f76d19e`), CI na `master` zielone. Tag `v0.4.0`, workflow Release: pre-release z kompletem zasobów,
+  sumy i atestacja OK. Obrazy wydania sprawdzone na płytce (commissioning i sterownik). Raport
+  `docs/hil-reports/0.4.0.json`; lokalnie `check_hil_report.py` na pobranych zasobach: PASS. Dalej: PR z raportem,
+  workflow „Promote release (after HIL)” z zatwierdzeniem właściciela w środowisku `stable-release`.
 
