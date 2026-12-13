@@ -128,6 +128,7 @@ CommandResult Controller::handle(const Command& c, uint64_t now, const WallTime&
             else raise(c.code, c.severity, c.detail, now, wt);
             break;
         case CmdType::ClearAlarm: clear_alarm(c.code, now, wt); break;
+        case CmdType::SetMaintenance: r = set_maintenance(c.on, c.origin, now, wt); break;
     }
     if (r.err == Err::Ok) {
         ++commands_ok_;
@@ -310,6 +311,7 @@ CommandResult Controller::set_mode(Mode m, Origin origin, uint64_t now, const Wa
         return r;
     }
     if (mode_ == Mode::Fault) { r.err = Err::Fault; return r; }
+    if (maintenance_) { r.err = Err::Maintenance; return r; }
     if (origin == Origin::Mqtt && !cfg_->mqtt.allow_arm) { r.err = Err::NotAllowed; return r; }
     if (alarms_.blocking()) { r.err = Err::AlarmsPending; return r; }
     if (inputs_.function_active_or_unknown(InputFunction::Stop)) { r.err = Err::StopInputActive; return r; }
@@ -326,9 +328,34 @@ CommandResult Controller::set_mode(Mode m, Origin origin, uint64_t now, const Wa
     return r;
 }
 
+// Firmware update lock (docs/API.md "Aktualizacja firmware"). Checked here, in the owner thread, so the
+// preconditions cannot change between the check and the update: disarmed (or fault with outputs confirmed off),
+// nothing running or queued, every output confirmed off.
+CommandResult Controller::set_maintenance(bool on, Origin origin, uint64_t now, const WallTime& wt) {
+    CommandResult r;
+    if (!on) {
+        if (maintenance_) {
+            maintenance_ = false;
+            log(EventType::Info, origin, 0, 0, 0, "maintenance_off", "", now, wt);
+            bump();
+        }
+        return r;
+    }
+    if (maintenance_) { r.err = Err::Maintenance; return r; }
+    if (is_armed(mode_)) { r.err = Err::MustDisarm; return r; }
+    if (has_current_ || !queue_.empty() || phase_ != Phase::Idle || busy_) { r.err = Err::Busy; return r; }
+    if (!outs_.all_confirmed_off()) { r.err = Err::OutputsNotOff; return r; }
+    maintenance_ = true;
+    maintenance_since_ms_ = now;
+    log(EventType::Info, origin, 0, 0, 0, "maintenance_on", "", now, wt);
+    bump();
+    return r;
+}
+
 CommandResult Controller::apply_config(const Command& c, uint64_t now, const WallTime& wt) {
     CommandResult r;
     if (!c.config) { r.err = Err::BadRequest; return r; }
+    if (maintenance_) { r.err = Err::Maintenance; return r; }
     if (has_current_ || !queue_.empty() || phase_ != Phase::Idle) { r.err = Err::Busy; return r; }
     if (c.expected_revision != cfg_->revision || c.config->revision != cfg_->revision + 1) {
         r.err = Err::RevisionConflict;
@@ -698,6 +725,12 @@ void Controller::tick(uint64_t now, const WallTime& wt) {
         enter_fault("cycle_limit_exceeded", "", now, wt);
     }
 
+    if (maintenance_ && now - maintenance_since_ms_ >= kMaintenanceMaxMs) {
+        maintenance_ = false;
+        log(EventType::Info, Origin::System, 0, 0, 0, "maintenance_off", "timeout", now, wt);
+        bump();
+    }
+
     advance(now, wt);
     run_scheduler(now, wt);
 
@@ -736,6 +769,7 @@ void Controller::fill(StatusSnapshot& s, uint64_t now, const WallTime& wt) const
     s.rain_active = inputs_.function_active(InputFunction::Rain);
     s.rain_configured = inputs_.function_configured(InputFunction::Rain);
     s.last_stop_latency_ms = last_stop_latency_ms_;
+    s.maintenance = maintenance_;
     s.commands_ok = commands_ok_;
     s.commands_rejected = commands_rejected_;
     s.boot = boot_;

@@ -90,9 +90,14 @@ Tokeny API (`proto` 1, wymagają sesji administratora — token nie może zarzą
 
 | Metoda i ścieżka | Treść | Odpowiedź |
 |---|---|---|
-| `POST auth/tokens` | `{"name":"server"}` (1–32 znaki `[A-Za-z0-9 _.-]`) | `{"ok":true,"id":N,"name","token":"gct_…"}` — token pokazywany tylko raz; `409 token_limit` |
-| `GET auth/tokens` | — | `{"tokens":[{"id","name","created_utc"}],"max":4}` |
+| `POST auth/tokens` | `{"name":"server","firmware":false}` (1–32 znaki `[A-Za-z0-9 _.-]`; `firmware` od 0.4.0) | `{"ok":true,"id":N,"name","firmware","token":"gct_…"}` — token pokazywany tylko raz; `409 token_limit` |
+| `GET auth/tokens` | — | `{"tokens":[{"id","name","created_utc","firmware"}],"max":4}` |
 | `POST auth/tokens/{id}/revoke` | `{}` | `{"ok":true}` |
+
+Uprawnienie `firmware` (od 0.4.0, ADR-034) pozwala tokenowi wysłać obraz przez `POST ota` (`docs/API.md`, „Aktualizacja
+firmware”). Domyślnie wyłączone; tokeny z 0.3.x go nie mają. Zapis: token bez uprawnienia w formacie `t1` (czytelnym dla
+0.3.x), z uprawnieniem `t2:<id>:<utworzony>:<flagi hex>:<hash>:<nazwa>` — po powrocie do 0.3.x token z uprawnieniem
+przestaje działać i trzeba go utworzyć ponownie.
 
 Maks. 4 tokeny; w NVS tylko SHA-256 tokenu. Zmiana hasła administratora unieważnia wszystkie tokeny (serwer trzeba ponownie sparować). Token nie wygasa przy bezczynności.
 

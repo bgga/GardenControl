@@ -53,6 +53,8 @@ class Settings:
     allowed_hosts: list[str] = field(default_factory=list)
     log_level: str = "info"
     backup_keep: int = 7
+    # GitHub repository whose releases supply firmware images for OTA (owner/name, ADR-034).
+    releases_repo: str = "bgga/GardenControl"
 
     def host_allowed(self, host_header: str) -> bool:
         """GC_ALLOWED_HOSTS check against DNS rebinding (HTTP and WebSocket). Loopback literals stay allowed
@@ -83,4 +85,7 @@ class Settings:
         s.allowed_hosts = [h.strip().lower() for h in _env("GC_ALLOWED_HOSTS", "").split(",") if h.strip()]
         s.log_level = _env("GC_LOG_LEVEL", "info")
         s.backup_keep = int(_env("GC_BACKUP_KEEP", "7"))
+        s.releases_repo = _env("GC_RELEASES_REPO", "bgga/GardenControl")
+        if not re.match(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$", s.releases_repo):
+            raise ValueError(f"invalid GC_RELEASES_REPO: {s.releases_repo!r}")
         return s

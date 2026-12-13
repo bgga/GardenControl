@@ -28,6 +28,7 @@ enum class CmdType : uint8_t {
     SetManualDuration,
     ReportAlarm,
     ClearAlarm,
+    SetMaintenance,  // on: firmware update lock (requires disarmed, idle, outputs off); off: release
 };
 
 const char* to_string(CmdType t);
@@ -45,6 +46,7 @@ struct Command {
     std::string request_id;       // optional idempotency key (<= 40 chars)
     std::string code;             // ReportAlarm/ClearAlarm code
     std::string detail;
+    bool on = false;              // SetMaintenance
 };
 
 struct CommandResult {

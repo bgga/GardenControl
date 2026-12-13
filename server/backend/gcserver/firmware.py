@@ -1,18 +1,54 @@
-"""Firmware image registry. Images are checked (ESP32 image magic, esp_app_desc_t) and stored with SHA-256.
-Distribution to controllers needs OTA in the firmware, which is not implemented yet (P1): the registry
-reports this explicitly instead of pretending to update anything."""
+"""Firmware image registry and OTA distribution (ADR-034).
+
+Images are checked (ESP32 image magic, esp_app_desc_t, chip, project, GardenControl image kind marker) and stored
+with SHA-256. Only images imported from a GitHub release of ``settings.releases_repo`` and matching that release's
+SHA256SUMS are *verified*; only verified controller images may be sent to a controller. A manual upload stays in the
+registry for reference. The controller itself decides whether it accepts the update (disarmed, idle, image kind,
+SHA-256, trial boot with rollback) and the server's API token needs the firmware permission set on the controller.
+Build-provenance attestations are not verified here (no Sigstore client in the server image)."""
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import logging
+import re
 import struct
+import time
 from pathlib import Path
 
+import httpx
+
 from .db import Database, now
+from .rest_client import DeviceNoAnswer, DeviceUnreachable
 
 MAX_IMAGE = 0x300000           # ota_0/ota_1 partition size (partitions.csv)
 ESP_IMAGE_MAGIC = 0xE9
 APP_DESC_MAGIC = 0xABCD5432
-OTA_AVAILABLE = False          # firmware side: docs/REQUIREMENTS.md P1 "OTA przez lokalne WWW"
+OTA_AVAILABLE = True           # controller firmware >= 0.4.0 (caps "ota_v1")
+# Release tags: vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N, numbers without leading zeros.
+TAG_RE = re.compile(r"v(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})(?:-(alpha|beta|rc)\.(0|[1-9][0-9]{0,3}))?")
+_PRERELEASE = {"alpha": "alpha", "beta": "beta", "rc": "rc"}
+
+
+def release_version(tag: str) -> str | None:
+    """Version of a release tag, or None. The result is rebuilt from integers and constant labels, so no text of the
+    request reaches the download URL (it cannot add a path segment, query or line break)."""
+    m = TAG_RE.fullmatch(tag or "")
+    if not m:
+        return None
+    version = f"{int(m.group(1))}.{int(m.group(2))}.{int(m.group(3))}"
+    if m.group(4):
+        version += f"-{_PRERELEASE[m.group(4)]}.{int(m.group(5))}"
+    return version
+# Same markers as gc::ImageKindScanner (components/gc_core/src/ota.cpp).
+_MARKERS = {"controller": b"GC-IMAGE-KIND:" + b"controller;", "commissioning": b"GC-IMAGE-KIND:" + b"commissioning;"}
+GITHUB = "https://github.com"
+log = logging.getLogger("gcserver.firmware")
+
+
+def image_kind(data: bytes) -> str:
+    found = [k for k, m in _MARKERS.items() if m in data]
+    return found[0] if len(found) == 1 else ("ambiguous" if found else "")
 
 
 def parse_image(data: bytes) -> dict | str:
@@ -30,10 +66,11 @@ def parse_image(data: bytes) -> dict | str:
         return data[o:o + n].split(b"\x00", 1)[0].decode("ascii", "replace")
 
     return {"version": cstr(off + 16, 32), "project": cstr(off + 48, 32), "idf": cstr(off + 112, 32),
-            "chip_id": data[12] | (data[13] << 8)}
+            "chip_id": data[12] | (data[13] << 8), "kind": image_kind(data)}
 
 
-def store(db: Database, data_dir: Path, data: bytes, notes: str, user: dict | None) -> dict:
+def store(db: Database, data_dir: Path, data: bytes, notes: str, user: dict | None, source: str = "upload",
+          release_tag: str = "", verified: bool = False) -> dict:
     info = parse_image(data)
     if isinstance(info, str):
         return {"error": info}
@@ -45,16 +82,145 @@ def store(db: Database, data_dir: Path, data: bytes, notes: str, user: dict | No
     d = data_dir / "firmware"
     d.mkdir(parents=True, exist_ok=True)
     (d / f"{sha}.bin").write_bytes(data)
-    db.x("""INSERT OR IGNORE INTO firmware_images(version,board,sha256,size,filename,notes,uploaded_at,uploaded_by)
-            VALUES(?,?,?,?,?,?,?,?)""", (info["version"], "waveshare-esp32-s3-eth-8di-8ro", sha, len(data),
-                                       f"{sha}.bin", notes[:500], now(), user["id"] if user else None))
-    db.audit("firmware_upload", user, "", f"{info['version']} {sha[:12]}")
-    return {"ok": True, "sha256": sha, **info}
+    # The same bytes imported from a release later upgrade a manual upload to verified (never the reverse).
+    db.x("""INSERT INTO firmware_images(version,board,sha256,size,filename,notes,uploaded_at,uploaded_by,
+                                        source,release_tag,verified,kind)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(sha256) DO UPDATE SET
+              verified=MAX(verified, excluded.verified),
+              source=CASE WHEN excluded.verified > verified THEN excluded.source ELSE source END,
+              release_tag=CASE WHEN excluded.verified > verified THEN excluded.release_tag ELSE release_tag END,
+              kind=excluded.kind""",
+         (info["version"], "waveshare-esp32-s3-eth-8di-8ro", sha, len(data), f"{sha}.bin", notes[:500], now(),
+          user["id"] if user else None, source, release_tag, 1 if verified else 0, info["kind"]))
+    db.audit("firmware_import" if verified else "firmware_upload", user, "", f"{info['version']} {sha[:12]}")
+    return {"ok": True, "sha256": sha, "verified": verified, **info}
 
 
-def listing(db: Database) -> dict:
-    imgs = [dict(r) for r in db.q("SELECT id,version,board,sha256,size,notes,uploaded_at FROM firmware_images "
-                                  "ORDER BY uploaded_at DESC")]
+def _sums(text: str) -> dict[str, str]:
+    out = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and re.fullmatch(r"[0-9a-f]{64}", parts[0]):
+            out[parts[1].lstrip("*")] = parts[0]
+    return out
+
+
+async def import_release(db: Database, data_dir: Path, repo: str, tag: str, user: dict | None,
+                         transport: httpx.AsyncBaseTransport | None = None) -> dict:
+    """Downloads gardencontrol-controller-<version>.bin of release <tag> and keeps it only if its SHA-256 is the
+    one listed in the release's SHA256SUMS. Outbound request: only on this explicit admin action."""
+    version = release_version(tag)
+    if version is None:
+        return {"error": "bad_tag"}
+    tag = f"v{version}"
+    name = f"gardencontrol-controller-{version}.bin"
+    base = f"{GITHUB}/{repo}/releases/download/{tag}/"
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0), follow_redirects=True, transport=transport,
+                                     headers={"User-Agent": "gardencontrol-server"}) as cl:
+            r = await cl.get(base + "SHA256SUMS")
+            if r.status_code == 404:
+                return {"error": "release_not_found", "tag": tag}
+            if r.status_code != 200 or len(r.content) > 64 * 1024:
+                return {"error": "release_download_failed", "status": r.status_code}
+            want = _sums(r.text).get(name)
+            if not want:
+                return {"error": "release_without_controller_image", "tag": tag}
+            data = bytearray()
+            async with cl.stream("GET", base + name) as resp:
+                if resp.status_code != 200:
+                    return {"error": "release_download_failed", "status": resp.status_code}
+                if resp.url.scheme != "https":
+                    return {"error": "release_download_failed", "detail": "redirect_not_https"}
+                async for chunk in resp.aiter_bytes():
+                    data += chunk
+                    if len(data) > MAX_IMAGE:
+                        return {"error": "bad_size"}
+    except httpx.HTTPError as e:
+        return {"error": "release_download_failed", "detail": type(e).__name__}
+    data = bytes(data)
+    if hashlib.sha256(data).hexdigest() != want:
+        return {"error": "release_sha256_mismatch"}
+    info = parse_image(data)
+    if isinstance(info, dict) and info["version"] != version:
+        return {"error": "release_version_mismatch", "version": info["version"]}
+    if isinstance(info, dict) and info["kind"] != "controller":
+        return {"error": "not_ota_image", "kind": info["kind"]}
+    return await asyncio.to_thread(store, db, data_dir, data, f"GitHub {repo} {tag}", user, "github", tag, True)
+
+
+def listing(db: Database, jobs: dict | None = None) -> dict:
+    imgs = [dict(r) for r in db.q("SELECT id,version,board,sha256,size,notes,uploaded_at,source,release_tag,verified,"
+                                  "kind FROM firmware_images ORDER BY uploaded_at DESC")]
     devs = [dict(r) for r in db.q("SELECT device_id,name,fw_version,proto,simulated FROM devices WHERE adopted=1")]
-    return {"images": imgs, "devices": devs, "ota_available": OTA_AVAILABLE,
-            "ota_note": "controller firmware has no OTA yet (P1); flash over USB using dist/<version>/FLASHING.md"}
+    return {"images": imgs, "devices": devs, "ota_available": OTA_AVAILABLE, "jobs": dict(jobs or {})}
+
+
+# ---- distribution --------------------------------------------------------------------------------------------
+UPLOAD_TIMEOUT = httpx.Timeout(connect=3.0, read=240.0, write=180.0, pool=3.0)
+
+
+async def precheck(mgr, db: Database, device_id: str, image_id: int) -> tuple[dict | None, dict | None]:
+    """Returns (job_spec, None) or (None, error). The controller re-checks everything when the upload arrives."""
+    img = db.one("SELECT * FROM firmware_images WHERE id=?", (image_id,))
+    if img is None:
+        return None, {"error": "not_found"}
+    if not img["verified"]:
+        return None, {"error": "image_not_verified"}
+    if img["kind"] != "controller":
+        return None, {"error": "not_ota_image", "kind": img["kind"]}
+    job = mgr.fw_jobs.get(device_id)
+    if job and job.get("state") == "uploading":
+        return None, {"error": "update_in_progress"}
+    rest = mgr.rest_client(device_id)
+    if rest is None:
+        return None, {"error": "rest_not_configured"}
+    try:
+        info = await rest.get("info", auth=False)
+        if "ota_v1" not in (info.body.get("caps") or []):
+            return None, {"error": "device_no_ota"}
+        st = await rest.get("status")
+        if st.status == 401:
+            return None, {"error": "token_rejected"}
+        body = st.body
+        if body.get("mode") != "disarmed" or body.get("phase") != "idle" or body.get("maintenance"):
+            return None, {"error": "device_not_idle", "mode": body.get("mode"), "phase": body.get("phase")}
+    except (DeviceUnreachable, DeviceNoAnswer) as e:
+        return None, {"error": "device_unreachable", "detail": str(e)}
+    return {"image_id": image_id, "version": img["version"], "sha256": img["sha256"], "filename": img["filename"],
+            "from_version": str((info.body.get("device") or {}).get("fw_version", ""))[:32]}, None
+
+
+async def upload(mgr, data_dir: Path, device_id: str, spec: dict, user: dict | None) -> None:
+    """Background job: sends the image; the controller answers only after validating and activating it."""
+    job = {"state": "uploading", "version": spec["version"], "from_version": spec["from_version"],
+           "started": int(time.time()), "error": "", "detail": ""}
+    mgr.fw_jobs[device_id] = job
+    mgr.hub.publish("firmware_job", {"device_id": device_id, **job})
+    rest = mgr.rest_client(device_id)
+    try:
+        data = await asyncio.to_thread((data_dir / "firmware" / spec["filename"]).read_bytes)
+        if rest is None:
+            raise DeviceUnreachable("rest_not_configured")
+        r = await rest.upload("ota", data, spec["sha256"], UPLOAD_TIMEOUT)
+        if r.ok:
+            job.update(state="restarting" if r.body.get("restarting") else "done", detail=str(r.body.get("version", "")))
+        elif r.status == 403 and r.error == "session_required":
+            # The controller refused the server's token: it was created without the firmware permission.
+            job.update(state="failed", error="firmware_permission_missing", detail=r.error)
+        else:
+            job.update(state="failed", error=r.error or f"http_{r.status}", detail=str(r.body.get("message", ""))[:200])
+    except (DeviceUnreachable, DeviceNoAnswer) as e:
+        job.update(state="failed", error="device_unreachable", detail=str(e))
+    except OSError as e:
+        job.update(state="failed", error="image_missing", detail=type(e).__name__)
+    except Exception as e:  # noqa: BLE001 - a stuck "uploading" job would block every later update of this device
+        log.exception("firmware upload to %s failed", device_id.replace("\r", "").replace("\n", ""))
+        job.update(state="failed", error="internal_error", detail=type(e).__name__)
+    job["finished"] = int(time.time())
+    mgr.db.audit("firmware_sent" if job["state"] != "failed" else "firmware_send_failed", user, device_id,
+                 f"{spec['version']} {job['error']}".strip())
+    mgr.hub.publish("firmware_job", {"device_id": device_id, **job})
+    if job["state"] == "restarting":
+        mgr.request_sync(device_id, "firmware_update")

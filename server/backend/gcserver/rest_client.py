@@ -92,5 +92,21 @@ class DeviceRest:
             data = {}
         return Reply(r.status_code, data)
 
+    async def upload(self, path: str, data: bytes, sha256: str, limits: httpx.Timeout) -> Reply:
+        """Firmware image (application/octet-stream) with its SHA-256 for the controller to check."""
+        headers = {"Authorization": "Bearer " + self.token, "Content-Type": "application/octet-stream",
+                   "X-Image-SHA256": sha256}
+        try:
+            r = await self.client.request("POST", self.base + path, content=data, headers=headers, timeout=limits)
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.UnsupportedProtocol, httpx.InvalidURL) as e:
+            raise DeviceUnreachable(type(e).__name__) from e
+        except httpx.HTTPError as e:
+            raise DeviceNoAnswer(type(e).__name__) from e
+        try:
+            body = r.json() if r.content else {}
+        except ValueError:
+            body = {}
+        return Reply(r.status_code, body if isinstance(body, dict) else {})
+
     async def get(self, path: str, auth: bool = True) -> Reply:
         return await self.call("GET", path, auth=auth)

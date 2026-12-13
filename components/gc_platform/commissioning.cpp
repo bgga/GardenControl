@@ -7,7 +7,11 @@
 
 #include "esp_chip_info.h"
 #include "esp_console.h"
+#include "esp_event.h"
 #include "esp_flash.h"
+#include "esp_heap_caps.h"
+#include "esp_netif.h"
+#include "esp_wifi.h"
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_timer.h"
@@ -26,6 +30,9 @@ namespace gcp {
 
 static constexpr uint32_t kMaxPulseMs = 5000;
 
+// Image kind marker (ADR-032): a firmware upload over the controller's web panel refuses this image.
+__attribute__((used)) static const char kImageMarker[] = "GC-IMAGE-KIND:commissioning;";
+
 static int cmd_info(int, char**) {
     Board& b = board();
     esp_chip_info_t ci;
@@ -37,6 +44,7 @@ static int cmd_info(int, char**) {
     const esp_app_desc_t* d = esp_app_get_description();
     printf("GardenControl COMMISSIONING firmware %s (IDF %s)\n", d->version, d->idf_ver);
     printf("status: UNVERIFIED_HARDWARE - bench use only, no valves connected\n");
+    printf("image: %.13s (not accepted by a firmware upload over the web panel)\n", kImageMarker + 14);
     printf("chip: esp32s3 rev %d.%d cores=%d flash=%" PRIu32 " bytes\n", ci.revision / 100, ci.revision % 100,
            ci.cores, flash);
     printf("eth mac (derived): %02x:%02x:%02x:%02x:%02x:%02x\n", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
@@ -44,6 +52,9 @@ static int cmd_info(int, char**) {
     printf("i2c=%d relays(TCA9554)=%d inputs=%d rtc present=%d valid=%d nvs=%d\n", b.i2c_ok, b.relays_ok,
            b.inputs_ok, b.rtc_present, b.rtc_valid, b.nvs_ok);
     printf("heap free=%" PRIu32 " min=%" PRIu32 "\n", esp_get_free_heap_size(), esp_get_minimum_free_heap_size());
+    printf("psram size=%u free=%u (0 = not found or disabled)\n",
+           static_cast<unsigned>(heap_caps_get_total_size(MALLOC_CAP_SPIRAM)),
+           static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
     return 0;
 }
 
@@ -346,6 +357,44 @@ static int cmd_led(int argc, char** argv) {
 }
 
 // HIL-25: buzzer tone. Blocks the console for at most 2 s.
+// HIL-27: Wi-Fi radio and antenna check. Passive information only: scans, never connects or transmits data.
+static int cmd_wifi_scan(int, char**) {
+    static bool up = false;
+    if (!up) {
+        esp_err_t e = esp_netif_init();
+        if (e == ESP_OK || e == ESP_ERR_INVALID_STATE) e = esp_event_loop_create_default();
+        if (e == ESP_OK || e == ESP_ERR_INVALID_STATE) {
+            esp_netif_create_default_wifi_sta();
+            wifi_init_config_t ic = WIFI_INIT_CONFIG_DEFAULT();
+            e = esp_wifi_init(&ic);
+        }
+        if (e == ESP_OK) esp_wifi_set_storage(WIFI_STORAGE_RAM);
+        if (e == ESP_OK) esp_wifi_set_country_code(CONFIG_GC_WIFI_COUNTRY, true);
+        if (e == ESP_OK) e = esp_wifi_set_mode(WIFI_MODE_STA);
+        if (e == ESP_OK) e = esp_wifi_start();
+        if (e != ESP_OK) {
+            printf("wifi init failed: %s\n", esp_err_to_name(e));
+            return 1;
+        }
+        up = true;
+    }
+    wifi_scan_config_t sc = {};
+    sc.show_hidden = false;
+    esp_err_t e = esp_wifi_scan_start(&sc, true);
+    if (e != ESP_OK) {
+        printf("scan failed: %s\n", esp_err_to_name(e));
+        return 1;
+    }
+    uint16_t n = 20;
+    wifi_ap_record_t recs[20];
+    esp_wifi_scan_get_ap_records(&n, recs);
+    printf("%u networks (strongest first; RSSI > -70 dBm is good, < -80 dBm unreliable):\n", n);
+    for (uint16_t i = 0; i < n; ++i)
+        printf("  %4d dBm  ch %2u  auth %d  %.32s\n", recs[i].rssi, recs[i].primary, recs[i].authmode,
+               reinterpret_cast<const char*>(recs[i].ssid));
+    return 0;
+}
+
 static int cmd_beep(int argc, char** argv) {
     Board& b = board();
     if (!b.signals.buzzer_ok()) {
@@ -407,6 +456,7 @@ void run_commissioning() {
         cmd_reset_test);
     reg("led", "led <r> <g> <b> | led off : status LED colour (HIL-24)", cmd_led);
     reg("beep", "beep [ms] [Hz] : buzzer tone (HIL-25)", cmd_beep);
+    reg("wifi_scan", "Scan Wi-Fi networks and RSSI (antenna check, HIL-27)", cmd_wifi_scan);
     reg("reboot", "Restart", cmd_reboot);
     printf("\n*** GardenControl COMMISSIONING firmware - DISARMED, no schedules, no remote control ***\n");
     ESP_ERROR_CHECK(esp_console_start_repl(repl));

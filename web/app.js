@@ -676,10 +676,20 @@
         bindBool(inp, 'invert', t('cfg.invert')), bindBool(inp, 'enabled', t('cfg.enabled')))));
     }
 
+    const wifiPw = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 64 });
     const net = h('section', { class: 'card' }, h('h2', { text: t('cfg.network') }), h('p', { class: 'muted small', text: t('cfg.network_note') }),
       h('div', { class: 'fields' }, F(t('cfg.hostname'), bindText(c.network, 'hostname', { maxlength: 32 })), bindBool(c.network, 'dhcp', t('cfg.dhcp')),
         F(t('cfg.ip'), bindText(c.network, 'ip')), F(t('cfg.netmask'), bindText(c.network, 'netmask')),
-        F(t('cfg.gateway'), bindText(c.network, 'gateway')), F(t('cfg.dns'), bindText(c.network, 'dns'))));
+        F(t('cfg.gateway'), bindText(c.network, 'gateway')), F(t('cfg.dns'), bindText(c.network, 'dns')),
+        F(t('cfg.net_mode'), bindSelect(c.network, 'mode', [['ethernet', t('net.ethernet')], ['wifi', t('net.wifi')], ['both', t('net.both')]])),
+        F(t('cfg.wifi_ssid'), bindText(c.network, 'wifi_ssid', { maxlength: 32 }))),
+      h('p', { class: 'muted small', text: t('cfg.wifi_note') }),
+      h('div', { class: 'row' }, F(t('cfg.wifi_password') + ' (' + (S.secrets && S.secrets.wifi_password_set ? t('cfg.mqtt_password_set') : t('cfg.mqtt_password_unset')) + ')', wifiPw),
+        h('button', { class: 'btn', text: t('cfg.set_password'), onclick: async () => {
+          const r = await cmd('POST', 'secrets/wifi', { password: wifiPw.value }, t('cfg.saved', { rev: S.cfgRev }));
+          wifiPw.value = '';
+          if (r.ok) { await loadConfig(); }
+        } })));
     const mqPw = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 128 });
     const mqtt = h('section', { class: 'card' }, h('h2', { text: t('cfg.mqtt') }), h('div', { class: 'fields' },
       bindBool(c.mqtt, 'enabled', t('cfg.enabled')), F(t('cfg.host'), bindText(c.mqtt, 'host', { maxlength: 64 })),
@@ -716,6 +726,7 @@
           if (r.ok) { setToken(r.data.token); toast(t('sys.changed')); } else toast(errText(r), true);
         } }), h('button', { class: 'btn', text: t('logout'), onclick: async () => { await api('POST', 'auth/logout', {}); setToken(''); render(); } })))),
     tokensPanel(),
+    otaPanel(),
     h('section', { class: 'card' }, h('h2', { text: t('sys.signals') }), h('p', { class: 'muted small', text: t('sys.signals_note') }),
       h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.signals_test'), onclick: () => cmd('POST', 'signals/test', {}, t('sys.signals_started')) }))),
     S.info && S.info.device.simulated ? simPanel() : null,
@@ -724,11 +735,61 @@
     load();
   }
 
+  // Firmware update (docs/API.md "Aktualizacja firmware"): local session only, disarmed controller. The browser
+  // cannot hash over plain HTTP (no crypto.subtle), so the SHA-256 from SHA256SUMS is optional and pasted by hand.
+  function otaPanel() {
+    const file = h('input', { type: 'file', accept: '.bin,application/octet-stream' });
+    const sha = h('input', { type: 'text', maxlength: 64, placeholder: 'SHA-256', pattern: '[0-9a-fA-F]{64}', spellcheck: false });
+    const out = h('p', { class: 'muted' });
+    const btn = h('button', { class: 'btn', text: t('sys.ota_send') });
+    const waitRestart = async (oldBoot) => {
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const r = await api('GET', 'info');
+        if (r.ok && r.data.boot_id && r.data.boot_id !== oldBoot) {
+          out.textContent = t('sys.ota_back', { version: r.data.device.fw_version });
+          return;
+        }
+      }
+      out.textContent = t('sys.ota_lost');
+    };
+    btn.onclick = () => {
+      const f = file.files && file.files[0];
+      if (!f) { toast(t('sys.ota_pick'), true); return; }
+      if (S.status && S.status.armed) { toast(t('err.must_disarm'), true); return; }
+      const want = sha.value.trim();
+      if (want && !/^[0-9a-fA-F]{64}$/.test(want)) { toast(t('sys.ota_sha_bad'), true); return; }
+      const oldBoot = S.info && S.info.boot_id;
+      const x = new XMLHttpRequest();
+      x.open('POST', '/api/v1/ota');
+      x.setRequestHeader('Authorization', 'Bearer ' + S.token);
+      x.setRequestHeader('Content-Type', 'application/octet-stream');
+      if (want) x.setRequestHeader('X-Image-SHA256', want.toLowerCase());
+      x.upload.onprogress = (e) => { if (e.lengthComputable) out.textContent = t('sys.ota_progress', { pct: Math.floor(100 * e.loaded / e.total) }); };
+      x.onload = () => {
+        let d = {};
+        try { d = JSON.parse(x.responseText); } catch (e) { d = {}; }
+        btn.disabled = false;
+        if (x.status !== 200) { out.textContent = ''; toast(errText({ status: x.status, data: d }), true); return; }
+        if (!d.restarting) { out.textContent = t('sys.ota_sim', { version: d.version }); return; }
+        out.textContent = t('sys.ota_done', { version: d.version });
+        waitRestart(oldBoot);
+      };
+      x.onerror = () => { btn.disabled = false; out.textContent = ''; toast(t('err.network'), true); };
+      btn.disabled = true;
+      out.textContent = t('sys.ota_progress', { pct: 0 });
+      x.send(f);
+    };
+    return h('section', { class: 'card' }, h('h2', { text: t('sys.ota') }), h('p', { class: 'muted', text: t('sys.ota_help') }),
+      F(t('sys.ota_file'), file), F(t('sys.ota_sha'), sha), h('div', { class: 'row' }, btn), out);
+  }
+
   // API tokens for GardenControl Server (docs/PROTOCOL.md). The plain token is shown once, never stored here.
   function tokensPanel() {
     const list = h('div');
     const out = h('div');
     const name = h('input', { type: 'text', maxlength: 32, value: 'server', pattern: '[A-Za-z0-9 _.\\-]{1,32}' });
+    const fw = h('input', { type: 'checkbox' });
     const load = async () => {
       const r = await api('GET', 'auth/tokens');
       clear(list);
@@ -736,7 +797,7 @@
       if (!r.data.tokens.length) list.append(h('p', { class: 'muted', text: t('sys.tokens_none') }));
       for (const tk of r.data.tokens) {
         list.append(h('div', { class: 'row between' },
-          h('span', { text: '#' + tk.id + ' ' + tk.name + (tk.created_utc ? ' · ' + fmtTime(tk.created_utc) : '') }),
+          h('span', { text: '#' + tk.id + ' ' + tk.name + (tk.created_utc ? ' · ' + fmtTime(tk.created_utc) : '') + (tk.firmware ? ' · ' + t('sys.token_fw_short') : '') }),
           h('button', { class: 'btn', text: t('sys.token_revoke'), onclick: async () => {
             const x = await api('POST', 'auth/tokens/' + tk.id + '/revoke', {});
             if (x.ok) { clear(out); load(); } else toast(errText(x), true);
@@ -744,7 +805,8 @@
       }
     };
     const create = async () => {
-      const r = await api('POST', 'auth/tokens', { name: name.value });
+      const r = await api('POST', 'auth/tokens', { name: name.value, firmware: fw.checked });
+      fw.checked = false;
       if (!r.ok) { toast(errText(r), true); return; }
       const field = h('input', { type: 'text', readonly: true, value: r.data.token, onfocus: (e) => e.target.select() });
       clear(out).append(F(t('sys.token_created'), field));
@@ -754,7 +816,9 @@
     load();
     return h('section', { class: 'card' }, h('h2', { text: t('sys.tokens') }),
       h('p', { class: 'muted', text: t('sys.tokens_help') }), list,
-      F(t('sys.token_name'), name), h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.token_create'), onclick: create })), out);
+      F(t('sys.token_name'), name), h('label', { class: 'cb' }, fw, t('sys.token_fw')),
+      h('p', { class: 'muted small', text: t('sys.token_fw_help') }),
+      h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.token_create'), onclick: create })), out);
   }
 
   // Simulator-only controls (rendered only when the device reports simulated=true).

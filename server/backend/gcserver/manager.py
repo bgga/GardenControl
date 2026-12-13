@@ -73,6 +73,7 @@ class Manager:
         self._tasks: set[asyncio.Task] = set()
         self._loops: list[asyncio.Task] = []
         self.notifier = None  # notify.Notifier, set by the app
+        self.fw_jobs: dict[str, dict] = {}  # device_id -> last firmware update job (firmware.upload)
         self.loop: asyncio.AbstractEventLoop | None = None
         for r in db.q("SELECT device_id, base_topic, boot_id FROM devices"):
             self.rt[r["device_id"]] = Runtime(r["device_id"], r["base_topic"], boot_id=r["boot_id"])

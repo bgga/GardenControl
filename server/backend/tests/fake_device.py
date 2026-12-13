@@ -44,6 +44,10 @@ class FakeDevice:
         self.requests: list[tuple[str, str, dict | None]] = []
         self.dedupe: dict[str, dict] = {}
         self.seq = 0
+        self.caps = ["cmd_json", "event_stream", "api_tokens"]
+        self.firmware_token = False  # token created with the firmware permission
+        self.ota_images: list[tuple[bytes, str]] = []
+        self.fw_version = "0.3.0-dev"
 
     # -- helpers for tests --
     def add_event(self, type_: str, utc: int, **kw) -> dict:
@@ -61,11 +65,13 @@ class FakeDevice:
             raise httpx.ConnectError("unreachable", request=req)
         u = urlsplit(str(req.url))
         path = u.path.removeprefix("/api/v1/")
+        if path == "ota":
+            return self.ota(req)
         body = json.loads(req.content) if req.content else None
         self.requests.append((req.method, path, body))
         if path == "info":
-            return self._j({"device": {"id": self.device_id, "fw_version": "0.3.0-dev", "simulated": True},
-                            "proto": 1, "boot_id": self.boot_id, "api": "v1"})
+            return self._j({"device": {"id": self.device_id, "fw_version": self.fw_version, "simulated": True},
+                            "proto": 1, "boot_id": self.boot_id, "api": "v1", "caps": self.caps})
         if req.headers.get("authorization") != "Bearer " + self.token:
             return self._j({"error": "unauthorized"}, 401)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -121,6 +127,27 @@ class FakeDevice:
                 a["acked"] = True
             return self._j({"ok": True})
         return self._j({"ok": True})
+
+    def ota(self, req: httpx.Request) -> httpx.Response:
+        """Mimics POST /api/v1/ota of firmware >= 0.4.0 (session/permission, disarmed, kind marker, SHA-256)."""
+        import hashlib
+
+        self.requests.append((req.method, "ota", None))
+        if "ota_v1" not in self.caps:
+            return self._j({"error": "not_found"}, 404)
+        if req.headers.get("authorization") != "Bearer " + self.token:
+            return self._j({"error": "unauthorized"}, 401)
+        if not self.firmware_token:
+            return self._j({"error": "session_required"}, 403)
+        if self.mode != "disarmed" or self.current:
+            return self._j({"error": "must_disarm"}, 409)
+        data = req.content
+        if hashlib.sha256(data).hexdigest() != req.headers.get("x-image-sha256"):
+            return self._j({"error": "ota_sha256_mismatch"}, 422)
+        if b"GC-IMAGE-KIND:" + b"controller;" not in data:
+            return self._j({"error": "ota_not_gardencontrol"}, 422)
+        self.ota_images.append((data, req.headers.get("x-image-sha256", "")))
+        return self._j({"ok": True, "version": "9.9.9", "bytes": len(data), "restarting": True})
 
     def status(self) -> dict:
         return {"device": {"id": self.device_id, "simulated": True}, "mode": self.mode,

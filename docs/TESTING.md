@@ -35,10 +35,10 @@ Stan 2026-12-13 (pełne wyniki: `HARDWARE_VALIDATION.md` rozdz. 5): `[x]` wykona
 - [~] Rewizja PCB, model, zasilanie, Flash/PSRAM, port USB i backup. (brak: rewizja PCB i napis na module)
 - [~] Sprawdzenie wszystkich 8 przekaźników (miernik/bezpieczne obciążenie testowe), COM–NO i aktywna polaryzacja; czy OFF na power-on, reset, bootloader, watchdog, brownout, awaria I2C; uwzględnij pozostawiony stan ekspandera. Nie prowokuj awarii elektrycznych przez zwarcia; bezpieczne metody laboratoryjne.
 - [~] Każde DI ze zgodnym źródłem sygnału, odwrócenie i debounce; częstotliwość dla przepływomierza (jeśli używany).
-- [~] W5500 DHCP i rozłączenie kabla, Wi-Fi jeśli zaimplementowane, SNTP/RTC i podtrzymanie po odłączeniu zasilania, RS485 z rzeczywistym slave, SD brak/wyjęcie/odzysk.
+- [~] W5500 DHCP i rozłączenie kabla, Wi-Fi (od 0.4.0-dev, HIL-27; konfiguracja w `tests/test_wifi.cpp`), SNTP/RTC i podtrzymanie po odłączeniu zasilania, RS485 z rzeczywistym slave, SD brak/wyjęcie/odzysk.
 - [x] Przy obciążeniu UI/MQTT sprawdź deadline i STOP, zmierz realny czas wyłączenia. Nie deklaruj gwarancji na podstawie odczytu rejestru.
 - [ ] Modbus: utrata A/B, restart master/slave, weryfikacja lokalnego timeoutu i niezależnego odcięcia zanim moduł steruje wodą.
-- [ ] OTA (jeśli dostępne): przerwany update, rollback, poprawny obraz, brak aktywacji zaworów, odzysk USB. Bez modyfikacji eFuse.
+- [ ] OTA (od 0.4.0-dev, HIL-26; logika w `tests/test_ota.cpp`): przerwany update, rollback, poprawny obraz, brak aktywacji zaworów, odzysk USB. Bez modyfikacji eFuse.
 
 ## Odbiór hydrauliczny (dopiero po HIL)
 Sprawdź zasilacz, izolowany transformator, obciążenie indukcyjne, bezpieczniki, niezależne odcięcie, konfigurację zaworów. Test pojedynczej sekcji pod nadzorem, STOP i odcięcie ręczne, następnie master i harmonogramy. Skalibruj przepływ i ciśnienie. Nie uzbrajaj automatyki przy nierozwiązanym ryzyku otwarcia zaworu po awarii.

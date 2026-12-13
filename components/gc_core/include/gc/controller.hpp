@@ -59,6 +59,7 @@ struct StatusSnapshot {
     bool rain_active = false;
     bool rain_configured = false;
     uint32_t last_stop_latency_ms = 0;
+    bool maintenance = false;  // firmware update lock: arming and configuration changes refused
     uint32_t commands_ok = 0;
     uint32_t commands_rejected = 0;
     BootInfo boot;
@@ -69,6 +70,8 @@ public:
     static constexpr uint32_t kReadbackPeriodMs = 1000;
     static constexpr uint32_t kRecoveryPeriodMs = 1000;
     static constexpr uint32_t kCycleMarginMs = 10000;
+    // A maintenance lock left behind by an aborted update is released after this time.
+    static constexpr uint32_t kMaintenanceMaxMs = 10 * 60 * 1000;
 
     Controller(SafeOutputs& outputs, EventLog& log, uint8_t input_channels);
 
@@ -96,6 +99,7 @@ private:
     CommandResult stop_program(uint16_t id, Origin origin, uint64_t now, const WallTime& wt);
     CommandResult set_mode(Mode m, Origin origin, uint64_t now, const WallTime& wt);
     CommandResult apply_config(const Command& c, uint64_t now, const WallTime& wt);
+    CommandResult set_maintenance(bool on, Origin origin, uint64_t now, const WallTime& wt);
 
     void advance(uint64_t now, const WallTime& wt);
     bool open_current(uint64_t now, const WallTime& wt);
@@ -139,7 +143,9 @@ private:
     uint64_t last_readback_ms_ = 0;
     uint64_t last_recovery_ms_ = 0;
     uint64_t last_next_calc_ms_ = 0;
+    uint64_t maintenance_since_ms_ = 0;
     bool next_dirty_ = true;
+    bool maintenance_ = false;
     uint32_t last_stop_latency_ms_ = 0;
     uint32_t commands_ok_ = 0;
     uint32_t commands_rejected_ = 0;

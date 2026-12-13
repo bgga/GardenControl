@@ -67,6 +67,7 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Kontekst: wiki Waveshare opisuje tylko złącze USB-C podłączone do natywnego USB ESP32-S3 (brak mostka UART). Wariant modułu (N16R8, octal PSRAM) niepotwierdzony fizycznie.
 - Decyzja: `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`; PSRAM wyłączony (firmware mieści się w SRAM: DIRAM ~22% zajęte statycznie). Flash 16 MB, DIO 80 MHz (bezpieczny tryb dla każdego modułu WROOM-1).
 - Konsekwencje: do potwierdzenia w HIL-01 (port, flash ID, PSRAM). Włączenie PSRAM po weryfikacji modułu jest prostą zmianą `sdkconfig.defaults`.
+- Aktualizacja 2026-12-13: HIL-01 potwierdził 8 MB PSRAM w obudowie; od 0.4.0 PSRAM włączony (ADR-033).
 
 ## ADR-017 — STOP ALL wymaga uwierzytelnienia w API
 - Kontekst: STOP jest kierunkiem bezpiecznym, ale nieuwierzytelniony endpoint pozwoliłby każdemu w LAN rozbrajać system (odmowa podlewania) i generować zdarzenia.
@@ -158,4 +159,47 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Kontekst: na płytce (2026-12-13) przekaźnik włączony przed wejściem w tryb pobierania ROM zostaje włączony przez cały postój (HIL-04). Przy awarii I2C przekaźnika nie da się wyłączyć programowo (HIL-07). TCA9554 nie ma linii resetu, a w trybie pobierania nie działa żaden kod GardenControl. Hak w bootloaderze 2. stopnia nie obejmuje trybu pobierania.
 - Decyzja: niezależne odcięcie zasilania zaworów (wyłącznik 24 VAC albo zawór główny NC sterowany poza ekspanderem) jest warunkiem instalacji z wodą. Przed wgrywaniem firmware, podłączeniem USB do komputera i otwarciem konsoli: STOP i odcięcie zasilania zaworów. Zasady w `SAFETY.md`. Bez zmiany firmware i bez haka w bootloaderze (zysk tylko w oknie około 0,2 s po resecie).
 - Konsekwencje: HIL-04 zostaje opisanym ograniczeniem sprzętu. O tym, czy bramka wydania stabilnego może go przyjąć z tym warunkiem, decyduje właściciel. Instrukcja instalacji musi opisać odcięcie, zanim zawory zostaną podłączone.
+
+## ADR-032 — Aktualizacja firmware przez panel lokalny (OTA) bez podpisu, z blokadą konserwacji i rollbackiem
+- Kontekst: wgrywanie przez USB przełącza układ w tryb pobierania, w którym przekaźnik zostaje włączony (HIL-04), i wymaga komputera przy płytce. Tablica partycji ma dwa sloty aplikacji po 3 MB, rollback bootloadera jest włączony (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`). REQUIREMENTS P1: OTA przez lokalne WWW, zakaz podczas podlewania, rollback.
+- Decyzja:
+  - `POST /api/v1/ota` tylko z sesją hasła (token API serwera nie może), strumieniowo (dedykowany handler HTTP, bez buforowania obrazu w RAM).
+  - Warunki sprawdza silnik przy zakładaniu blokady konserwacji (`CmdType::SetMaintenance`): rozbrojony, nic nie pracuje ani nie czeka, wyjścia potwierdzone OFF. Blokada odrzuca uzbrojenie i zmianę konfiguracji do restartu lub błędu, wygasa po 10 min. STOP działa zawsze.
+  - Kontrola obrazu: znacznik typu `GC-IMAGE-KIND:controller;` / `…commissioning;` wyszukiwany w strumieniu (skaner trzyma znaczniki zaciemnione XOR, więc obraz zawiera tylko własny), opcjonalny SHA-256 z `SHA256SUMS`, kontrola ESP-IDF (`esp_ota_end`: format, układ, suma, dołączony SHA-256) i nazwa projektu.
+  - **Bez podpisu** — decyzja właściciela 2026-12-13 („tylko integralność”). Autentyczność zapewnia hasło panelu.
+  - Nowy obraz startuje na próbę (`ESP_OTA_IMG_PENDING_VERIFY`). Logika `gc::ota_health` w `gc_core`: zatwierdzenie po 60 s, gdy przekaźniki są zainicjowane i wyłączone, NVS i konfiguracja w porządku, serwer WWW działa, silnik publikuje migawki. Brak zdrowia po 180 s albo restart przed zatwierdzeniem → rollback. Łącze sieciowe nie jest wymagane (kabel może być wyjęty).
+  - Symulator: te same kontrole w routerze, zapis symulowany (nagłówek obrazu i deskryptor aplikacji), bez restartu.
+- Konsekwencje:
+  - Obrazy sprzed 0.4.0 nie mają znacznika, więc nie da się do nich wrócić przez OTA (tylko USB).
+  - W trakcie wysyłania (kilka sekund) jedyny wątek serwera WWW jest zajęty; STOP z DI i MQTT działa.
+  - Nowe kody błędów `must_disarm`, `maintenance`, `ota_*`; pole `maintenance` w `GET status`; `ota` w diagnostyce; zdarzenia `ota_*`, `maintenance_*`.
+  - HIL-26 wymagany od 0.4.0. Wysyłanie aktualizacji z GardenControl Server (H9) wymagałoby osobnej decyzji, bo token celowo nie ma tego prawa.
+
+## ADR-033 — Wi-Fi jako drugie łącze i włączenie PSRAM
+- Kontekst: wymaganie P1 „Wi-Fi jako alternatywa”. Właściciel ma antenę do złącza U.FL (moduł WROOM-1U). Stos Wi-Fi potrzebuje około 50–60 KB RAM, a w HIL-16 najmniejszy wolny heap wynosił 94 KB. HIL-01 potwierdził 8 MB PSRAM octal w obudowie.
+- Decyzja:
+  - `network.mode`: `ethernet` (domyślnie), `wifi` albo `both`. W trybie `both` Ethernet ma wyższy priorytet trasy domyślnej (`esp_netif_set_route_prio`). HTTP, SNTP i MQTT startują, gdy działa którekolwiek łącze.
+  - Tylko klient (STA), WPA2/WPA3 (próg `WIFI_AUTH_WPA2_PSK`, PMF możliwe), DHCP, ponowne łączenie z odstępem 1–60 s, kraj z Kconfig. Bez punktu dostępowego do konfiguracji i bez automatycznego przełączania łącza — osobne ryzyka, na później.
+  - Hasło Wi-Fi jak hasło MQTT: osobny sekret tylko do zapisu (`POST secrets/wifi`), wyłącznie sesja hasła; sekcja `network` już jest chroniona przed tokenem. Sterownik Wi-Fi trzyma dane tylko w RAM (`WIFI_STORAGE_RAM`), bez drugiej kopii w NVS.
+  - PSRAM: `CONFIG_SPIRAM` octal 80 MHz, `IGNORE_NOTFOUND` (start bez PSRAM), malloc dla bloków > 16 KB, bufory Wi-Fi i lwIP w PSRAM.
+  - Commissioning: `wifi_scan` (tylko skanowanie) i rozmiar PSRAM w `info`.
+- Konsekwencje: obraz sterownika większy o około 330 KB (1,17 MB, 62 % slotu wolne). Zmiany sieci działają po restarcie. Wi-Fi nie wpływa na ścieżkę bezpieczeństwa: STOP z DI działa bez sieci. HIL-27 wymagany od 0.4.0 (PSRAM, zasięg, ponowne łączenie, brownout przy nadawaniu z zasilaniem USB).
+
+## ADR-034 — Aktualizacja firmware z GardenControl Server: uprawnienie przy tokenie
+- Kontekst: właściciel chce wysyłać aktualizacje z serwera (2026-12-13). ADR-032 dopuszczał tylko sesję hasła. Bez podpisu
+  obrazów każdy, kto może wysłać obraz, może wgrać dowolny firmware ze znacznikiem GardenControl.
+- Decyzja (właściciel wybrał „Uprawnienie przy tokenie”, bez podpisu):
+  - Token API ma flagę `firmware`, domyślnie wyłączoną, nadawaną tylko przy tworzeniu tokenu w sesji hasła (panel
+    sterownika). Token nie może tworzyć tokenów, więc nie nada sobie uprawnienia. Zapis `t2` tylko dla tokenów z flagą;
+    pozostałe zostają w formacie `t1` czytelnym dla 0.3.x.
+  - `POST ota` przyjmuje sesję albo token z flagą. Pozostałe warunki ADR-032 bez zmian (blokada konserwacji w silniku,
+    rozbrojony, wyjścia wyłączone, kontrola obrazu, próbny start z powrotem).
+  - Serwer wysyła tylko obrazy **zweryfikowane**: pobrane z wydania GitHub `GC_RELEASES_REPO` i zgodne z `SHA256SUMS`
+    wydania (wersja z tagu, znacznik obrazu sterownika). Pobranie tylko na żądanie administratora. Wysyłka jako zadanie
+    w tle, wynik w Ustawienia → Firmware i w dzienniku audytu.
+  - Atestacji pochodzenia serwer nie sprawdza (wymagałoby klienta Sigstore w obrazie serwera); do rozważenia razem
+    z podpisem obrazów.
+- Konsekwencje: przejęcie serwera z tokenem z flagą pozwala wgrać obcy obraz ze znacznikiem — świadomie przyjęte ryzyko
+  (domyślnie wyłączone, jawne ostrzeżenie w panelu). Silnik i STOP nie zależą od serwera. HIL-26 obejmuje też wysyłkę
+  z serwera.
 

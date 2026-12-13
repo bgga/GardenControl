@@ -19,5 +19,7 @@ struct EthStatus {
 // Initialise W5500 on SPI2 and start the interface. dhcp=false uses `net` static settings.
 esp_err_t eth_start(bool dhcp, const gc::NetworkCfg* net = nullptr);
 EthStatus eth_status();
+// Prefer Ethernet for the default route when Wi-Fi also runs (station default priority is higher).
+void eth_prefer_route();
 
 }  // namespace gcp

@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterable
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 MIGRATIONS: dict[int, str] = {
     1: """
@@ -177,6 +177,14 @@ CREATE TABLE garden_map (
   image_type TEXT NOT NULL DEFAULT '',
   updated_at INTEGER NOT NULL
 );
+""",
+    # 2 (0.4.0, ADR-034): firmware images from GitHub releases are verified against the release SHA256SUMS;
+    # only verified controller images may be sent to controllers.
+    2: """
+ALTER TABLE firmware_images ADD COLUMN source TEXT NOT NULL DEFAULT 'upload';
+ALTER TABLE firmware_images ADD COLUMN release_tag TEXT NOT NULL DEFAULT '';
+ALTER TABLE firmware_images ADD COLUMN verified INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE firmware_images ADD COLUMN kind TEXT NOT NULL DEFAULT '';
 """,
 }
 

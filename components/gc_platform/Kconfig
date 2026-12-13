@@ -121,6 +121,17 @@ menu "GardenControl"
     config GC_HTTP_PORT
         int "HTTP server port"
         default 80
+    config GC_WIFI_COUNTRY
+        string "Wi-Fi country code (regulatory channels and power, ADR-033)"
+        default "PL"
+    config GC_OTA_CONFIRM_AFTER_S
+        int "Firmware update: healthy uptime before a new image confirms itself (s, ADR-032)"
+        range 10 600
+        default 60
+    config GC_OTA_CONFIRM_DEADLINE_S
+        int "Firmware update: roll back if still unhealthy after this uptime (s)"
+        range 30 1800
+        default 180
     config GC_ENGINE_TICK_MS
         int "Engine tick period (ms)"
         range 10 200

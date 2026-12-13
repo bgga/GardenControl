@@ -4,7 +4,7 @@
 Usage: check_hil_report.py --tag v0.2.0 --report docs/hil-reports/0.2.0.json --sums <release SHA256SUMS>
                            [--assets <dir with the downloaded release assets>]
 Requires: result PASS, every test required for the version PASS (HIL-01..HIL-20; from 0.3.0 also HIL-21..HIL-25,
-the proto 1 / server tests and the status LED / buzzer), any other listed test PASS, the tested controller and commissioning application images
+the proto 1 / server tests and the status LED / buzzer; from 0.4.0 also HIL-26 and HIL-27, firmware update and Wi-Fi/PSRAM), any other listed test PASS, the tested controller and commissioning application images
 identical (SHA-256) to the release assets, tester and date. With --assets, every downloaded asset must match
 SHA256SUMS and the application images inside the firmware zip must be the tested ones.
 Format: docs/hil-reports/README.md."""
@@ -18,7 +18,7 @@ import zipfile
 
 BASE = [f"HIL-{i:02d}" for i in range(1, 21)]
 # Tests that apply from a firmware version on (audit A-3): proto 1, API tokens, server load; status LED and buzzer.
-SINCE = {(0, 3, 0): ["HIL-21", "HIL-22", "HIL-23", "HIL-24", "HIL-25"]}
+SINCE = {(0, 3, 0): ["HIL-21", "HIL-22", "HIL-23", "HIL-24", "HIL-25"], (0, 4, 0): ["HIL-26", "HIL-27"]}
 CHECKLIST = pathlib.Path(__file__).resolve().parents[2] / "docs" / "HARDWARE_VALIDATION.md"
 
 

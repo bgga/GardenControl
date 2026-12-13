@@ -97,6 +97,8 @@ const char* to_string(Err e) {
         case Err::ConfigInvalidState: return "config_invalid_state";
         case Err::StopInputActive: return "stop_input_active";
         case Err::CancelledByStop: return "cancelled_by_stop";
+        case Err::MustDisarm: return "must_disarm";
+        case Err::Maintenance: return "maintenance";
     }
     return "unknown";
 }

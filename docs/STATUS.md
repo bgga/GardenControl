@@ -367,3 +367,75 @@ Bez sprzętu:
     0.3.0-rc.1 (commissioning i sterownik, `UNVERIFIED_HARDWARE`). Wersji 0.2.0 tam nie ma, bo nie ma wydania GitHub.
   - Pages włączone przez właściciela: źródło GitHub Actions, `GC_PAGES=true`, w środowisku `github-pages` reguły
     `master` i tag `v*`.
+
+## Sesja 11 — aktualizacja firmware przez panel (OTA), 0.4.0-dev (2026-12-13, gałąź `feature/ota`)
+- Prośba właściciela: Wi-Fi i OTA. Decyzje: OTA najpierw; **bez podpisu obrazu** („tylko integralność”); antena jest;
+  PSRAM włączony razem z Wi-Fi (następny krok). `VERSION` → `0.4.0-dev`.
+- Zakres OTA (ADR-032):
+  - `gc_core`: `ota.hpp/.cpp` (skaner typu obrazu, decyzja kontroli zdrowia), blokada konserwacji w kontrolerze
+    (`CmdType::SetMaintenance`, `Err::MustDisarm`, `Err::Maintenance`), `ApiRouter::ota_upload` (strumieniowo).
+  - Firmware: `EspOtaWriter` (zapis sekwencyjny, `esp_ota_end`, nazwa projektu), dedykowany handler HTTP, restart
+    po 2 s, próba po restarcie w zadaniu serwisowym, diagnostyka `ota`, znaczniki obrazu w sterowniku i commissioning.
+  - Symulator: symulowany zapis (nagłówek ESP i deskryptor aplikacji), bez restartu.
+  - Panel: karta „Aktualizacja firmware” (XHR z postępem, opcjonalny SHA-256, oczekiwanie na nowy `boot_id`).
+  - Dokumentacja: API.md („Aktualizacja firmware”), SAFETY, DECISIONS (ADR-032), REQUIREMENTS, ROADMAP, TESTING,
+    README, CHANGELOG, HARDWARE_VALIDATION (HIL-26, bramka od 0.4.0).
+- Sprawdzone na serwerze:
+  - znaczniki w prawdziwych obrazach: sterownik zawiera tylko `controller`, commissioning tylko `commissioning`;
+  - symulator przez REST na obrazach z `dist/`: obraz sterownika 0.4.0-dev z SHA-256 → 200; commissioning →
+    `ota_wrong_image`; obraz 0.3.0-rc.1 bez znacznika → `ota_not_gardencontrol`; zła suma → `ota_sha256_mismatch`;
+    uzbrojony → odrzucone; blokada zwalniana po każdym błędzie (zdarzenia w historii).
+- Weryfikacja (`gc-verify`): testy hosta ALL PASS (`gc_tests` 143/143 ×3 Debug, ASan+UBSan, TSan; symulacje awarii,
+  E2E MQTT, pytest 57, E2E serwera, vitest 17), lint PASS (po poprawce dwóch ustaleń clang-tidy), build ESP32-S3
+  0 ostrzeżeń: sterownik 847 776 B (0.3.0: około 0,8 MB), commissioning 470 592 B.
+- **Niezweryfikowane na płytce:** zapis do slotu, próba i rollback, czas wysyłania, zachowanie przekaźników przy
+  restarcie po aktualizacji — HIL-26.
+- Backlog od właściciela (2026-12-13): **poprawić UI panelu sterownika (`web/`)** — niektóre ramki (karty) rozjeżdżają
+  się. Do zrobienia w jednym z kolejnych kroków: przegląd wszystkich zakładek w kilku szerokościach (skill `gc-ui-check`,
+  symulator), zrzuty przed/po, poprawki siatki i szerokości pól.
+
+### Sesja 11, część 2 — Wi-Fi i PSRAM (gałąź `feature/ota`)
+- Zakres (ADR-033): `network.mode`/`wifi_ssid` z walidacją, `POST secrets/wifi`, `gcp/wifi.cpp` (STA, WPA2/WPA3,
+  ponowne łączenie), start łączy według trybu w `net.cpp`, pierwszeństwo trasy Ethernetu, diagnostyka `network.wifi`
+  i `memory.psram`, PSRAM w `sdkconfig.defaults`, commissioning `wifi_scan`, panel (karta sieci), symulator (sekret,
+  bez radia), HIL-27 (wymagany od 0.4.0), dokumentacja (API, ADR-033, ADR-016, HARDWARE, FIRST_FLASH, REQUIREMENTS,
+  TESTING, README, CHANGELOG).
+- Symulator przez REST: hasło Wi-Fi przyjęte, w konfiguracji tylko `wifi_password_set: true`; tryb `both` z SSID
+  zapisany; tryb `wifi` bez SSID → `422 network.wifi_ssid: required`.
+- Build (`scripts/build.sh --clean`, 0 ostrzeżeń): sterownik 1 195 280 B (62 % slotu wolne), commissioning 880 736 B;
+  statycznie DIRAM 39,4 %.
+- Weryfikacja (`gc-verify`, 2026-12-13): ALL CHECKS PASSED — `gc_tests` 147/147 ×3 (Debug, ASan+UBSan, TSan), symulacje
+  awarii, E2E MQTT, pytest, E2E serwera, vitest, lint, build UI serwera, firmware 0 ostrzeżeń.
+- **Niezweryfikowane na płytce:** PSRAM octal przy starcie, Wi-Fi z anteną, ponowne łączenie, tryb `both`, zużycie
+  pamięci i brownout przy nadawaniu — HIL-27.
+- Decyzja właściciela (2026-12-13): aktualizacje OTA mają być też wysyłane z GardenControl Server — przez **uprawnienie
+  przy tokenie** (domyślnie wyłączone, nadawane w panelu lokalnym), bez podpisu, tylko obrazy z wydań GitHub. Zrobione
+  w części 3 (bez sprawdzania atestacji — patrz niżej).
+
+### Sesja 11, część 3 — aktualizacja firmware z GardenControl Server (ADR-034, gałąź `feature/ota`)
+- Firmware: flaga `firmware` przy tokenie API (tylko przy tworzeniu, w sesji hasła; zapis `t2`, tokeny bez flagi dalej
+  `t1` dla zgodności z 0.3.x), `POST ota` przyjmuje sesję albo token z flagą, `caps` `ota_v1` w `GET info`, `detail`
+  zdarzenia `ota_started` (`session`/`api_token`). Panel: pole wyboru przy tworzeniu tokenu z ostrzeżeniem.
+- Serwer: migracja bazy 2 (`source`, `release_tag`, `verified`, `kind`), `POST /api/firmware/import` (pobranie z wydania
+  `GC_RELEASES_REPO`, zgodność z `SHA256SUMS`, wersją z tagu i znacznikiem obrazu sterownika), `POST
+  /api/devices/{id}/firmware` (tylko zweryfikowane obrazy; sprawdza `ota_v1`, rozbrojenie, bezczynność; zadanie w tle,
+  `X-Image-SHA256`), `jobs` w `GET /api/firmware`, audyt. UI: Ustawienia → Firmware (import po tagu, wybór obrazu
+  i wysyłka przy sterowniku, stan zadania), komunikaty błędów PL/EN.
+- Sprawdzone na symulatorze klientem REST serwera z obrazem `0.4.0-dev` z builda: token bez flagi → `403
+  session_required`, token z flagą → `200`, zła suma → `422 ota_sha256_mismatch`.
+- Przegląd UI (izolowane demo, 1280 i 390 px, bez błędów konsoli i bez przewijania w poziomie): Ustawienia → Firmware
+  (import, lista z oznaczeniem zweryfikowany/niezweryfikowany, wysyłka), odmowa przy podlewaniu (`device_not_idle`),
+  token demo bez uprawnienia → błąd zadania `firmware_permission_missing` z instrukcją; panel sterownika: karta tokenów
+  z polem uprawnienia. Poprawione: szerokość wyboru obrazu i zawijanie wersji na telefonie.
+- Zadanie wysyłki kończy się stanem `failed` także przy nieoczekiwanym wyjątku (`internal_error`), żeby nie blokować
+  kolejnych prób.
+- Weryfikacja (`gc-verify`, 2026-12-13): ALL CHECKS PASSED — `gc_tests` 148/148 ×3 (Debug, ASan+UBSan, TSan), symulacje
+  awarii, E2E MQTT, pytest 62, E2E serwera, vitest 17, lint, build UI serwera (CSP OK), firmware 0 ostrzeżeń.
+- PR #17: CodeQL zgłosił 2 × partial SSRF (tag z żądania w adresie pobierania) i 1 × log injection (ID sterownika).
+  Poprawka: tag jest teraz walidowany przez `fullmatch` (`vX.Y.Z` albo `vX.Y.Z-alpha|beta|rc.N`, bez zer wiodących,
+  tylko cyfry ASCII) i składany od nowa z liczb i stałych etykiet. Stare `$` przepuszczało tag zakończony nową linią.
+  ID sterownika w logu jest pozbawione znaków końca linii. Po poprawce: pytest 63 (nowy test odrzucanych tagów),
+  vitest 17.
+- **Nie zrobione:** weryfikacja atestacji pochodzenia (Sigstore) na serwerze — wymagałaby dodatkowej zależności;
+  ADR-034 zostawia to razem z podpisem obrazów. **Niezweryfikowane na płytce** — HIL-26 punkt 4.
+

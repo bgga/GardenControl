@@ -182,21 +182,26 @@ Err Auth::login(const std::string& password, uint64_t now_ms, std::string& token
 static const char kApiPrefix[] = "gct_";
 static constexpr size_t kApiPrefixLen = sizeof kApiPrefix - 1;
 
-Principal Auth::authenticate(const std::string& token, uint64_t now_ms) {
+Principal Auth::authenticate(const std::string& token, uint64_t now_ms, bool* firmware) {
+    if (firmware) *firmware = false;
     const bool api = token.size() == kApiPrefixLen + 64 && token.compare(0, kApiPrefixLen, kApiPrefix) == 0;
     if (token.size() != 64 && !api) return Principal::None;
     uint8_t h[32];
     token_hash(token, h);
     std::lock_guard<std::mutex> lk(mu_);
     if (api) {
-        bool found = false;
-        for (const ApiToken& t : api_) found = ct_equal(t.hash, h, sizeof h) || found;
-        return found ? Principal::ApiToken : Principal::None;
+        const ApiToken* hit = nullptr;
+        for (const ApiToken& t : api_) {
+            if (ct_equal(t.hash, h, sizeof h)) hit = &t;
+        }
+        if (hit && firmware) *firmware = hit->info.firmware;
+        return hit ? Principal::ApiToken : Principal::None;
     }
     expire(now_ms);
     for (Session& s : sessions_) {
         if (ct_equal(s.hash, h, sizeof h)) {
             if (now_ms > s.last_ms) s.last_ms = now_ms;
+            if (firmware) *firmware = true;
             return Principal::Session;
         }
     }
@@ -226,10 +231,21 @@ void Auth::load_api_tokens() {
         if (nl == std::string::npos) nl = rec.size();
         std::string line = rec.substr(pos, nl - pos);
         pos = nl + 1;
+        // t1:<id>:<created>:<hash>:<name>  (no permissions; readable by every version since 0.3.0)
+        // t2:<id>:<created>:<flags hex>:<hash>:<name>  (bit 0 = firmware update, from 0.4.0)
+        ApiToken t;
+        const bool v2 = line.compare(0, 3, "t2:") == 0;
+        if (v2) {
+            size_t f1 = line.find(':', 3), f2 = f1 == std::string::npos ? f1 : line.find(':', f1 + 1),
+                   f3 = f2 == std::string::npos ? f2 : line.find(':', f2 + 1);
+            if (f3 == std::string::npos) continue;
+            unsigned long flags = std::strtoul(line.substr(f2 + 1, f3 - f2 - 1).c_str(), nullptr, 16);
+            t.info.firmware = (flags & 1u) != 0;
+            line = "t1:" + line.substr(3, f2 - 3) + line.substr(f3);  // same layout as t1 from here on
+        }
         size_t a = line.find(':', 3), b = a == std::string::npos ? a : line.find(':', a + 1),
                c = b == std::string::npos ? b : line.find(':', b + 1);
         if (line.compare(0, 3, "t1:") != 0 || c == std::string::npos) continue;
-        ApiToken t;
         t.info.id = static_cast<uint32_t>(std::strtoul(line.substr(3, a - 3).c_str(), nullptr, 10));
         t.info.created_utc = std::strtoll(line.substr(a + 1, b - a - 1).c_str(), nullptr, 10);
         std::string hh = line.substr(b + 1, c - b - 1);
@@ -247,15 +263,20 @@ bool Auth::store_api_tokens(const std::vector<ApiToken>& list) {
     }
     std::string rec;
     for (const ApiToken& t : list) {
-        char head[48];
-        snprintf(head, sizeof head, "t1:%u:%lld:", static_cast<unsigned>(t.info.id),
-                 static_cast<long long>(t.info.created_utc));
+        char head[56];
+        if (t.info.firmware)
+            snprintf(head, sizeof head, "t2:%u:%lld:1:", static_cast<unsigned>(t.info.id),
+                     static_cast<long long>(t.info.created_utc));
+        else
+            snprintf(head, sizeof head, "t1:%u:%lld:", static_cast<unsigned>(t.info.id),
+                     static_cast<long long>(t.info.created_utc));
         rec += head + to_hex(t.hash, 32) + ":" + t.info.name + "\n";
     }
     return kv_.set("api_tokens", rec);
 }
 
-Err Auth::create_api_token(const std::string& name, int64_t now_utc, ApiTokenInfo& info, std::string& token) {
+Err Auth::create_api_token(const std::string& name, int64_t now_utc, ApiTokenInfo& info, std::string& token,
+                           bool firmware) {
     if (!api_token_name_ok(name)) return Err::BadRequest;
     std::lock_guard<std::mutex> lk(mu_);
     if (api_.size() >= kMaxApiTokens) return Err::NotAllowed;
@@ -266,6 +287,7 @@ Err Auth::create_api_token(const std::string& name, int64_t now_utc, ApiTokenInf
     t.info.id = next_api_id_;
     t.info.name = name;
     t.info.created_utc = now_utc;
+    t.info.firmware = firmware;
     token_hash(plain, t.hash);
     std::vector<ApiToken> next = api_;
     next.push_back(t);

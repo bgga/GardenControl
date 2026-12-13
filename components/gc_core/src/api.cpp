@@ -1,5 +1,8 @@
 #include "gc/api.hpp"
 
+#include "gc/crypto.hpp"
+#include "gc/ota.hpp"
+
 #include <algorithm>
 
 #include <cstdlib>
@@ -117,17 +120,36 @@ HttpResponse ApiRouter::command(Command c) {
     return ok_result(cr);
 }
 
-HttpResponse ApiRouter::handle(const HttpRequest& r) {
-    uint64_t now = engine_.clock().mono_ms();
-    if (r.path.compare(0, std::strlen(kPrefix), kPrefix) != 0) return error(404, "not_found");
-    if (r.body.size() > body_limit(r.method, r.path)) return error(413, "payload_too_large");
-    if (!r.host.empty() && !host_allowed(r.host)) return error(403, "forbidden_host");
+bool ApiRouter::precheck(const HttpRequest& r, HttpResponse& out) const {
+    if (r.path.compare(0, std::strlen(kPrefix), kPrefix) != 0) { out = error(404, "not_found"); return false; }
+    if (!r.host.empty() && !host_allowed(r.host)) { out = error(403, "forbidden_host"); return false; }
     if (!r.origin.empty()) {
         // Same-origin only: a foreign web page must not drive the API (login lockout, setup attempts).
         std::string o = r.origin;
         size_t s = o.find("://");
-        if (s == std::string::npos || o.compare(s + 3, std::string::npos, r.host) != 0)
-            return error(403, "forbidden_origin");
+        if (s == std::string::npos || o.compare(s + 3, std::string::npos, r.host) != 0) {
+            out = error(403, "forbidden_origin");
+            return false;
+        }
+    }
+    return true;
+}
+
+HttpResponse ApiRouter::handle(const HttpRequest& r) {
+    uint64_t now = engine_.clock().mono_ms();
+    HttpResponse out;
+    if (r.body.size() > body_limit(r.method, r.path)) return error(413, "payload_too_large");
+    if (!precheck(r, out)) return out;
+    if (r.path == kOtaPath) {
+        // Whole body already in memory (simulator, tests); the device streams it through ota_upload().
+        size_t off = 0;
+        return ota_upload(r, r.body.size(), [&](uint8_t* buf, size_t max) {
+            size_t n = std::min(max, r.body.size() - off);
+            if (n == 0) return -1;
+            std::copy(r.body.begin() + static_cast<std::ptrdiff_t>(off), r.body.begin() + static_cast<std::ptrdiff_t>(off + n), buf);
+            off += n;
+            return static_cast<int>(n);
+        });
     }
     if ((r.method == "POST" || r.method == "PUT") && !r.body.empty() &&
         r.content_type.compare(0, 16, "application/json") != 0)
@@ -136,7 +158,104 @@ HttpResponse ApiRouter::handle(const HttpRequest& r) {
 }
 
 size_t ApiRouter::body_limit(const std::string& method, const std::string& path) {
+    if (method == "POST" && path == kOtaPath) return kMaxOtaBody;
     return (method == "PUT" && path == "/api/v1/config") ? kMaxBody : kMaxSmallBody;
+}
+
+// Firmware update: session only, preconditions enforced by the controller (maintenance lock), image kind found
+// in the stream, optional SHA-256 from the client, image validation and slot switch by the platform writer.
+HttpResponse ApiRouter::ota_upload(const HttpRequest& r, size_t content_len, const BodyReader& read) {
+    uint64_t now = engine_.clock().mono_ms();
+    HttpResponse out;
+    if (!precheck(r, out)) return out;
+    if (r.method != "POST") return error(405, "method_not_allowed");
+    if (!hooks_.ota_writer || !hooks_.ota_max_size) return error(501, "not_implemented");
+    // A password session, or an API token created with the firmware permission (GardenControl Server, ADR-034).
+    bool may_update = false;
+    static const char kBearer[] = "Bearer ";
+    Principal who = r.authorization.compare(0, sizeof kBearer - 1, kBearer) == 0
+                        ? auth_.authenticate(r.authorization.substr(sizeof kBearer - 1), now, &may_update)
+                        : Principal::None;
+    if (who == Principal::None) return error(401, "unauthorized");
+    if (!may_update) return error(403, "session_required", "password session or a token with the firmware permission required");
+    if (!take_token(now)) return error(429, "rate_limited");
+    if (r.content_type.compare(0, 24, "application/octet-stream") != 0) return error(415, "unsupported_media_type");
+    if (content_len == 0) return error(400, "bad_request", "empty image");
+    if (content_len > hooks_.ota_max_size()) return error(413, "payload_too_large");
+    uint8_t want[32] = {};
+    const bool check_sha = !r.image_sha256.empty();
+    if (check_sha && (r.image_sha256.size() != 64 || !from_hex(r.image_sha256, want, sizeof want)))
+        return error(400, "bad_request", "X-Image-SHA256: 64 hex digits");
+
+    Command lock;
+    lock.type = CmdType::SetMaintenance;
+    lock.origin = Origin::Web;
+    lock.on = true;
+    CommandResult lr = engine_.bus().call(lock, kCallTimeoutMs);
+    if (lr.err != Err::Ok) return error(lr.err);
+
+    auto event = [&](const char* code, const std::string& detail) {
+        uint64_t t = engine_.clock().mono_ms();
+        log_.add(Event{0, t, engine_.clock().wall().utc, EventType::Info, Origin::Web, 0, 0,
+                       static_cast<uint32_t>(content_len), code, detail});
+    };
+    auto unlock = [&]() {
+        Command c;
+        c.type = CmdType::SetMaintenance;
+        c.origin = Origin::Web;
+        c.on = false;
+        engine_.bus().call(c, kCallTimeoutMs);
+    };
+    std::unique_ptr<OtaWriter> w = hooks_.ota_writer();
+    std::string err;
+    auto fail = [&](int status, const char* code, const std::string& detail) {
+        if (w) w->abort();
+        event("ota_failed", std::string(code) + (detail.empty() ? "" : ": " + detail));
+        unlock();
+        return error(status, code, detail);
+    };
+    if (!w) return fail(500, "ota_unavailable", "");
+    event("ota_started", who == Principal::ApiToken ? "api_token" : "session");
+    if (!w->begin(content_len, err)) return fail(500, "ota_write_failed", err);
+
+    ImageKindScanner scanner;
+    Sha256 sha;
+    uint8_t buf[4096];
+    size_t got = 0;
+    int idle = 0;
+    const uint64_t deadline = engine_.clock().mono_ms() + kOtaTimeoutMs;
+    while (got < content_len) {
+        if (engine_.clock().mono_ms() > deadline) return fail(408, "ota_timeout", "");
+        int n = read(buf, std::min(sizeof buf, content_len - got));
+        if (n == 0 && ++idle < 3) continue;
+        if (n <= 0) return fail(400, "ota_incomplete", std::to_string(got) + "/" + std::to_string(content_len));
+        idle = 0;
+        scanner.feed(buf, static_cast<size_t>(n));
+        sha.update(buf, static_cast<size_t>(n));
+        if (!w->write(buf, static_cast<size_t>(n), err)) return fail(500, "ota_write_failed", err);
+        got += static_cast<size_t>(n);
+    }
+    if (check_sha) {
+        uint8_t have[32];
+        sha.finish(have);
+        if (!ct_equal(have, want, sizeof have)) return fail(422, "ota_sha256_mismatch", "");
+    }
+    ImageKind kind = scanner.kind();
+    if (kind == ImageKind::Commissioning)
+        return fail(422, "ota_wrong_image", "commissioning image: flash it over USB (docs/FIRST_FLASH.md)");
+    if (kind != ImageKind::Controller) return fail(422, "ota_not_gardencontrol", to_string(kind));
+    std::string version;
+    if (!w->finish(version, err)) return fail(422, "ota_image_invalid", err);
+    if (!w->activate(err)) return fail(500, "ota_write_failed", err);
+    event("ota_applied", version);
+    bool restarting = hooks_.ota_restart && hooks_.ota_restart();
+    if (!restarting) unlock();  // simulator: nothing to boot into
+    Json o = Json::object();
+    jadd_bool(o.get(), "ok", true);
+    jadd_str(o.get(), "version", version);
+    jadd_int(o.get(), "bytes", static_cast<int64_t>(got));
+    jadd_bool(o.get(), "restarting", restarting);
+    return json(200, o);
 }
 
 bool ApiRouter::host_allowed(const std::string& host_hdr) {
@@ -228,6 +347,7 @@ HttpResponse ApiRouter::token_routes(const HttpRequest& r, const std::string* se
             jadd_int(x.get(), "id", t.id);
             jadd_str(x.get(), "name", t.name);
             jadd_int(x.get(), "created_utc", t.created_utc);
+            jadd_bool(x.get(), "firmware", t.firmware);
             cJSON_AddItemToArray(arr.get(), x.release());
         }
         cJSON_AddItemToObject(o.get(), "tokens", arr.release());
@@ -245,16 +365,21 @@ HttpResponse ApiRouter::token_routes(const HttpRequest& r, const std::string* se
         if (!jget_str(body.get(), "name", Auth::kApiTokenNameMax, name, errs, "", true) ||
             !Auth::api_token_name_ok(name))
             return error(400, "bad_request", "name: 1-32 characters [A-Za-z0-9 _.-]");
+        bool firmware = false;
+        jget_bool(body.get(), "firmware", firmware, errs, "", false);
+        if (!errs.empty()) return error(400, "bad_request", "firmware: boolean");
         ApiTokenInfo info;
         std::string token;
-        Err e = auth_.create_api_token(name, utc, info, token);
+        Err e = auth_.create_api_token(name, utc, info, token, firmware);
         if (e == Err::NotAllowed) return error(409, "token_limit", "revoke a token first");
         if (e != Err::Ok) return error(e);
-        log_.add(Event{0, now, utc, EventType::Auth, Origin::Web, 0, 0, info.id, "api_token_created", name});
+        log_.add(Event{0, now, utc, EventType::Auth, Origin::Web, 0, 0, info.id, "api_token_created",
+                       firmware ? name + " +firmware" : name});
         Json o = Json::object();
         jadd_bool(o.get(), "ok", true);
         jadd_int(o.get(), "id", info.id);
         jadd_str(o.get(), "name", info.name);
+        jadd_bool(o.get(), "firmware", info.firmware);
         jadd_str(o.get(), "token", token);
         return ok_json(std::move(o));
     }
@@ -275,6 +400,7 @@ HttpResponse ApiRouter::get_config() {
     if (s->config) cJSON_AddItemToObject(o.get(), "config", config_to_json(*s->config).release());
     Json sec = Json::object();
     jadd_bool(sec.get(), "mqtt_password_set", hooks_.mqtt_password_set ? hooks_.mqtt_password_set() : false);
+    jadd_bool(sec.get(), "wifi_password_set", hooks_.wifi_password_set ? hooks_.wifi_password_set() : false);
     cJSON_AddItemToObject(o.get(), "secrets", sec.release());
     Json inv = Json::object();
     Json outs = Json::array();
@@ -492,6 +618,10 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         jadd_str(o.get(), "api", "v1");
         auto s = engine_.snapshot();
         add_link_info(o.get());
+        if (hooks_.ota_writer) {
+            // Firmware update over REST (POST ota) is available on this device (ADR-032/034).
+            if (cJSON* caps = cJSON_GetObjectItemCaseSensitive(o.get(), "caps")) cJSON_AddItemToArray(caps, cJSON_CreateString("ota_v1"));
+        }
         jadd_str(o.get(), "boot_id", s->boot.boot_id);
         jadd_str(o.get(), "language", s->config ? s->config->language : std::string("pl"));
         return ok_json(std::move(o));
@@ -555,6 +685,20 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
             return error(400, "bad_request");
         if (!hooks_.set_mqtt_password) return error(501, "not_implemented");
         if (!hooks_.set_mqtt_password(pw)) return error(500, "storage_error");
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", true);
+        return ok_json(std::move(o));
+    }
+    if (n == 2 && seg[0] == "secrets" && seg[1] == "wifi") {
+        // Wi-Fi password (ADR-033): local session only, write-only; WPA2/WPA3 passphrase (8-63) or 64 hex digits.
+        if (principal(r, now) != Principal::Session) return error(403, "session_required", "local admin session required");
+        std::string pw;
+        if (!jget_str(body.get(), "password", 64, pw, errs, "", true) || has_control_chars(pw) || !utf8_valid(pw))
+            return error(400, "bad_request");
+        bool hex64 = pw.size() == 64 && std::all_of(pw.begin(), pw.end(), [](char ch) { return std::isxdigit(static_cast<unsigned char>(ch)) != 0; });
+        if (!pw.empty() && !hex64 && (pw.size() < 8 || pw.size() > 63)) return error(400, "bad_request", "8-63 characters or 64 hex digits");
+        if (!hooks_.set_wifi_password) return error(501, "not_implemented");
+        if (!hooks_.set_wifi_password(pw)) return error(500, "storage_error");
         Json o = Json::object();
         jadd_bool(o.get(), "ok", true);
         return ok_json(std::move(o));

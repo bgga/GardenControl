@@ -7,7 +7,8 @@ po spełnieniu warunków sprawdzanych przez `scripts/ci/check_hil_report.py`:
 - plik `docs/hil-reports/<wersja>.json` na gałęzi `master`,
 - `result: PASS`, wypełnione `tester`, `date`, `board`,
 - wszystkie testy wymagane dla wersji z wynikiem `PASS`: HIL-01…HIL-20, a od 0.3.0 (także `0.3.0-dev`) również
-  HIL-21…HIL-25 (protokół `proto` 1, tokeny API, obciążenie serwerem, dioda stanu i brzęczyk); każdy inny wymieniony
+  HIL-21…HIL-25 (protokół `proto` 1, tokeny API, obciążenie serwerem, dioda stanu i brzęczyk), a od 0.4.0 także HIL-26 i HIL-27
+  (aktualizacja firmware, Wi-Fi i PSRAM); każdy inny wymieniony
   test też musi mieć `PASS`.
   Każdy wiersz HIL z `docs/HARDWARE_VALIDATION.md` musi być wymagany od jakiejś wersji — inaczej bramka odmawia,
 - SHA-256 testowanych obrazów aplikacji identyczne z zasobami wydania: workflow pobiera wszystkie pliki wydania,

@@ -22,6 +22,7 @@ set(GC_CORE_SRCS
     src/modbus.cpp
     src/modbus_async.cpp
     src/signals.cpp
+    src/ota.cpp
 )
 
 # Allow incremental bring-up: skip modules not yet present.

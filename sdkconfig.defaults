@@ -11,8 +11,16 @@ CONFIG_COMPILER_STACK_CHECK_MODE_NORM=y
 # Console on native USB Serial/JTAG (vendor wiki: board exposes only native USB; verify HIL-01)
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 
-# PSRAM not needed by the firmware; left disabled to avoid depending on the unverified module variant.
-CONFIG_SPIRAM=n
+# PSRAM (ADR-033): HIL-01 found ESP32-S3 with 8 MB octal PSRAM in package (N16R8). Used for the Wi-Fi/lwIP buffers
+# and large allocations; boots without it if it is missing (falls back to internal RAM).
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_BOOT_INIT=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
 
 # Watchdogs and crash handling
 CONFIG_ESP_TASK_WDT_EN=y

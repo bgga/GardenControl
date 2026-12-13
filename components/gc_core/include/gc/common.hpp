@@ -75,6 +75,8 @@ enum class Err : uint8_t {
     ConfigInvalidState,
     StopInputActive,
     CancelledByStop,
+    MustDisarm,   // the operation needs a disarmed controller (firmware update)
+    Maintenance,  // firmware update in progress (docs/API.md "Aktualizacja firmware")
 };
 
 const char* to_string(Mode m);

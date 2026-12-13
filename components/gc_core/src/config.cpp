@@ -7,6 +7,10 @@
 
 namespace gc {
 
+bool network_uses_ethernet(const NetworkCfg& n) { return n.mode != "wifi"; }
+bool network_uses_wifi(const NetworkCfg& n) { return n.mode == "wifi" || n.mode == "both"; }
+
+
 const char* to_string(ZoneType t) {
     switch (t) {
         case ZoneType::Sprinkler: return "sprinkler";
@@ -218,6 +222,8 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
         jget_str(n, "netmask", 15, c.network.netmask, errs, "network", false);
         jget_str(n, "gateway", 15, c.network.gateway, errs, "network", false);
         jget_str(n, "dns", 15, c.network.dns, errs, "network", false);
+        jget_str(n, "mode", 8, c.network.mode, errs, "network", false, false);
+        jget_str(n, "wifi_ssid", 32, c.network.wifi_ssid, errs, "network", false);
     }
     if (const cJSON* m = section(root, "mqtt", errs)) {
         jget_bool(m, "enabled", c.mqtt.enabled, errs, "mqtt", false);
@@ -416,6 +422,12 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
         if (!c.network.gateway.empty() && !valid_ipv4(c.network.gateway)) errs.push_back({"network.gateway", "format"});
         if (!c.network.dns.empty() && !valid_ipv4(c.network.dns)) errs.push_back({"network.dns", "format"});
     }
+    if (c.network.mode != "ethernet" && c.network.mode != "wifi" && c.network.mode != "both")
+        errs.push_back({"network.mode", "unsupported"});
+    if (has_control_chars(c.network.wifi_ssid) || !utf8_valid(c.network.wifi_ssid))
+        errs.push_back({"network.wifi_ssid", "format"});
+    else if (network_uses_wifi(c.network) && c.network.wifi_ssid.empty())
+        errs.push_back({"network.wifi_ssid", "required"});
 
     if (c.mqtt.enabled && !valid_mqtt_host(c.mqtt.host)) errs.push_back({"mqtt.host", "format"});
     if (!valid_topic_segment_path(c.mqtt.base_topic)) errs.push_back({"mqtt.base_topic", "format"});
@@ -544,6 +556,8 @@ Json config_to_json(const Config& c) {
     jadd_str(n, "netmask", c.network.netmask);
     jadd_str(n, "gateway", c.network.gateway);
     jadd_str(n, "dns", c.network.dns);
+    jadd_str(n, "mode", c.network.mode);
+    jadd_str(n, "wifi_ssid", c.network.wifi_ssid);
 
     cJSON* m = cJSON_AddObjectToObject(r, "mqtt");
     jadd_bool(m, "enabled", c.mqtt.enabled);

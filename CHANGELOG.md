@@ -2,7 +2,34 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantyczne. Wydania przed walidacją HIL mają status UNVERIFIED_HARDWARE.
 
-## [Unreleased]
+## [Unreleased] — 0.4.0-dev — UNVERIFIED_HARDWARE
+
+### Dodano
+- **Aktualizacja firmware przez panel lokalny (OTA, ADR-032):** `POST /api/v1/ota`, karta „Aktualizacja firmware” w
+  zakładce System.
+  - Tylko sesja hasła, tylko przy rozbrojonym i bezczynnym sterowniku. Silnik zakłada blokadę konserwacji
+    (`maintenance` w `GET status`), która odrzuca uzbrojenie i zmianę konfiguracji do restartu.
+  - Kontrola: typ obrazu (znacznik `GC-IMAGE-KIND`), opcjonalny SHA-256 z `SHA256SUMS`, kontrola obrazu ESP-IDF, nazwa
+    projektu. Bez podpisu (decyzja właściciela).
+  - Nowa wersja startuje na próbę: zatwierdza się po 60 s poprawnej pracy, inaczej bootloader wraca do poprzedniej.
+  - Symulator: te same kontrole, zapis symulowany. Diagnostyka `ota`, zdarzenia `ota_*`, kody błędów `must_disarm`,
+    `maintenance`, `ota_*`. Kconfig `GC_OTA_CONFIRM_AFTER_S`, `GC_OTA_CONFIRM_DEADLINE_S`.
+  - Testy: `tests/test_ota.cpp` (7 przypadków, `gc_tests` 143/143). Na płytce: HIL-26 (wymagany od 0.4.0).
+- **Wi-Fi jako drugie łącze (ADR-033):** `network.mode` (`ethernet` domyślnie, `wifi`, `both` z pierwszeństwem
+  Ethernetu) i `network.wifi_ssid`; hasło jako sekret tylko do zapisu (`POST secrets/wifi`, tylko sesja hasła).
+  WPA2/WPA3, DHCP, ponowne łączenie z odstępem 1–60 s. Diagnostyka `network.wifi`. Panel: tryb łącza, SSID i hasło
+  w karcie sieci. Commissioning: `wifi_scan`. Symulator bez radia (zapisuje konfigurację). Testy: `tests/test_wifi.cpp`
+  (`gc_tests` 147/147).
+  Na płytce: HIL-27.
+- **Aktualizacja firmware z GardenControl Server (ADR-034):** token API może mieć uprawnienie `firmware`
+  (domyślnie wyłączone, nadawane tylko przy tworzeniu w panelu sterownika, zapis `t2`; tokeny bez uprawnienia zostają
+  w formacie 0.3.x). `POST ota` przyjmuje sesję albo taki token; `GET info` → `caps` `ota_v1`. Serwer: pobranie obrazu
+  sterownika z wydania GitHub (`POST /api/firmware/import`, sprawdzenie z SHA256SUMS, wersji i znacznika), wysyłka
+  tylko zweryfikowanych obrazów do rozbrojonego sterownika (`POST /api/devices/{id}/firmware`, zadanie w tle, stan
+  w `GET /api/firmware` → `jobs`), audyt, migracja bazy 2, `GC_RELEASES_REPO`. UI serwera: Ustawienia → Firmware.
+  Testy: `test_ota.cpp` (uprawnienie, zapis, odczyt), `test_firmware_ota.py` (4), symulator przez klienta REST serwera.
+- **PSRAM włączony** (8 MB octal, potwierdzony w HIL-01): bufory Wi-Fi i lwIP oraz duże alokacje. Diagnostyka
+  `memory.psram`, `memory.internal_free`, `memory.internal_min_free`; commissioning `info` pokazuje rozmiar PSRAM.
 
 ## [0.3.0-rc.1] — 2026-12-13 — pre-release, UNVERIFIED_HARDWARE
 

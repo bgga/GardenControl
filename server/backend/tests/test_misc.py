@@ -122,7 +122,8 @@ def test_firmware_registry(admin):
     assert c.post("/api/firmware", content=b"\x00" * 1000,
                   headers={"Content-Type": "application/octet-stream"}).json()["error"] == "not_esp_image"
     lst = c.get("/api/firmware").json()
-    assert lst["ota_available"] is False and len(lst["images"]) == 1
+    assert lst["ota_available"] is True and len(lst["images"]) == 1
+    assert lst["images"][0]["verified"] == 0 and lst["images"][0]["source"] == "upload"
 
 
 def test_map_upload_rejects_svg_and_mismatch(admin):
