@@ -27,6 +27,7 @@ const char* to_string(Blink b) {
         case Blink::None: return "none";
         case Blink::Slow: return "slow";
         case Blink::Fast: return "fast";
+        case Blink::Breathe: return "breathe";
     }
     return "none";
 }
@@ -179,6 +180,26 @@ uint8_t SignalPlanner::led_pct(uint64_t now) const {
     return quiet_ ? cfg_.led_night_pct : cfg_.led_brightness_pct;
 }
 
+Blink SignalPlanner::blink(uint64_t now) const {
+    LedState s = led_state(now);
+    Blink b = led_blink(s);
+    if (b == Blink::None && cfg_.led_breathe && !quiet_ &&
+        (s == LedState::Standby || s == LedState::AutoIdle || s == LedState::Watering))
+        return Blink::Breathe;
+    return b;
+}
+
+// Brightness share (permille) of a breathing LED: smoothstep between the floor and full, symmetric over the period.
+static uint32_t breathe_permille(uint64_t now) {
+    constexpr uint32_t half = SignalPlanner::kBreathePeriodMs / 2;
+    uint32_t ph = static_cast<uint32_t>(now % SignalPlanner::kBreathePeriodMs);
+    uint32_t x = ph < half ? ph : SignalPlanner::kBreathePeriodMs - ph;  // 0..half
+    uint64_t f = static_cast<uint64_t>(x) * 1000 / half;                 // 0..1000
+    uint64_t smooth = f * f * (3000 - 2 * f) / 1000000;                  // smoothstep, 0..1000
+    constexpr uint32_t floor = SignalPlanner::kBreatheFloorPermille;
+    return floor + static_cast<uint32_t>(smooth * (1000 - floor) / 1000);
+}
+
 Rgb SignalPlanner::led(uint64_t now) const {
     LedState s = led_state(now);
     Rgb c = led_base_color(s);
@@ -186,13 +207,23 @@ Rgb SignalPlanner::led(uint64_t now) const {
         static const Rgb kSeq[] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {255, 255, 255}};
         c = kSeq[std::min<uint64_t>((now - test_start_) / kTestStepMs, 3)];
     }
-    switch (led_blink(s)) {
+    switch (blink(now)) {
         case Blink::Fast:
             if (now % 500 >= 250) return {};
             break;
         case Blink::Slow:
             if (now % 2000 >= 1000) return {};
             break;
+        case Blink::Breathe: {
+            // Per-channel scaling (not whole percent steps) keeps the ramp smooth at low configured brightness.
+            const uint32_t k = static_cast<uint32_t>(led_pct(now)) * breathe_permille(now);  // 0..100000
+            auto f = [k](uint8_t v) -> uint8_t {
+                if (v == 0 || k == 0) return 0;
+                uint32_t x = (static_cast<uint32_t>(v) * k + 50000) / 100000;
+                return static_cast<uint8_t>(x == 0 ? 1 : x);
+            };
+            return {f(c.r), f(c.g), f(c.b)};
+        }
         case Blink::None: break;
     }
     return scale(c, led_pct(now));
@@ -239,7 +270,7 @@ void SignalRunner::step(uint64_t now, const std::shared_ptr<const StatusSnapshot
     std::lock_guard<std::mutex> lk(mu_);
     status_.state = s;
     status_.color = led_base_color(s);
-    status_.blink = led_blink(s);
+    status_.blink = planner_.blink(now);
     status_.brightness_pct = planner_.led_pct(now);
     status_.buzzer = bz;
     status_.tone_hz = tone_hz_;

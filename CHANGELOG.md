@@ -9,6 +9,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
   `CONFIG_GC_BENCH_FAULT_INJECT`, `POST /api/v1/bench/i2c_fault` (tylko sesja hasła), `hw_status` `BENCH_TEST`,
   karta „Test awarii I2C” w panelu, odznaka w serwerze. Do HIL-07, HIL-24 (FAULT) i HIL-25 (alarm krytyczny).
   Build wydania i bramka wersji stabilnej odrzucają tę opcję. Testy: `tests/test_bench.cpp`.
+- **Dioda stanu, pulsacja:** opcja `signals.led_breathe` (panel: Konfiguracja → Sygnalizacja, domyślnie wyłączona) —
+  w stanach spokojnych (rozbrojony, automat, podlewanie) dioda płynnie pulsuje zamiast świecić stale; ostrzeżenia,
+  FAULT i STOP bez zmian, w ciszy nocnej stałe przyciemnione światło. Zadanie sygnalizacji i tak działa co 20 ms.
 
 ### Zmieniono
 - **Walidacja sprzętu (sesja stołowa 3, `0.4.0-rc.1`):** zaliczone HIL-01, 03, 06, 07, 09, 10, 17, 21, 23, 24, 25, 27;
@@ -22,6 +25,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
   dodaniu; po aktualizacji serwer dalej pokazywał starą. Teraz odświeża ją z `GET status` (audyt `device_fw_version`).
 - **Firmware, pamięć:** dokumenty JSON (np. strona 100 zdarzeń historii) zajmowały do około 100 KB wewnętrznej RAM
   w drobnych przydziałach; `internal_min_free` spadał do 40–52 KB. cJSON przydziela teraz z PSRAM.
+- **Panel sterownika:** po „Dodaj sekcję”, usunięciu kroku i innych zmianach w tej samej zakładce strona
+  przeskakiwała na górę; teraz zostaje w miejscu.
 - **Docker Compose:** `GC_REST_POLL_S` (`docs/SERVER.md`) nie był przekazywany do kontenera serwera; teraz jest
   (domyślnie 5 s).
 

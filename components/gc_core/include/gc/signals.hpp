@@ -27,7 +27,7 @@ struct Rgb {
 // What the LED shows, highest priority first: Test > Boot > Stop > Fault > Watering > Warning > AutoIdle > Standby.
 // Off = LED disabled in the configuration (a test still lights it).
 enum class LedState : uint8_t { Off, Boot, Standby, AutoIdle, Watering, Warning, Fault, Stop, Test };
-enum class Blink : uint8_t { None, Slow, Fast };
+enum class Blink : uint8_t { None, Slow, Fast, Breathe };
 const char* to_string(LedState s);
 const char* to_string(Blink b);
 
@@ -69,6 +69,8 @@ public:
     static constexpr uint8_t kTestMinPct = 20;
     static constexpr uint32_t kToneGapMs = 150;              // between queued patterns
     static constexpr size_t kMaxTones = 16;
+    static constexpr uint32_t kBreathePeriodMs = 4000;      // dim -> bright -> dim
+    static constexpr uint32_t kBreatheFloorPermille = 200;  // darkest point, share of the configured brightness
 
     enum class Pattern : uint8_t { Stop, Fault, WaterStart, WaterEnd, Test };
 
@@ -82,6 +84,9 @@ public:
     LedState led_state(uint64_t now) const;
     uint8_t led_pct(uint64_t now) const;
     Rgb led(uint64_t now) const;  // what to send to the LED now (blink and brightness applied)
+    // Pattern of the current state: led_blink(), or Breathe for calm states when signals.led_breathe is on
+    // (never during quiet hours, never for warnings, faults, STOP or the test).
+    Blink blink(uint64_t now) const;
     bool buzzer_on(uint64_t now) const;
     bool quiet() const { return quiet_; }
     size_t queued_tones() const { return tones_.size(); }

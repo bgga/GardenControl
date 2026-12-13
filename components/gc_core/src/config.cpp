@@ -255,6 +255,7 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
         jget_bool(sg, "led_enabled", S.led_enabled, errs, "signals", false);
         if (jget_int(sg, "led_brightness_pct", 1, 100, v, errs, "signals", false)) S.led_brightness_pct = uint8_t(v);
         if (jget_int(sg, "led_night_pct", 0, 100, v, errs, "signals", false)) S.led_night_pct = uint8_t(v);
+        jget_bool(sg, "led_breathe", S.led_breathe, errs, "signals", false);
         jget_bool(sg, "buzzer_enabled", S.buzzer_enabled, errs, "signals", false);
         jget_bool(sg, "beep_stop", S.beep_stop, errs, "signals", false);
         jget_bool(sg, "beep_fault", S.beep_fault, errs, "signals", false);
@@ -643,6 +644,7 @@ Json config_to_json(const Config& c) {
     jadd_bool(sg, "led_enabled", c.signals.led_enabled);
     jadd_int(sg, "led_brightness_pct", c.signals.led_brightness_pct);
     jadd_int(sg, "led_night_pct", c.signals.led_night_pct);
+    jadd_bool(sg, "led_breathe", c.signals.led_breathe);
     jadd_bool(sg, "buzzer_enabled", c.signals.buzzer_enabled);
     jadd_bool(sg, "beep_stop", c.signals.beep_stop);
     jadd_bool(sg, "beep_fault", c.signals.beep_fault);

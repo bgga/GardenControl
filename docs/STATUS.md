@@ -498,3 +498,12 @@ Bez sprzętu:
 - Pozostało do wersji stabilnej: HIL-22 (`meta`, `event`, `cmd_result` przez MQTT), HIL-26 przypadki przerwań
   i rollbacku (zamknięty decyzją), potwierdzenie poprawki pamięci na płytce, wydanie `v0.4.0`, ponowna weryfikacja na obrazach wydania,
   `docs/hil-reports/0.4.0.json`, Promote.
+- Prośby właściciela: (1) panel — po „Dodaj sekcję” strona przeskakiwała na górę: `render()` zachowuje teraz pozycję
+  przewijania przy ponownym rysowaniu tej samej zakładki (nowa zakładka od góry); sprawdzone w symulatorze
+  (Playwright, 390 px: 1024 → 1055 px po dwóch kliknięciach, zmiana zakładki → 0). (2) Pulsacja diody:
+  `signals.led_breathe` (domyślnie wyłączona), `Blink::Breathe` dla stanów spokojnych, okres 4 s, 20–100 %,
+  nie w ciszy nocnej; zadanie sygnalizacji i tak działa co 20 ms (zapis WS2812 co takt tylko przy pulsacji).
+  Test `signals: optional breathing of calm states`; symulator: `blink` `breathe` po włączeniu.
+- `VERSION` 0.4.0-rc.2-dev (obraz do testów na płytce, odróżnialny od `v0.4.0-rc.1`).
+- `gc-verify`: 151 przypadków ×3, lint, firmware 0 ostrzeżeń (sterownik 1 199 168 B).
+

@@ -106,6 +106,7 @@ struct SignalsCfg {
     bool led_enabled = true;
     uint8_t led_brightness_pct = 15;   // 1..100 (WS2812 LEDs are very bright at full scale)
     uint8_t led_night_pct = 3;         // 0..100 during quiet hours (0 = LED off at night)
+    bool led_breathe = false;          // calm states (standby, automatic, watering) pulse slowly instead of steady
     bool buzzer_enabled = true;
     bool beep_stop = true;             // confirm STOP ALL (also during quiet hours: somebody is there)
     bool beep_fault = true;            // FAULT / unacknowledged critical alarm (muted during quiet hours)
