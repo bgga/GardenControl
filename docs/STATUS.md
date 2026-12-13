@@ -319,3 +319,12 @@ Bez sprzętu:
     - brak zdarzenia „sekcja przerwana restartem”;
     - brak informacji w HA o odrzuconym poleceniu;
     - `eth` w commissioning pokazuje IP przy braku linku.
+- 2026-12-13, ciąg dalszy, część 2:
+  - HIL-15 zaliczony na commissioning 0.3.0-dev.
+  - HIL-24: dioda przyjmuje kolejność RGB, więc domyślne `CONFIG_GC_LED_ORDER_GRB=n`.
+  - HIL-25: najlepszy ton 4000 Hz, więc domyślne `CONFIG_GC_BUZZER_FREQ_HZ=4000`. Commit `14eadf8`.
+  - Testy hosta `--only unit,fault,mqtt` PASS.
+  - `scripts/build.sh --clean`: 0 ostrzeżeń, nowe `dist/0.3.0-dev` z `14eadf8`, sterownik `5f553e3c…`,
+    commissioning `e851e103…`. Poprzednie `dist/0.3.0-dev` (z `f87eab9`) skopiowane do katalogu tymczasowego sesji.
+  - **Decyzja właściciela: na płytce zostaje 0.3.0-dev** (sterownik), zamiast 0.2.0. Testy HIL od teraz na
+    0.3.0-dev, w tym HIL-21…25. Powrót do 0.2.0 może wymagać resetu konfiguracji, bo 0.3.0 zapisuje nowe sekcje.
