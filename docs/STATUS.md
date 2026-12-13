@@ -469,3 +469,8 @@ Bez sprzętu:
   aktualizacji z panelu, właściciel zamknął go bez przerwań w trakcie, rollbacku i wysyłki z serwera; HIL-27 częściowo.
   Ustalenie do zbadania: `internal_min_free` około 40 KB po starcie z Ethernetem, Wi-Fi i MQTT naraz.
 - Wydanie `v0.4.0-rc.1` (pre-release, decyzja właściciela 2026-12-13): `VERSION` 0.4.0-rc.1, CHANGELOG.
+- Aktualizacja z GardenControl Server (`v0.4.0-rc.1`) działa na płytce (właściciel). Decyzje właściciela (ADR-035):
+  HIL-04 przyjęte jako ograniczenie, Modbus poza wersją stabilną. `check_hil_report.py`: `ACCEPTED` tylko dla HIL-04,
+  HIL-13 niewymagany od 0.4.0 przy obrazach bez Modbus. Sprawdzone na zasobach `v0.4.0-rc.1` raportem testowym
+  (poza repozytorium): poprawny → PASS, `ACCEPTED` przy HIL-05 → odmowa.
+

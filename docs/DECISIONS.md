@@ -203,3 +203,16 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   (domyślnie wyłączone, jawne ostrzeżenie w panelu). Silnik i STOP nie zależą od serwera. HIL-26 obejmuje też wysyłkę
   z serwera.
 
+## ADR-035 — Zakres wersji stabilnej: HIL-04 jako przyjęte ograniczenie, Modbus poza zakresem (2026-12-13)
+- Kontekst: bramka wersji stabilnej (`check_hil_report.py`) wymagała `PASS` dla HIL-01…HIL-27. HIL-04 nie może
+  przejść: przekaźnik włączony przed wejściem w tryb pobierania ROM zostaje włączony, czego firmware nie zmieni
+  (ADR-031). HIL-13 wymaga modułu Modbus RTU Relay, którego właściciel nie planuje używać w wersji stabilnej.
+- Decyzja właściciela:
+  - HIL-04 jest przyjętym ograniczeniem sprzętu. Warunek: niezależne odcięcie zasilania zaworów (ADR-031,
+    `SAFETY.md`) i STOP z odcięciem przed wgrywaniem firmware lub podłączeniem USB. Raport HIL wpisuje `ACCEPTED`,
+    bramka przyjmuje tę wartość tylko dla HIL-04.
+  - Modbus RTU jest poza zakresem wersji stabilnej od 0.4.0. Obrazy wydania są budowane bez
+    `CONFIG_GC_MODBUS_ENABLE` (domyślnie wyłączone). Bramka nie wymaga HIL-13 i sprawdza w `sdkconfig` z paczki
+    wydania, że Modbus nie jest włączony.
+- Konsekwencje: wersja stabilna nie obsługuje rozszerzenia wyjść przez RS485. Włączenie Modbus wymaga HIL-13 `PASS`
+  w raporcie. Opis ograniczenia HIL-04 musi być w instrukcji instalacji i w notach wydania stabilnego.
