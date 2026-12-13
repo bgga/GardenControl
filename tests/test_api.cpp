@@ -389,3 +389,16 @@ TEST("audit A-5: API tokens do not survive the loss of the password record (re-p
     std::string rec;
     CHECK(!r.auth_kv.get("api_tokens", rec) || rec.find("server") == std::string::npos);
 }
+
+TEST("api: device info carries the HIL report only for a validated build (ADR-037)") {
+    gc::DeviceInfo d;
+    d.device_id = "gc-test01";
+    gc::Json plain = gc::device_json(d);
+    CHECK_EQ(std::string(cJSON_GetObjectItemCaseSensitive(plain.get(), "hw_status")->valuestring),
+             std::string("UNVERIFIED_HARDWARE"));
+    CHECK(cJSON_GetObjectItemCaseSensitive(plain.get(), "hil_report") == nullptr);
+    d.hw_status = "HIL_VALIDATED";
+    d.hil_report = "0.4.0";
+    gc::Json v = gc::device_json(d);
+    CHECK_EQ(std::string(cJSON_GetObjectItemCaseSensitive(v.get(), "hil_report")->valuestring), std::string("0.4.0"));
+}

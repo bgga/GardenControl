@@ -514,4 +514,12 @@ Bez sprzętu:
   sumy i atestacja OK. Obrazy wydania sprawdzone na płytce (commissioning i sterownik). Raport
   `docs/hil-reports/0.4.0.json`; lokalnie `check_hil_report.py` na pobranych zasobach: PASS. Dalej: PR z raportem,
   workflow „Promote release (after HIL)” z zatwierdzeniem właściciela w środowisku `stable-release`.
+- Promote `v0.4.0` zatwierdzony przez właściciela: wydanie stabilne (*Latest*), strona instalatora przebudowana.
+  Tytuł i notatki poprawione ręcznie; PR #25 (`promote_notes.py`) robi to automatycznie przy kolejnych wydaniach.
+- ADR-037 (decyzja właściciela): `hw_status` `HIL_VALIDATED` + `hil_report` z raportów HIL przy konfiguracji builda
+  (`scripts/hil_status.py`, te same reguły co bramka); panel i serwer pokazują zieloną odznakę; serwer czyta status
+  także z `GET status`. `gc-verify`: 152 przypadki ×3, pytest 66, vitest 17, lint, UI, firmware 0 ostrzeżeń;
+  obraz z `GC_HIL_REPORT="0.4.0"`. Odznaka na płytce do sprawdzenia na obrazach `v0.4.1`.
+- `VERSION` 0.4.1, CHANGELOG `[0.4.1]`. Dalej: PR, tag `v0.4.1`, kontrola obrazów na płytce, raport
+  `docs/hil-reports/0.4.1.json`, Promote.
 

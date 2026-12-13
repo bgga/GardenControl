@@ -39,7 +39,7 @@ Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `len
 
 | Metoda i ścieżka | Opis |
 |---|---|
-| `GET info` | `device{id,fw_version,build,board,simulated,hw_status}`, `password_set`, `setup_active`, `language`, `api`; od 0.3.0: `proto` (wersja protokołu serwer↔sterownik, `docs/PROTOCOL.md`), `caps`, `boot_id` (losowy przy każdym starcie) |
+| `GET info` | `device{id,fw_version,build,board,simulated,hw_status}` (`hw_status`: `UNVERIFIED_HARDWARE`, od 0.4.1 `HIL_VALIDATED` z polem `hil_report` — wersja raportu HIL, ADR-037; `BENCH_TEST`, `SIMULATOR`), `password_set`, `setup_active`, `language`, `api`; od 0.3.0: `proto` (wersja protokołu serwer↔sterownik, `docs/PROTOCOL.md`), `caps`, `boot_id` (losowy przy każdym starcie) |
 | `POST auth/setup` | `{"code":"XXXXX-XXXXX","password":"…"}` — tylko gdy hasło nie jest ustawione; kod z konsoli USB (symulator: stdout), ważny 30 min, maks. 5 prób. Zwraca `{"token":…}` |
 | `POST auth/login` | `{"password":"…"}` → `{"token":…}`; po 5 nieudanych próbach opóźnienie 1 s·2ⁿ (maks. 300 s) |
 | `POST auth/logout` | unieważnia bieżący token |

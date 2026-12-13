@@ -3,7 +3,7 @@
 window.GC_I18N = {
   pl: {
     'app.title': 'GardenControl', 'sim.banner': 'SYMULATOR — brak połączenia ze sprzętem',
-    'hw.UNVERIFIED_HARDWARE': 'SPRZĘT NIEZWERYFIKOWANY', 'hw.SIMULATOR': 'SYMULATOR', 'hw.BENCH_TEST': 'OBRAZ TESTOWY (STÓŁ)',
+    'hw.UNVERIFIED_HARDWARE': 'SPRZĘT NIEZWERYFIKOWANY', 'hw.HIL_VALIDATED': 'SPRZĘT ZWERYFIKOWANY', 'hw.SIMULATOR': 'SYMULATOR', 'hw.BENCH_TEST': 'OBRAZ TESTOWY (STÓŁ)',
     'sys.bench_title': 'Test awarii I2C (obraz testowy)',
     'sys.bench_note': 'Tylko na stole, zawory odłączone. Ekspander przekaźników przestaje odpowiadać na podany czas: sterownik przechodzi w awarię, wyjścia mają stan nieznany, a włączony przekaźnik zostaje włączony do końca awarii.',
     'sys.bench_duration': 'Czas awarii (s, 1–60)', 'sys.bench_run': 'Wywołaj awarię I2C', 'sys.bench_range': 'Czas 1–60 s',
@@ -169,7 +169,7 @@ window.GC_I18N = {
   },
   en: {
     'app.title': 'GardenControl', 'sim.banner': 'SIMULATOR — not connected to hardware',
-    'hw.UNVERIFIED_HARDWARE': 'HARDWARE UNVERIFIED', 'hw.SIMULATOR': 'SIMULATOR', 'hw.BENCH_TEST': 'BENCH TEST IMAGE',
+    'hw.UNVERIFIED_HARDWARE': 'HARDWARE UNVERIFIED', 'hw.HIL_VALIDATED': 'HARDWARE VALIDATED', 'hw.SIMULATOR': 'SIMULATOR', 'hw.BENCH_TEST': 'BENCH TEST IMAGE',
     'sys.bench_title': 'I2C fault test (bench image)',
     'sys.bench_note': 'Bench only, valves disconnected. The relay expander stops answering for the given time: the controller enters FAULT, outputs become unknown, and a relay that is on stays on until the fault ends.',
     'sys.bench_duration': 'Fault duration (s, 1–60)', 'sys.bench_run': 'Trigger I2C fault', 'sys.bench_range': 'Duration 1–60 s',

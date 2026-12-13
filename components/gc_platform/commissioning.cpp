@@ -43,7 +43,11 @@ static int cmd_info(int, char**) {
     esp_read_mac(mac, ESP_MAC_ETH);
     const esp_app_desc_t* d = esp_app_get_description();
     printf("GardenControl COMMISSIONING firmware %s (IDF %s)\n", d->version, d->idf_ver);
-    printf("status: UNVERIFIED_HARDWARE - bench use only, no valves connected\n");
+    if (GC_HIL_REPORT[0] != '\0')
+        printf("status: board HIL validated (report %s) - commissioning is bench use only, no valves connected\n",
+               GC_HIL_REPORT);
+    else
+        printf("status: UNVERIFIED_HARDWARE - bench use only, no valves connected\n");
     printf("image: %.13s (not accepted by a firmware upload over the web panel)\n", kImageMarker + 14);
     printf("chip: esp32s3 rev %d.%d cores=%d flash=%" PRIu32 " bytes\n", ci.revision / 100, ci.revision % 100,
            ci.cores, flash);

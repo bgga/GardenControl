@@ -287,6 +287,7 @@ class Manager:
             "rest_url": row["rest_url"] if row else "",
             "boot_id": rt.boot_id,
             "hw_status": rt.meta.get("hw_status", ""),
+            "hil_report": rt.meta.get("hil_report", ""),
             "link": self.link(device_id),
             "state": {**rt.state, "source": rt.state_source} if rt.state else None,
             "zones": zones,
@@ -375,7 +376,7 @@ class Manager:
     async def _on_meta(self, device_id: str, rt: Runtime, m: dict) -> None:
         if m.get("device_id") not in (None, device_id):
             return  # topic/body mismatch: ignore
-        rt.meta = {k: m[k] for k in ("proto", "fw_version", "build", "board", "simulated", "hw_status", "boot_id",
+        rt.meta = {k: m[k] for k in ("proto", "fw_version", "build", "board", "simulated", "hw_status", "hil_report", "boot_id",
                                      "config_revision", "history_last_seq", "time_valid", "caps") if k in m}
         proto = m.get("proto") if isinstance(m.get("proto"), int) else 0
         boot = str(m.get("boot_id", ""))[:16]
@@ -580,6 +581,13 @@ class Manager:
         if fw and row is not None and row["fw_version"] != fw:
             self.db.x("UPDATE devices SET fw_version=? WHERE device_id=?", (fw, device_id))
             self.db.audit("device_fw_version", None, device_id, f"{row['fw_version']} -> {fw}")
+            self.hub.publish("device", self.summary(device_id))
+        # Same for the hardware status badge (ADR-037): a REST-only device never sends MQTT meta.
+        hw = {k: str(dev[k])[:32] for k in ("hw_status", "hil_report") if isinstance(dev.get(k), str)}
+        if "hw_status" in hw and "hil_report" not in hw:
+            hw["hil_report"] = ""
+        if hw and any(rt.meta.get(k) != v for k, v in hw.items()):
+            rt.meta = {**rt.meta, **hw}
             self.hub.publish("device", self.summary(device_id))
         alarms = [a for a in st.get("alarms", []) if isinstance(a, dict)][:MAX_DEVICE_ALARMS]
         seen = set()

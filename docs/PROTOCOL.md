@@ -41,7 +41,7 @@ Baza `B = <base_topic>/<device_id>` (domyślnie `gardencontrol/gc-a1b2c3`; symul
 | Temat | Retain | `proto` | Treść |
 |---|---|---|---|
 | `B/availability` | tak | 0 | `online` po subskrypcji; LWT `offline` |
-| `B/meta` | tak | 1 | `{"proto":1,"device_id","fw_version","build","board","simulated","hw_status","boot_id","config_revision","history_last_seq","time_valid","uptime_s","api":"v1","caps":[…]}` — po każdym połączeniu, po zmianie `revision` i co 10 min |
+| `B/meta` | tak | 1 | `{"proto":1,"device_id","fw_version","build","board","simulated","hw_status","hil_report" (od 0.4.1, tylko przy `HIL_VALIDATED`),"boot_id","config_revision","history_last_seq","time_valid","uptime_s","api":"v1","caps":[…]}` — po każdym połączeniu, po zmianie `revision` i co 10 min |
 | `B/state` | tak | 0 | jak w `docs/MQTT.md`; od `proto` 1 dodatkowo `revision` |
 | `B/zone/<id>/state`, `B/program/<id>/state` | tak | 0 | jak w `docs/MQTT.md` |
 | `B/event` | nie | 1 | zdarzenie historii: `{"boot_id","seq","utc","mono_ms","type","origin","zone_id"?,"program_id"?,"value"?,"code","detail"}` (pola jak w `GET history`), w kolejności `seq`, od chwili połączenia (starsze — przez REST); maks. 8 na cykl publikacji. Strumień jest „best effort” — luki uzupełnia REST |

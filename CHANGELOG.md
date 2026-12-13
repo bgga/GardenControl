@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-12-13 — pre-release, płytka zweryfikowana (HIL 0.4.0)
+
+Sterownik pokazuje status sprzętu z raportu HIL (ADR-037), Promote poprawia tytuł i notatki wydania stabilnego.
+Kod sterowania bez zmian względem 0.4.0. Ograniczenie HIL-04 obowiązuje dalej: niezależne odcięcie zasilania zaworów
+(`docs/SAFETY.md`).
+
+### Dodano
+- **Status sprzętu `HIL_VALIDATED` (ADR-037):** build z zaliczonym raportem HIL obejmującym jego wersję
+  (`docs/hil-reports/`, `scripts/hil_status.py`) zgłasza `hw_status` `HIL_VALIDATED` i `hil_report`; panel
+  sterownika pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.4.0)”, serwer zieloną odznakę. Serwer odczytuje status także
+  przez REST (wcześniej tylko z MQTT `meta`). Obraz `v0.4.0` zostaje z `UNVERIFIED_HARDWARE`.
+
 ### Zmieniono
 - **Promote release:** po oznaczeniu wydania jako stabilnego workflow zmienia też tytuł (bez
   „(UNVERIFIED_HARDWARE)”) i początek notatek: informacja o walidacji, odnośnik do raportu HIL, przyjęte ograniczenia.

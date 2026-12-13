@@ -618,7 +618,9 @@ void net_start(App& a) {
 #if CONFIG_GC_BENCH_FAULT_INJECT
     s_net.info.hw_status = "BENCH_TEST";  // ADR-036: bench test image with fault injection, never a release
 #else
-    s_net.info.hw_status = "UNVERIFIED_HARDWARE";
+    // ADR-037: a passed HIL report covering this build version (computed at configure time from docs/hil-reports).
+    s_net.info.hil_report = GC_HIL_REPORT;
+    s_net.info.hw_status = s_net.info.hil_report.empty() ? "UNVERIFIED_HARDWARE" : "HIL_VALIDATED";
 #endif
 
     s_net.auth.reset(new gc::Auth(a.kv, a.board.rng));

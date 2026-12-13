@@ -230,3 +230,17 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Konsekwencje: wyniki HIL-07, HIL-24 (FAULT) i HIL-25 (alarm krytyczny) pochodzą z obrazu testowego, a nie
   z obrazu wydania. Raport HIL musi to odnotować. Kod logiki awarii jest wspólny z obrazem wydania (różni się tylko
   wywołanie awarii).
+
+## ADR-037 — Status sprzętu `HIL_VALIDATED` z raportów HIL (2026-12-13)
+- Kontekst: `hw_status` był wpisany na stałe (`UNVERIFIED_HARDWARE`). Obraz `v0.4.0` zbudowano przed testami, więc po
+  Promote panel dalej pokazuje „SPRZĘT NIEZWERYFIKOWANY”. Tego obrazu nie da się zmienić — raport i Promote dotyczą
+  dokładnie jego sumy SHA-256.
+- Decyzja właściciela: status opisuje płytkę, nie obraz. Przy konfiguracji builda `scripts/hil_status.py` szuka
+  w `docs/hil-reports/` raportu `PASS` dla wersji nie nowszej niż budowana (bez sufiksu pre-release), który obejmuje
+  wszystkie testy wymagane przez bramkę dla budowanej wersji (`check_hil_report.py`). Wtedy sterownik zgłasza
+  `hw_status` `HIL_VALIDATED` i `hil_report` (np. `0.4.0`), panel i serwer pokazują zieloną odznakę „SPRZĘT
+  ZWERYFIKOWANY (HIL 0.4.0)”. Nowe testy wymagane od wyższej wersji cofają status do `UNVERIFIED_HARDWARE`, dopóki
+  nie przejdą. Obraz testowy (`BENCH_TEST`) i symulator (`SIMULATOR`) bez zmian.
+- Konsekwencje: obraz `v0.4.0` zostaje z `UNVERIFIED_HARDWARE`; odznaka pojawi się od `v0.4.1`. Status nie zastępuje
+  bramki wydania: każde wydanie jest pre-release, dopóki jego własny raport nie przejdzie Promote. Serwer odczytuje
+  status także z `GET status` (sterownik bez MQTT nie wysyła `meta`).
