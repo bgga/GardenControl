@@ -126,6 +126,83 @@ static int cmd_relay_pulse(int argc, char** argv) {
     return after == 0 ? 0 : 1;
 }
 
+// HIL-07: I2C fault while a relay is ON. The expander keeps its latch, so the contact stays closed for the
+// whole fault: all_off()/read_back() must report errors (never a false "off"), and the driver must recover
+// once the bus works again.
+static int cmd_i2c_fault(int argc, char** argv) {
+    if (argc != 4 || std::strcmp(argv[3], "CONFIRM") != 0) {
+        printf("usage: i2c_fault <1-8> <ms 100-%" PRIu32 "> CONFIRM : relay ON, TCA9554 NACKs for <ms>, then recover\n",
+               kMaxPulseMs);
+        printf("Bench only: relay contacts must NOT be connected to valves or mains loads.\n");
+        return 1;
+    }
+    int ch = std::atoi(argv[1]);
+    long ms = std::strtol(argv[2], nullptr, 10);
+    if (ch < 1 || ch > 8 || ms < 100 || ms > static_cast<long>(kMaxPulseMs)) {
+        printf("rejected: channel 1-8, duration 100-%" PRIu32 " ms\n", kMaxPulseMs);
+        return 1;
+    }
+    Board& b = board();
+    uint32_t mask = 0;
+    if (b.relays.read_back(mask) != gc::HalStatus::Ok || mask != 0) {
+        printf("rejected: outputs not confirmed OFF (mask=0x%02" PRIx32 ") - run all_off\n", mask);
+        return 1;
+    }
+    // A free address on this bus (the scan found 0x20, 0x51 and 0x53).
+    uint16_t bogus = 0;
+    for (uint16_t a : {0x27, 0x26, 0x25}) {
+        if (b.i2c.probe(a) != ESP_OK) {
+            bogus = a;
+            break;
+        }
+    }
+    if (bogus == 0) {
+        printf("rejected: no free test address\n");
+        return 1;
+    }
+    if (b.relays.set(static_cast<uint8_t>(ch), true) != gc::HalStatus::Ok) {
+        b.relays.all_off();
+        printf("write failed - all_off issued\n");
+        return 1;
+    }
+    uint32_t err0 = b.relays.error_count();
+    printf("K%d ON; TCA9554 handle -> 0x%02x (absent) for %ld ms\n", ch, bogus, ms);
+    if (b.relays.retarget_for_test(bogus) != ESP_OK) {
+        b.relays.all_off();
+        printf("retarget failed - all_off issued, nothing tested\n");
+        return 1;
+    }
+    int attempts = 0, off_failed = 0, read_failed = 0;
+    gc::HalStatus first_off = gc::HalStatus::Ok, first_read = gc::HalStatus::Ok;
+    int64_t t_end = esp_timer_get_time() / 1000 + ms;
+    while (esp_timer_get_time() / 1000 < t_end) {
+        gc::HalStatus o = b.relays.all_off();
+        uint32_t m = 0xFF;
+        gc::HalStatus r = b.relays.read_back(m);
+        if (attempts == 0) {
+            first_off = o;
+            first_read = r;
+        }
+        if (o != gc::HalStatus::Ok) ++off_failed;
+        if (r != gc::HalStatus::Ok) ++read_failed;
+        ++attempts;
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    esp_err_t back = b.relays.retarget_for_test(CONFIG_GC_TCA9554_ADDR);
+    gc::HalStatus off = b.relays.all_off();
+    uint32_t after = 0xFF;
+    gc::HalStatus rb = b.relays.read_back(after);
+    printf("during fault: %d attempts, all_off failed %d (first: %s), read_back failed %d (first: %s)\n", attempts,
+           off_failed, gc::to_string(first_off), read_failed, gc::to_string(first_read));
+    printf("I2C errors counted: %" PRIu32 "\n", b.relays.error_count() - err0);
+    printf("recovery: address back %s, all_off %s, readback %s mask=0x%02" PRIx32 " %s\n",
+           back == ESP_OK ? "ok" : esp_err_to_name(back), gc::to_string(off), gc::to_string(rb), after,
+           (back == ESP_OK && off == gc::HalStatus::Ok && rb == gc::HalStatus::Ok && after == 0) ? "OK"
+                                                                                                 : "FAILED - CHECK HARDWARE");
+    printf("Expected: every attempt during the fault fails (relay physically stays ON), recovery OK.\n");
+    return (back == ESP_OK && off == gc::HalStatus::Ok && after == 0) ? 0 : 1;
+}
+
 static int cmd_di(int argc, char** argv) {
     Board& b = board();
     int secs = argc >= 2 ? std::atoi(argv[1]) : 0;
@@ -321,6 +398,8 @@ void run_commissioning() {
     reg("relays", "Read TCA9554 registers (latch and pin levels)", cmd_relays);
     reg("all_off", "Force all relays OFF", cmd_all_off);
     reg("relay_pulse", "relay_pulse <1-8> <ms<=5000> CONFIRM : bench pulse of one relay", cmd_relay_pulse);
+    reg("i2c_fault", "i2c_fault <1-8> <ms<=5000> CONFIRM : relay ON, expander NACKs, then recovery (HIL-07)",
+        cmd_i2c_fault);
     reg("di", "di [seconds<=60] : show DI1..DI8 (watch changes)", cmd_di);
     reg("rtc", "rtc [set <unix_utc>] : read or set PCF85063", cmd_rtc);
     reg("eth", "Start W5500 Ethernet (DHCP) and show link/IP", cmd_eth);

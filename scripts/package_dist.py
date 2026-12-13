@@ -193,10 +193,12 @@ Toolchain: ESP-IDF v5.5.6 ({idf_commit}), xtensa-esp-elf {', '.join(tools)}. Git
 
     {cmd('commissioning')}
 
-Then open the USB console (115200 is irrelevant for USB Serial/JTAG): `idf.py -p PORT monitor` or any serial terminal.
+Then open the USB console (115200 is irrelevant for USB Serial/JTAG): `python -m esp_idf_monitor --target esp32s3 -p PORT`
+(esp-idf-monitor 1.11.0; it reconnects when the native USB re-enumerates on every chip reset, plain terminals do not).
 Commands: `info`, `i2c_scan`, `relays`, `all_off`, `relay_pulse <1-8> <ms<=5000> CONFIRM`,
-`reset_test <1-8> <restart|panic|wdt> CONFIRM`, `di [s]`, `rtc [set <unix>]`, `eth`, `reboot`.
-Follow docs/HARDWARE_VALIDATION.md (HIL-01..HIL-20).
+`reset_test <1-8> <restart|restart_raw|panic|wdt> CONFIRM`, `i2c_fault <1-8> <ms<=5000> CONFIRM`, `di [s]`,
+`rtc [set <unix>]`, `eth`, `led <r> <g> <b>|off`, `beep [ms] [Hz]`, `reboot`.
+Follow docs/HARDWARE_VALIDATION.md (HIL-01..HIL-25).
 
 ## 2. Controller image (only after the hardware gate in docs/HARDWARE_VALIDATION.md passed)
 
