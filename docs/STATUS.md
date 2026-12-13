@@ -473,4 +473,7 @@ Bez sprzętu:
   HIL-04 przyjęte jako ograniczenie, Modbus poza wersją stabilną. `check_hil_report.py`: `ACCEPTED` tylko dla HIL-04,
   HIL-13 niewymagany od 0.4.0 przy obrazach bez Modbus. Sprawdzone na zasobach `v0.4.0-rc.1` raportem testowym
   (poza repozytorium): poprawny → PASS, `ACCEPTED` przy HIL-05 → odmowa.
+- Plan sesji 3 (przedstawiony właścicielowi): HIL-18/22 z produkcyjnym brokerem HA (decyzja właściciela), obraz
+  testowy z awarią I2C (decyzja właściciela, ADR-036). Gałąź `feature/bench-i2c-fault`: endpoint `bench/i2c_fault`,
+  `scripts/build-bench.sh`, blokada w `build.sh` i bramce, panel i odznaka w serwerze, `tests/test_bench.cpp`.
 

@@ -1,0 +1,3 @@
+# Bench test image (ADR-036): controller + relay expander I2C fault injection over REST. Never a release.
+# Built only by scripts/build-bench.sh into dist/<version>-bench/.
+CONFIG_GC_BENCH_FAULT_INJECT=y

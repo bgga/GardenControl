@@ -216,3 +216,17 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
     wydania, że Modbus nie jest włączony.
 - Konsekwencje: wersja stabilna nie obsługuje rozszerzenia wyjść przez RS485. Włączenie Modbus wymaga HIL-13 `PASS`
   w raporcie. Opis ograniczenia HIL-04 musi być w instrukcji instalacji i w notach wydania stabilnego.
+
+## ADR-036 — Obraz testowy z symulacją awarii I2C (HIL-07, HIL-24, HIL-25) (2026-12-13)
+- Kontekst: obraz sterownika nie ma bezpiecznego sposobu wywołania awarii ekspandera przekaźników, a od tego zależą
+  HIL-07 (alarm, stan „nieznany”), kolor FAULT w HIL-24 i alarm krytyczny w HIL-25. Commissioning ma `i2c_fault`, ale
+  nie uruchamia logiki sterownika.
+- Decyzja właściciela: osobny obraz testowy. Opcja `CONFIG_GC_BENCH_FAULT_INJECT` (domyślnie wyłączona) dodaje
+  `POST /api/v1/bench/i2c_fault` (tylko sesja hasła, 100–60000 ms): uchwyt TCA9554 wskazuje na wolny adres I2C, więc
+  sterownik dostaje prawdziwe błędy magistrali, a po czasie wraca. Ten sam mechanizm co `i2c_fault` w commissioning.
+  Obraz zgłasza `hw_status` `BENCH_TEST`, panel i serwer pokazują to wyraźnie.
+- Zabezpieczenia: budowany tylko przez `scripts/build-bench.sh` do `dist/<wersja>-bench/`; `scripts/build.sh`
+  odmawia, gdy opcja trafi do obrazu wydania; bramka wersji stabilnej odrzuca wydanie z tą opcją w `sdkconfig`.
+- Konsekwencje: wyniki HIL-07, HIL-24 (FAULT) i HIL-25 (alarm krytyczny) pochodzą z obrazu testowego, a nie
+  z obrazu wydania. Raport HIL musi to odnotować. Kod logiki awarii jest wspólny z obrazem wydania (różni się tylko
+  wywołanie awarii).

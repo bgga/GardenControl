@@ -3,6 +3,7 @@
 #include <sys/time.h>
 
 #include <algorithm>
+#include <cinttypes>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -136,6 +137,52 @@ private:
 static EspMqttTransport s_transport;
 
 static uint64_t mono_ms() { return static_cast<uint64_t>(esp_timer_get_time() / 1000); }
+
+#if CONFIG_GC_BENCH_FAULT_INJECT
+// ADR-036, bench test image only: the TCA9554 handle points at an absent address for `ms`, then back. The expander
+// keeps its latch; the engine meets real I2C errors (readback, writes) exactly as with a broken bus.
+static std::atomic<bool> s_bench_fault{false};
+static esp_timer_handle_t s_bench_timer = nullptr;
+
+static void bench_fault_end(void* arg) {
+    Board* b = static_cast<Board*>(arg);
+    esp_err_t e = b->relays.retarget_for_test(CONFIG_GC_TCA9554_ADDR);
+    ESP_LOGW(TAG, "BENCH: I2C fault injection ended, expander handle restored (%s)", esp_err_to_name(e));
+    s_bench_fault = false;
+}
+
+static std::string bench_i2c_fault(Board& b, uint32_t ms) {
+    if (s_bench_fault.exchange(true)) return "fault_active";
+    uint16_t bogus = 0;
+    for (uint16_t addr : {0x27, 0x26, 0x25}) {
+        if (addr != CONFIG_GC_TCA9554_ADDR && b.i2c.probe(addr) != ESP_OK) {
+            bogus = addr;
+            break;
+        }
+    }
+    if (bogus == 0) {
+        s_bench_fault = false;
+        return "no_free_address";
+    }
+    if (s_bench_timer == nullptr) {
+        esp_timer_create_args_t ta = {};
+        ta.callback = bench_fault_end;
+        ta.arg = &b;
+        ta.name = "bench_i2c";
+        if (esp_timer_create(&ta, &s_bench_timer) != ESP_OK) {
+            s_bench_fault = false;
+            return "timer_failed";
+        }
+    }
+    if (b.relays.retarget_for_test(bogus) != ESP_OK) {
+        s_bench_fault = false;
+        return "retarget_failed";
+    }
+    ESP_LOGW(TAG, "BENCH: relay expander handle -> 0x%02x (absent) for %" PRIu32 " ms", bogus, ms);
+    esp_timer_start_once(s_bench_timer, static_cast<uint64_t>(ms) * 1000);
+    return "";
+}
+#endif
 
 static void mqtt_event(void*, esp_event_base_t, int32_t id, void* data) {
     auto* ev = static_cast<esp_mqtt_event_handle_t>(data);
@@ -568,7 +615,11 @@ void net_start(App& a) {
     s_net.info.build = std::string("elf:") + elf_sha;
     s_net.info.board = "waveshare-esp32-s3-eth-8di-8ro";
     s_net.info.simulated = false;
+#if CONFIG_GC_BENCH_FAULT_INJECT
+    s_net.info.hw_status = "BENCH_TEST";  // ADR-036: bench test image with fault injection, never a release
+#else
     s_net.info.hw_status = "UNVERIFIED_HARDWARE";
+#endif
 
     s_net.auth.reset(new gc::Auth(a.kv, a.board.rng));
     s_net.auth->init(mono_ms());
@@ -611,6 +662,9 @@ void net_start(App& a) {
     hooks.signals_test = [] {
         if (gc::SignalRunner* r = signals_runner()) r->request_test();
     };
+#if CONFIG_GC_BENCH_FAULT_INJECT
+    hooks.bench_i2c_fault = [&a](uint32_t ms) -> std::string { return bench_i2c_fault(a.board, ms); };
+#endif
     hooks.diagnostics = [&a](cJSON* o) {
         gc::HistoryStats hs = a.history.stats();
         cJSON* hj = cJSON_AddObjectToObject(o, "history");

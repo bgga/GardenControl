@@ -16,5 +16,10 @@ idf.py -B build-esp-commissioning -DSDKCONFIG=build-esp-commissioning/sdkconfig 
     -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.commissioning" build
 grep -q '^CONFIG_GC_COMMISSIONING=y' build-esp-commissioning/sdkconfig || { echo "commissioning flag missing" >&2; exit 1; }
 if grep -q '^CONFIG_GC_COMMISSIONING=y' build-esp/sdkconfig; then echo "controller build has commissioning flag" >&2; exit 1; fi
+# ADR-036: the bench fault-injection option never reaches dist/ or a release (scripts/build-bench.sh builds it apart).
+if grep -q '^CONFIG_GC_BENCH_FAULT_INJECT=y' build-esp/sdkconfig build-esp-commissioning/sdkconfig; then
+    echo "release build has CONFIG_GC_BENCH_FAULT_INJECT" >&2
+    exit 1
+fi
 idf.py -B build-esp -DSDKCONFIG=build-esp/sdkconfig size > build-esp/size.txt 2>&1 || true
 python3 scripts/package_dist.py

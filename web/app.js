@@ -734,6 +734,7 @@
     h('section', { class: 'card' }, h('h2', { text: t('sys.signals') }), h('p', { class: 'muted small', text: t('sys.signals_note') }),
       h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.signals_test'), onclick: () => cmd('POST', 'signals/test', {}, t('sys.signals_started')) }))),
     S.info && S.info.device.simulated ? simPanel() : null,
+    S.info && (S.info.caps || []).includes('bench_i2c_fault') ? benchPanel() : null,
     h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: t('sys.diag') }),
       h('button', { class: 'btn', text: t('sys.refresh'), onclick: load })), pre));
     load();
@@ -826,6 +827,20 @@
   }
 
   // Simulator-only controls (rendered only when the device reports simulated=true).
+  // Bench test image only (ADR-036, caps "bench_i2c_fault"): relay expander I2C fault for HIL-07/24/25.
+  function benchPanel() {
+    const dur = h('input', { type: 'number', min: 1, max: 60, value: '10' });
+    return h('section', { class: 'card' }, h('h2', { text: t('sys.bench_title') }),
+      h('p', { class: 'errors', text: t('sys.bench_note') }),
+      h('div', { class: 'row end' }, F(t('sys.bench_duration'), dur),
+        h('button', { class: 'btn danger', text: t('sys.bench_run'), onclick: () => {
+          const s = Math.round(Number(dur.value));
+          if (!(s >= 1 && s <= 60)) { toast(t('sys.bench_range'), true); return; }
+          if (!confirm(t('sys.bench_confirm'))) return;
+          cmd('POST', 'bench/i2c_fault', { duration_ms: s * 1000 }, t('sys.bench_started'));
+        } })));
+  }
+
   function simPanel() {
     const box = h('section', { class: 'card' }, h('h2', { text: t('sys.sim') }));
     const out = h('pre');

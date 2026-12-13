@@ -622,6 +622,10 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
             // Firmware update over REST (POST ota) is available on this device (ADR-032/034).
             if (cJSON* caps = cJSON_GetObjectItemCaseSensitive(o.get(), "caps")) cJSON_AddItemToArray(caps, cJSON_CreateString("ota_v1"));
         }
+        if (hooks_.bench_i2c_fault) {
+            // Bench test image (ADR-036): never present in release images.
+            if (cJSON* caps = cJSON_GetObjectItemCaseSensitive(o.get(), "caps")) cJSON_AddItemToArray(caps, cJSON_CreateString("bench_i2c_fault"));
+        }
         jadd_str(o.get(), "boot_id", s->boot.boot_id);
         jadd_str(o.get(), "language", s->config ? s->config->language : std::string("pl"));
         return ok_json(std::move(o));
@@ -701,6 +705,20 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         if (!hooks_.set_wifi_password(pw)) return error(500, "storage_error");
         Json o = Json::object();
         jadd_bool(o.get(), "ok", true);
+        return ok_json(std::move(o));
+    }
+    if (n == 2 && seg[0] == "bench" && seg[1] == "i2c_fault") {
+        // HIL-07/24/25 on a bench test image (ADR-036): the relay expander stops answering for duration_ms. The
+        // engine sees real I2C errors (readback, writes) and reacts as in the field. Local password session only.
+        if (!hooks_.bench_i2c_fault) return error(404, "not_found");
+        if (principal(r, now) != Principal::Session) return error(403, "session_required", "local admin session required");
+        int64_t ms = 0;
+        if (!jget_int(body.get(), "duration_ms", 100, 60000, ms, errs, "duration_ms", true)) return error(400, "bad_request", "duration_ms: 100-60000");
+        std::string e = hooks_.bench_i2c_fault(static_cast<uint32_t>(ms));
+        if (!e.empty()) return error(409, e.c_str());
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", true);
+        jadd_int(o.get(), "duration_ms", ms);
         return ok_json(std::move(o));
     }
     if (n == 2 && seg[0] == "signals" && seg[1] == "test") {
