@@ -6,6 +6,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server (ADR-024…027).
 
+### Pierwsze testy na płytce (2026-12-12/13, `docs/HARDWARE_VALIDATION.md` rozdz. 5)
+- Pierwsza sesja stołowa na Waveshare ESP32-S3-ETH-8DI-8RO (wariant bez PoE), bez obciążeń. Wykonano HIL-01…05,
+  07…12, 14…22, 24 i 25; zaliczone m.in. mapowanie przekaźników, wejście STOP, zanik zasilania w trakcie podlewania,
+  STOP pod obciążeniem (6 ms), zapis historii a STOP, karta SD a start.
+- **HIL-04 nie przeszedł (ograniczenie sprzętu):** przekaźnik załączony przed wejściem w tryb pobierania zostaje
+  załączony. `SAFETY.md`: niezależne odcięcie zasilania zaworów jest obowiązkowe; przed wgrywaniem firmware STOP
+  i odcięcie zasilania.
+- Kconfig według pomiarów: `GC_LED_ORDER_GRB` domyślnie `n` (dioda na płytce przyjmuje RGB), `GC_BUZZER_FREQ_HZ`
+  domyślnie 4000.
+- Commissioning: polecenie `i2c_fault <n> <ms> CONFIRM` (HIL-07, awaria I2C bez zwierania linii).
+- `FIRST_FLASH.md`: kroki dla Windows 11 (PowerShell) i esp-idf-monitor zamiast `miniterm` (wbudowane USB
+  odłącza się przy każdym resecie układu).
+
 ### Dodano (firmware, addytywnie — rdzeń bezpieczeństwa bez zmian)
 - Protokół serwer↔sterownik `proto` 1 (`docs/PROTOCOL.md`): retained `B/meta` (wersja, `boot_id`, revision, ostatni `seq`, `caps`), strumień `B/event`, `cmd_result` z `proto`/`boot_id`/`ts` i `request_id` także dla STOP, polecenie `mode` w JSON, `revision` w `B/state`, `proto`/`caps`/`boot_id` w `GET info`, `boot_id` w `GET status`.
 - Tokeny API (`gct_…`, maks. 4, w NVS tylko SHA-256): `GET/POST auth/tokens`, `POST auth/tokens/{id}/revoke`; bez prawa do zarządzania hasłem, tokenami i sekretem MQTT; zmiana hasła unieważnia tokeny.
