@@ -489,6 +489,10 @@ Bez sprzętu:
   obciążenia (HIL-23). Zamknięte jako niepowtarzalne; obserwować w kolejnych odczytach.
 - `compose.yaml`: przekazanie `GC_REST_POLL_S` do kontenera (wcześniej ignorowane). Serwer w LAN tymczasowo z
   odpytywaniem co 1 s na czas HIL-23 (zgoda właściciela), potem przywrócone 5 s.
-- Pozostało do wersji stabilnej: HIL-06 (zasilacz regulowany), HIL-11 (bateria RTC), HIL-22 (`meta`, `event`,
-  `cmd_result` przez MQTT), HIL-24 jasność w dzień, HIL-26 przypadki przerwań i rollbacku (zamknięty decyzją),
-  wydanie `v0.4.0`, ponowna weryfikacja na obrazach wydania, `docs/hil-reports/0.4.0.json`, Promote.
+- Dalej w tej sesji: HIL-06 zaliczony (praca do 4,5 V, reset `brownout`, start rozbrojony, K1 wyłączony; 24 V
+  stabilnie); HIL-24 zaliczony (jasność, obserwacja właściciela); HIL-11 zamknięty decyzją właściciela bez baterii.
+- Ustalenie otwarte: dołek `internal_min_free` (52 KB po starcie przy 4,5 V, wcześniej 40 KB), `alloc_failures` 0,
+  przyczyna nieznana — zbadać przed `v0.4.0`.
+- Pozostało do wersji stabilnej: HIL-22 (`meta`, `event`, `cmd_result` przez MQTT), HIL-26 przypadki przerwań
+  i rollbacku (zamknięty decyzją), dołek pamięci, wydanie `v0.4.0`, ponowna weryfikacja na obrazach wydania,
+  `docs/hil-reports/0.4.0.json`, Promote.
