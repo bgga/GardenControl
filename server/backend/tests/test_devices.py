@@ -185,6 +185,16 @@ def test_alarm_gone_from_device_is_acknowledged_on_the_server(admin, device):
     assert any(x["code"] == "time_invalid" and x["acked"] == 1 for x in hist)
 
 
+def test_firmware_version_refreshed_over_rest(admin, device):
+    """A controller updated by USB or OTA, linked only over REST, must show its new version on the server."""
+    app, c = admin
+    assert adopt(c).status_code == 200
+    old = device.fw_version
+    assert wait_for(lambda: c.get("/api/devices/gc-fake01").json()["fw_version"] == old)
+    device.fw_version = "9.9.9-test"
+    assert wait_for(lambda: c.get("/api/devices/gc-fake01").json()["fw_version"] == "9.9.9-test", timeout=6)
+
+
 def test_forget_device(admin, device):
     app, c = admin
     assert adopt(c).status_code == 200

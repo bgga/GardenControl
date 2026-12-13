@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+### Poprawiono
+- **Serwer:** wersja firmware sterownika połączonego tylko przez REST (bez MQTT) była odczytywana wyłącznie przy
+  dodaniu; po aktualizacji serwer dalej pokazywał starą. Teraz odświeża ją z `GET status` (audyt `device_fw_version`).
+
 ## [0.4.0-rc.1] — 2026-12-13 — pre-release, UNVERIFIED_HARDWARE
 
 Aktualizacja firmware przez panel i z GardenControl Server, Wi-Fi jako drugie łącze, PSRAM. Na płytce: HIL-26

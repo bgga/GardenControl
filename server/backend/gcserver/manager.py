@@ -572,6 +572,15 @@ class Manager:
         rt = self.rt.get(device_id)
         if rt is None:
             return
+        # Without MQTT the firmware version would only be read at adoption: refresh it from GET status, so an
+        # update (USB or OTA) shows up on the server.
+        dev = st.get("device") if isinstance(st.get("device"), dict) else {}
+        fw = str(dev.get("fw_version", ""))[:32]
+        row = self.device_row(device_id)
+        if fw and row is not None and row["fw_version"] != fw:
+            self.db.x("UPDATE devices SET fw_version=? WHERE device_id=?", (fw, device_id))
+            self.db.audit("device_fw_version", None, device_id, f"{row['fw_version']} -> {fw}")
+            self.hub.publish("device", self.summary(device_id))
         alarms = [a for a in st.get("alarms", []) if isinstance(a, dict)][:MAX_DEVICE_ALARMS]
         seen = set()
         for a in alarms:
