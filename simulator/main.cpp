@@ -409,7 +409,7 @@ int main(int argc, char** argv) {
             last_hz = hz;
         }
     } sig_out;
-    gc::SignalRunner signals(sig_out, 2700);
+    gc::SignalRunner signals(sig_out, 4000);  // CONFIG_GC_BUZZER_FREQ_HZ (HIL-25)
 
     gc::ApiHooks hooks;
     hooks.signals_status = [&signals](cJSON* o) { gc::add_signal_status(o, signals.status(), true); };
