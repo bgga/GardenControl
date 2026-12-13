@@ -605,15 +605,17 @@
     if (!c.signals) c.signals = {};  // configuration from firmware without local signalling
     const timeInput = (obj, key) => h('input', { type: 'time', value: obj[key] || '', oninput: (e) => { obj[key] = e.target.value; markDirty(); } });
     const signals = h('section', { class: 'card' }, h('h2', { text: t('cfg.signals') }),
-      h('p', { class: 'muted small', text: t('cfg.signals_note') }), h('div', { class: 'fields' },
+      h('p', { class: 'muted small', text: t('cfg.signals_note') }),
+      h('div', { class: 'checks' },
         bindBool(c.signals, 'led_enabled', t('cfg.led_enabled')),
-        F(t('cfg.led_brightness'), bindNum(c.signals, 'led_brightness_pct', { min: 1, max: 100 })),
-        F(t('cfg.led_night'), bindNum(c.signals, 'led_night_pct', { min: 0, max: 100 })),
         bindBool(c.signals, 'buzzer_enabled', t('cfg.buzzer_enabled')),
         bindBool(c.signals, 'beep_stop', t('cfg.beep_stop')),
         bindBool(c.signals, 'beep_fault', t('cfg.beep_fault')),
         bindBool(c.signals, 'beep_watering', t('cfg.beep_watering')),
-        bindBool(c.signals, 'quiet_enabled', t('cfg.quiet_enabled')),
+        bindBool(c.signals, 'quiet_enabled', t('cfg.quiet_enabled'))),
+      h('div', { class: 'fields' },
+        F(t('cfg.led_brightness'), bindNum(c.signals, 'led_brightness_pct', { min: 1, max: 100 })),
+        F(t('cfg.led_night'), bindNum(c.signals, 'led_night_pct', { min: 0, max: 100 })),
         F(t('cfg.quiet_start'), timeInput(c.signals, 'quiet_start')),
         F(t('cfg.quiet_end'), timeInput(c.signals, 'quiet_end'))));
 
@@ -641,12 +643,14 @@
     c.programs.forEach((p, i) => {
       const steps = h('div');
       p.steps.forEach((s, si) => {
-        steps.append(h('div', { class: 'row' },
-          h('select', { onchange: (e) => { s.zone_id = parseInt(e.target.value, 10); markDirty(); } },
+        steps.append(h('div', { class: 'step' },
+          h('select', { 'aria-label': t('cfg.step_zone'), onchange: (e) => { s.zone_id = parseInt(e.target.value, 10); markDirty(); } },
             c.zones.map((z) => h('option', { value: z.id, text: z.name, selected: z.id === s.zone_id }))),
-          bindNum(s, 'duration_s', { min: 1 }), h('span', { class: 'muted small', text: 's' }),
-          h('button', { class: 'btn', text: '↑', disabled: si === 0, onclick: () => { p.steps.splice(si - 1, 0, p.steps.splice(si, 1)[0]); markDirty(); rerender(); } }),
-          h('button', { class: 'btn danger', text: '×', onclick: () => { p.steps.splice(si, 1); markDirty(); rerender(); } })));
+          bindNum(s, 'duration_s', { min: 1, 'aria-label': t('cfg.step_duration') }), h('span', { class: 'muted small', text: 's' }),
+          h('button', { class: 'btn icon', text: '↑', title: t('cfg.move_up'), 'aria-label': t('cfg.move_up'), disabled: si === 0,
+            onclick: () => { p.steps.splice(si - 1, 0, p.steps.splice(si, 1)[0]); markDirty(); rerender(); } }),
+          h('button', { class: 'btn danger icon', text: '×', title: t('cfg.remove'), 'aria-label': t('cfg.remove'),
+            onclick: () => { p.steps.splice(si, 1); markDirty(); rerender(); } })));
       });
       const wd = h('div', { class: 'row' }, days.map((d, di) => h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: p.weekdays.includes(di + 1),
         onchange: (e) => { const set = new Set(p.weekdays); if (e.target.checked) set.add(di + 1); else set.delete(di + 1);
@@ -684,8 +688,8 @@
         F(t('cfg.net_mode'), bindSelect(c.network, 'mode', [['ethernet', t('net.ethernet')], ['wifi', t('net.wifi')], ['both', t('net.both')]])),
         F(t('cfg.wifi_ssid'), bindText(c.network, 'wifi_ssid', { maxlength: 32 }))),
       h('p', { class: 'muted small', text: t('cfg.wifi_note') }),
-      h('div', { class: 'row' }, F(t('cfg.wifi_password') + ' (' + (S.secrets && S.secrets.wifi_password_set ? t('cfg.mqtt_password_set') : t('cfg.mqtt_password_unset')) + ')', wifiPw),
-        h('button', { class: 'btn', text: t('cfg.set_password'), onclick: async () => {
+      h('div', { class: 'row end' }, F(t('cfg.wifi_password') + ' (' + (S.secrets && S.secrets.wifi_password_set ? t('cfg.mqtt_password_set') : t('cfg.mqtt_password_unset')) + ')', wifiPw),
+        h('button', { class: 'btn', text: t('cfg.set_wifi_password'), onclick: async () => {
           const r = await cmd('POST', 'secrets/wifi', { password: wifiPw.value }, t('cfg.saved', { rev: S.cfgRev }));
           wifiPw.value = '';
           if (r.ok) { await loadConfig(); }
@@ -697,15 +701,15 @@
       F(t('cfg.client_id'), bindText(c.mqtt, 'client_id', { maxlength: 64 })), F(t('cfg.base_topic'), bindText(c.mqtt, 'base_topic', { maxlength: 64 })),
       bindBool(c.mqtt, 'discovery', t('cfg.discovery')), F(t('cfg.discovery_prefix'), bindText(c.mqtt, 'discovery_prefix', { maxlength: 64 })),
       bindBool(c.mqtt, 'allow_arm', t('cfg.allow_arm'))),
-    h('div', { class: 'row' }, F(t('cfg.mqtt_password') + ' (' + (S.secrets && S.secrets.mqtt_password_set ? t('cfg.mqtt_password_set') : t('cfg.mqtt_password_unset')) + ')', mqPw),
+    h('div', { class: 'row end' }, F(t('cfg.mqtt_password') + ' (' + (S.secrets && S.secrets.mqtt_password_set ? t('cfg.mqtt_password_set') : t('cfg.mqtt_password_unset')) + ')', mqPw),
       h('button', { class: 'btn', text: t('cfg.set_password'), onclick: async () => {
         const r = await cmd('POST', 'secrets/mqtt', { password: mqPw.value }, t('cfg.saved', { rev: S.cfgRev }));
         mqPw.value = '';
         if (r.ok) { await loadConfig(); }
       } })));
 
-    main.append(h('div', { class: 'card' }, toolbar, errBox), h('div', { class: 'grid' }, general, time, limits, master), zones, programs, inputs,
-      h('div', { class: 'grid' }, net, mqtt, signals));
+    main.append(h('div', { class: 'card' }, toolbar, errBox), h('div', { class: 'grid two' }, general, time, limits, master), zones, programs, inputs,
+      h('div', { class: 'grid two' }, net, mqtt), signals);
   }
 
   // ---------------------------------------------------------------- system
@@ -816,7 +820,7 @@
     load();
     return h('section', { class: 'card' }, h('h2', { text: t('sys.tokens') }),
       h('p', { class: 'muted', text: t('sys.tokens_help') }), list,
-      F(t('sys.token_name'), name), h('label', { class: 'cb' }, fw, t('sys.token_fw')),
+      F(t('sys.token_name'), name), h('div', { class: 'row' }, h('label', { class: 'cb' }, fw, t('sys.token_fw'))),
       h('p', { class: 'muted small', text: t('sys.token_fw_help') }),
       h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.token_create'), onclick: create })), out);
   }
@@ -860,6 +864,9 @@
         S.tab = tab; location.hash = tab; render();
       } }));
     }
+    // On a phone the tab bar scrolls sideways: keep the active tab visible (horizontal only, the page stays put).
+    const act = nav.querySelector('button.active');
+    if (act && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, act.offsetLeft - nav.offsetLeft - 10);
     ({ dash: viewDash, zones: viewZones, programs: viewPrograms, history: viewHistory, config: viewConfig, system: viewSystem }[S.tab] || viewDash)(main);
     for (const u of S.updaters) u();
   }

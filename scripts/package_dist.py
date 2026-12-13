@@ -197,8 +197,8 @@ Then open the USB console (115200 is irrelevant for USB Serial/JTAG): `python -m
 (esp-idf-monitor 1.11.0; it reconnects when the native USB re-enumerates on every chip reset, plain terminals do not).
 Commands: `info`, `i2c_scan`, `relays`, `all_off`, `relay_pulse <1-8> <ms<=5000> CONFIRM`,
 `reset_test <1-8> <restart|restart_raw|panic|wdt> CONFIRM`, `i2c_fault <1-8> <ms<=5000> CONFIRM`, `di [s]`,
-`rtc [set <unix>]`, `eth`, `led <r> <g> <b>|off`, `beep [ms] [Hz]`, `reboot`.
-Follow docs/HARDWARE_VALIDATION.md (HIL-01..HIL-25).
+`rtc [set <unix>]`, `eth`, `wifi_scan`, `led <r> <g> <b>|off`, `beep [ms] [Hz]`, `reboot`.
+Follow docs/HARDWARE_VALIDATION.md (HIL-01..HIL-27; HIL-26 and part of HIL-27 need the controller image).
 
 ## 2. Controller image (only after the hardware gate in docs/HARDWARE_VALIDATION.md passed)
 
