@@ -2,7 +2,14 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantyczne. Wydania przed walidacją HIL mają status UNVERIFIED_HARDWARE.
 
-## [Unreleased] — 0.4.0-dev — UNVERIFIED_HARDWARE
+## [Unreleased]
+
+## [0.4.0-rc.1] — 2026-12-13 — pre-release, UNVERIFIED_HARDWARE
+
+Aktualizacja firmware przez panel i z GardenControl Server, Wi-Fi jako drugie łącze, PSRAM. Na płytce: HIL-26
+zaliczony dla aktualizacji z panelu (bez przerwań w trakcie, rollbacku i wysyłki z serwera), HIL-27 częściowo
+(`docs/HARDWARE_VALIDATION.md`, sesja stołowa 2). Ograniczenia 0.3.0-rc.1 obowiązują dalej (HIL-04: przekaźnik
+w trybie pobierania). Nie podłączaj zaworów bez niezależnego odcięcia ich zasilania (`docs/SAFETY.md`).
 
 ### Dodano
 - **Aktualizacja firmware przez panel lokalny (OTA, ADR-032):** `POST /api/v1/ota`, karta „Aktualizacja firmware” w

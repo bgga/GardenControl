@@ -79,8 +79,8 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-23 | Obciążenie: serwer odpytuje REST co 1 s + strumień zdarzeń; latencja STOP, `heap_min_free`, `publish_failures`, `event_gaps` | obraz 0.3.0-dev, `diagnostics` | STOP ≤ 250 ms, brak wycieków pamięci, luki zdarzeń uzupełniane przez REST | not-run | |
 | HIL-24 | Dioda stanu WS2812 (firmware 0.3.0): kolejność kolorów, jasność, stany | commissioning: `led 40 0 0`, `led 0 40 0`, `led 0 0 40`, `led off` — zapisać **widziany** kolor; obraz sterownika: `POST /api/v1/signals/test`, stany rozbrojony / automat / podlewanie (zestyki bez zaworów) / STOP / niepotwierdzony alarm / cisza nocna, porównać z `GET status` → `signals` | kolory i miganie zgodne z `docs/API.md` (Sygnalizacja); przy zamienionych R/G zbudować z `CONFIG_GC_LED_ORDER_GRB=n` i powtórzyć; jasność 15 % czytelna w dzień | partial — kolejność RGB po poprawce (`14eadf8`); standby żółta, podlewanie niebieska, STOP czerwona ~2 s, automat zielona, test sygnalizacji; ostrzeżenie/FAULT i jasność w dzień nie sprawdzone | 2026-12-13 |
 | HIL-25 | Brzęczyk (firmware 0.3.0): słyszalność, częstotliwość, sygnały | commissioning: `beep 200`, `beep 200 1000`, `beep 200 4000` (pasywny czy aktywny, najlepsza częstotliwość → `CONFIG_GC_BUZZER_FREQ_HZ`); obraz sterownika: STOP z panelu, nowy alarm krytyczny, potwierdzenie, cisza nocna; latencja STOP mierzona w trakcie sygnału | STOP: jeden dźwięk 400 ms; alarm: 3 krótkie, powtórka po 10 min, potwierdzenie wycisza; w ciszy nocnej tylko potwierdzenie STOP; STOP ≤ 250 ms także podczas sygnału | partial — 4000 Hz (nowy domyślny); STOP: jeden dźwięk także w ciszy nocnej; alarm krytyczny, powtórka i wyciszenie nie sprawdzone | 2026-12-13 |
-| HIL-26 | Aktualizacja firmware przez panel i z serwera (firmware 0.4.0, ADR-032/034) | obraz sterownika z wydania przez zakładkę System, bez zaworów: 1) poprawny obraz z SHA-256 → restart, `pending_verify`, po 60 s `ota_confirmed`; 2) obraz commissioning, stary obraz bez znacznika, zła suma → odrzucone, blokada zwolniona; 3) wyjęcie kabla LAN w trakcie wysyłania → `ota_incomplete`, stara wersja działa; 4) zanik zasilania w trakcie zapisu → start starej wersji; 5) obraz testowy, który się nie zatwierdza (np. bez Ethernetu) → rollback po 180 s; 6) przy uzbrojonym sterowniku → `409 must_disarm`; obserwować przekaźniki przy restarcie; 4) z GardenControl Server: token bez uprawnienia `firmware` → odrzucone, token z uprawnieniem → obraz z wydania (Ustawienia → Firmware) przyjęty, restart, `ota_confirmed`, w serwerze nowa wersja | każdy przypadek jak w `docs/API.md` („Aktualizacja firmware”); przekaźniki nie klikają; po rollbacku działa poprzednia wersja z konfiguracją | not-run | |
-| HIL-27 | Wi-Fi i PSRAM (firmware 0.4.0, ADR-033) | antena na U.FL; commissioning `info` (PSRAM) i `wifi_scan`; sterownik w trybie `wifi`, potem `both`: przyłączenie, adres, RSSI w diagnostyce, panel i MQTT przez Wi-Fi, wyłączenie AP → ponowne łączenie, w trybie `both` wyjęcie kabla LAN; zasilanie tylko z USB przy nadawaniu (brownout?); `memory.internal_min_free` i `psram` po teście obciążenia HIL-12 | PSRAM około 8 MB; połączenie WPA2/WPA3, RSSI > −70 dBm przy antenie; łączy się ponownie samo; STOP i panel działają; brak resetów brownout | not-run | |
+| HIL-26 | Aktualizacja firmware przez panel i z serwera (firmware 0.4.0, ADR-032/034) | obraz sterownika z wydania przez zakładkę System, bez zaworów: 1) poprawny obraz z SHA-256 → restart, `pending_verify`, po 60 s `ota_confirmed`; 2) obraz commissioning, stary obraz bez znacznika, zła suma → odrzucone, blokada zwolniona; 3) wyjęcie kabla LAN w trakcie wysyłania → `ota_incomplete`, stara wersja działa; 4) zanik zasilania w trakcie zapisu → start starej wersji; 5) obraz testowy, który się nie zatwierdza (np. bez Ethernetu) → rollback po 180 s; 6) przy uzbrojonym sterowniku → `409 must_disarm`; obserwować przekaźniki przy restarcie; 4) z GardenControl Server: token bez uprawnienia `firmware` → odrzucone, token z uprawnieniem → obraz z wydania (Ustawienia → Firmware) przyjęty, restart, `ota_confirmed`, w serwerze nowa wersja | każdy przypadek jak w `docs/API.md` („Aktualizacja firmware”); przekaźniki nie klikają; po rollbacku działa poprzednia wersja z konfiguracją | pass (zamknięty decyzją właściciela) — panel: odmowa przy uzbrojonym, obrazie commissioning i złej sumie; poprawny obraz → restart, `ota_1`, `pending_verify`, `ota_confirmed` po 60 s, przekaźniki nie klikały; nie wykonano: przerwanie sieci i zasilania w trakcie, rollback, wysyłka z serwera | 2026-12-13 |
+| HIL-27 | Wi-Fi i PSRAM (firmware 0.4.0, ADR-033) | antena na U.FL; commissioning `info` (PSRAM) i `wifi_scan`; sterownik w trybie `wifi`, potem `both`: przyłączenie, adres, RSSI w diagnostyce, panel i MQTT przez Wi-Fi, wyłączenie AP → ponowne łączenie, w trybie `both` wyjęcie kabla LAN; zasilanie tylko z USB przy nadawaniu (brownout?); `memory.internal_min_free` i `psram` po teście obciążenia HIL-12 | PSRAM około 8 MB; połączenie WPA2/WPA3, RSSI > −70 dBm przy antenie; łączy się ponownie samo; STOP i panel działają; brak resetów brownout | partial — PSRAM 8 MB; tryb `both`: Wi-Fi WPA2, RSSI −53…−57 dBm; wyjęcie LAN bez utraty MQTT; ponowne łączenie po wyłączeniu AP; tryb `wifi` działa; brak resetów brownout przy zasilaniu z USB; commissioning `wifi_scan`, `reconnects` i test obciążenia HIL-12 nie sprawdzone | 2026-12-13 |
 
 Wyniki należy wpisywać wyłącznie po faktycznym pomiarze, z opisem metody i dowodem (log/zdjęcie).
 
@@ -359,3 +359,35 @@ na nieobecny adres 0x27, więc każda transakcja kończy się NACK; ekspander i 
 - Nie sprawdzono na płytce: reakcji obrazu sterownika (alarm krytyczny, stan wyjść UNKNOWN, blokada uzbrojenia).
   Ten przypadek pokrywają testy hosta i symulatora (`sim/fault`). Awarii elektrycznej (linia zwarta do masy,
   zakłócenia) nie symulowano.
+
+### Sesja stołowa 2 — 0.4.0-dev, 2026-12-13
+
+Obraz sterownika `dist/0.4.0-dev` (commit `cc89b97`) wgrany przez USB bez czyszczenia NVS: hasło, konfiguracja
+i tokeny zachowane. Antena na U.FL, zasilanie tylko z USB, zawory odłączone.
+
+**Po wgraniu (Ethernet):** `fw_version` 0.4.0-dev, `memory.psram.size` 8 388 608 B (wolne około 8,36 MB),
+`internal_free` 202 KB, `internal_min_free` 140 KB, `alloc_failures` 0, `running_partition` `ota_0`.
+
+**HIL-27, Wi-Fi:**
+- Tryb `both`: Wi-Fi połączone (WPA2 według właściciela), kanał 6, RSSI −53 dBm, Ethernet równolegle.
+  `internal_min_free` z Wi-Fi 109 KB.
+- Wyjęcie kabla LAN w trybie `both`: panel przez adres Wi-Fi i STOP działają, sterownik online w serwerze,
+  MQTT bez ponownego łączenia (`connects` 1), zdarzenia bez luk. SNTP zsynchronizowany.
+- Wyłączenie punktu dostępowego: płytka połączyła się ponownie sama (obserwacja właściciela; licznik `reconnects`
+  nie został odczytany).
+- Tryb `wifi` (bez kabla, po restarcie): panel, serwer i STOP działają.
+- Restart po otwarciu monitora portu: `reset_reason` `usb` (reset przez USB przy podłączaniu monitora), nie brownout.
+  Resetów brownout nie zaobserwowano.
+
+**HIL-26, aktualizacja z panelu (System → Aktualizacja firmware):**
+1. Sterownik uzbrojony → odmowa (`must_disarm`).
+2. Obraz commissioning → odmowa (obraz tylko przez USB).
+3. Obraz sterownika z błędną sumą SHA-256 → odmowa (suma niezgodna).
+4. Poprawny obraz 0.4.0-dev z sumą z `SHA256SUMS`: wysyłanie około 3 s (ruch przez Ethernet, tryb `both`),
+   restart (`reset_reason` `sw`), `running_partition` `ota_1`, `pending_verify` `true`; po 60 s `ota_confirmed`
+   w Historii, `pending_verify` `false`. Przekaźniki nie klikały.
+- Ustalenie: po restarcie z nowego obrazu `internal_min_free` 40 748 B (wcześniej 109–140 KB), stałe po 148 s
+  działania. Dołek przy starcie (Ethernet, Wi-Fi, MQTT i panel naraz), nie ubytek w czasie pracy. Do zbadania.
+- Właściciel zamknął HIL-26 bez przypadków: przerwanie sieci i zanik zasilania w trakcie wysyłania, rollback obrazu,
+  który się nie zatwierdza, wysyłka z GardenControl Server.
+
