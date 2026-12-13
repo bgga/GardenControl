@@ -60,7 +60,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning: `relay_pulse` nie wystarcza (wyłącza po czasie) — użyć `reset_test <n> restart_raw CONFIRM` z przytrzymanym BOOT **oraz** osobno: kanał ON przez `reset_test`, następnie przytrzymać BOOT i nacisnąć EN (reset sprzętowy, shutdown handler nie działa). Tryb `restart` (z handlerem) **nie** jest miarodajny — dałby fałszywe PASS | opisać faktyczny stan i czas dla każdego wariantu | **fail (ryzyko HW-1 potwierdzone)** — K1 załączony przez cały postój w trybie pobierania; wyłącza się dopiero po normalnym starcie | 2026-12-13 |
 | HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `reset_test <n> restart_raw\|panic\|wdt CONFIRM` (wdt ≈ 5 s TWDT), po starcie `relays` i `info`; dla `panic`/`wdt` zmierzyć osobno czas zapisu core dump do flash (styki pozostają ON przez cały ten czas) | OFF po inicjalizacji; zmierzyć czas ON po resecie (oscyloskop/miernik na COM–NO) | pass — `restart_raw`, `panic`, `wdt`, RESET: K1 wyłącza się po starcie firmware (RESET: „praktycznie od razu”, `wdt`: około 6 s od załączenia, zgodnie z logiem); pomiar stoperem i słuchem | 2026-12-13 |
 | HIL-06 | Brownout zasilania | regulowany zasilacz, bez wody | opisać | not-run | |
-| HIL-07 | Awaria I2C (odczyt błędów) | wyłącznie programowa symulacja / bezpieczna metoda, bez zwarć | alarm, UNKNOWN | not-run | |
+| HIL-07 | Awaria I2C (odczyt błędów) | wyłącznie programowa symulacja / bezpieczna metoda, bez zwarć; commissioning `i2c_fault <n> <ms> CONFIRM` (od `f08bd23`) | alarm, UNKNOWN | partial — sterownik ekspandera: błędy zamiast fałszywego OFF, przekaźnik trzyma, odzyskanie OK; alarm i UNKNOWN w obrazie sterownika nie sprawdzone na płytce | 2026-12-13 |
 | HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | pass — K1–K8: bit ekspandera zgodny z kanałem, właściwy przekaźnik przełącza (obserwacja właściciela) | 2026-12-13 |
 | HIL-09 | DI1–DI8 polaryzacja i debounce | źródło sygnału zgodne ze specyfikacją izolacji | zmiana stanu w UI/konsoli | partial — DI1–DI8 zwierane do DGND: właściwe wejście aktywne w panelu; debounce i wejście aktywne (wet) nie sprawdzone | 2026-12-13 |
 | HIL-10 | W5500: DHCP, odłączenie kabla, RST GPIO39 | commissioning `eth` | IP, link down/up | partial — DHCP, link down i link up z ponownym DHCP działają; połączenie GPIO39 z RST niesprawdzone | 2026-12-13 |
@@ -344,3 +344,16 @@ obraz `gardencontrol-server:0.3.0-dev`, MQTT serwera nadal na wewnętrznym broke
 - Przy okazji w logu: przed linkiem Ethernet klient MQTT próbuje się połączyć (`connect() error: Host is
   unreachable`), a po uzyskaniu IP łączy się po około 4 s. Nieszkodliwe. Do backlogu: start MQTT dopiero po IP.
 - Obsługa karty (wykrywanie, zapis) to P1, niezaimplementowana.
+
+**HIL-07, awaria I2C** (commissioning 0.3.0-dev z `f08bd23`, polecenie `i2c_fault`: uchwyt TCA9554 przestawiony
+na nieobecny adres 0x27, więc każda transakcja kończy się NACK; ekspander i linie magistrali nietknięte):
+- `i2c_fault 1 3000 CONFIRM`, 2 powtórzenia: `during fault: 30 attempts, all_off failed 30 (first: error),
+  read_back failed 30 (first: error)`, `I2C errors counted: 90`, `recovery: address back ok, all_off ok, readback ok
+  mask=0x00 OK`. Potem `relays` → wszystkie rejestry 0x00, `reinit=0`.
+- Obserwacja właściciela: K1 załączony przez całe 3 s awarii, wyłącza się dopiero po odzyskaniu magistrali.
+- Wniosek: przy awarii I2C sterownik przekaźników zgłasza błąd, a nie „wyłączony”, przekaźnika nie da się wtedy
+  wyłączyć programowo (potwierdza potrzebę niezależnego odcięcia, jak przy HIL-04), a po ustąpieniu awarii
+  sterownik sam wraca do pracy.
+- Nie sprawdzono na płytce: reakcji obrazu sterownika (alarm krytyczny, stan wyjść UNKNOWN, blokada uzbrojenia).
+  Ten przypadek pokrywają testy hosta i symulatora (`sim/fault`). Awarii elektrycznej (linia zwarta do masy,
+  zakłócenia) nie symulowano.
