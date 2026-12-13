@@ -1,19 +1,19 @@
 # Sprzęt i źródła techniczne
 
 ## Model
-Waveshare ESP32-S3-ETH-8DI-8RO, bez PoE, wariant RS485, zakupiony za 249 zł. Nie jest to wersja CAN ani wersja z wyjściami tranzystorowymi. Oczekiwany moduł ESP32-S3-WROOM-1U-N16R8: 16 MB Flash i 8 MB octal PSRAM; potwierdzić oznaczenia/odczyt po dostawie. 8 przekaźników COM/NO/NC, 8 DI, W5500 Ethernet, Wi-Fi, RTC, microSD/TF, RS485, USB-C, LED RGB i buzzer. Zasilanie zaciskowe 7–36 V DC; bez PoE. Nie zakładać jednoczesnego zasilania z USB i zacisków bez weryfikacji producenta.
+Waveshare ESP32-S3-ETH-8DI-8RO, bez PoE, wariant RS485, zakupiony za 249 zł. Nie jest to wersja CAN ani wersja z wyjściami tranzystorowymi. Oczekiwany moduł ESP32-S3-WROOM-1U-N16R8: 16 MB Flash i 8 MB octal PSRAM. Odczyt z płytki 2026-12-12: ESP32-S3 rev v0.2 z 8 MB PSRAM w obudowie, flash 16 MB, napięcie flash 3,3 V z eFuse, Secure Boot i szyfrowanie wyłączone; napis na PCB „ESP32-S3-POE-ETH-8DI-8RO”, moduł PoE niewlutowany (wspólna PCB obu wariantów); oznaczenie modułu do odczytania. 8 przekaźników COM/NO/NC, 8 DI, W5500 Ethernet, Wi-Fi, RTC, microSD/TF, RS485, USB-C, LED RGB i buzzer. Zasilanie zaciskowe 7–36 V DC; bez PoE. Nie zakładać jednoczesnego zasilania z USB i zacisków bez weryfikacji producenta.
 
 ## Wstępny profil pinów (dokumentacja, nie pomiar sprzętu)
 | Funkcja | Wstępne mapowanie | Uwagi |
 |---|---|---|
-| Przekaźniki 1–8 | TCA9554/PCA9554-compatible I2C 0x20, bity 0–7 | konfiguracja ESPHome aktywna high; potwierdzić schemat, sekwencję inicjalizacji i polaryzację |
-| I2C | SDA GPIO42, SCL GPIO41 | wspólny bus z RTC; mutex, timeout i obsługa błędów |
-| DI1–DI8 | GPIO4–11 | przykładowe ESPHome odwraca stan i używa pull-up; sprawdzić układ izolacji i parametry wejść |
+| Przekaźniki 1–8 | TCA9554/PCA9554-compatible I2C 0x20, bity 0–7 | potwierdzone na płytce: bit P0–P7 = K1–K8, aktywny stan wysoki (HIL-08); stan trzymany przez reset i tryb pobierania (HIL-04) |
+| I2C | SDA GPIO42, SCL GPIO41 | wspólny bus z RTC; na płytce odpowiadają 0x20, 0x51 i nieopisane w dokumentacji 0x53 (do ustalenia) |
+| DI1–DI8 | GPIO4–11 | potwierdzone: zestyk bezpotencjałowy DIn–DGND aktywuje wejście, logika odwrócona (HIL-09); producent: wejście pasywne i aktywne 5–36 V, NPN/PNP, transoptor dwukierunkowy |
 | W5500 | INT12, MOSI13, MISO14, SCLK15, CS16 | SPI, sprawdzić reset i zasilanie konkretnej rewizji |
 | RS485 | TX17, RX18 | ustalić kierunek transmisji/auto-direction na podstawie schematu |
-| RTC | PCF85063 (referencja ESPHome) | sprawdzić wariant, adres, flagę oscillator stop, baterię |
-| microSD | GPIO45/47/48 | ustalić tryb SDMMC i pinout; wiki angielska opisuje niepełne linie SPI/TF, nie zgadywać CS |
-| LED / buzzer | GPIO38 (WS2812) / GPIO46 (PWM) | GPIO46 jest pinem strapping; sprawdzić stan startowy. Od 0.3.0 wskaźnik stanu i sygnały dźwiękowe (ADR-030), kolejność kolorów i częstotliwość do potwierdzenia w HIL-24/25 |
+| RTC | PCF85063 (referencja ESPHome) | 0x51 potwierdzony; gniazdo baterii puste — bez baterii czas po zaniku zasilania odrzucany (flaga OS, HIL-11); typ baterii do potwierdzenia (strona produktu: akumulatorek 1220, 3–3,3 V; nie wkładać zwykłej CR1220) |
+| microSD | GPIO45/47/48 | ustalić tryb SDMMC i pinout; z kartą start poprawny, strapping `0x1b` zamiast `0x1a` (GPIO45 ignorowany dzięki eFuse VDD_SPI, HIL-14); obsługa karty niezaimplementowana |
+| LED / buzzer | GPIO38 (WS2812) / GPIO46 (PWM) | potwierdzone: dioda w kolejności RGB, brzęczyk pasywny, najlepiej 4000 Hz, przy starcie cisza (HIL-15/24/25) |
 | BOOT | GPIO0 | nie używać jako wyjścia; nie zamieniać z przyciskiem bezpieczeństwa |
 
 Dane z konfiguracji ESPHome są punktem startowym, nie gwarancją dla każdego PCB. Pobierz schemat i przykładowy firmware, zapisz w docs/HARDWARE_VALIDATION.md wersję dokumentacji, odnośniki, rozbieżności, potwierdzenia. Jeżeli nie da się ustalić stanu bezpiecznego wyjść, firmware pozostaje rozbrojony.
@@ -37,4 +37,4 @@ Dane z konfiguracji ESPHome są punktem startowym, nie gwarancją dla każdego P
 - https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery
 - https://open-meteo.com/en/docs
 
-Weryfikacja dokumentacyjna wstępna: 2026-12-10; schemat i fizyczna rewizja wymagają dalszego sprawdzenia.
+Weryfikacja dokumentacyjna wstępna: 2026-12-10. Pierwsza weryfikacja na płytce: 2026-12-12/13 (`HARDWARE_VALIDATION.md`, rozdz. 5). Schemat i rewizja PCB nadal do ustalenia.

@@ -42,7 +42,9 @@ Instrukcja krok po kroku z komendami (esptool, kopia fabryczna, NVS, commissioni
 Pełna checklista z kryteriami: [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md). W skrócie:
 
 1. **Bez obciążeń.**
-   - Odłącz wszystkie elektrozawory i urządzenia wykonawcze.
+   - Odłącz wszystkie elektrozawory i urządzenia wykonawcze. Po instalacji: przed każdym wgrywaniem firmware lub
+     podłączeniem USB do komputera — STOP i odcięcie zasilania zaworów (w trybie pobierania przekaźnik zostaje
+     włączony, HIL-04, ADR-031).
    - Sprawdź model i rewizję płytki oraz zasilanie. Nie zasilaj płytki jednocześnie z kilku źródeł.
 2. **Port.**
    - Zidentyfikuj port szeregowy: Linux `ls -l /dev/serial/by-id/`, Windows — Menedżer urządzeń.
