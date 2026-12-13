@@ -43,8 +43,9 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 ## Co potrafi
 
 **Sterownik (firmware ESP32-S3)**
-- **Sekcje i wyjścia:** 8 sekcji na przekaźnikach płytki, rozszerzenie przez Modbus RTU (RS485). Na urządzeniu
-  Modbus na razie tylko monitoruje.
+- **Sekcje i wyjścia:** 8 sekcji na przekaźnikach płytki, rozszerzenie przez Modbus RTU (RS485) jest
+  eksperymentalne i poza zakresem wersji stabilnej (ADR-035): obrazy wydania są budowane bez niego, a na urządzeniu
+  Modbus tylko monitoruje.
 - **Programy:** kroki, dni tygodnia, wiele godzin startu, korekta procentowa; poprawna obsługa zmiany czasu (DST)
   bez nadrabiania pominiętych startów.
 - **Tryby pracy:** rozbrojony, automatyczny, ręczny, serwis oraz zatrzask awarii. Po każdym starcie sterownik

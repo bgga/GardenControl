@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+### Zmieniono
+- **Bramka wersji stabilnej (ADR-035):** HIL-04 jako przyjęte ograniczenie sprzętu (`ACCEPTED` w raporcie,
+  warunek: niezależne odcięcie zasilania zaworów); Modbus RTU poza zakresem wersji stabilnej od 0.4.0 — HIL-13 nie
+  jest wymagany, a bramka sprawdza, że obrazy wydania są zbudowane bez Modbus.
+
 ### Poprawiono
 - **Serwer:** wersja firmware sterownika połączonego tylko przez REST (bez MQTT) była odczytywana wyłącznie przy
   dodaniu; po aktualizacji serwer dalej pokazywał starą. Teraz odświeża ją z `GET status` (audyt `device_fw_version`).

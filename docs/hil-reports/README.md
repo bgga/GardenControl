@@ -10,6 +10,9 @@ po spełnieniu warunków sprawdzanych przez `scripts/ci/check_hil_report.py`:
   HIL-21…HIL-25 (protokół `proto` 1, tokeny API, obciążenie serwerem, dioda stanu i brzęczyk), a od 0.4.0 także HIL-26 i HIL-27
   (aktualizacja firmware, Wi-Fi i PSRAM); każdy inny wymieniony
   test też musi mieć `PASS`.
+- wyjątki (ADR-035): HIL-04 może mieć `ACCEPTED` (przyjęte ograniczenie sprzętu z warunkiem niezależnego odcięcia
+  zasilania zaworów); od 0.4.0 HIL-13 (Modbus) nie jest wymagany, jeśli `sdkconfig` obrazów w paczce wydania nie
+  włącza `CONFIG_GC_MODBUS_ENABLE`. Wpisany HIL-13 musi mieć `PASS`.
   Każdy wiersz HIL z `docs/HARDWARE_VALIDATION.md` musi być wymagany od jakiejś wersji — inaczej bramka odmawia,
 - SHA-256 testowanych obrazów aplikacji identyczne z zasobami wydania: workflow pobiera wszystkie pliki wydania,
   sprawdza je względem `SHA256SUMS`, porównuje obrazy w paczce `gardencontrol-firmware-<wersja>.zip` z raportem

@@ -3,10 +3,12 @@
 
 Usage: check_hil_report.py --tag v0.2.0 --report docs/hil-reports/0.2.0.json --sums <release SHA256SUMS>
                            [--assets <dir with the downloaded release assets>]
-Requires: result PASS, every test required for the version PASS (HIL-01..HIL-20; from 0.3.0 also HIL-21..HIL-25,
-the proto 1 / server tests and the status LED / buzzer; from 0.4.0 also HIL-26 and HIL-27, firmware update and Wi-Fi/PSRAM), any other listed test PASS, the tested controller and commissioning application images
-identical (SHA-256) to the release assets, tester and date. With --assets, every downloaded asset must match
-SHA256SUMS and the application images inside the firmware zip must be the tested ones.
+Requires: result PASS; every test required for the version PASS (HIL-01..HIL-20; from 0.3.0 also HIL-21..HIL-25;
+from 0.4.0 also HIL-26 and HIL-27, while HIL-13 / Modbus is out of the stable scope and the released sdkconfig must
+not enable it); an accepted hardware limitation (HIL-04, ADR-035) may be ACCEPTED instead of PASS; any other listed
+test PASS; the tested controller and commissioning application images identical (SHA-256) to the release assets;
+tester and date. With --assets, every downloaded asset must match SHA256SUMS and the application images inside the
+firmware zip must be the tested ones.
 Format: docs/hil-reports/README.md."""
 import argparse
 import hashlib
@@ -19,6 +21,12 @@ import zipfile
 BASE = [f"HIL-{i:02d}" for i in range(1, 21)]
 # Tests that apply from a firmware version on (audit A-3): proto 1, API tokens, server load; status LED and buzzer.
 SINCE = {(0, 3, 0): ["HIL-21", "HIL-22", "HIL-23", "HIL-24", "HIL-25"], (0, 4, 0): ["HIL-26", "HIL-27"]}
+# Owner decision 2026-12-13 (ADR-035): Modbus RTU is outside the stable scope from 0.4.0. Release images are built
+# without CONFIG_GC_MODBUS_ENABLE, which the gate checks in the released sdkconfig.
+NOT_REQUIRED_SINCE = {(0, 4, 0): ["HIL-13"]}
+# Owner decision 2026-12-13 (ADR-035): documented hardware limitations, accepted with the stated condition.
+# The report marks them ACCEPTED instead of PASS; any other value fails the gate.
+ACCEPTED = {"HIL-04": "ADR-031/ADR-035: relay stays on in ROM download mode; independent valve power cut-off required"}
 CHECKLIST = pathlib.Path(__file__).resolve().parents[2] / "docs" / "HARDWARE_VALIDATION.md"
 
 
@@ -28,7 +36,14 @@ def required_tests(version: str) -> list[str]:
     for since, ids in sorted(SINCE.items()):
         if v >= since:
             req += ids
+    for since, ids in NOT_REQUIRED_SINCE.items():
+        if v >= since:
+            req = [t for t in req if t not in ids]
     return req
+
+
+def passed(test: str, result) -> bool:
+    return result == "PASS" or (test in ACCEPTED and result == "ACCEPTED")
 
 
 def checklist_drift() -> list[str]:
@@ -79,10 +94,10 @@ def main() -> int:
             errors.append(f"missing {field}")
     tests = r.get("tests", {})
     for t in required:
-        if tests.get(t) != "PASS":
+        if not passed(t, tests.get(t)):
             errors.append(f"{t}: {tests.get(t, 'missing')}")
     for t, res in tests.items():
-        if t not in required and res != "PASS":
+        if t not in required and not passed(t, res):
             errors.append(f"{t}: {res}")
     for image in ("controller", "commissioning"):
         asset = f"gardencontrol-{image}-{version}.bin"
@@ -94,12 +109,16 @@ def main() -> int:
             errors.append(f"{image}: tested image {got} != release asset {want}")
     if a.assets is not None:
         errors += check_assets(a.assets, sums, version, r)
+        if "HIL-13" not in required and tests.get("HIL-13") != "PASS":
+            errors += check_no_modbus(a.assets, version)
     if errors:
         print("HIL gate FAILED:")
         for e in errors:
             print("  -", e)
         return 1
-    print(f"HIL gate passed for {a.tag}: {len(tests)} tests PASS, images match the release")
+    accepted = sorted(t for t, res in tests.items() if res == "ACCEPTED")
+    print(f"HIL gate passed for {a.tag}: {len(tests)} tests PASS"
+          + (f" (accepted limitations: {', '.join(accepted)})" if accepted else "") + ", images match the release")
     return 0
 
 
@@ -125,6 +144,25 @@ def check_assets(d: pathlib.Path, sums: dict[str, str], version: str, report: di
                 continue
             if got != report.get(f"{image}_app_sha256"):
                 errors.append(f"{z.name}: {image} image is not the tested one")
+    return errors
+
+
+def check_no_modbus(d: pathlib.Path, version: str) -> list[str]:
+    """Without HIL-13 the released images must not contain the Modbus task (ADR-035)."""
+    z = d / f"gardencontrol-firmware-{version}.zip"
+    if not z.is_file():
+        return []  # reported by check_assets
+    errors = []
+    with zipfile.ZipFile(z) as zf:
+        for image in ("controller", "commissioning"):
+            member = f"gardencontrol-firmware-{version}/{image}/sdkconfig"
+            try:
+                cfg = zf.read(member).decode("utf-8", "replace")
+            except KeyError:
+                errors.append(f"{z.name} has no {member}")
+                continue
+            if re.search(r"^CONFIG_GC_MODBUS_ENABLE=y$", cfg, re.M):
+                errors.append(f"{image}: built with Modbus, but HIL-13 is not PASS")
     return errors
 
 
