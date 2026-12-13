@@ -66,7 +66,7 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 | `GET alarms` | aktywne/zatrzaśnięte alarmy `{id,code,detail,severity,active,acked,latched,count,raised_utc}` (`latched` od v0.2.0) |
 | `GET history` | patrz niżej |
 | `GET diagnostics` | urządzenie, uptime, kolejka poleceń, sesje, przyczyna resetu, latencja STOP, pamięć, sieć, MQTT, historia (`persistent`, `capacity_events`, `oldest_seq`, `newest_seq`, `dropped`, `write_errors`, `torn_records`); sprzęt (`hardware`, m.in. `status_led_ok`, `buzzer_ok`, `signal_errors` od 0.3.0); w symulatorze sekcja `simulator` (m.in. `buzzer_beeps`) |
-| `GET config` | `{"revision":N,"config":{…},"secrets":{"mqtt_password_set":bool},"inventory":{"outputs":[{id,channels,simulated,remote}],"inputs":N},"hard_limits":{hard_zone_max_s,hard_cycle_max_s,hard_gap_max_s,hard_service_max_s,max_zones,max_programs,max_steps,max_start_times}}` — bez sekretów |
+| `GET config` | `{"revision":N,"config":{…},"secrets":{"mqtt_password_set":bool,"wifi_password_set":bool},"inventory":{"outputs":[{id,channels,simulated,remote}],"inputs":N},"hard_limits":{hard_zone_max_s,hard_cycle_max_s,hard_gap_max_s,hard_service_max_s,max_zones,max_programs,max_steps,max_start_times}}` — bez sekretów |
 
 `state` wyjścia: `off`, `on`, `unknown`. `confirmation`: `register_only` (urządzenie: odczyt rejestru ekspandera — **nie** jest potwierdzeniem styków), `simulated` (symulator).
 
@@ -89,6 +89,17 @@ Tylko informacyjna (ADR-030): nie steruje wyjściami i nie zastępuje alarmów. 
 Konfiguracja (`config.signals`, brak sekcji = wartości domyślne): `{led_enabled:true, led_brightness_pct:15 (1–100), led_night_pct:3 (0–100, 0 = zgaszona w nocy), buzzer_enabled:true, beep_stop:true, beep_fault:true, beep_watering:false, quiet_enabled:true, quiet_start:"22:00", quiet_end:"07:00"}`. Przy włączonej ciszy początek i koniec muszą się różnić (`signals.quiet_end: same_as_start`). Sekcja nie jest chroniona przed tokenem API (nie wpływa na bezpieczeństwo).
 
 Sygnały dźwiękowe: potwierdzenie STOP ALL (400 ms, także w ciszy nocnej; nie dla zatrzymań wewnętrznych `system`), nowy niepotwierdzony alarm krytyczny (3 × 150 ms, powtarzane co 10 min do potwierdzenia; potwierdzenie wycisza), start (2 × 80 ms) i koniec (80 ms) podlewania, gdy `beep_watering`. Cisza nocna wycisza alarmy i sygnały podlewania oraz przyciemnia diodę.
+
+### Sieć: Ethernet i Wi-Fi (od 0.4.0, ADR-033)
+
+Konfiguracja `config.network` (sekcja chroniona: tylko sesja hasła): dotychczasowe `hostname`, `dhcp`, `ip`, `netmask`,
+`gateway`, `dns` (dotyczą Ethernetu) oraz `mode` = `ethernet` (domyślnie, także dla starszych konfiguracji), `wifi`
+albo `both` (oba łącza, Ethernet ma pierwszeństwo dla trasy domyślnej) i `wifi_ssid` (≤ 32 bajty, wymagane dla `wifi`
+i `both`, bez znaków sterujących). Wi-Fi: tylko WPA2/WPA3 (sieci otwarte i WEP/WPA odrzucane), adres zawsze z DHCP,
+ponowne łączenie z odstępem od 1 s do 60 s, kraj `CONFIG_GC_WIFI_COUNTRY` (domyślnie `PL`). Zmiany działają po restarcie.
+`GET diagnostics` → `network.mode` i `network.wifi{started,connected,has_ip,ip,ssid,rssi_dbm,channel,reconnects,
+last_reason}`, `memory.psram{size,free}`, `memory.internal_free`, `memory.internal_min_free`. Symulator nie ma radia:
+zapisuje konfigurację i hasło, w diagnostyce `wifi{simulated:true}`.
 
 ### Historia
 
@@ -115,6 +126,7 @@ Sygnały dźwiękowe: potwierdzenie STOP ALL (400 ms, także w ciszy nocnej; nie
 | `PUT config` | `{"expected_revision":N,"config":{…}}` | walidacja atomowa; `409 revision_conflict`; `409 busy` w trakcie podlewania; zapis A/B z CRC |
 | `POST config/reset` | `{"confirm":"RESET","expected_revision":N}` | przywraca bezpieczną konfigurację domyślną (nie usuwa hasła administratora) |
 | `POST secrets/mqtt` | `{"password":"…"}` | hasło MQTT tylko do zapisu (pusty ciąg usuwa) |
+| `POST secrets/wifi` | `{"password":"…"}` | od 0.4.0: hasło Wi-Fi tylko do zapisu, tylko sesja hasła (`403 session_required` dla tokenu); 8–63 znaki albo 64 cyfry szesnastkowe, pusty ciąg usuwa; działa po restarcie |
 | `POST ota` | obraz `.bin` (`application/octet-stream`) | od 0.4.0: aktualizacja firmware, patrz „Aktualizacja firmware” |
 | `POST signals/test` | `{}` | od 0.3.0: test diody stanu (czerwona, zielona, niebieska, biała po 0,6 s) i jeden dźwięk 200 ms — także gdy są wyłączone w konfiguracji lub trwa cisza nocna; `501 not_implemented` bez sprzętowej obsługi |
 

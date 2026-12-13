@@ -433,6 +433,12 @@ int main(int argc, char** argv) {
         std::string s;
         return kv.get("mqtt_pw", s) && !s.empty();
     };
+    // Wi-Fi (ADR-033): the simulator has no radio; it stores the secret so the panel flow can be tried.
+    hooks.set_wifi_password = [&kv](const std::string& pw) { return pw.empty() ? kv.erase("wifi_pw") : kv.set("wifi_pw", pw); };
+    hooks.wifi_password_set = [&kv] {
+        std::string s;
+        return kv.get("wifi_pw", s) && !s.empty();
+    };
     // SIMULATED firmware update: the router runs the real checks (session, maintenance lock, image kind,
     // SHA-256); this writer only parses the ESP image header and app descriptor. Nothing is flashed, nothing restarts.
     struct SimOtaWriter : gc::OtaWriter {
@@ -470,6 +476,9 @@ int main(int argc, char** argv) {
     if (history_ok)
         hooks.history_query = [&history](uint32_t a, uint32_t b, size_t l, bool t) { return history.query(a, b, l, t); };
     hooks.diagnostics = [&](cJSON* o) {
+        cJSON* wj = cJSON_AddObjectToObject(o, "wifi");
+        gc::jadd_bool(wj, "simulated", true);
+        gc::jadd_str(wj, "note", "no radio in the simulator; network.mode only stored");
         cJSON* oj = cJSON_AddObjectToObject(o, "ota");
         gc::jadd_bool(oj, "simulated", true);
         gc::jadd_int(oj, "uploads_accepted", ota_uploads.load());

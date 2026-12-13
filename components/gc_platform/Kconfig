@@ -121,6 +121,9 @@ menu "GardenControl"
     config GC_HTTP_PORT
         int "HTTP server port"
         default 80
+    config GC_WIFI_COUNTRY
+        string "Wi-Fi country code (regulatory channels and power, ADR-033)"
+        default "PL"
     config GC_OTA_CONFIRM_AFTER_S
         int "Firmware update: healthy uptime before a new image confirms itself (s, ADR-032)"
         range 10 600

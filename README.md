@@ -53,7 +53,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   (także przyciskiem), czujnik deszczu.
 - **Interfejsy:** lokalny panel WWW (PL/EN), REST API v1 z tokenami API, MQTT z automatycznym wykrywaniem
   w Home Assistant.
-- **Dane i czas:** historia zdarzeń w pamięci flash, RTC i SNTP, Ethernet W5500.
+- **Dane, czas i sieć:** historia zdarzeń w pamięci flash, RTC i SNTP, Ethernet W5500; od 0.4.0-dev także Wi-Fi
+  (WPA2/WPA3, z anteną zewnętrzną) jako drugie łącze albo zamiast Ethernetu (niezweryfikowane na płytce).
 - **Aktualizacja firmware z panelu** (od 0.4.0-dev): tylko przy rozbrojonym sterowniku, z kontrolą obrazu i powrotem
   do poprzedniej wersji, jeśli nowa nie działa poprawnie (niezweryfikowane na płytce).
 - **Sygnalizacja na płytce:** dioda RGB pokazuje stan (gotowy, automat, podlewanie, awaria, STOP), brzęczyk

@@ -67,6 +67,7 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Kontekst: wiki Waveshare opisuje tylko złącze USB-C podłączone do natywnego USB ESP32-S3 (brak mostka UART). Wariant modułu (N16R8, octal PSRAM) niepotwierdzony fizycznie.
 - Decyzja: `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`; PSRAM wyłączony (firmware mieści się w SRAM: DIRAM ~22% zajęte statycznie). Flash 16 MB, DIO 80 MHz (bezpieczny tryb dla każdego modułu WROOM-1).
 - Konsekwencje: do potwierdzenia w HIL-01 (port, flash ID, PSRAM). Włączenie PSRAM po weryfikacji modułu jest prostą zmianą `sdkconfig.defaults`.
+- Aktualizacja 2026-12-13: HIL-01 potwierdził 8 MB PSRAM w obudowie; od 0.4.0 PSRAM włączony (ADR-033).
 
 ## ADR-017 — STOP ALL wymaga uwierzytelnienia w API
 - Kontekst: STOP jest kierunkiem bezpiecznym, ale nieuwierzytelniony endpoint pozwoliłby każdemu w LAN rozbrajać system (odmowa podlewania) i generować zdarzenia.
@@ -173,4 +174,14 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   - W trakcie wysyłania (kilka sekund) jedyny wątek serwera WWW jest zajęty; STOP z DI i MQTT działa.
   - Nowe kody błędów `must_disarm`, `maintenance`, `ota_*`; pole `maintenance` w `GET status`; `ota` w diagnostyce; zdarzenia `ota_*`, `maintenance_*`.
   - HIL-26 wymagany od 0.4.0. Wysyłanie aktualizacji z GardenControl Server (H9) wymagałoby osobnej decyzji, bo token celowo nie ma tego prawa.
+
+## ADR-033 — Wi-Fi jako drugie łącze i włączenie PSRAM
+- Kontekst: wymaganie P1 „Wi-Fi jako alternatywa”. Właściciel ma antenę do złącza U.FL (moduł WROOM-1U). Stos Wi-Fi potrzebuje około 50–60 KB RAM, a w HIL-16 najmniejszy wolny heap wynosił 94 KB. HIL-01 potwierdził 8 MB PSRAM octal w obudowie.
+- Decyzja:
+  - `network.mode`: `ethernet` (domyślnie), `wifi` albo `both`. W trybie `both` Ethernet ma wyższy priorytet trasy domyślnej (`esp_netif_set_route_prio`). HTTP, SNTP i MQTT startują, gdy działa którekolwiek łącze.
+  - Tylko klient (STA), WPA2/WPA3 (próg `WIFI_AUTH_WPA2_PSK`, PMF możliwe), DHCP, ponowne łączenie z odstępem 1–60 s, kraj z Kconfig. Bez punktu dostępowego do konfiguracji i bez automatycznego przełączania łącza — osobne ryzyka, na później.
+  - Hasło Wi-Fi jak hasło MQTT: osobny sekret tylko do zapisu (`POST secrets/wifi`), wyłącznie sesja hasła; sekcja `network` już jest chroniona przed tokenem. Sterownik Wi-Fi trzyma dane tylko w RAM (`WIFI_STORAGE_RAM`), bez drugiej kopii w NVS.
+  - PSRAM: `CONFIG_SPIRAM` octal 80 MHz, `IGNORE_NOTFOUND` (start bez PSRAM), malloc dla bloków > 16 KB, bufory Wi-Fi i lwIP w PSRAM.
+  - Commissioning: `wifi_scan` (tylko skanowanie) i rozmiar PSRAM w `info`.
+- Konsekwencje: obraz sterownika większy o około 330 KB (1,17 MB, 62 % slotu wolne). Zmiany sieci działają po restarcie. Wi-Fi nie wpływa na ścieżkę bezpieczeństwa: STOP z DI działa bez sieci. HIL-27 wymagany od 0.4.0 (PSRAM, zasięg, ponowne łączenie, brownout przy nadawaniu z zasilaniem USB).
 

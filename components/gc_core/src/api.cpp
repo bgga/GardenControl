@@ -389,6 +389,7 @@ HttpResponse ApiRouter::get_config() {
     if (s->config) cJSON_AddItemToObject(o.get(), "config", config_to_json(*s->config).release());
     Json sec = Json::object();
     jadd_bool(sec.get(), "mqtt_password_set", hooks_.mqtt_password_set ? hooks_.mqtt_password_set() : false);
+    jadd_bool(sec.get(), "wifi_password_set", hooks_.wifi_password_set ? hooks_.wifi_password_set() : false);
     cJSON_AddItemToObject(o.get(), "secrets", sec.release());
     Json inv = Json::object();
     Json outs = Json::array();
@@ -669,6 +670,20 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
             return error(400, "bad_request");
         if (!hooks_.set_mqtt_password) return error(501, "not_implemented");
         if (!hooks_.set_mqtt_password(pw)) return error(500, "storage_error");
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", true);
+        return ok_json(std::move(o));
+    }
+    if (n == 2 && seg[0] == "secrets" && seg[1] == "wifi") {
+        // Wi-Fi password (ADR-033): local session only, write-only; WPA2/WPA3 passphrase (8-63) or 64 hex digits.
+        if (principal(r, now) != Principal::Session) return error(403, "session_required", "local admin session required");
+        std::string pw;
+        if (!jget_str(body.get(), "password", 64, pw, errs, "", true) || has_control_chars(pw) || !utf8_valid(pw))
+            return error(400, "bad_request");
+        bool hex64 = pw.size() == 64 && std::all_of(pw.begin(), pw.end(), [](char ch) { return std::isxdigit(static_cast<unsigned char>(ch)) != 0; });
+        if (!pw.empty() && !hex64 && (pw.size() < 8 || pw.size() > 63)) return error(400, "bad_request", "8-63 characters or 64 hex digits");
+        if (!hooks_.set_wifi_password) return error(501, "not_implemented");
+        if (!hooks_.set_wifi_password(pw)) return error(500, "storage_error");
         Json o = Json::object();
         jadd_bool(o.get(), "ok", true);
         return ok_json(std::move(o));

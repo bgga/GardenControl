@@ -30,6 +30,7 @@
 #include "gcp/eth.hpp"
 #include "gcp/modbus_rtu.hpp"
 #include "gcp/net.hpp"
+#include "gcp/wifi.hpp"
 #include "mqtt_client.h"
 #include "sdkconfig.h"
 
@@ -595,6 +596,11 @@ void net_start(App& a) {
         std::string s;
         return a.kv.get("mqtt_pw", s) && !s.empty();
     };
+    hooks.set_wifi_password = [&a](const std::string& pw) { return pw.empty() ? a.kv.erase("wifi_pw") : a.kv.set("wifi_pw", pw); };
+    hooks.wifi_password_set = [&a] {
+        std::string s;
+        return a.kv.get("wifi_pw", s) && !s.empty();
+    };
     if (a.history_ok)
         hooks.history_query = [&a](uint32_t after, uint32_t before, size_t limit, bool tail) {
             return a.history.query(after, before, limit, tail);
@@ -640,6 +646,23 @@ void net_start(App& a) {
         gc::jadd_str(n, "ip", es.ip);
         gc::jadd_str(n, "mac", es.mac);
         gc::jadd_int(n, "link_changes", es.link_changes);
+        gc::jadd_str(n, "mode", a.engine.snapshot()->config->network.mode);
+        WifiStatus ws = wifi_status();
+        cJSON* w = cJSON_AddObjectToObject(n, "wifi");
+        gc::jadd_bool(w, "started", ws.started);
+        gc::jadd_bool(w, "connected", ws.connected);
+        gc::jadd_bool(w, "has_ip", ws.has_ip);
+        gc::jadd_str(w, "ip", ws.ip);
+        gc::jadd_str(w, "ssid", ws.ssid);
+        gc::jadd_int(w, "rssi_dbm", ws.rssi);
+        gc::jadd_int(w, "channel", ws.channel);
+        gc::jadd_int(w, "reconnects", ws.reconnects);
+        gc::jadd_int(w, "last_reason", ws.last_reason);
+        cJSON* p = cJSON_AddObjectToObject(m, "psram");
+        gc::jadd_int(p, "size", static_cast<int64_t>(heap_caps_get_total_size(MALLOC_CAP_SPIRAM)));
+        gc::jadd_int(p, "free", static_cast<int64_t>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
+        gc::jadd_int(m, "internal_free", static_cast<int64_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+        gc::jadd_int(m, "internal_min_free", static_cast<int64_t>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)));
         ota_diag(o);
         modbus_diag(o);
         cJSON* q = cJSON_AddObjectToObject(o, "mqtt");
@@ -689,16 +712,29 @@ void net_start(App& a) {
     s_net.api.reset(new gc::ApiRouter(a.engine, a.log, *s_net.auth, s_net.info, a.inv, hooks));
 
     gc::ConfigPtr cfg = a.engine.snapshot()->config;
-    esp_err_t e = eth_start(cfg->network.dhcp, &cfg->network);
-    if (e != ESP_OK) {
-        ESP_LOGE(TAG, "ethernet start failed: %s (controller keeps running locally)", esp_err_to_name(e));
+    auto report = [&a](const char* what, esp_err_t err) {
+        ESP_LOGE(TAG, "%s start failed: %s (controller keeps running locally)", what, esp_err_to_name(err));
         gc::Command c;
         c.type = gc::CmdType::ReportAlarm;
         c.code = "network_init_failed";
         c.severity = gc::Severity::Warning;
-        c.detail = esp_err_to_name(e);
+        c.detail = std::string(what) + ": " + esp_err_to_name(err);
         a.engine.bus().post(c);
+    };
+    // Links (ADR-033): Ethernet, Wi-Fi or both. Either one is enough for HTTP, SNTP and MQTT.
+    esp_err_t eth_e = ESP_ERR_NOT_SUPPORTED, wifi_e = ESP_ERR_NOT_SUPPORTED;
+    if (gc::network_uses_ethernet(cfg->network)) {
+        eth_e = eth_start(cfg->network.dhcp, &cfg->network);
+        if (eth_e != ESP_OK) report("ethernet", eth_e);
     }
+    if (gc::network_uses_wifi(cfg->network)) {
+        std::string pw;
+        a.kv.get("wifi_pw", pw);
+        wifi_e = wifi_start(cfg->network.wifi_ssid, pw, cfg->network.hostname);
+        if (wifi_e != ESP_OK) report("wifi", wifi_e);
+        if (wifi_e == ESP_OK && eth_e == ESP_OK) eth_prefer_route();
+    }
+    esp_err_t e = (eth_e == ESP_OK || wifi_e == ESP_OK) ? ESP_OK : (eth_e != ESP_ERR_NOT_SUPPORTED ? eth_e : wifi_e);
     if (cfg->time.sntp_enabled && e == ESP_OK) {
         static std::string server;
         server = cfg->time.sntp_server;

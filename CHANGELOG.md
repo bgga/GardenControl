@@ -15,6 +15,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
   - Symulator: te same kontrole, zapis symulowany. Diagnostyka `ota`, zdarzenia `ota_*`, kody błędów `must_disarm`,
     `maintenance`, `ota_*`. Kconfig `GC_OTA_CONFIRM_AFTER_S`, `GC_OTA_CONFIRM_DEADLINE_S`.
   - Testy: `tests/test_ota.cpp` (7 przypadków, `gc_tests` 143/143). Na płytce: HIL-26 (wymagany od 0.4.0).
+- **Wi-Fi jako drugie łącze (ADR-033):** `network.mode` (`ethernet` domyślnie, `wifi`, `both` z pierwszeństwem
+  Ethernetu) i `network.wifi_ssid`; hasło jako sekret tylko do zapisu (`POST secrets/wifi`, tylko sesja hasła).
+  WPA2/WPA3, DHCP, ponowne łączenie z odstępem 1–60 s. Diagnostyka `network.wifi`. Panel: tryb łącza, SSID i hasło
+  w karcie sieci. Commissioning: `wifi_scan`. Symulator bez radia (zapisuje konfigurację). Testy: `tests/test_wifi.cpp`
+  (`gc_tests` 147/147).
+  Na płytce: HIL-27.
+- **PSRAM włączony** (8 MB octal, potwierdzony w HIL-01): bufory Wi-Fi i lwIP oraz duże alokacje. Diagnostyka
+  `memory.psram`, `memory.internal_free`, `memory.internal_min_free`; commissioning `info` pokazuje rozmiar PSRAM.
 
 ## [0.3.0-rc.1] — 2026-12-13 — pre-release, UNVERIFIED_HARDWARE
 

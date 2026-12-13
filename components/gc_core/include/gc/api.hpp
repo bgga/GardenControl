@@ -55,6 +55,9 @@ struct ApiHooks {
     // Store/clear the MQTT password (write-only secret). Return false on storage failure.
     std::function<bool(const std::string& password)> set_mqtt_password;
     std::function<bool()> mqtt_password_set;
+    // Wi-Fi password (write-only secret, from 0.4.0). Applied at the next restart, like the network section.
+    std::function<bool(const std::string& password)> set_wifi_password;
+    std::function<bool()> wifi_password_set;
     // Adds platform diagnostics (memory, network, MQTT, storage) to the object.
     std::function<void(cJSON* obj)> diagnostics;
     // Persistent history (optional): events with after < seq < before, ascending; tail=true: newest `limit`.

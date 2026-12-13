@@ -56,6 +56,10 @@ EthStatus eth_status() {
     return s_st;
 }
 
+void eth_prefer_route() {
+    if (s_netif) esp_netif_set_route_prio(s_netif, 200);
+}
+
 esp_err_t eth_start(bool dhcp, const gc::NetworkCfg* net) {
 #if !CONFIG_GC_ETH_ENABLED
     (void)dhcp;

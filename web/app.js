@@ -676,10 +676,20 @@
         bindBool(inp, 'invert', t('cfg.invert')), bindBool(inp, 'enabled', t('cfg.enabled')))));
     }
 
+    const wifiPw = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 64 });
     const net = h('section', { class: 'card' }, h('h2', { text: t('cfg.network') }), h('p', { class: 'muted small', text: t('cfg.network_note') }),
       h('div', { class: 'fields' }, F(t('cfg.hostname'), bindText(c.network, 'hostname', { maxlength: 32 })), bindBool(c.network, 'dhcp', t('cfg.dhcp')),
         F(t('cfg.ip'), bindText(c.network, 'ip')), F(t('cfg.netmask'), bindText(c.network, 'netmask')),
-        F(t('cfg.gateway'), bindText(c.network, 'gateway')), F(t('cfg.dns'), bindText(c.network, 'dns'))));
+        F(t('cfg.gateway'), bindText(c.network, 'gateway')), F(t('cfg.dns'), bindText(c.network, 'dns')),
+        F(t('cfg.net_mode'), bindSelect(c.network, 'mode', [['ethernet', t('net.ethernet')], ['wifi', t('net.wifi')], ['both', t('net.both')]])),
+        F(t('cfg.wifi_ssid'), bindText(c.network, 'wifi_ssid', { maxlength: 32 }))),
+      h('p', { class: 'muted small', text: t('cfg.wifi_note') }),
+      h('div', { class: 'row' }, F(t('cfg.wifi_password') + ' (' + (S.secrets && S.secrets.wifi_password_set ? t('cfg.mqtt_password_set') : t('cfg.mqtt_password_unset')) + ')', wifiPw),
+        h('button', { class: 'btn', text: t('cfg.set_password'), onclick: async () => {
+          const r = await cmd('POST', 'secrets/wifi', { password: wifiPw.value }, t('cfg.saved', { rev: S.cfgRev }));
+          wifiPw.value = '';
+          if (r.ok) { await loadConfig(); }
+        } })));
     const mqPw = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 128 });
     const mqtt = h('section', { class: 'card' }, h('h2', { text: t('cfg.mqtt') }), h('div', { class: 'fields' },
       bindBool(c.mqtt, 'enabled', t('cfg.enabled')), F(t('cfg.host'), bindText(c.mqtt, 'host', { maxlength: 64 })),

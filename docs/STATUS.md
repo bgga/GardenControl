@@ -390,3 +390,24 @@ Bez sprzętu:
   0 ostrzeżeń: sterownik 847 776 B (0.3.0: około 0,8 MB), commissioning 470 592 B.
 - **Niezweryfikowane na płytce:** zapis do slotu, próba i rollback, czas wysyłania, zachowanie przekaźników przy
   restarcie po aktualizacji — HIL-26.
+- Backlog od właściciela (2026-12-13): **poprawić UI panelu sterownika (`web/`)** — niektóre ramki (karty) rozjeżdżają
+  się. Do zrobienia w jednym z kolejnych kroków: przegląd wszystkich zakładek w kilku szerokościach (skill `gc-ui-check`,
+  symulator), zrzuty przed/po, poprawki siatki i szerokości pól.
+
+### Sesja 11, część 2 — Wi-Fi i PSRAM (gałąź `feature/ota`)
+- Zakres (ADR-033): `network.mode`/`wifi_ssid` z walidacją, `POST secrets/wifi`, `gcp/wifi.cpp` (STA, WPA2/WPA3,
+  ponowne łączenie), start łączy według trybu w `net.cpp`, pierwszeństwo trasy Ethernetu, diagnostyka `network.wifi`
+  i `memory.psram`, PSRAM w `sdkconfig.defaults`, commissioning `wifi_scan`, panel (karta sieci), symulator (sekret,
+  bez radia), HIL-27 (wymagany od 0.4.0), dokumentacja (API, ADR-033, ADR-016, HARDWARE, FIRST_FLASH, REQUIREMENTS,
+  TESTING, README, CHANGELOG).
+- Symulator przez REST: hasło Wi-Fi przyjęte, w konfiguracji tylko `wifi_password_set: true`; tryb `both` z SSID
+  zapisany; tryb `wifi` bez SSID → `422 network.wifi_ssid: required`.
+- Build (`scripts/build.sh --clean`, 0 ostrzeżeń): sterownik 1 195 280 B (62 % slotu wolne), commissioning 880 736 B;
+  statycznie DIRAM 39,4 %.
+- Weryfikacja (`gc-verify`, 2026-12-13): ALL CHECKS PASSED — `gc_tests` 147/147 ×3 (Debug, ASan+UBSan, TSan), symulacje
+  awarii, E2E MQTT, pytest, E2E serwera, vitest, lint, build UI serwera, firmware 0 ostrzeżeń.
+- **Niezweryfikowane na płytce:** PSRAM octal przy starcie, Wi-Fi z anteną, ponowne łączenie, tryb `both`, zużycie
+  pamięci i brownout przy nadawaniu — HIL-27.
+- Decyzja właściciela (2026-12-13): aktualizacje OTA mają być też wysyłane z GardenControl Server — przez **uprawnienie
+  przy tokenie** (domyślnie wyłączone, nadawane w panelu lokalnym), bez podpisu, tylko obrazy z wydań GitHub
+  sprawdzone sumą i atestacją. Kolejny etap.

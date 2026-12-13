@@ -72,9 +72,14 @@ struct InputCfg {
 
 struct NetworkCfg {
     std::string hostname = "gardencontrol";
-    bool dhcp = true;
+    bool dhcp = true;  // Ethernet; Wi-Fi always uses DHCP
     std::string ip, netmask, gateway, dns;
+    // Links (from 0.4.0, ADR-033): "ethernet" (default), "wifi" or "both" (Ethernet preferred for the default route).
+    std::string mode = "ethernet";
+    std::string wifi_ssid;  // WPA2/WPA3 only; the password is a write-only secret (POST secrets/wifi)
 };
+bool network_uses_ethernet(const NetworkCfg& n);
+bool network_uses_wifi(const NetworkCfg& n);
 
 struct MqttCfg {
     bool enabled = false;
