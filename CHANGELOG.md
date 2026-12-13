@@ -20,6 +20,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 ### Poprawiono
 - **Serwer:** wersja firmware sterownika połączonego tylko przez REST (bez MQTT) była odczytywana wyłącznie przy
   dodaniu; po aktualizacji serwer dalej pokazywał starą. Teraz odświeża ją z `GET status` (audyt `device_fw_version`).
+- **Firmware, pamięć:** dokumenty JSON (np. strona 100 zdarzeń historii) zajmowały do około 100 KB wewnętrznej RAM
+  w drobnych przydziałach; `internal_min_free` spadał do 40–52 KB. cJSON przydziela teraz z PSRAM.
 - **Docker Compose:** `GC_REST_POLL_S` (`docs/SERVER.md`) nie był przekazywany do kontenera serwera; teraz jest
   (domyślnie 5 s).
 

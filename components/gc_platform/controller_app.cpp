@@ -1,6 +1,7 @@
 #include <atomic>
 #include <string>
 
+#include "cJSON.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
@@ -43,6 +44,17 @@ static void on_alloc_failed(size_t size, uint32_t caps, const char* fn) {
 }
 uint32_t alloc_failures() { return s_alloc_failures.load(); }
 
+#if CONFIG_SPIRAM
+// cJSON builds every document from many small nodes: one 100-event history page is about 2300 allocations and
+// 70-100 KB at its peak. Below CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL they all came from internal RAM, which Wi-Fi,
+// lwIP and task stacks need (HIL: internal_min_free fell to 40-52 KB). Prefer PSRAM; fall back to internal RAM.
+// The failed-allocation callback fires only when both fail.
+static void* json_malloc(size_t n) {
+    return heap_caps_malloc_prefer(n, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_DEFAULT);
+}
+static void json_free(void* p) { heap_caps_free(p); }
+#endif
+
 static void engine_task(void* arg) {
     App* a = static_cast<App*>(arg);
     ESP_ERROR_CHECK(esp_task_wdt_add(nullptr));
@@ -65,6 +77,11 @@ static gc::ConfigPtr load_config(App& a, gc::BootInfo& bi) {
 
 void run_controller() {
     heap_caps_register_failed_alloc_callback(on_alloc_failed);
+#if CONFIG_SPIRAM
+    // Before the first JSON document (config load) and before any task that builds JSON starts.
+    cJSON_Hooks hooks{json_malloc, json_free};
+    cJSON_InitHooks(&hooks);
+#endif
     Board& b = board();
     static App a(b);
     s_app = &a;
