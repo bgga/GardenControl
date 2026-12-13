@@ -67,7 +67,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-11 | RTC: odczyt, zapis, podtrzymanie bateryjne, flaga OS, znacznik, CAP_SEL | commissioning `rtc`, `rtc set <unix>`; odłączenie zasilania na ≥ 1 h; porównanie dryftu z SNTP po 24 h; sprawdzić, że czas ustawiony fabrycznym firmware jest odrzucany (brak znacznika) | czas zachowany po zaniku zasilania, dryft < 2 s/dobę | partial — odczyt i zapis działają; brak baterii, więc podtrzymanie i dryft niesprawdzalne | 2026-12-13 |
 | HIL-12 | Latencja STOP pod obciążeniem HTTP/MQTT | log czasu engine + pomiar styków | ≤250 ms (cel software) | pass (programowo) — obciążenie HTTP około 66 zapytań/s: STOP z panelu 6 ms (silnik < 1 ms), DI1 i HA bez zauważalnego opóźnienia; czas styków nie mierzony | 2026-12-13 |
 | HIL-13 | RS485 z rzeczywistym modułem Modbus RTU Relay — obraz z `CONFIG_GC_MODBUS_ENABLE=y` (monitor, zapisy zablokowane) | 1) echo: czy odbiornik widzi własną ramkę (`modbus.worker[].crc_errors`/`timeouts` w `diagnostics`; jeśli tak — `CONFIG_GC_RS485_ECHO=y`); 2) odczyt wersji 0x8000 i adresu 0x4000 **przed** jakimkolwiek zapisem; 3) timeout pierwszego bajtu vs prędkość (9600 i docelowa); 4) odpięcie A/B, restart MCU, zanik zasilania modułu — stan przekaźników po każdym zdarzeniu. Zapisy (przełączanie bez obciążenia) dopiero po osobnej zmianie kodu odblokowującej wyjścia (ADR-023) | zachowanie opisane; bez potwierdzonego odcięcia wody moduł nie steruje zaworami | not-run | |
-| HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | partial — z włożoną kartą płytka startuje normalnie, panel działa; obsługa karty w firmware niezaimplementowana (P1) | 2026-12-13 |
+| HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | pass (start) — z kartą: wielokrotny start (RESET, zasilanie) i wyjęcie w trakcie pracy bez wpływu; strapping `boot:0x1b` zamiast `0x1a`; obsługa karty niezaimplementowana (P1) | 2026-12-13 |
 | HIL-15 | Buzzer/LED przy starcie i po resecie (GPIO46 strapping; WS2812 zachowuje kolor przez reset MCU) | obserwacja przy włączeniu zasilania i po `reset_test`/`reboot`; normalny start (nie tryb pobierania) | brak dźwięku; dioda gaśnie najpóźniej po inicjalizacji przekaźników | pass — commissioning 0.3.0-dev: przy RESET i podłączeniu USB brak dźwięku i błysku; dioda zapalona przed RESET gaśnie po starcie | 2026-12-13 |
 | HIL-16 | Wpływ kasowania flash (historia, NVS) na latencję STOP i TWDT | obraz sterownika, generowanie zdarzeń (np. arm/disarm w pętli) + STOP; `diagnostics.last_stop_latency_ms`, log | STOP ≤ 250 ms, brak resetów TWDT | pass — około 1100 zdarzeń w 3 min (arm/disarm), STOP około 4 ms, bez resetu, historia bez strat; MQTT z przeciwciśnieniem (rozdz. 5) | 2026-12-13 |
 | HIL-17 | Obraz sterownika: kod setup na konsoli USB, panel WWW, logowanie, konfiguracja, restart → rozbrojony | przeglądarka w LAN, `GET /api/v1/diagnostics` | zgodnie z docs/API.md | partial — logowanie, konfiguracja zachowana po restarcie, start rozbrojony, sekcja 1 min, STOP; `diagnostics` nie odczytane | 2026-12-13 |
@@ -335,5 +335,12 @@ obraz `gardencontrol-server:0.3.0-dev`, MQTT serwera nadal na wewnętrznym broke
 - `flash_id` z 2026-12-12: `Flash voltage set by eFuse to 3.3V`. Napięcie VDD_SPI ustala eFuse, więc stan GPIO45
   (pin karty i pin strapping) nie zmienia napięcia flash przy starcie.
 - Obserwacja właściciela: z włożoną kartą płytka startuje normalnie, a panel działa.
-- Nie zgłoszono: logu startu z kartą, wielokrotnych startów (RESET, zasilanie), wyjęcia karty w trakcie pracy.
-  Obsługa karty (wykrywanie, zapis) to P1, niezaimplementowana.
+- Log startu z kartą: `rst:0x15 (USB_UART_CHIP_RESET),boot:0x1b (SPI_FAST_FLASH_BOOT)`, `SPI Flash Size : 16MB`,
+  `App version: 0.3.0-dev`, `gc.board: reset=usb relays=1 inputs=1 rtc=1/0 nvs=1 led=1 buzzer=1`, `config load: ok rev=5`.
+  Bez karty wszystkie dotychczasowe starty miały `boot:0x1a`. Z kartą ustawia się najmłodszy bit rejestru strapping.
+  Interpretacja, do potwierdzenia w TRM: to GPIO45 (VDD_SPI) podciągnięty przez kartę. Ignoruje go eFuse
+  (`Flash voltage set by eFuse to 3.3V`), więc start jest poprawny.
+- Właściciel: kolejne starty z kartą (RESET, odłączenie zasilania) i wyjęcie karty w trakcie pracy bez wpływu.
+- Przy okazji w logu: przed linkiem Ethernet klient MQTT próbuje się połączyć (`connect() error: Host is
+  unreachable`), a po uzyskaniu IP łączy się po około 4 s. Nieszkodliwe. Do backlogu: start MQTT dopiero po IP.
+- Obsługa karty (wykrywanie, zapis) to P1, niezaimplementowana.
