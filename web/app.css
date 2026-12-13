@@ -33,12 +33,18 @@ button, input, select { font: inherit; color: inherit; }
   white-space: nowrap; }
 .tabs button.active { background: var(--accent); color: var(--accent-fg); }
 main { max-width: 1100px; margin: 0 auto; padding: 12px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+/* Blocks stacked directly in <main> (config cards, grids) keep the same gap as cards inside a grid. */
+main > * + * { margin-top: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+/* Two columns on wide screens: an even number of settings cards leaves no empty cells. */
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
 .card h2 { margin: 0 0 10px; font-size: 17px; }
 .card h3 { margin: 14px 0 6px; font-size: 15px; }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
 .row.between { justify-content: space-between; }
+.row.end { align-items: flex-end; }
+.row > label.f { flex: 1 1 220px; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; }
@@ -50,13 +56,25 @@ main { max-width: 1100px; margin: 0 auto; padding: 12px; }
 .btn.danger { color: var(--bad); border-color: var(--bad); }
 .btn.sel { outline: 2px solid var(--accent); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
-input[type=text], input[type=password], input[type=number], select {
-  padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0; }
+input[type=text], input[type=password], input[type=number], input[type=time], select {
+  padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0;
+  min-height: 39px; }
 input[type=number] { width: 110px; }
-label.f { display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: var(--muted); }
-label.f > input, label.f > select { color: var(--fg); }
+/* justify-content: flex-end keeps the inputs of one grid row on one line when a label wraps. */
+label.f { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; font-size: 14px; color: var(--muted); }
+label.f > input, label.f > select { color: var(--fg); width: 100%; }
 label.cb { display: inline-flex; align-items: center; gap: 6px; }
-.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
+/* A checkbox in a field grid sits on the input line of its neighbours, not in the middle of the row. */
+.fields > label.cb { align-self: end; min-height: 39px; }
+/* 190 px: two columns in a half-width card, five in a full-width one; phones use 140 px (two columns). */
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px 12px; }
+/* Program step: zone, duration, unit and two icon buttons stay on one line, also on a phone. */
+.step { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+.step > select { flex: 1 1 auto; min-width: 0; max-width: 320px; }
+.step > input[type=number] { width: 84px; flex: none; }
+.checks { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 12px 0; }
+.btn.icon { flex: none; width: 40px; padding: 8px 0; text-align: center; }
 .progress { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
 .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .5s linear; }
 .list { list-style: none; margin: 0; padding: 0; }
@@ -78,8 +96,11 @@ pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; background
 .alarm.critical { border-left: 4px solid var(--bad); padding-left: 8px; }
 .alarm.warning { border-left: 4px solid var(--warn); padding-left: 8px; }
 .sub { border: 1px dashed var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; }
+.sub > .row.between:first-child { margin: 0 0 8px; }
+.sub > strong:first-child { display: block; margin-bottom: 8px; }
 @media (max-width: 520px) {
   .stop { padding: 10px 16px; min-width: 90px; }
+  .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
   .big { font-size: 24px; }
 }
 
