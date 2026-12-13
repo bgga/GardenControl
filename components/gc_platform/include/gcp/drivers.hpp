@@ -57,8 +57,8 @@ public:
     uint32_t reinit_count() const { return reinit_count_.load(); }
     uint32_t error_count() const { return errors_; }
     uint8_t shadow() const { return shadow_; }
-#if CONFIG_GC_COMMISSIONING
-    // HIL-07 bench fault injection (commissioning image only): point the device handle at another 7-bit
+#if CONFIG_GC_COMMISSIONING || CONFIG_GC_BENCH_FAULT_INJECT
+    // HIL-07 bench fault injection (commissioning image or bench test image, ADR-036): point the device handle at another 7-bit
     // address so every transaction NACKs, then back. The expander itself is untouched and keeps its latch.
     esp_err_t retarget_for_test(uint16_t addr);
 #endif

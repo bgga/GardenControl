@@ -5,7 +5,7 @@ Usage: check_hil_report.py --tag v0.2.0 --report docs/hil-reports/0.2.0.json --s
                            [--assets <dir with the downloaded release assets>]
 Requires: result PASS; every test required for the version PASS (HIL-01..HIL-20; from 0.3.0 also HIL-21..HIL-25;
 from 0.4.0 also HIL-26 and HIL-27, while HIL-13 / Modbus is out of the stable scope and the released sdkconfig must
-not enable it); an accepted hardware limitation (HIL-04, ADR-035) may be ACCEPTED instead of PASS; any other listed
+not enable it, nor the bench fault injection of ADR-036); an accepted hardware limitation (HIL-04, ADR-035) may be ACCEPTED instead of PASS; any other listed
 test PASS; the tested controller and commissioning application images identical (SHA-256) to the release assets;
 tester and date. With --assets, every downloaded asset must match SHA256SUMS and the application images inside the
 firmware zip must be the tested ones.
@@ -109,8 +109,7 @@ def main() -> int:
             errors.append(f"{image}: tested image {got} != release asset {want}")
     if a.assets is not None:
         errors += check_assets(a.assets, sums, version, r)
-        if "HIL-13" not in required and tests.get("HIL-13") != "PASS":
-            errors += check_no_modbus(a.assets, version)
+        errors += check_sdkconfig(a.assets, version, modbus_allowed="HIL-13" in required or tests.get("HIL-13") == "PASS")
     if errors:
         print("HIL gate FAILED:")
         for e in errors:
@@ -147,8 +146,9 @@ def check_assets(d: pathlib.Path, sums: dict[str, str], version: str, report: di
     return errors
 
 
-def check_no_modbus(d: pathlib.Path, version: str) -> list[str]:
-    """Without HIL-13 the released images must not contain the Modbus task (ADR-035)."""
+def check_sdkconfig(d: pathlib.Path, version: str, modbus_allowed: bool) -> list[str]:
+    """Released images never carry the bench fault injection (ADR-036); without HIL-13 they must not contain the
+    Modbus task either (ADR-035)."""
     z = d / f"gardencontrol-firmware-{version}.zip"
     if not z.is_file():
         return []  # reported by check_assets
@@ -161,7 +161,9 @@ def check_no_modbus(d: pathlib.Path, version: str) -> list[str]:
             except KeyError:
                 errors.append(f"{z.name} has no {member}")
                 continue
-            if re.search(r"^CONFIG_GC_MODBUS_ENABLE=y$", cfg, re.M):
+            if re.search(r"^CONFIG_GC_BENCH_FAULT_INJECT=y$", cfg, re.M):
+                errors.append(f"{image}: bench test image (CONFIG_GC_BENCH_FAULT_INJECT) in a release")
+            if not modbus_allowed and re.search(r"^CONFIG_GC_MODBUS_ENABLE=y$", cfg, re.M):
                 errors.append(f"{image}: built with Modbus, but HIL-13 is not PASS")
     return errors
 

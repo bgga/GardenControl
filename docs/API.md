@@ -128,6 +128,7 @@ zapisuje konfigurację i hasło, w diagnostyce `wifi{simulated:true}`.
 | `POST secrets/mqtt` | `{"password":"…"}` | hasło MQTT tylko do zapisu (pusty ciąg usuwa) |
 | `POST secrets/wifi` | `{"password":"…"}` | od 0.4.0: hasło Wi-Fi tylko do zapisu, tylko sesja hasła (`403 session_required` dla tokenu); 8–63 znaki albo 64 cyfry szesnastkowe, pusty ciąg usuwa; działa po restarcie |
 | `POST ota` | obraz `.bin` (`application/octet-stream`) | od 0.4.0: aktualizacja firmware, patrz „Aktualizacja firmware” |
+| `POST bench/i2c_fault` | `{"duration_ms": 100–60000}` | **tylko obraz testowy** (`CONFIG_GC_BENCH_FAULT_INJECT`, ADR-036; `hw_status` `BENCH_TEST`, `caps` `bench_i2c_fault`): ekspander przekaźników przestaje odpowiadać na podany czas, potem wraca. Tylko sesja hasła (`403 session_required`), `409 fault_active` w trakcie. W obrazach wydania `404` |
 | `POST signals/test` | `{}` | od 0.3.0: test diody stanu (czerwona, zielona, niebieska, biała po 0,6 s) i jeden dźwięk 200 ms — także gdy są wyłączone w konfiguracji lub trwa cisza nocna; `501 not_implemented` bez sprzętowej obsługi |
 
 Odpowiedź polecenia: `{"ok":true,…}` lub błąd z tabeli powyżej.

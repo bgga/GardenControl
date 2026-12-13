@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+### Dodano
+- **Obraz testowy z symulacją awarii I2C (ADR-036):** `scripts/build-bench.sh` → `dist/<wersja>-bench/`, opcja
+  `CONFIG_GC_BENCH_FAULT_INJECT`, `POST /api/v1/bench/i2c_fault` (tylko sesja hasła), `hw_status` `BENCH_TEST`,
+  karta „Test awarii I2C” w panelu, odznaka w serwerze. Do HIL-07, HIL-24 (FAULT) i HIL-25 (alarm krytyczny).
+  Build wydania i bramka wersji stabilnej odrzucają tę opcję. Testy: `tests/test_bench.cpp`.
+
 ### Zmieniono
 - **Bramka wersji stabilnej (ADR-035):** HIL-04 jako przyjęte ograniczenie sprzętu (`ACCEPTED` w raporcie,
   warunek: niezależne odcięcie zasilania zaworów); Modbus RTU poza zakresem wersji stabilnej od 0.4.0 — HIL-13 nie

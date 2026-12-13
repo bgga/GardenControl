@@ -154,7 +154,7 @@ gc::HalStatus Tca9554Relays::read_back(uint32_t& mask) {
     return gc::HalStatus::Ok;
 }
 
-#if CONFIG_GC_COMMISSIONING
+#if CONFIG_GC_COMMISSIONING || CONFIG_GC_BENCH_FAULT_INJECT
 esp_err_t Tca9554Relays::retarget_for_test(uint16_t addr) {
     std::lock_guard<std::mutex> lk(mu_);
     if (!dev_) return ESP_ERR_INVALID_STATE;

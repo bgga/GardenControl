@@ -95,6 +95,16 @@ menu "GardenControl"
             default -1
     endmenu
 
+    config GC_BENCH_FAULT_INJECT
+        bool "BENCH TEST IMAGE: relay expander I2C fault injection over REST (never in release images, ADR-036)"
+        depends on !GC_COMMISSIONING
+        default n
+        help
+            Adds POST /api/v1/bench/i2c_fault (local password session only): the TCA9554 handle points at an
+            absent I2C address for the given time, so the controller meets real I2C errors (HIL-07, the FAULT
+            colour of HIL-24, the critical alarm of HIL-25). The device reports hw_status BENCH_TEST.
+            scripts/build.sh refuses a release build with this option; the stable gate checks the sdkconfig.
+
     config GC_MODBUS_ENABLE
         bool "Modbus RTU monitor task (read-only; external outputs stay LOCKED until HIL-13)"
         default n

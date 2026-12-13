@@ -70,6 +70,9 @@ struct ApiHooks {
     std::function<std::unique_ptr<OtaWriter>()> ota_writer;
     std::function<size_t()> ota_max_size;
     std::function<bool()> ota_restart;
+    // Bench test image only (CONFIG_GC_BENCH_FAULT_INJECT, ADR-036; nullptr in release images => 404): the relay
+    // expander stops answering for duration_ms, then recovers. Returns "" or an error code.
+    std::function<std::string(uint32_t duration_ms)> bench_i2c_fault;
     // Simulator-only endpoints under /api/v1/sim/ (nullptr on the device => 404).
     std::function<HttpResponse(const HttpRequest& r, const std::string& subpath)> sim;
 };
