@@ -150,7 +150,7 @@ class FakeDevice:
         return self._j({"ok": True, "version": "9.9.9", "bytes": len(data), "restarting": True})
 
     def status(self) -> dict:
-        return {"device": {"id": self.device_id, "simulated": True}, "mode": self.mode,
+        return {"device": {"id": self.device_id, "fw_version": self.fw_version, "simulated": True}, "mode": self.mode,
                 "armed": self.mode not in ("disarmed", "fault"),
                 "phase": "watering" if self.current else "idle", "revision": self.revision, "boot_id": self.boot_id,
                 "uptime_s": 10, "time": {"valid": True}, "current": self.current, "queue": [],
