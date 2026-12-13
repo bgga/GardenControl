@@ -257,7 +257,8 @@ jobs:
     needs: release
     # Explicit result check: with the implicit success(), a skipped `image` job (tags without the server, e.g.
     # v0.2.0) would skip this job as well.
-    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    # The installer site is opt-in: set the repository variable GC_PAGES=true once Pages uses GitHub Actions.
+    if: ${{ !cancelled() && needs.release.result == 'success' && vars.GC_PAGES == 'true' }}
     permissions:
       contents: read
       attestations: read
