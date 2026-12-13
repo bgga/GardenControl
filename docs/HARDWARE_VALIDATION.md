@@ -1,7 +1,9 @@
 # Walidacja sprzętu — Waveshare ESP32-S3-ETH-8DI-8RO (bez PoE, RS485)
 
-Status: **UNVERIFIED_HARDWARE**. Płytka jest dostępna od 2026-12-12, podłączona przez USB do komputera właściciela
-z Windows 11 (nie do serwera z repozytorium). Rozdziały 1–3 pochodzą z dokumentacji i kodu producenta. Wyniki
+Status: **bramka HIL zaliczona dla 0.4.0** (2026-12-13, raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json),
+wydanie stabilne), wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła. Nowe wydania są
+UNVERIFIED_HARDWARE do własnego raportu. Płytka jest dostępna od 2026-12-12, podłączona przez USB do komputera
+właściciela z Windows 11 (nie do serwera z repozytorium). Rozdziały 1–3 pochodzą z dokumentacji i kodu producenta. Wyniki
 z płytki są wyłącznie w rozdz. 4 i 5, każdy z datą i dowodem.
 
 ## 1. Źródła przeanalizowane (2026-12-10)

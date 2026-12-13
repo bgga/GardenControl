@@ -144,6 +144,6 @@ Repozytorium jest więc już monorepo w sensie logicznym (firmware w katalogu g�
 
 ## 9. Kolejność i bramki
 
-1. Wydanie 0.2.0 (tag `v0.2.0`) pozostaje wersją do testów HIL.
+1. Wydanie 0.2.0 (tag `v0.2.0`) było wersją pierwszych testów HIL; bramkę HIL zamknięto na 0.4.0 (pierwsze wydanie stabilne, 2026-12-13).
 2. Prace hybrydowe na `master` (od scalenia 2026-12-11, wcześniej gałąź `feature/hybrid-server`); rozszerzenia firmware wchodzą tylko z pełną regresją (`scripts/test.sh`) i buildem ESP32-S3 bez ostrzeżeń.
-3. Serwer nie zmienia statusu bezpieczeństwa: wydanie z serwerem nadal jest UNVERIFIED_HARDWARE do przejścia HIL.
+3. Serwer nie zmienia statusu bezpieczeństwa: każde wydanie (firmware + serwer) jest UNVERIFIED_HARDWARE do przejścia własnego raportu HIL.

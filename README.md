@@ -9,25 +9,26 @@ Lokalny, autonomiczny sterownik nawadniania ogrodu na płytce **Waveshare ESP32-
 - opcjonalny **GardenControl Server** do zarządzania wieloma sterownikami z jednego miejsca.
 
 [![Licencja: Apache-2.0](https://img.shields.io/badge/licencja-Apache--2.0-blue)](LICENSE)
-[![Sprzęt: niezweryfikowany](https://img.shields.io/badge/sprz%C4%99t-UNVERIFIED__HARDWARE-orange)](docs/HARDWARE_VALIDATION.md)
+[![Sprzęt: HIL 0.4.0](https://img.shields.io/badge/sprz%C4%99t-HIL%200.4.0%20zaliczony-green)](docs/hil-reports/0.4.0.json)
 [![ESP-IDF v5.5.6](https://img.shields.io/badge/ESP--IDF-v5.5.6-red)](https://github.com/espressif/esp-idf/tree/v5.5.6)
 [![CI](https://github.com/bgga/GardenControl/actions/workflows/ci.yml/badge.svg)](https://github.com/bgga/GardenControl/actions/workflows/ci.yml)
 
 > [!WARNING]
-> **Projekt w trakcie testów na fizycznej płytce.**
-> - Firmware przeszedł testy na komputerze (testy jednostkowe, sanitizery, symulacje awarii) i w symulatorze.
->   Od 2026-12-12 działa też na płytce, bez obciążeń: większość testów sprzętowych zaliczona, część jeszcze nie
->   wykonana ([wyniki](docs/HARDWARE_VALIDATION.md#5-wyniki-z-płytki)).
-> - Test HIL-04 potwierdził ograniczenie sprzętu: w trybie pobierania przekaźnik zostaje włączony. Instalacja
->   z wodą wymaga **niezależnego odcięcia zasilania zaworów** ([SAFETY.md](docs/SAFETY.md)).
-> - Nie podłączaj elektrozaworów ani instalacji wodnej, dopóki nie przejdziesz checklisty
->   [testów sprzętowych (HIL)](docs/HARDWARE_VALIDATION.md).
-> - Wszystkie wydania mają status *pre-release* `UNVERIFIED_HARDWARE`.
+> **Pierwsze wydanie stabilne: 0.4.0 (2026-12-13).**
+> - Firmware przeszedł testy na komputerze (testy jednostkowe, sanitizery, symulacje awarii), w symulatorze i na
+>   fizycznej płytce: bramka testów sprzętowych (HIL) zaliczona dla 0.4.0
+>   ([raport](docs/hil-reports/0.4.0.json), [wyniki](docs/HARDWARE_VALIDATION.md#5-wyniki-z-płytki)).
+> - Testy sprzętowe wykonano **bez obciążeń**: do przekaźników nie były podłączone elektrozawory, transformator
+>   24 VAC ani instalacja wodna. Próba z wodą jeszcze się nie odbyła.
+> - Przyjęte ograniczenie sprzętu (HIL-04, HIL-07): w trybie pobierania i przy awarii magistrali I2C przekaźnik
+>   zostaje włączony. Instalacja z wodą wymaga **niezależnego odcięcia zasilania zaworów**
+>   ([SAFETY.md](docs/SAFETY.md)); zacznij od jednej sekcji pod nadzorem.
+> - Nowe wydania są najpierw *pre-release* `UNVERIFIED_HARDWARE`; stabilne stają się dopiero po własnym raporcie HIL.
 
 **In English:** GardenControl is a local, autonomous garden irrigation controller for the Waveshare
 ESP32-S3-ETH-8DI-8RO board. It has its own ESP-IDF firmware with a web panel, REST API and MQTT/Home Assistant
 integration, plus an optional server (FastAPI + React PWA, Docker) to manage several controllers. Watering never
-depends on the server, the network or the Internet. Bench testing on the real board started on 2026-12-12 (no valves connected): most hardware tests pass, a few are still open, and the firmware remains **UNVERIFIED_HARDWARE**. A relay that is on stays on in ROM download mode, so an independent valve power cut-off is required.
+depends on the server, the network or the Internet. Version 0.4.0 (2026-12-13) is the first stable release: it passed the hardware-in-the-loop gate on the real board, tested without valves or other relay loads. A relay that is on stays on in ROM download mode and during a relay-expander I2C failure, so an independent valve power cut-off is required before connecting valves.
 Documentation is in Polish; code and commit messages are in English. Licensed under Apache-2.0.
 
 ## Spis treści
@@ -54,13 +55,16 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   (także przyciskiem), czujnik deszczu.
 - **Interfejsy:** lokalny panel WWW (PL/EN), REST API v1 z tokenami API, MQTT z automatycznym wykrywaniem
   w Home Assistant.
-- **Dane, czas i sieć:** historia zdarzeń w pamięci flash, RTC i SNTP, Ethernet W5500; od 0.4.0-dev także Wi-Fi
-  (WPA2/WPA3, z anteną zewnętrzną) jako drugie łącze albo zamiast Ethernetu (niezweryfikowane na płytce).
-- **Aktualizacja firmware z panelu albo z GardenControl Server** (od 0.4.0-dev): tylko przy rozbrojonym sterowniku,
+- **Dane, czas i sieć:** historia zdarzeń w pamięci flash, RTC i SNTP, Ethernet W5500; od 0.4.0 także Wi-Fi
+  (WPA2/WPA3, z anteną zewnętrzną) jako drugie łącze albo zamiast Ethernetu.
+- **Aktualizacja firmware z panelu albo z GardenControl Server** (od 0.4.0): tylko przy rozbrojonym sterowniku,
   z kontrolą obrazu i powrotem do poprzedniej wersji, jeśli nowa nie działa poprawnie. Serwer wysyła tylko obrazy
-  z wydań GitHub zgodne z ich SHA256SUMS i tylko tokenem z uprawnieniem nadanym w panelu (niezweryfikowane na płytce).
-- **Sygnalizacja na płytce:** dioda RGB pokazuje stan (gotowy, automat, podlewanie, awaria, STOP), brzęczyk
-  potwierdza STOP i alarmuje o awarii; jasność, cisza nocna i test z panelu. Tylko informacyjnie.
+  z wydań GitHub zgodne z ich SHA256SUMS i tylko tokenem z uprawnieniem nadanym w panelu. Bez podpisu obrazów.
+- **Sygnalizacja na płytce:** dioda RGB pokazuje stan (gotowy, automat, podlewanie, awaria, STOP), opcjonalnie
+  płynnie pulsuje; brzęczyk potwierdza STOP i alarmuje o awarii; jasność, cisza nocna i test z panelu. Tylko
+  informacyjnie.
+- **Status sprzętu w panelu** (od 0.4.1): „SPRZĘT ZWERYFIKOWANY (HIL 0.4.0)”, gdy build obejmuje zaliczony raport
+  HIL (ADR-037).
 - **Obraz `commissioning`** do testów płytki na stole: przekaźniki, wejścia, RTC, Ethernet, dioda i brzęczyk,
   testy restartów.
 
@@ -77,8 +81,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 **Narzędzia**
 - **Symulator:** ten sam rdzeń co firmware, uruchamiany na komputerze bez płytki.
 - **Pipeline GitHub Actions:** testy, analiza, skany bezpieczeństwa, wydania.
-- **Instalator przeglądarkowy:** osobna strona na GitHub Pages (ESP Web Tools), nie część serwera; dostępna po
-  pierwszym wydaniu na GitHubie. Do tego czasu: [docs/FIRST_FLASH.md](docs/FIRST_FLASH.md).
+- **Instalator przeglądarkowy:** osobna strona na [GitHub Pages](https://bgga.github.io/GardenControl/)
+  (ESP Web Tools), nie część serwera. Instalacja z wiersza poleceń: [docs/FIRST_FLASH.md](docs/FIRST_FLASH.md).
 
 Jeszcze nie zaimplementowane: przepływomierz i czujnik ciśnienia, karta microSD, podpis obrazów firmware, mDNS, TLS.
 
@@ -98,7 +102,7 @@ Wszystkie zrzuty pochodzą z **symulatora** (bez sprzętu). Statystyki pokazują
 
 ![Statystyki](docs/images/server-stats.png)
 
-| Lokalny panel WWW sterownika (działa bez serwera) | Instalator firmware w przeglądarce (ESP Web Tools, GitHub Pages — po pierwszym wydaniu) |
+| Lokalny panel WWW sterownika (działa bez serwera) | Instalator firmware w przeglądarce (ESP Web Tools, GitHub Pages) |
 |---|---|
 | <img src="docs/images/panel-dashboard.png" alt="Panel WWW sterownika" width="440"> | <img src="docs/images/installer.png" alt="Instalator ESP Web Tools" width="440"> |
 
@@ -160,10 +164,10 @@ Konfiguracja, dodanie sterownika i instalacja produkcyjna: [docs/SERVER.md](docs
 scripts/setup-toolchain.sh    # ESP-IDF v5.5.6 lokalnie w .toolchain/ (jednorazowo)
 scripts/build.sh              # obrazy controller + commissioning -> dist/<wersja>/ (nic nie flashuje)
 ```
-Gotowe obrazy są w [wydaniach GitHub](https://github.com/bgga/GardenControl/releases). Instalacja: `FLASHING.md`
-w paczce wydania (esptool), krok po kroku w [docs/FIRST_FLASH.md](docs/FIRST_FLASH.md), albo instalator
-przeglądarkowy (GitHub Pages, po pierwszym wydaniu). **Zawsze najpierw obraz
-`commissioning` i testy na stole, bez podłączonych zaworów.**
+Gotowe obrazy są w [wydaniach GitHub](https://github.com/bgga/GardenControl/releases) (wersja stabilna: *Latest*).
+Instalacja: `FLASHING.md` w paczce wydania (esptool), krok po kroku w [docs/FIRST_FLASH.md](docs/FIRST_FLASH.md),
+albo [instalator przeglądarkowy](https://bgga.github.io/GardenControl/). Kolejne aktualizacje: z panelu sterownika
+albo z serwera. **Nowa płytka: najpierw obraz `commissioning` i testy na stole, bez podłączonych zaworów.**
 
 ## Bezpieczeństwo
 
@@ -182,8 +186,9 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 
 | Wersja | Gdzie | Status |
 |---|---|---|
-| 0.2.0 | tag `v0.2.0` | UNVERIFIED_HARDWARE — przetestowany na płytce w pierwszej sesji, zastąpiony przez 0.3.0-dev |
-| 0.3.0-dev | gałąź `master` | UNVERIFIED_HARDWARE — działa na płytce od 2026-12-13, testy HIL w toku; serwer, protokół `proto` 1, CI/CD |
+| 0.4.0 | tag `v0.4.0`, wydanie *Latest* | **stabilna** — bramka HIL zaliczona 2026-12-13 ([raport](docs/hil-reports/0.4.0.json)), bez prób z wodą; panel pokazuje jeszcze „SPRZĘT NIEZWERYFIKOWANY” (obraz zbudowany przed raportem) |
+| 0.4.1 | tag `v0.4.1`, *pre-release* | UNVERIFIED_HARDWARE do własnego raportu HIL i Promote; status sprzętu z raportu HIL (ADR-037), poprawki Promote |
+| 0.4.0-rc.1, 0.3.0-rc.1, 0.2.0 | tagi | wersje pośrednie z testów na płytce, zastąpione |
 
 Bieżący stan, wyniki testów i ryzyka: [docs/STATUS.md](docs/STATUS.md). Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 Zmiany: [CHANGELOG.md](CHANGELOG.md).

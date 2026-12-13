@@ -1,16 +1,16 @@
 # Sprzęt i źródła techniczne
 
 ## Model
-Waveshare ESP32-S3-ETH-8DI-8RO, bez PoE, wariant RS485, zakupiony za 249 zł. Nie jest to wersja CAN ani wersja z wyjściami tranzystorowymi. Oczekiwany moduł ESP32-S3-WROOM-1U-N16R8: 16 MB Flash i 8 MB octal PSRAM. Odczyt z płytki 2026-12-12: ESP32-S3 rev v0.2 z 8 MB PSRAM w obudowie, flash 16 MB, napięcie flash 3,3 V z eFuse, Secure Boot i szyfrowanie wyłączone; od firmware 0.4.0 PSRAM włączony (octal 80 MHz, ADR-033), a Wi-Fi wymaga anteny zewnętrznej na złączu U.FL (moduł 1U); napis na PCB „ESP32-S3-POE-ETH-8DI-8RO”, moduł PoE niewlutowany (wspólna PCB obu wariantów); oznaczenie modułu do odczytania. 8 przekaźników COM/NO/NC, 8 DI, W5500 Ethernet, Wi-Fi, RTC, microSD/TF, RS485, USB-C, LED RGB i buzzer. Zasilanie zaciskowe 7–36 V DC; bez PoE (HIL-06: płytka pracuje od około 4,5 V, pobór 100 mA przy 12 V, 140 mA z jednym przekaźnikiem; zalecane 12 V lub 24 V DC). Nie zakładać jednoczesnego zasilania z USB i zacisków bez weryfikacji producenta.
+Waveshare ESP32-S3-ETH-8DI-8RO, bez PoE, wariant RS485, zakupiony za 249 zł. Nie jest to wersja CAN ani wersja z wyjściami tranzystorowymi. Oczekiwany moduł ESP32-S3-WROOM-1U-N16R8: 16 MB Flash i 8 MB octal PSRAM. Odczyt z płytki 2026-12-12: ESP32-S3 rev v0.2 z 8 MB PSRAM w obudowie, flash 16 MB, napięcie flash 3,3 V z eFuse, Secure Boot i szyfrowanie wyłączone; od firmware 0.4.0 PSRAM włączony (octal 80 MHz, ADR-033), a Wi-Fi wymaga anteny zewnętrznej na złączu U.FL (moduł 1U); napis na PCB „ESP32-S3-POE-ETH-8DI-8RO” bez nadrukowanej rewizji, moduł PoE niewlutowany (wspólna PCB obu wariantów); moduł ESP32-S3-WROOM-1U (odczyt 2026-12-13). 8 przekaźników COM/NO/NC, 8 DI, W5500 Ethernet, Wi-Fi, RTC, microSD/TF, RS485, USB-C, LED RGB i buzzer. Zasilanie zaciskowe 7–36 V DC; bez PoE (HIL-06: płytka pracuje od około 4,5 V, pobór 100 mA przy 12 V, 140 mA z jednym przekaźnikiem; zalecane 12 V lub 24 V DC). Nie zakładać jednoczesnego zasilania z USB i zacisków bez weryfikacji producenta.
 
-## Wstępny profil pinów (dokumentacja, nie pomiar sprzętu)
+## Profil pinów (dokumentacja producenta i ESPHome, potwierdzenia z płytki w kolumnie „Uwagi”)
 | Funkcja | Wstępne mapowanie | Uwagi |
 |---|---|---|
 | Przekaźniki 1–8 | TCA9554/PCA9554-compatible I2C 0x20, bity 0–7 | potwierdzone na płytce: bit P0–P7 = K1–K8, aktywny stan wysoki (HIL-08); stan trzymany przez reset i tryb pobierania (HIL-04) |
 | I2C | SDA GPIO42, SCL GPIO41 | wspólny bus z RTC; na płytce odpowiadają 0x20, 0x51 i nieopisane w dokumentacji 0x53 (do ustalenia) |
 | DI1–DI8 | GPIO4–11 | potwierdzone: zestyk bezpotencjałowy DIn–DGND aktywuje wejście, logika odwrócona (HIL-09); producent: wejście pasywne i aktywne 5–36 V, NPN/PNP, transoptor dwukierunkowy |
-| W5500 | INT12, MOSI13, MISO14, SCLK15, CS16 | SPI, sprawdzić reset i zasilanie konkretnej rewizji |
-| RS485 | TX17, RX18 | ustalić kierunek transmisji/auto-direction na podstawie schematu |
+| W5500 | INT12, MOSI13, MISO14, SCLK15, CS16, RST GPIO39 | potwierdzone: DHCP, odłączenie i ponowne podłączenie kabla (HIL-10); RSTn (nóżka 37) połączony z GPIO39 — pomiar ciągłości |
+| RS485 | TX17, RX18 | niesprawdzone na płytce; Modbus poza zakresem wersji stabilnej (ADR-035) |
 | RTC | PCF85063 (referencja ESPHome) | 0x51 potwierdzony; gniazdo baterii puste — bez baterii czas po zaniku zasilania odrzucany (flaga OS, HIL-11); typ baterii do potwierdzenia (strona produktu: akumulatorek 1220, 3–3,3 V; nie wkładać zwykłej CR1220) |
 | microSD | GPIO45/47/48 | ustalić tryb SDMMC i pinout; z kartą start poprawny, strapping `0x1b` zamiast `0x1a` (GPIO45 ignorowany dzięki eFuse VDD_SPI, HIL-14); obsługa karty niezaimplementowana |
 | LED / buzzer | GPIO38 (WS2812) / GPIO46 (PWM) | potwierdzone: dioda w kolejności RGB, brzęczyk pasywny, najlepiej 4000 Hz, przy starcie cisza (HIL-15/24/25) |
@@ -37,4 +37,4 @@ Dane z konfiguracji ESPHome są punktem startowym, nie gwarancją dla każdego P
 - https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery
 - https://open-meteo.com/en/docs
 
-Weryfikacja dokumentacyjna wstępna: 2026-12-10. Pierwsza weryfikacja na płytce: 2026-12-12/13 (`HARDWARE_VALIDATION.md`, rozdz. 5). Schemat i rewizja PCB nadal do ustalenia.
+Weryfikacja dokumentacyjna wstępna: 2026-12-10. Weryfikacja na płytce: sesje stołowe 1–3, 2026-12-12/13 (`HARDWARE_VALIDATION.md`, rozdz. 5; raport `docs/hil-reports/0.4.0.json`). Rewizja PCB nie jest nadrukowana; schemat konkretnej rewizji nieustalony. Adres 0x53 na magistrali I2C nadal nieopisany.

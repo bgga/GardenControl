@@ -18,8 +18,9 @@ Szczególnie ważne są błędy, które mogą:
 
 ## Wspierane wersje
 
-Projekt jest przed walidacją sprzętową. Wszystkie wydania mają status `UNVERIFIED_HARDWARE`. Poprawki trafiają
-do najnowszej wersji rozwojowej. Starsze wersje nie dostają poprawek bezpieczeństwa.
+Poprawki bezpieczeństwa dostaje najnowsze wydanie stabilne (obecnie 0.4.x, wydanie *Latest*) i gałąź `master`.
+Nowe wydania są najpierw *pre-release* `UNVERIFIED_HARDWARE` i stają się stabilne po raporcie HIL. Starsze wersje
+nie dostają poprawek.
 
 ## Założenia bezpieczeństwa
 

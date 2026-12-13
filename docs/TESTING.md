@@ -14,12 +14,12 @@ Używaj deterministycznego zegara i fake HAL. Testy mają sprawdzać inwarianty,
 - [ ] Test długotrwały/obciążeniowy: kolejki, pamięć, brak blokowania STOP przy historii i sieci; na hoście ASan/UBSan jeśli możliwe.
 - [ ] ESP-IDF build: poprawny target esp32s3, rozmiar binariów i partycji, brak nakładania partycji, commissioning i normalny obraz; wszystkie wyniki zapisane.
 
-## Realizacja (v0.2.0)
+## Realizacja (od v0.2.0)
 - `scripts/test.sh` uruchamia kolejno: testy jednostkowe `gc_tests` (zwykłe, ASan+UBSan, TSan), `node --check` dla JS, symulacje awarii `tests/integration/test_fault_sim.py` (symulator `--outputs 16 --modbus` na 127.0.0.1:18124: moduł RS485 offline w trakcie podlewania, błędy CRC, moduł potwierdzający zapis bez przełączenia, awaria odczytu lokalnych wyjść, restart w trakcie podlewania) oraz test E2E MQTT z izolowanym brokerem amqtt.
 - Sygnalizacja (dioda RGB, brzęczyk; od 0.3.0): `tests/test_signals.cpp` — konfiguracja i walidacja, priorytety stanów diody, jasność i cisza nocna, wzorce dźwięków, powtarzanie alarmu do potwierdzenia, ograniczona kolejka, runner z prawdziwym silnikiem (STOP), pole `signals` i `POST signals/test` w API. Sprzęt (kolory, kolejność GRB, typ brzęczyka): HIL-24/25.
 - Testy regresji ustaleń audytu v0.1.0: `tests/test_audit_regressions.cpp` (każdy test odtwarzał błąd przed poprawką). Wyniki: [`AUDIT_REPORT.md`](AUDIT_REPORT.md) i `docs/STATUS.md`.
 
-## GardenControl Server (0.3.0-dev)
+## GardenControl Server (od 0.3.0)
 - `server/backend/tests` (pytest, `.venv-server`): uwierzytelnianie i role, CSRF/Origin/Host, limity logowania, rejestracja z kontrolą tożsamości, polecenia (REST i MQTT z fałszywym łączem: potwierdzenia, odrzucenia, brak potwierdzenia bez ponowień, STOP wieloma kanałami), synchronizacja historii (luki, reset historii → nowa epoka, cykle), konfiguracja (konflikt, przeniesienie, `busy` → ponowienie, błędy pól), alarmy i powiadomienia, statystyki/koszty, kalendarz z DST, pogoda (brak ruchu sieciowego przy wyłączonej), kopie bez sekretów i walidacja przywracania, rejestr firmware (magia obrazu, deskryptor, chip), mapa (odrzucenie SVG), WebSocket z kontrolą Origin, odporność na śmieci z MQTT i ograniczenie wykrywania.
 - `tests/integration/test_server_sim.py`: broker amqtt + 2 symulatory (`--device-id`) + proces serwera, wszystko na 127.0.0.1; scenariusze normalne i awarie (broker, serwer, restart i awaria sterownika). Wiadomości MQTT walidowane schematami `shared/protocol/`.
 - UI: `npm run typecheck`, `npm run build`; sprawdzenie ręczne w Playwright (desktop 1280 px, telefon 390 px, tryb ciemny).
@@ -31,14 +31,14 @@ Używaj deterministycznego zegara i fake HAL. Testy mają sprawdzać inwarianty,
 - Opis pipeline'u, wydań i instalatora: `docs/CI_CD.md`.
 
 ## HIL po dostawie — na odłączonych zaworach
-Stan 2026-12-13 (pełne wyniki: `HARDWARE_VALIDATION.md` rozdz. 5): `[x]` wykonane na płytce, `[~]` częściowo, `[ ]` nie wykonane.
-- [~] Rewizja PCB, model, zasilanie, Flash/PSRAM, port USB i backup. (brak: rewizja PCB i napis na module)
-- [~] Sprawdzenie wszystkich 8 przekaźników (miernik/bezpieczne obciążenie testowe), COM–NO i aktywna polaryzacja; czy OFF na power-on, reset, bootloader, watchdog, brownout, awaria I2C; uwzględnij pozostawiony stan ekspandera. Nie prowokuj awarii elektrycznych przez zwarcia; bezpieczne metody laboratoryjne.
-- [~] Każde DI ze zgodnym źródłem sygnału, odwrócenie i debounce; częstotliwość dla przepływomierza (jeśli używany).
-- [~] W5500 DHCP i rozłączenie kabla, Wi-Fi (od 0.4.0-dev, HIL-27; konfiguracja w `tests/test_wifi.cpp`), SNTP/RTC i podtrzymanie po odłączeniu zasilania, RS485 z rzeczywistym slave, SD brak/wyjęcie/odzysk.
-- [x] Przy obciążeniu UI/MQTT sprawdź deadline i STOP, zmierz realny czas wyłączenia. Nie deklaruj gwarancji na podstawie odczytu rejestru.
-- [ ] Modbus: utrata A/B, restart master/slave, weryfikacja lokalnego timeoutu i niezależnego odcięcia zanim moduł steruje wodą.
-- [ ] OTA (od 0.4.0-dev, HIL-26; logika w `tests/test_ota.cpp`): przerwany update, rollback, poprawny obraz, brak aktywacji zaworów, odzysk USB. Bez modyfikacji eFuse.
+Stan 2026-12-13 — bramka zaliczona dla 0.4.0 (pełne wyniki: `HARDWARE_VALIDATION.md` rozdz. 5, raport `docs/hil-reports/0.4.0.json`): `[x]` wykonane na płytce, `[~]` częściowo, `[ ]` nie wykonane.
+- [x] Rewizja PCB (nie nadrukowana), model, moduł WROOM-1U, zasilanie (USB i 4,5–24 V z zasilacza regulowanego, HIL-06), Flash/PSRAM, port USB i backup.
+- [x] Sprawdzenie wszystkich 8 przekaźników (miernik/bezpieczne obciążenie testowe), COM–NO i aktywna polaryzacja; OFF na power-on, reset, watchdog, brownout; w trybie pobierania i przy awarii I2C przekaźnik zostaje włączony (HIL-04 przyjęte jako ograniczenie, HIL-07). Nie prowokuj awarii elektrycznych przez zwarcia; bezpieczne metody laboratoryjne.
+- [x] Każde DI ze zgodnym źródłem sygnału, odwrócenie i debounce; wejście deszczu. Częstotliwość dla przepływomierza — brak przepływomierza.
+- [~] W5500 DHCP, rozłączenie kabla i RST (HIL-10), Wi-Fi (HIL-27), SNTP/RTC (bez baterii RTC — podtrzymanie niesprawdzone, HIL-11), SD obecność/wyjęcie (obsługa niezaimplementowana). RS485 z rzeczywistym slave — nie (poza zakresem).
+- [x] Przy obciążeniu UI/MQTT i odpytywaniu z serwera co 1 s sprawdź deadline i STOP, zmierz realny czas wyłączenia (HIL-12, HIL-23). Nie deklaruj gwarancji na podstawie odczytu rejestru.
+- [ ] Modbus: utrata A/B, restart master/slave, weryfikacja lokalnego timeoutu i niezależnego odcięcia zanim moduł steruje wodą (poza zakresem wersji stabilnej, ADR-035).
+- [~] OTA (od 0.4.0, HIL-26; logika w `tests/test_ota.cpp`): poprawny obraz z panelu i z serwera, odmowy, brak aktywacji przekaźników — zrobione; przerwany update i rollback — nie (zamknięte decyzją właściciela). Bez modyfikacji eFuse.
 
 ## Odbiór hydrauliczny (dopiero po HIL)
 Sprawdź zasilacz, izolowany transformator, obciążenie indukcyjne, bezpieczniki, niezależne odcięcie, konfigurację zaworów. Test pojedynczej sekcji pod nadzorem, STOP i odcięcie ręczne, następnie master i harmonogramy. Skalibruj przepływ i ciśnienie. Nie uzbrajaj automatyki przy nierozwiązanym ryzyku otwarcia zaworu po awarii.

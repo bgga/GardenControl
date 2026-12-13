@@ -1,9 +1,10 @@
 # Pierwsze wgranie firmware na płytkę
 
 Instrukcja dla Waveshare ESP32-S3-ETH-8DI-8RO (bez PoE; napis na PCB „ESP32-S3-POE-ETH-8DI-8RO”, moduł PoE
-niewlutowany). Przykłady używają plików 0.2.0. Dla 0.3.0-dev (wersja na płytce od 2026-12-13) zamień katalog
-i nazwy plików na `0.3.0-dev`, adresy są te same. Procedurę przeszła płytka 2026-12-12/13 z Windows 11 (wyniki:
-[HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md), rozdz. 5). Status nadal UNVERIFIED_HARDWARE. Pierwsze wgranie to obraz **commissioning**:
+niewlutowany). Przykłady używają plików wydania stabilnego 0.4.0; dla innej wersji zamień numer w nazwach plików,
+adresy są te same. Procedurę przeszła płytka 2026-12-12/13 z Windows 11 (wyniki:
+[HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md), rozdz. 5; raport HIL `hil-reports/0.4.0.json`). Bez wiersza
+poleceń: [instalator przeglądarkowy](https://bgga.github.io/GardenControl/) (Chrome lub Edge). Pierwsze wgranie to obraz **commissioning**:
 narzędzie do testów stołowych, które nigdy nie podlewa samo. Obraz sterownika (`controller`) wgrywasz dopiero
 po zaliczeniu testów z [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md).
 
@@ -18,15 +19,12 @@ po zaliczeniu testów z [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md).
   do którego płytka jest fizycznie podłączona.
 - Zasilanie: przy pierwszym wgraniu tylko z USB-C. Nie podłączaj jednocześnie zasilacza 7–36 V do zacisków
   (producent nie opisuje pracy z dwoma źródłami naraz).
-- Pliki firmware: katalog `dist/0.2.0/` (obraz `commissioning`, później `controller`, `SHA256SUMS`, `FLASHING.md`).
-  Leży na komputerze, na którym budowano projekt (Git go nie przechowuje). Skopiuj go na komputer z płytką, np.:
+- Pliki firmware: paczka `gardencontrol-firmware-0.4.0.zip` z [wydania GitHub](https://github.com/bgga/GardenControl/releases/tag/v0.4.0)
+  (obraz `commissioning`, później `controller`, `SHA256SUMS`, `FLASHING.md`). Rozpakuj ją na komputerze z płytką;
+  powstanie katalog `gardencontrol-firmware-0.4.0`.
 
-  ```bash
-  scp -r <użytkownik>@<komputer-z-repozytorium>:<ścieżka-do-repo>/dist/0.2.0 ./gardencontrol-0.2.0
-  ```
-
-  Ten sam katalog odtworzysz z tagu: `git checkout v0.2.0 && scripts/setup-toolchain.sh && scripts/build.sh`.
-  Build jest odtwarzalny, więc obrazy wyjdą bajtowo takie same.
+  Ten sam katalog zbudujesz sam z tagu: `git checkout v0.4.0 && scripts/setup-toolchain.sh && scripts/build.sh`
+  (wynik w `dist/0.4.0/`). Build jest odtwarzalny, więc obrazy wyjdą bajtowo takie same jak w wydaniu.
 
 ## 2. esptool
 
@@ -64,7 +62,7 @@ esptool version
 W katalogu z plikami:
 
 ```bash
-cd gardencontrol-0.2.0
+cd gardencontrol-firmware-0.4.0
 sha256sum -c SHA256SUMS          # wszystkie linie: OK / DOBRZE
 ```
 
@@ -138,7 +136,7 @@ W katalogu z plikami (komenda z `FLASHING.md`):
 esptool --chip esp32s3 -p PORT -b 460800 --before default_reset --after hard_reset write_flash \
   --flash_mode dio --flash_size 16MB --flash_freq 80m \
   0x0 commissioning/bootloader.bin 0x8000 commissioning/partition-table.bin \
-  0x29000 commissioning/ota_data_initial.bin 0x30000 commissioning/gardencontrol-commissioning-0.2.0.bin
+  0x29000 commissioning/ota_data_initial.bin 0x30000 commissioning/gardencontrol-commissioning-0.4.0.bin
 ```
 
 Na końcu esptool pisze `Hash of data verified` dla każdego pliku i restartuje płytkę.
@@ -170,7 +168,7 @@ Po starcie zobaczysz `*** GardenControl COMMISSIONING firmware - DISARMED, no sc
 
 | Polecenie | Co sprawdza | Oczekiwane |
 |---|---|---|
-| `info` | wersja, układ, przyczyna resetu, peryferia | `GardenControl COMMISSIONING firmware 0.2.0`, `flash=16777216 bytes` |
+| `info` | wersja, układ, przyczyna resetu, peryferia | `GardenControl COMMISSIONING firmware 0.4.0`, `flash=16777216 bytes`; od 0.4.1 linia `status: board HIL validated (report 0.4.0)` |
 | `i2c_scan` | ekspander przekaźników i zegar | adresy `0x20` (TCA9554) i `0x51` (PCF85063) |
 | `relays` | stan wszystkich przekaźników | wszystkie **OFF** |
 | `di` | wejścia DI1–DI8 | stan wejść |
@@ -201,5 +199,7 @@ esptool --chip esp32s3 -p PORT -b 460800 write_flash 0 fabryczny-flash-1.bin
 3. Otwórz `http://<adres-płytki>/`. Adres podaje router albo konsola.
 4. Ustaw hasło administratora, potem strefę czasową, sekcje i limity.
 5. Sterownik zawsze startuje **rozbrojony** i niczego nie uruchamia sam.
-6. Zawory podłączaj dopiero po sprawdzeniu instalacji elektrycznej i hydraulicznej. Zacznij od jednej sekcji
+6. Kolejne wersje wgrywasz bez USB: panel sterownika (System → Aktualizacja firmware, plik `.bin` z wydania i jego
+   SHA-256 z `SHA256SUMS`) albo GardenControl Server ([SERVER.md](SERVER.md)). Konfiguracja zostaje.
+7. Zawory podłączaj dopiero po sprawdzeniu instalacji elektrycznej i hydraulicznej. Zacznij od jednej sekcji
    pod nadzorem ([DEPLOYMENT.md](DEPLOYMENT.md), „Pierwsze uruchomienie płytki”).
