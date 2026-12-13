@@ -126,6 +126,10 @@ setup/test/lint, `tools/ci`, `tools/host`) uruchamia wszystko.
 
 ## 5. Instalator ESP Web Tools (GitHub Pages)
 
+Strona instalatora jest opcjonalna: joby `pages` w *Release* i *Promote* działają tylko przy zmiennej repozytorium
+`GC_PAGES=true` (Settings → Secrets and variables → Actions → Variables), ustawianej po włączeniu Pages
+(rozdz. 7). Bez niej wydanie powstaje bez strony instalatora. Decyzja właściciela 2026-12-13: na razie bez Pages.
+
 ![Instalator firmware (lokalny podgląd z wydaniem 0.2.0)](images/installer.png)
 
 `scripts/build_installer.py` + `installer/`: statyczna strona PL/EN z ESP Web Tools 10.5.2. Biblioteka jest

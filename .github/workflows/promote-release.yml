@@ -61,6 +61,8 @@ jobs:
   pages:
     name: Installer site
     needs: promote
+    # Opt-in like in release.yml: repository variable GC_PAGES=true.
+    if: ${{ vars.GC_PAGES == 'true' }}
     permissions:
       contents: read
       attestations: read
