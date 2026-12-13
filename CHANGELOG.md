@@ -11,6 +11,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
   Build wydania i bramka wersji stabilnej odrzucają tę opcję. Testy: `tests/test_bench.cpp`.
 
 ### Zmieniono
+- **Walidacja sprzętu (sesja stołowa 3, `0.4.0-rc.1`):** zaliczone HIL-01, 03, 07, 09, 10, 17, 21, 23, 25, 27;
+  HIL-18 zamknięty decyzją właściciela; HIL-24 bez oceny jasności w dzień. Szczegóły: `docs/HARDWARE_VALIDATION.md`.
 - **Bramka wersji stabilnej (ADR-035):** HIL-04 jako przyjęte ograniczenie sprzętu (`ACCEPTED` w raporcie,
   warunek: niezależne odcięcie zasilania zaworów); Modbus RTU poza zakresem wersji stabilnej od 0.4.0 — HIL-13 nie
   jest wymagany, a bramka sprawdza, że obrazy wydania są zbudowane bez Modbus.
@@ -18,6 +20,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 ### Poprawiono
 - **Serwer:** wersja firmware sterownika połączonego tylko przez REST (bez MQTT) była odczytywana wyłącznie przy
   dodaniu; po aktualizacji serwer dalej pokazywał starą. Teraz odświeża ją z `GET status` (audyt `device_fw_version`).
+- **Docker Compose:** `GC_REST_POLL_S` (`docs/SERVER.md`) nie był przekazywany do kontenera serwera; teraz jest
+  (domyślnie 5 s).
 
 ## [0.4.0-rc.1] — 2026-12-13 — pre-release, UNVERIFIED_HARDWARE
 
