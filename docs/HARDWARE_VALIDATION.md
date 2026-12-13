@@ -69,7 +69,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-13 | RS485 z rzeczywistym modułem Modbus RTU Relay — obraz z `CONFIG_GC_MODBUS_ENABLE=y` (monitor, zapisy zablokowane) | 1) echo: czy odbiornik widzi własną ramkę (`modbus.worker[].crc_errors`/`timeouts` w `diagnostics`; jeśli tak — `CONFIG_GC_RS485_ECHO=y`); 2) odczyt wersji 0x8000 i adresu 0x4000 **przed** jakimkolwiek zapisem; 3) timeout pierwszego bajtu vs prędkość (9600 i docelowa); 4) odpięcie A/B, restart MCU, zanik zasilania modułu — stan przekaźników po każdym zdarzeniu. Zapisy (przełączanie bez obciążenia) dopiero po osobnej zmianie kodu odblokowującej wyjścia (ADR-023) | zachowanie opisane; bez potwierdzonego odcięcia wody moduł nie steruje zaworami | not-run | |
 | HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | not-run | |
 | HIL-15 | Buzzer/LED przy starcie i po resecie (GPIO46 strapping; WS2812 zachowuje kolor przez reset MCU) | obserwacja przy włączeniu zasilania i po `reset_test`/`reboot`; normalny start (nie tryb pobierania) | brak dźwięku; dioda gaśnie najpóźniej po inicjalizacji przekaźników | pass — commissioning 0.3.0-dev: przy RESET i podłączeniu USB brak dźwięku i błysku; dioda zapalona przed RESET gaśnie po starcie | 2026-12-13 |
-| HIL-16 | Wpływ kasowania flash (historia, NVS) na latencję STOP i TWDT | obraz sterownika, generowanie zdarzeń (np. arm/disarm w pętli) + STOP; `diagnostics.last_stop_latency_ms`, log | STOP ≤ 250 ms, brak resetów TWDT | not-run | |
+| HIL-16 | Wpływ kasowania flash (historia, NVS) na latencję STOP i TWDT | obraz sterownika, generowanie zdarzeń (np. arm/disarm w pętli) + STOP; `diagnostics.last_stop_latency_ms`, log | STOP ≤ 250 ms, brak resetów TWDT | pass — około 1100 zdarzeń w 3 min (arm/disarm), STOP około 4 ms, bez resetu, historia bez strat; MQTT z przeciwciśnieniem (rozdz. 5) | 2026-12-13 |
 | HIL-17 | Obraz sterownika: kod setup na konsoli USB, panel WWW, logowanie, konfiguracja, restart → rozbrojony | przeglądarka w LAN, `GET /api/v1/diagnostics` | zgodnie z docs/API.md | partial — logowanie, konfiguracja zachowana po restarcie, start rozbrojony, sekcja 1 min, STOP; `diagnostics` nie odczytane | 2026-12-13 |
 | HIL-18 | MQTT na urządzeniu wyłącznie z testowym brokerem | `scripts/mqtt-test-broker.sh` na komputerze w izolowanej sieci (wymaga bind na adresie LAN — osobna decyzja) | availability, discovery, odrzucenie retained, LWT po odłączeniu kabla | partial — broker produkcyjny (decyzja właściciela): discovery, start K1 i STOP z HA, LWT po odłączeniu LAN, powrót po restarcie; odrzucenie retained nie sprawdzone na płytce | 2026-12-13 |
 | HIL-19 | Wejście DI z funkcją `stop` | przycisk/zestyk zgodny ze specyfikacją izolacji | STOP ALL, blokada uzbrojenia przy aktywnym wejściu | pass — STOP przy zwarciu, blokada uzbrojenia przy aktywnym wejściu, uzbrojenie po rozwarciu (DI1, zestyk bezpotencjałowy) | 2026-12-13 |
@@ -314,3 +314,19 @@ obraz `gardencontrol-server:0.3.0-dev`, MQTT serwera nadal na wewnętrznym broke
 - Praca bez serwera (za zgodą właściciela `docker compose stop server`, tylko kontener `server`): w panelu lokalnym
   uzbrojenie, sekcja K1 i STOP działają, STOP od razu. Po `docker compose start server`: `healthy`, `/api/health` →
   `ok`, serwer od razu pobiera `config` i `status` sterownika (200).
+
+**HIL-16, zapis historii do flash a STOP** (sterownik 0.3.0-dev, token `hil16` tylko na PC właściciela):
+- Pętla PowerShell przez 3 min: `POST arm {"mode":"manual"}` i `POST disarm {}` na zmianę, około 4 polecenia/s
+  (poniżej limitu 5/s). Wynik: 591 × 200, 11 × 409 (uzbrojenie odrzucone w trakcie STOP / zwartego DI1).
+  Historia: `newest_seq` 1584 → 2684, czyli około 1100 zdarzeń i kilkadziesiąt kasowań sektora 4 KB.
+- W trakcie: kilka STOP z panelu, „około 4 ms”, `last_stop_latency_ms: 0`; zwarcie DI1 działa.
+- Po teście: `uptime_s: 744`, `reset_reason: poweron` (bez resetu TWDT w trakcie), `history.queued/dropped/
+  write_errors/torn_records: 0`, `alloc_failures: 0`, `tca9554_errors: 0`.
+- **MQTT pod burzą zdarzeń:** `outbox_full: 1435`, `publish_failures: 1050`, `events_published: 953`,
+  `event_gaps: 0`. To przeciwciśnienie z założenia: kolejka transportu (64 wiadomości) i outbox esp-mqtt (32 KB)
+  są pełne, a zdarzenie wraca do kolejki przy następnym przebiegu (`mqtt_bridge.cpp`). `event_gaps: 0` oznacza, że
+  w strumieniu `event` nie było luki. Licznik `publish_failures` liczy więc ponowienia, a nie utracone wiadomości.
+  Do backlogu: nazwa i opis licznika w API.md, żeby nie sugerował utraty.
+- **Pamięć:** `heap_min_free: 93936` (bez obciążenia 256 040, przy samym HTTP 143 516), `largest_block: 139264`.
+  Zapas jest, ale maleje przy burzy zdarzeń z zapełnionym outboxem MQTT. Do backlogu: test łączny (HTTP + burza
+  zdarzeń + MQTT) i ewentualnie mniejszy limit outboxu.
