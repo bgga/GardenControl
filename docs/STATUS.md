@@ -465,3 +465,7 @@ Bez sprzętu:
   sterownik 1 197 152 B (62% slotu wolne), commissioning 880 736 B.
 - **Niezweryfikowane na płytce:** wygląd panelu z prawdziwego urządzenia (te same pliki `web/`, spakowane w obrazie).
 
+- PR #18 scalony (`7bbe727`). Sesja stołowa 2 z 0.4.0-dev (wyniki w `HARDWARE_VALIDATION.md`): HIL-26 zaliczony dla
+  aktualizacji z panelu, właściciel zamknął go bez przerwań w trakcie, rollbacku i wysyłki z serwera; HIL-27 częściowo.
+  Ustalenie do zbadania: `internal_min_free` około 40 KB po starcie z Ethernetem, Wi-Fi i MQTT naraz.
+- Wydanie `v0.4.0-rc.1` (pre-release, decyzja właściciela 2026-12-13): `VERSION` 0.4.0-rc.1, CHANGELOG.
