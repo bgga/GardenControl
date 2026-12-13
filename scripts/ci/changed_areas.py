@@ -17,7 +17,9 @@ AREAS = {
     # ESP-IDF firmware images (controller + commissioning).
     "firmware": ["main/**", "components/**", "web/**", "third_party/**", "CMakeLists.txt", "partitions.csv",
                  "sdkconfig.defaults*", "VERSION", "scripts/build.sh", "scripts/setup-toolchain.sh",
-                 "scripts/idf-env.sh", "scripts/package_dist.py", "scripts/gzip_asset.py"],
+                 "scripts/idf-env.sh", "scripts/package_dist.py", "scripts/gzip_asset.py",
+                 # hw_status is computed from the HIL reports at configure time (ADR-037).
+                 "scripts/hil_status.py", "scripts/ci/check_hil_report.py", "docs/hil-reports/*.json"],
     # MQTT end-to-end with the isolated test broker (firmware protocol and/or server side).
     "mqtt": ["components/**", "simulator/**", "tests/integration/**", "tools/mqtt-test/**", "server/backend/**",
              "shared/protocol/**"],

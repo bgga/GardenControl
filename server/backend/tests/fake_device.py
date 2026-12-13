@@ -48,6 +48,8 @@ class FakeDevice:
         self.firmware_token = False  # token created with the firmware permission
         self.ota_images: list[tuple[bytes, str]] = []
         self.fw_version = "0.3.0-dev"
+        self.hw_status = "UNVERIFIED_HARDWARE"
+        self.hil_report = ""
 
     # -- helpers for tests --
     def add_event(self, type_: str, utc: int, **kw) -> dict:
@@ -150,7 +152,10 @@ class FakeDevice:
         return self._j({"ok": True, "version": "9.9.9", "bytes": len(data), "restarting": True})
 
     def status(self) -> dict:
-        return {"device": {"id": self.device_id, "fw_version": self.fw_version, "simulated": True}, "mode": self.mode,
+        dev = {"id": self.device_id, "fw_version": self.fw_version, "simulated": True, "hw_status": self.hw_status}
+        if self.hil_report:
+            dev["hil_report"] = self.hil_report
+        return {"device": dev, "mode": self.mode,
                 "armed": self.mode not in ("disarmed", "fault"),
                 "phase": "watering" if self.current else "idle", "revision": self.revision, "boot_id": self.boot_id,
                 "uptime_s": 10, "time": {"valid": True}, "current": self.current, "queue": [],

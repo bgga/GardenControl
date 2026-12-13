@@ -45,12 +45,7 @@ def rewrite(body: str, version: str, report: dict, repo: str) -> str:
             " Install an independent cut-off of the valve power supply before connecting solenoid valves"
             " (`docs/SAFETY.md`).",
         ]
-    head += [
-        ">",
-        "> The firmware binary was built before validation, so the device itself still reports"
-        " `hw_status: UNVERIFIED_HARDWARE`.",
-        "",
-    ]
+    head += [""]
     return "\n".join(head + lines) + "\n"
 
 

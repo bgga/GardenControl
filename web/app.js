@@ -105,7 +105,11 @@
     const hw = $('hw-badge');
     const hws = info && info.device && info.device.hw_status;
     hw.hidden = !hws;
-    if (hws) hw.textContent = t('hw.' + hws);
+    if (hws) {
+      const rep = info.device.hil_report;
+      hw.textContent = t('hw.' + hws) + (hws === 'HIL_VALIDATED' && rep ? ' (HIL ' + rep + ')' : '');
+      hw.className = 'badge ' + (hws === 'HIL_VALIDATED' ? 'ok' : hws === 'BENCH_TEST' ? 'bad' : 'warn');
+    }
     const mb = $('mode-badge');
     mb.hidden = !st;
     if (st) {

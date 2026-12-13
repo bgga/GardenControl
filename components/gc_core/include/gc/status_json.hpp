@@ -16,6 +16,7 @@ struct DeviceInfo {
     std::string board;            // board profile id
     bool simulated = false;
     std::string hw_status = "UNVERIFIED_HARDWARE";
+    std::string hil_report;       // HIL_VALIDATED: version of the HIL report that covers this build (ADR-037)
 };
 
 // Server <-> controller link protocol version (docs/PROTOCOL.md). Firmware 0.2.0 = 0 (implicit).

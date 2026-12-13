@@ -12,6 +12,7 @@
     "board": {"type": "string"},
     "simulated": {"type": "boolean"},
     "hw_status": {"type": "string"},
+    "hil_report": {"type": "string"},
     "boot_id": {"type": "string", "pattern": "^([0-9a-f]{16})?$"},
     "config_revision": {"type": "integer", "minimum": 0},
     "history_last_seq": {"type": "integer", "minimum": 0},

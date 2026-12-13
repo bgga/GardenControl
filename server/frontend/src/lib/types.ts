@@ -51,6 +51,7 @@ export interface Device {
   rest_url: string;
   boot_id: string;
   hw_status: string;
+  hil_report?: string;
   link: { status: LinkStatus; mqtt: Channel; rest: Channel; rest_error: string; state_age_s: number | null };
   state: DeviceState | null;
   zones: ZoneView[];

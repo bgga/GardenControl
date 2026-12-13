@@ -195,6 +195,16 @@ def test_firmware_version_refreshed_over_rest(admin, device):
     assert wait_for(lambda: c.get("/api/devices/gc-fake01").json()["fw_version"] == "9.9.9-test", timeout=6)
 
 
+def test_hardware_status_refreshed_over_rest(admin, device):
+    """ADR-037: the HIL_VALIDATED badge of a REST-only controller comes from GET status, not only MQTT meta."""
+    app, c = admin
+    assert adopt(c).status_code == 200
+    assert wait_for(lambda: c.get("/api/devices/gc-fake01").json()["hw_status"] == "UNVERIFIED_HARDWARE", timeout=6)
+    device.hw_status, device.hil_report = "HIL_VALIDATED", "0.4.0"
+    assert wait_for(lambda: c.get("/api/devices/gc-fake01").json()["hil_report"] == "0.4.0", timeout=6)
+    assert c.get("/api/devices/gc-fake01").json()["hw_status"] == "HIL_VALIDATED"
+
+
 def test_forget_device(admin, device):
     app, c = admin
     assert adopt(c).status_code == 200

@@ -34,6 +34,7 @@ Json device_json(const DeviceInfo& d) {
     jadd_str(o.get(), "board", d.board);
     jadd_bool(o.get(), "simulated", d.simulated);
     jadd_str(o.get(), "hw_status", d.hw_status);
+    if (!d.hil_report.empty()) jadd_str(o.get(), "hil_report", d.hil_report);
     return o;
 }
 

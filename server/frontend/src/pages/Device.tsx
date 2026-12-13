@@ -194,6 +194,9 @@ function Control({ d, canControl }: { d: Device; canControl: boolean }) {
             )}
             {d.hw_status === "UNVERIFIED_HARDWARE" && <Badge variant="warning" className="w-fit">{t("dev.hw_unverified")}</Badge>}
             {d.hw_status === "BENCH_TEST" && <Badge variant="destructive" className="w-fit">{t("dev.hw_bench")}</Badge>}
+            {d.hw_status === "HIL_VALIDATED" && (
+              <Badge variant="success" className="w-fit">{t("dev.hw_validated", { v: d.hil_report ?? "" })}</Badge>
+            )}
             {s?.time_valid === false && <Alert kind="warn">time_valid=false</Alert>}
             {canControl && (
               <Button variant="destructive" size="lg" className="w-full" onClick={() => cmd("stop")}>

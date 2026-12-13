@@ -555,6 +555,7 @@ void MqttBridge::publish_meta(const StatusSnapshot& s, uint64_t now_ms) {
     jadd_str(o.get(), "board", info_.board);
     jadd_bool(o.get(), "simulated", info_.simulated);
     jadd_str(o.get(), "hw_status", info_.hw_status);
+    if (!info_.hil_report.empty()) jadd_str(o.get(), "hil_report", info_.hil_report);
     jadd_str(o.get(), "boot_id", s.boot.boot_id);
     jadd_int(o.get(), "config_revision", s.config ? s.config->revision : 0);
     jadd_int(o.get(), "history_last_seq", log_ ? log_->last_seq() : 0);
