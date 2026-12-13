@@ -328,3 +328,18 @@ Bez sprzętu:
     commissioning `e851e103…`. Poprzednie `dist/0.3.0-dev` (z `f87eab9`) skopiowane do katalogu tymczasowego sesji.
   - **Decyzja właściciela: na płytce zostaje 0.3.0-dev** (sterownik), zamiast 0.2.0. Testy HIL od teraz na
     0.3.0-dev, w tym HIL-21…25. Powrót do 0.2.0 może wymagać resetu konfiguracji, bo 0.3.0 zapisuje nowe sekcje.
+- 2026-12-13, ciąg dalszy, część 3:
+  - HIL-21: tokeny, w tym odrzucenie zmiany `inputs` tokenem → `403 session_required`.
+  - HIL-24 i HIL-25: stany diody i STOP w sterowniku.
+  - HIL-12 zaliczony programowo: STOP 6 ms przy około 66 zapytaniach/s, 0 błędów, `heap_min_free` 143 KB.
+  - HIL-22, etap REST, zaliczony: serwer w LAN steruje płytką, sterownik działa przy zatrzymanym serwerze.
+  - **Decyzja właściciela: MQTT serwer ↔ sterownik (reszta HIL-22) i HIL-23 pominięte na razie.** Serwer
+    zostaje na brokerze symulatora, sterownik na brokerze produkcyjnym.
+  - Serwer w LAN ma zarejestrowany sterownik `gc-3ac4e3` (REST, token `gcserver`).
+- Następna sesja:
+  - HIL-16;
+  - token jawnie w NVS (odczyt partycji);
+  - HIL-06, HIL-07, HIL-13, HIL-14 według dostępnego sprzętu;
+  - bateria RTC, zdjęcie płytki (`0x53`), niezależne odcięcie zasilania zaworów;
+  - decyzja o HIL-04 jako opisanym ograniczeniu sprzętu;
+  - wydanie 0.3.0 (pre-release) po wypchnięciu gałęzi `feature/hil-bench-1`.
