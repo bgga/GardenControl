@@ -357,3 +357,13 @@ Bez sprzętu:
   - nazwa i opis `mqtt.publish_failures` (ponowienia, nie utrata);
   - test łączny HTTP + burza zdarzeń + MQTT i limit outboxu (`heap_min_free` 94 KB);
   - start MQTT dopiero po uzyskaniu IP.
+- 2026-12-13, wydanie **v0.3.0-rc.1** (za zgodą właściciela):
+  - PR #14 (`VERSION`, `CHANGELOG`, joby `pages` warunkowe przez zmienną `GC_PAGES`) scalony jako `4087793`,
+    tag `v0.3.0-rc.1` na tym commicie.
+  - `release.yml` (run 49055307314): testy, firmware, paczki, obraz `ghcr.io/bgga/gardencontrol-server:0.3.0-rc.1`
+    i pre-release (6 zasobów) przeszły. Job strony instalatora nie przeszedł: `collect_releases.sh` bez bitu
+    wykonywania. Poprawka w PR #15 (`1e2adbd`).
+  - `pages.yml` uruchomiony ręcznie (run 49056508515): sukces. https://bgga.github.io/GardenControl/ udostępnia
+    0.3.0-rc.1 (commissioning i sterownik, `UNVERIFIED_HARDWARE`). Wersji 0.2.0 tam nie ma, bo nie ma wydania GitHub.
+  - Pages włączone przez właściciela: źródło GitHub Actions, `GC_PAGES=true`, w środowisku `github-pages` reguły
+    `master` i tag `v*`.
