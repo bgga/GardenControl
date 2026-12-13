@@ -199,7 +199,12 @@ async def main(sim_bin: str) -> int:
         csrf["v"] = r.json()["csrf"]
 
         # --- discovery, adoption, identity binding ---------------------------------------------------------
-        found = await until(lambda: _ids(sget), 10)
+        async def _both():
+            ids = await _ids(sget)
+            return ids if ids and set(SIMS) <= set(ids) else None
+
+        # Wait for both: returning on the first one made the check race the second simulator's meta.
+        found = await until(_both, 10) or await _ids(sget)
         check(found and set(SIMS) <= set(found), f"both simulators discovered over MQTT: {found}")
         st, r = await spost("devices/gc-simit1/adopt", {"name": "Sim 1", "rest_url": "http://127.0.0.1:18102",
                                                         "api_token": sims["gc-simit2"].token})
