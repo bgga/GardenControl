@@ -19,6 +19,9 @@ po spełnieniu warunków sprawdzanych przez `scripts/ci/check_hil_report.py`:
   i weryfikuje atestację pochodzenia z workflowu `release.yml`,
 - zatwierdzenie w środowisku `stable-release` (reguły ochrony ustawia właściciel repozytorium).
 
+Raporty w repozytorium: [`0.4.0.json`](0.4.0.json) — pierwsze wydanie stabilne (2026-12-13). Zaliczony raport wpływa też
+na status sprzętu w kolejnych buildach (`hw_status` `HIL_VALIDATED`, ADR-037, `scripts/hil_status.py`).
+
 Szczegóły testów i dowody (zdjęcia, logi, pomiary) — `docs/HARDWARE_VALIDATION.md`. Raport nie może zawierać
 haseł, tokenów ani danych sieci.
 

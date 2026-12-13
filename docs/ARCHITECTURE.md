@@ -66,6 +66,6 @@ scripts/, tools/           build, testy, analiza, pakowanie wydań; przypięte n
 .github/                   GitHub Actions (CI/CD)
 docs/                      dokumentacja (indeks: docs/README.md)
 ```
-Firmware pozostaje w katalogu głównym (ESP-IDF) do czasu testów HIL — ADR-026.
+Firmware pozostaje w katalogu głównym (ESP-IDF) — ADR-026.
 
 Dobierz układ partycji na podstawie rzeczywistej kompilacji, 16 MB i marginesu rozwoju: NVS, otadata, phy/init wg potrzeb, dwie aplikacje OTA, przestrzeń WWW/storage. Nie przyjmuj rozmiarów ani offsetów bez kontroli narzędziem ESP-IDF. Artefakty release generuj z rzeczywistego builda. Własny kod rdzenia musi kompilować się na hoście bez zależności od ESP-IDF.

@@ -1,9 +1,11 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-13 (sesja 10: pierwsza sesja stołowa na płytce, PR #12 scalony — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5; wcześniej sesja 9: skille Claude Code; sesja 6: audyt 0.3.0-dev — [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md))
+Ostatnia aktualizacja: 2026-12-13 (sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
-- **Wersja na płytce i do dalszych testów HIL: 0.3.0-dev** (decyzja właściciela 2026-12-13) — gałąź `master`, obrazy `dist/0.3.0-dev` (lokalnie, z `f08bd23`). Status UNVERIFIED_HARDWARE. Zaliczone: HIL-02, 05, 08, 12, 14, 15, 16, 19, 20; częściowo: HIL-01, 03, 07, 09, 10, 11, 17, 18, 21, 22, 24, 25; HIL-04 niezaliczony (ograniczenie sprzętu); niewykonane: HIL-06, 13, 23. Prompt kolejnej sesji: `docs/development/PROMPT_HARDWARE.md`.
-- **0.2.0** (tag `v0.2.0`, `dist/0.2.0`): wersja pierwszych testów na płytce (commissioning i sterownik), zastąpiona przez 0.3.0-dev. Zawory nadal odłączone: bramka HIL nie jest zamknięta, a niezależne odcięcie zasilania zaworów jest obowiązkowe (SAFETY.md).
+- **Wydanie stabilne: 0.4.0** (tag `v0.4.0`, *Latest*, Promote 2026-12-13). Bramka HIL zaliczona: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
+- **0.4.1** (tag `v0.4.1`, pre-release, UNVERIFIED_HARDWARE): status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Właściciel: kontrola obrazów 0.4.1 na płytce bez uwag (diagnostyka i linia `status:` z `info` jeszcze nie wklejone). Do zrobienia: raport `hil-reports/0.4.1.json`, Promote.
+- **Na płytce:** obrazy wydania 0.4.1 (wg właściciela). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
+- **Otwarte:** wdrożenie strony instalatora (GitHub Pages) z `v0.4.1` odrzucane przez GitHub („Deployment failed, try again later”, 3 próby 2026-12-13) — strona pokazuje 0.4.0; ponowić workflow *Pages (installer)*.
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -522,4 +524,20 @@ Bez sprzętu:
   obraz z `GC_HIL_REPORT="0.4.0"`. Odznaka na płytce do sprawdzenia na obrazach `v0.4.1`.
 - `VERSION` 0.4.1, CHANGELOG `[0.4.1]`. Dalej: PR, tag `v0.4.1`, kontrola obrazów na płytce, raport
   `docs/hil-reports/0.4.1.json`, Promote.
+
+## Sesja 14 — przegląd dokumentacji (2026-12-13, gałąź `docs/review-2026-12-13`)
+
+- Prośba właściciela: sprawdzić, czy dokumentacja odpowiada stanowi prac. Poprawione opisy sprzed bramki HIL
+  (0.2.0/0.3.0-dev „na płytce”, „UNVERIFIED_HARDWARE dla wszystkich wydań”, „instalator po pierwszym wydaniu”,
+  Wi-Fi/OTA/sygnalizacja „niezweryfikowane na płytce”, *Release/Pages/Promote* „nie uruchomione”) w: README,
+  `docs/README.md`, STATUS (nagłówek), REQUIREMENTS (P0 zaznaczone z zastrzeżeniem: bez obciążeń, bez testu
+  statycznego IP), ROADMAP (H6, H8–H11), SAFETY (wynik HIL-07, zakres sprawdzony na płytce, stan bramek),
+  HARDWARE (moduł, W5500 RST, RS485), TESTING (lista HIL), FIRST_FLASH (pliki z wydania 0.4.0, instalator, OTA),
+  DEPLOYMENT, SERVER, SECURITY (wspierane wersje), HYBRID_ARCHITECTURE, PROMPT_HARDWARE, HARDWARE_VALIDATION
+  (status), `hil-reports/README.md`, CHANGELOG (`[0.4.0]` jako stabilne).
+- Instalator: ostrzeżenie mówiło, że firmware nie przeszedł testów na płytce — teraz rozróżnia wydania stabilne
+  (HIL bez obciążeń) i pre-release. Na stronie dopiero po udanym wdrożeniu Pages.
+- Bez zmian (zapis historyczny): ADR-y, raporty audytów, `releases/0.2.0.md`, wcześniejsze sesje w tym pliku.
+- Nie zmieniono: nazwy lokalnego obrazu w `compose.yaml` (`gardencontrol-server:0.3.0-dev` — tylko etykieta
+  lokalnego builda, używana przez skrypt przebudowy serwera w LAN).
 

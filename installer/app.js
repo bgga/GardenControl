@@ -5,7 +5,7 @@ import "./vendor/esp-web-tools/install-button.js";
 const T = {
   pl: {
     subtitle: "— instalator firmware (ESP32-S3, Web Serial)",
-    warning: "<strong>Wersje bez walidacji sprzętowej (UNVERIFIED_HARDWARE).</strong> Firmware przeszedł testy na hoście i w symulatorze, ale nie na fizycznej płytce. Flashuj wyłącznie płytkę na stole, <strong>bez podłączonych elektrozaworów i innych obciążeń przekaźników</strong>. Najpierw obraz <em>commissioning</em> (zawsze rozbrojony), potem procedura HIL z docs/HARDWARE_VALIDATION.md.",
+    warning: "<strong>Wydania „stabilna — HIL zaliczony”</strong> przeszły testy sprzętowe na płytce, ale <strong>bez obciążeń</strong> (raport w docs/hil-reports). Wydania <strong>UNVERIFIED_HARDWARE</strong> (pre-release) testów na płytce nie przeszły. Zawsze instaluj na płytce na stole, <strong>bez podłączonych elektrozaworów i innych obciążeń przekaźników</strong>. Nowa płytka: najpierw obraz <em>commissioning</em> (zawsze rozbrojony), potem procedura HIL z docs/HARDWARE_VALIDATION.md. Przed podłączeniem zaworów potrzebne jest niezależne odcięcie ich zasilania — w trybie pobierania przekaźnik może zostać włączony (docs/SAFETY.md).",
     checks: "Zanim zainstalujesz",
     bench: "Płytka Waveshare ESP32-S3-ETH-8DI-8RO leży na stole i nie ma podłączonych zaworów ani innych obciążeń.",
     unverified: "Rozumiem, że wersje oznaczone UNVERIFIED_HARDWARE nie przeszły testów sprzętowych.",
@@ -27,7 +27,7 @@ const T = {
   },
   en: {
     subtitle: "— firmware installer (ESP32-S3, Web Serial)",
-    warning: "<strong>Not hardware-validated (UNVERIFIED_HARDWARE).</strong> The firmware passed host and SIMULATOR tests, not tests on a physical board. Flash only a board on the bench <strong>with no solenoid valves or other relay loads connected</strong>. Start with the <em>commissioning</em> image (always disarmed), then follow the HIL procedure in docs/HARDWARE_VALIDATION.md.",
+    warning: "<strong>Releases marked “stable — HIL passed”</strong> passed hardware tests on the board, but <strong>without loads</strong> (report in docs/hil-reports). <strong>UNVERIFIED_HARDWARE</strong> releases (pre-releases) have not passed tests on the board. Always install on a board on the bench <strong>with no solenoid valves or other relay loads connected</strong>. New board: start with the <em>commissioning</em> image (always disarmed), then follow the HIL procedure in docs/HARDWARE_VALIDATION.md. Before connecting valves, install an independent cut-off of their power supply — a relay may stay on in download mode (docs/SAFETY.md).",
     checks: "Before installing",
     bench: "The Waveshare ESP32-S3-ETH-8DI-8RO board is on the bench with no valves or other loads connected.",
     unverified: "I understand that UNVERIFIED_HARDWARE versions have not passed hardware tests.",

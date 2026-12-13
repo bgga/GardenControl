@@ -20,8 +20,8 @@ scripts/build.sh              # obrazy controller + commissioning, pakiet dist/<
 Skrypt niczego nie flashuje. Build jest odtwarzalny (`CONFIG_APP_REPRODUCIBLE_BUILD`): ten sam commit daje te same
 obrazy.
 
-Gotowe obrazy są też w wydaniach GitHub (zawsze *pre-release* przed HIL) oraz w instalatorze przeglądarkowym —
-[CI_CD.md](CI_CD.md).
+Gotowe obrazy są też w wydaniach GitHub (najpierw *pre-release*, stabilne po raporcie HIL; pierwsze stabilne: 0.4.0)
+oraz w [instalatorze przeglądarkowym](https://bgga.github.io/GardenControl/) — [CI_CD.md](CI_CD.md).
 
 ## Symulator
 
@@ -55,8 +55,8 @@ Pełna checklista z kryteriami: [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md)
      bo może zawierać dane uwierzytelniające.
    - Nie kasuj flash ani nie zmieniaj eFuse na ślepo.
 4. **Commissioning.**
-   - Wgraj obraz `commissioning` ([FIRST_FLASH.md](FIRST_FLASH.md); instalator przeglądarkowy będzie dostępny po
-     pierwszym wydaniu na GitHubie). Jest zawsze rozbrojony.
+   - Wgraj obraz `commissioning` ([FIRST_FLASH.md](FIRST_FLASH.md) albo instalator przeglądarkowy). Jest zawsze
+     rozbrojony.
    - Sprawdź przekaźniki, wejścia, I2C, RTC i Ethernet według checklisty HIL. Wszystko bez wody.
 5. **Obraz sterownika.**
    - Wgraj obraz `controller` dopiero po zaliczeniu bramki. Sterownik startuje rozbrojony.

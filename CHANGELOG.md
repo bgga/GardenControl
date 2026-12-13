@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+### Zmieniono
+- **Dokumentacja:** przegląd stanu po wydaniu 0.4.0 — README, STATUS, REQUIREMENTS, ROADMAP, SAFETY, HARDWARE, TESTING,
+  FIRST_FLASH (pliki z wydania 0.4.0), DEPLOYMENT, SERVER, SECURITY (wspierane wersje), HYBRID_ARCHITECTURE.
+- **Instalator przeglądarkowy:** ostrzeżenie rozróżnia wydania stabilne (HIL zaliczony, bez prób z wodą) od
+  pre-release `UNVERIFIED_HARDWARE`; wcześniej twierdziło, że firmware nie był testowany na płytce.
+
 ## [0.4.1] — 2026-12-13 — pre-release, płytka zweryfikowana (HIL 0.4.0)
 
 Sterownik pokazuje status sprzętu z raportu HIL (ADR-037), Promote poprawia tytuł i notatki wydania stabilnego.
@@ -20,11 +26,11 @@ Kod sterowania bez zmian względem 0.4.0. Ograniczenie HIL-04 obowiązuje dalej:
 - **Promote release:** po oznaczeniu wydania jako stabilnego workflow zmienia też tytuł (bez
   „(UNVERIFIED_HARDWARE)”) i początek notatek: informacja o walidacji, odnośnik do raportu HIL, przyjęte ograniczenia.
 
-## [0.4.0] — 2026-12-13 — pre-release do walidacji, kandydat na pierwsze wydanie stabilne
+## [0.4.0] — 2026-12-13 — pierwsze wydanie stabilne (HIL zaliczony)
 
-Pierwsze wydanie po pełnej sesji stołowej (sesje 1–3, `docs/HARDWARE_VALIDATION.md`). Status UNVERIFIED_HARDWARE
-do czasu powtórnej kontroli obrazów z tego wydania na płytce, raportu `docs/hil-reports/0.4.0.json` i workflow
-„Promote release”. HIL-04 przyjęte jako ograniczenie sprzętu (ADR-035): przekaźnik może pozostać załączony
+Pierwsze wydanie po pełnej sesji stołowej (sesje 1–3, `docs/HARDWARE_VALIDATION.md`). Obrazy z wydania sprawdzone
+na płytce, raport `docs/hil-reports/0.4.0.json`, „Promote release” 2026-12-13 — wydanie stabilne (*Latest*). Testy
+bez obciążeń; obraz zbudowano przed raportem, więc sam zgłasza `hw_status` `UNVERIFIED_HARDWARE` (ADR-037). HIL-04 przyjęte jako ograniczenie sprzętu (ADR-035): przekaźnik może pozostać załączony
 w trybie pobierania i przy awarii I2C (HIL-07) — nie podłączaj zaworów bez niezależnego odcięcia ich zasilania
 (`docs/SAFETY.md`, ADR-031). Modbus RTU poza zakresem tego wydania.
 

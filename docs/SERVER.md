@@ -5,8 +5,9 @@ historia, statystyki zużycia wody i kosztów, kalendarz, mapa ogrodu, alarmy, u
 na telefonie, po polsku i angielsku.
 
 Serwer jest **opcjonalny**: sterowniki pracują bez niego, a on nie omija ich zabezpieczeń
-([HYBRID_ARCHITECTURE.md](HYBRID_ARCHITECTURE.md), ADR-024). Wersja: **0.3.0-dev** (rozwojowa). Firmware nadal ma status
-UNVERIFIED_HARDWARE — serwer tego nie zmienia.
+([HYBRID_ARCHITECTURE.md](HYBRID_ARCHITECTURE.md), ADR-024). Wersja serwera jest wspólna z firmware (stabilna 0.4.0,
+obraz `ghcr.io/bgga/gardencontrol-server:<wersja>`). Status sprzętu sterownika wynika z jego raportu HIL — serwer go
+nie zmienia, tylko pokazuje.
 
 ![Widok sterownika w serwerze (symulator)](images/server-device.png)
 
@@ -102,11 +103,11 @@ Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TL
 | Mapa ogrodu (obraz + obszary sekcji) | zaimplementowane, ręcznie sprawdzone |
 | Alarmy (sterownika i serwera), powiadomienia w aplikacji + webhook | zaimplementowane, testy |
 | Pogoda Open-Meteo | opcjonalne, domyślnie wyłączone; tylko propozycja korekty |
-| Rejestr obrazów firmware i aktualizacja OTA | od 0.4.0-dev (ADR-034): pobranie obrazu z wydania GitHub i sprawdzenie z SHA256SUMS, wysłanie do sterownika ≥ 0.4.0 (rozbrojonego, token z uprawnieniem `firmware`), stan w Ustawienia → Firmware; testy; **niezweryfikowane na płytce** (HIL-26) |
+| Rejestr obrazów firmware i aktualizacja OTA | od 0.4.0 (ADR-034): pobranie obrazu z wydania GitHub i sprawdzenie z SHA256SUMS, wysłanie do sterownika ≥ 0.4.0 (rozbrojonego, token z uprawnieniem `firmware`), stan w Ustawienia → Firmware; testy; sprawdzone na płytce (HIL-26, wysyłka `v0.4.0-rc.1`) |
 | PWA, PL/EN, jasny/ciemny | zaimplementowane |
 | Czujniki (przepływ, ciśnienie, wilgotność) | **brak** — firmware ich jeszcze nie obsługuje |
 
-### Aktualizacja firmware z serwera (od 0.4.0-dev, ADR-034)
+### Aktualizacja firmware z serwera (od 0.4.0, ADR-034)
 
 1. W panelu sterownika (System → Tokeny API) utwórz token z zaznaczonym „Pozwól temu tokenowi aktualizować firmware”
    i podłącz nim sterownik w serwerze (Sterowniki → Dodaj sterownik; dla już dodanego sterownika dodaj go ponownie z nowym tokenem). Istniejącemu tokenowi nie da się dodać uprawnienia.

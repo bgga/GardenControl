@@ -21,19 +21,21 @@ Nie zaczynaj P2 przed stabilizacją P0. Realizuj P1 małymi fragmentami; nie blo
 | H3 | Frontend (PWA, PL/EN, jasny/ciemny) | typecheck, build, sprawdzenie w przeglądarce | ukończona |
 | H4 | Docker Compose, Traefik, broker | obrazy zbudowane i uruchomione (profil `sim`, `mqtt`); Traefik tylko walidacja | ukończona (bez testu z Traefikiem) |
 | H5 | Testy awarii sieci, brokera, serwera, sterownika | test E2E PASS | ukończona (symulator) |
-| H6 | HIL protokołu `proto` 1, diody stanu i brzęczyka na płytce (HIL-21…25) | po HIL-01…20 | w toku: HIL-21/24/25 i REST z HIL-22 sprawdzone 2026-12-13; MQTT serwer↔sterownik i HIL-23 odłożone |
-| H10 | Lokalna sygnalizacja: dioda RGB i brzęczyk (P1, ADR-030) | testy hosta, symulator, panel, build ESP32-S3 bez ostrzeżeń | ukończona; na płytce kolory, ton 4000 Hz i stany potwierdzone (HIL-15/24/25 częściowo) |
+| H6 | HIL protokołu `proto` 1, diody stanu i brzęczyka na płytce (HIL-21…25) | po HIL-01…20 | ukończona 2026-12-13 (HIL-21, 23, 24, 25 PASS; HIL-22 zamknięty decyzją właściciela — MQTT serwer↔sterownik nie sprawdzony) |
+| H10 | Lokalna sygnalizacja: dioda RGB i brzęczyk (P1, ADR-030) | testy hosta, symulator, panel, build ESP32-S3 bez ostrzeżeń | ukończona; na płytce zweryfikowana (HIL-15/24/25), od 0.4.0 opcjonalna pulsacja |
 | H7 | Tokeny API w panelu sterownika | panel + test w przeglądarce | ukończona |
-| H8 | CI/CD: GitHub Actions, wydania, obraz GHCR, instalator ESP Web Tools (ADR-028) | lint + pełna regresja lokalnie; pierwszy przebieg na GitHubie | CI na `master` zielone, obraz GHCR opublikowany; *Release*, *Pages*, *Promote* jeszcze nie uruchomione |
-| H9 | OTA (P1) → dystrybucja firmware z serwera; przepływomierz → pomiar wody | każda funkcja testowana; sprzętowo niezweryfikowane wyłączone | OTA przez panel lokalny w 0.4.0-dev (ADR-032, testy hosta i symulator, HIL-26 do wykonania); dystrybucja z serwera i przepływomierz nie rozpoczęte |
+| H8 | CI/CD: GitHub Actions, wydania, obraz GHCR, instalator ESP Web Tools (ADR-028) | lint + pełna regresja lokalnie; pierwszy przebieg na GitHubie | ukończona: CI, obraz GHCR, *Release* (od `v0.3.0-rc.1`), *Pages*, *Promote* (`v0.4.0` stabilne 2026-12-13) |
+| H9 | OTA (P1) → dystrybucja firmware z serwera; przepływomierz → pomiar wody | każda funkcja testowana; sprzętowo niezweryfikowane wyłączone | OTA z panelu i z serwera w 0.4.0 (ADR-032/034), sprawdzone na płytce (HIL-26); przepływomierz nie rozpoczęty |
+| H11 | Bramka HIL i pierwsze wydanie stabilne | raport HIL, Promote | ukończona: `v0.4.0` stabilne 2026-12-13; od 0.4.1 status sprzętu z raportu HIL (ADR-037) |
 
-Serwer nie przesuwa bramek bezpieczeństwa: sterownik bez HIL pozostaje UNVERIFIED_HARDWARE niezależnie od stanu serwera. Wydanie 0.3.0 (firmware + serwer) dopiero po scaleniu gałęzi i decyzji, na której wersji firmware wykonano HIL.
+Serwer nie przesuwa bramek bezpieczeństwa: wydanie bez własnego raportu HIL pozostaje UNVERIFIED_HARDWARE niezależnie od stanu serwera.
 
 ## Po dostawie
 
-Stan 2026-12-13: kroki 1–3 wykonane w pierwszej sesji stołowej (wyniki: `HARDWARE_VALIDATION.md` rozdz. 5; MQTT na
-brokerze produkcyjnym za zgodą właściciela). Przed krokiem 4: HIL-06, HIL-13, niezależne odcięcie zasilania
-zaworów (ADR-031), bateria RTC.
+Stan 2026-12-13: kroki 1–3 wykonane w sesjach stołowych 1–3 (wyniki: `HARDWARE_VALIDATION.md` rozdz. 5; MQTT na
+brokerze produkcyjnym za zgodą właściciela), bramka HIL zaliczona dla 0.4.0. Przed krokiem 4: niezależne
+odcięcie zasilania zaworów (ADR-031); Modbus (HIL-13) poza zakresem wersji stabilnej (ADR-035), bateria RTC
+opcjonalna (bez niej czas po zaniku zasilania czeka na SNTP).
 
 1. Odczyt oznaczeń, rewizji, logów i Flash ID, kopia fabrycznego firmware jeżeli możliwa; bez elektrozaworów.
 2. Flash obrazu commissioning po świadomym zatwierdzeniu i identyfikacji portu. Weryfikacja wszystkich peryferiów i stanów przy starcie/awarii, szczególnie I2C i reset ekspandera. Raport HIL z prawdziwymi wynikami.

@@ -8,6 +8,7 @@ według tego, czego szukasz.
 |---|---|
 | [SERVER.md](SERVER.md) | GardenControl Server: Docker, broker MQTT, Traefik, dodawanie sterowników, role, kopie, aktualizacje |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Build firmware, symulator, pierwsze uruchomienie płytki, odzyskiwanie |
+| [FIRST_FLASH.md](FIRST_FLASH.md) | Pierwsze wgranie firmware na płytkę krok po kroku (esptool, kopia fabryczna, commissioning) |
 | [MQTT.md](MQTT.md) | Tematy MQTT i integracja z Home Assistant (discovery) |
 | [API.md](API.md) | REST API v1 sterownika: uwierzytelnianie, tokeny, zasoby, kody błędów |
 
@@ -17,7 +18,7 @@ według tego, czego szukasz.
 | [SAFETY.md](SAFETY.md) | Inwarianty bezpieczeństwa — nadrzędne wobec wszystkich funkcji |
 | [HARDWARE.md](HARDWARE.md) | Płytka Waveshare ESP32-S3-ETH-8DI-8RO: profil, źródła, ograniczenia elektryczne |
 | [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) | Profil pinów, checklista testów HIL i wyniki z płytki |
-| [hil-reports/](hil-reports/README.md) | Raporty HIL — warunek oznaczenia wydania jako stabilnego |
+| [hil-reports/](hil-reports/README.md) | Raporty HIL — warunek oznaczenia wydania jako stabilnego; [0.4.0](hil-reports/0.4.0.json) — pierwsze wydanie stabilne |
 
 ## Architektura i protokoły
 | Dokument | Zawartość |
@@ -45,7 +46,6 @@ według tego, czego szukasz.
 | [../CHANGELOG.md](../CHANGELOG.md) | Zmiany w kolejnych wersjach |
 | [releases/0.2.0.md](releases/0.2.0.md) | Informacje o wydaniu 0.2.0 (wersja do testów stołowych) |
 | [AUDIT_REPORT.md](AUDIT_REPORT.md) | Audyt wersji 0.1.0: 96 ustaleń, poprawki, otwarte ryzyka |
-| [FIRST_FLASH.md](FIRST_FLASH.md) | Pierwsze wgranie firmware na płytkę krok po kroku (esptool, kopia fabryczna, commissioning) |
 | [AUDIT_0.3.0-dev.md](AUDIT_0.3.0-dev.md) | Audyt 0.3.0-dev (firmware `proto` 1, serwer, CI/CD) i alerty CodeQL: 27 ustaleń, poprawki, backlog |
 
 ## Zrzuty ekranu
