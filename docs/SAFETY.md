@@ -2,6 +2,12 @@
 
 ## Inwarianty P0 (nie podlegają obchodzeniu przez UI, MQTT ani tryb serwisowy)
 - Start i reset: wszystkie wyjścia w stanie nieaktywnym, bez przywracania zapisanego ON. Najpierw ustaw bezpieczny latch ekspandera przed zmianą kierunku pinów zgodnie z dokumentacją; sprawdź stan styków podczas resetu MCU, brownout, awarii I2C i bootloadera. Jeżeli ekspander nie resetuje się wraz z MCU, sam software nie gwarantuje wyłączenia. Do potwierdzenia na stole i ewentualnego niezależnego sprzętowego odcięcia.
+- **Potwierdzone na płytce (HIL-04, 2026-12-13):** przekaźnik załączony przed resetem pozostaje załączony przez cały
+  postój układu w trybie pobierania (BOOT + RESET, a także wejście w bootloader wywołane przez esptool lub monitor
+  przez USB). Wyłącza się dopiero po normalnym starcie firmware. Zasady:
+  - instalacja z wodą wymaga niezależnego odcięcia zasilania zaworów (wyłącznik 24 VAC albo zawór główny NC
+    sterowany poza ekspanderem); sam firmware tego nie gwarantuje;
+  - przed wgrywaniem firmware, podłączeniem USB do komputera lub otwarciem konsoli: STOP, a potem odcięcie zasilania zaworów.
 - Pierwsze uruchomienie, błąd konfiguracji, reset, awaria krytyczna, aktualizacja: rozbrojony. Uzbrojenie jest świadomą operacją po przejściu commissioning. Domyślna polityka: nie uzbrajaj po restarcie i nie wznawiaj przerwanego cyklu. Zmiana tej polityki tylko po odrębnej walidacji.
 - Maksymalnie jedna sekcja na raz (master valve wyjątek); break-before-make; brak duplikatów mapowania. Każdy start z ważnym, skończonym czasem, limit per zone i globalny limit; proponowane konserwatywne wartości początkowe 15 min domyślnie, 30 min twardy limit sekcji, 120 min limit cyklu, 2 s przerwa, wszystkie konfigurowalne w jawnych bezpiecznych granicach. Nie resetuj deadline przez powtórzone żądanie.
 - Deadline oparty o czas monotoniczny; zegar RTC/SNTP tylko dla harmonogramu. Błędny czas = brak automatycznych startów. Skok czasu, DST, restart nie mogą powtórzyć cyklu ani wydłużyć otwarcia. Nie uruchamiaj przeterminowanych harmonogramów po długim przestoju.

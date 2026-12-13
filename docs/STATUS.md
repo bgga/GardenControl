@@ -307,3 +307,15 @@ Bez sprzętu:
   i odczyt RTC działają, baterii brak.
 - Kolejne kroki: obserwacja styków K1–K8 (HIL-03/08); test zaniku zasilania bez baterii (RTC ma być INVALID);
   oznaczenie modułu, urządzenie 0x53; potem HIL-04/05 (przekaźnik przez reset) z miernikiem.
+- 2026-12-13, ciąg dalszy:
+  - **HIL-04 nie przeszedł.** Przekaźnik zostaje załączony w trybie pobierania i wyłącza się dopiero po normalnym
+    starcie. Zasady dopisane do SAFETY.md: obowiązkowe niezależne odcięcie zasilania zaworów, a przed wgrywaniem
+    firmware STOP i odcięcie zasilania.
+  - Zaliczone: HIL-05 (wyłączenie po resecie, pomiar stoperem), HIL-08, HIL-19, HIL-20.
+  - W większości sprawdzone: HIL-09 (DI1–DI8), HIL-17 (panel, konfiguracja, restart, sekcja, STOP 3 ms bez
+    obciążenia), HIL-18 (produkcyjny broker z HA, decyzja właściciela: discovery, sterowanie, LWT, ponowne łączenie).
+  - Backlog z sesji:
+    - `last_stop_latency_ms` = 0 jest niejednoznaczne;
+    - brak zdarzenia „sekcja przerwana restartem”;
+    - brak informacji w HA o odrzuconym poleceniu;
+    - `eth` w commissioning pokazuje IP przy braku linku.

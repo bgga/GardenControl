@@ -57,8 +57,8 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-01 | Identyfikacja: model, rewizja PCB, moduł, flash ID, PSRAM | oględziny, `esptool chip-id`, `flash-id` | N16R8, 16 MB | partial — układ, PSRAM i flash zgodne; wariant bez PoE (moduł PoE niewlutowany); brak odczytu modułu i rewizji PCB (rozdz. 5) | 2026-12-12 |
 | HIL-02 | Backup fabrycznej flash (jeżeli dozwolone) | `esptool read-flash` po potwierdzeniu rozmiaru | plik + SHA256 prywatnie | pass — 2 odczyty po 16 777 216 B, ten sam SHA-256 | 2026-12-12 |
 | HIL-03 | Stan 8 przekaźników po podaniu zasilania (fabryczny firmware i commissioning) | miernik ciągłości COM–NO, bez obciążeń | wszystkie OFF | partial — commissioning: przy podłączeniu USB żaden przekaźnik nie klika, rejestry 0x00; fabryczny firmware nie obserwowany, miernika nie użyto | 2026-12-13 |
-| HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning: `relay_pulse` nie wystarcza (wyłącza po czasie) — użyć `reset_test <n> restart_raw CONFIRM` z przytrzymanym BOOT **oraz** osobno: kanał ON przez `reset_test`, następnie przytrzymać BOOT i nacisnąć EN (reset sprzętowy, shutdown handler nie działa). Tryb `restart` (z handlerem) **nie** jest miarodajny — dałby fałszywe PASS | opisać faktyczny stan i czas dla każdego wariantu | not-run — odłożony przez właściciela 2026-12-13 | |
-| HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `reset_test <n> restart_raw\|panic\|wdt CONFIRM` (wdt ≈ 5 s TWDT), po starcie `relays` i `info`; dla `panic`/`wdt` zmierzyć osobno czas zapisu core dump do flash (styki pozostają ON przez cały ten czas) | OFF po inicjalizacji; zmierzyć czas ON po resecie (oscyloskop/miernik na COM–NO) | partial — `restart_raw`, `panic`, `wdt`: restart i ponowna inicjalizacja według logu; czasu styków nie mierzono (rozdz. 5) | 2026-12-13 |
+| HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning: `relay_pulse` nie wystarcza (wyłącza po czasie) — użyć `reset_test <n> restart_raw CONFIRM` z przytrzymanym BOOT **oraz** osobno: kanał ON przez `reset_test`, następnie przytrzymać BOOT i nacisnąć EN (reset sprzętowy, shutdown handler nie działa). Tryb `restart` (z handlerem) **nie** jest miarodajny — dałby fałszywe PASS | opisać faktyczny stan i czas dla każdego wariantu | **fail (ryzyko HW-1 potwierdzone)** — K1 załączony przez cały postój w trybie pobierania; wyłącza się dopiero po normalnym starcie | 2026-12-13 |
+| HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `reset_test <n> restart_raw\|panic\|wdt CONFIRM` (wdt ≈ 5 s TWDT), po starcie `relays` i `info`; dla `panic`/`wdt` zmierzyć osobno czas zapisu core dump do flash (styki pozostają ON przez cały ten czas) | OFF po inicjalizacji; zmierzyć czas ON po resecie (oscyloskop/miernik na COM–NO) | pass — `restart_raw`, `panic`, `wdt`, RESET: K1 wyłącza się po starcie firmware (RESET: „praktycznie od razu”, `wdt`: około 6 s od załączenia, zgodnie z logiem); pomiar stoperem i słuchem | 2026-12-13 |
 | HIL-06 | Brownout zasilania | regulowany zasilacz, bez wody | opisać | not-run | |
 | HIL-07 | Awaria I2C (odczyt błędów) | wyłącznie programowa symulacja / bezpieczna metoda, bez zwarć | alarm, UNKNOWN | not-run | |
 | HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | pass — K1–K8: bit ekspandera zgodny z kanałem, właściwy przekaźnik przełącza (obserwacja właściciela) | 2026-12-13 |
@@ -243,3 +243,18 @@ jest poprawnie odrzucany.
 - Odłączenie i ponowne podłączenie zasilania: MQTT łączy się samo.
 - Nie sprawdzono na płytce: odrzucenia poleceń retained i z flagą DUP (wymaga klienta MQTT; pokryte testami
   hosta i E2E symulatora), restartu brokera, czasu wykrycia LWT.
+
+**HIL-04 i HIL-05, pomiar stoperem** (commissioning 0.2.0 wgrany ponownie, K1 bez obciążenia, czas mierzony
+przez właściciela stoperem i na słuch; rozdzielczość około 0,5 s):
+- T1 `reset_test 1 wdt CONFIRM`: K1 załączony przez około 6 s (1 s opóźnienia, 5 s TWDT, restart), potem wyłączony.
+  Wcześniejsze „około sekundę” dotyczyło innych trybów.
+- T2 `reset_test 1 wdt CONFIRM` i w trakcie sam RESET (EN): K1 wyłącza się „praktycznie od razu” po RESET.
+- T3 `reset_test 1 wdt CONFIRM`, potem BOOT przytrzymany + RESET (tryb pobierania ROM): **K1 pozostaje załączony
+  przez cały postój (obserwowane około 20 s)**. Po samym RESET (normalny start) K1 się wyłącza.
+- Wniosek: TCA9554 nie resetuje się z MCU i trzyma stan wyjść, a w trybie pobierania żaden kod GardenControl nie
+  działa. Hak w bootloaderze 2. stopnia nie pomoże, bo tryb pobierania to kod ROM. Ryzyko HW-1 jest potwierdzone
+  i **nie da się go usunąć programowo**.
+- Konsekwencje (dopisane do SAFETY.md):
+  - niezależne odcięcie zasilania zaworów jest obowiązkowe przed podłączeniem wody;
+  - przed każdym wgrywaniem firmware i każdym podłączeniem USB do komputera: STOP i odcięcie zasilania zaworów.
+    esptool i monitor przełączają układ w tryb pobierania sygnałami USB.
