@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+### Zmieniono
+- **Promote release:** po oznaczeniu wydania jako stabilnego workflow zmienia też tytuł (bez
+  „(UNVERIFIED_HARDWARE)”) i początek notatek: informacja o walidacji, odnośnik do raportu HIL, przyjęte ograniczenia.
+
 ## [0.4.0] — 2026-12-13 — pre-release do walidacji, kandydat na pierwsze wydanie stabilne
 
 Pierwsze wydanie po pełnej sesji stołowej (sesje 1–3, `docs/HARDWARE_VALIDATION.md`). Status UNVERIFIED_HARDWARE
