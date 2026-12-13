@@ -431,6 +431,11 @@ Bez sprzętu:
   kolejnych prób.
 - Weryfikacja (`gc-verify`, 2026-12-13): ALL CHECKS PASSED — `gc_tests` 148/148 ×3 (Debug, ASan+UBSan, TSan), symulacje
   awarii, E2E MQTT, pytest 62, E2E serwera, vitest 17, lint, build UI serwera (CSP OK), firmware 0 ostrzeżeń.
+- PR #17: CodeQL zgłosił 2 × partial SSRF (tag z żądania w adresie pobierania) i 1 × log injection (ID sterownika).
+  Poprawka: tag jest teraz walidowany przez `fullmatch` (`vX.Y.Z` albo `vX.Y.Z-alpha|beta|rc.N`, bez zer wiodących,
+  tylko cyfry ASCII) i składany od nowa z liczb i stałych etykiet. Stare `$` przepuszczało tag zakończony nową linią.
+  ID sterownika w logu jest pozbawione znaków końca linii. Po poprawce: pytest 63 (nowy test odrzucanych tagów),
+  vitest 17.
 - **Nie zrobione:** weryfikacja atestacji pochodzenia (Sigstore) na serwerze — wymagałaby dodatkowej zależności;
   ADR-034 zostawia to razem z podpisem obrazów. **Niezweryfikowane na płytce** — HIL-26 punkt 4.
 

@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ADMIN_PW, HOST, Client, adopt, wait_for
+from gcserver import firmware
 from gcserver.app import create_app
 from gcserver.settings import Settings
 
@@ -84,6 +85,14 @@ def test_import_verifies_release_checksum_and_marks_verified(env):
         img = lst["images"][0]
         assert img["verified"] == 1 and img["source"] == "github" and img["release_tag"] == TAG
         assert any(u.startswith("https://github.com/bgga/GardenControl/releases/download/v9.9.9/") for u in gh.urls)
+
+
+def test_release_tag_is_rebuilt_from_numbers():
+    assert firmware.release_version("v0.4.0") == "0.4.0"
+    assert firmware.release_version("v0.3.0-rc.1") == "0.3.0-rc.1"
+    for bad in ("0.4.0", "v0.4.0\n", "v0.4", "v01.4.0", "v0.4.0-dev", "v0.4.0-rc.1/../x", "v0.4.0?x=1",
+                "v\u0663.0.0", "v0.4.0-rc", "", "v0.4.0 "):
+        assert firmware.release_version(bad) is None, bad
 
 
 def test_import_refuses_mismatch_and_commissioning(tmp_path, device):

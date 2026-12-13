@@ -25,7 +25,21 @@ MAX_IMAGE = 0x300000           # ota_0/ota_1 partition size (partitions.csv)
 ESP_IMAGE_MAGIC = 0xE9
 APP_DESC_MAGIC = 0xABCD5432
 OTA_AVAILABLE = True           # controller firmware >= 0.4.0 (caps "ota_v1")
-TAG_RE = re.compile(r"^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$")
+# Release tags: vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N, numbers without leading zeros.
+TAG_RE = re.compile(r"v(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})(?:-(alpha|beta|rc)\.(0|[1-9][0-9]{0,3}))?")
+_PRERELEASE = {"alpha": "alpha", "beta": "beta", "rc": "rc"}
+
+
+def release_version(tag: str) -> str | None:
+    """Version of a release tag, or None. The result is rebuilt from integers and constant labels, so no text of the
+    request reaches the download URL (it cannot add a path segment, query or line break)."""
+    m = TAG_RE.fullmatch(tag or "")
+    if not m:
+        return None
+    version = f"{int(m.group(1))}.{int(m.group(2))}.{int(m.group(3))}"
+    if m.group(4):
+        version += f"-{_PRERELEASE[m.group(4)]}.{int(m.group(5))}"
+    return version
 # Same markers as gc::ImageKindScanner (components/gc_core/src/ota.cpp).
 _MARKERS = {"controller": b"GC-IMAGE-KIND:" + b"controller;", "commissioning": b"GC-IMAGE-KIND:" + b"commissioning;"}
 GITHUB = "https://github.com"
@@ -96,10 +110,10 @@ async def import_release(db: Database, data_dir: Path, repo: str, tag: str, user
                          transport: httpx.AsyncBaseTransport | None = None) -> dict:
     """Downloads gardencontrol-controller-<version>.bin of release <tag> and keeps it only if its SHA-256 is the
     one listed in the release's SHA256SUMS. Outbound request: only on this explicit admin action."""
-    m = TAG_RE.match(tag or "")
-    if not m:
+    version = release_version(tag)
+    if version is None:
         return {"error": "bad_tag"}
-    version = m.group(1)
+    tag = f"v{version}"
     name = f"gardencontrol-controller-{version}.bin"
     base = f"{GITHUB}/{repo}/releases/download/{tag}/"
     try:
@@ -202,7 +216,7 @@ async def upload(mgr, data_dir: Path, device_id: str, spec: dict, user: dict | N
     except OSError as e:
         job.update(state="failed", error="image_missing", detail=type(e).__name__)
     except Exception as e:  # noqa: BLE001 - a stuck "uploading" job would block every later update of this device
-        log.exception("firmware upload to %s failed", device_id)
+        log.exception("firmware upload to %s failed", device_id.replace("\r", "").replace("\n", ""))
         job.update(state="failed", error="internal_error", detail=type(e).__name__)
     job["finished"] = int(time.time())
     mgr.db.audit("firmware_sent" if job["state"] != "failed" else "firmware_send_failed", user, device_id,

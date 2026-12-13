@@ -110,8 +110,8 @@ Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TL
 
 1. W panelu sterownika (System → Tokeny API) utwórz token z zaznaczonym „Pozwól temu tokenowi aktualizować firmware”
    i podłącz nim sterownik w serwerze (Sterowniki → Dodaj sterownik; dla już dodanego sterownika dodaj go ponownie z nowym tokenem). Istniejącemu tokenowi nie da się dodać uprawnienia.
-2. Ustawienia → Firmware → „Pobierz z wydania GitHub”: podaj tag (np. `v0.4.0`). Serwer pobiera
-   `gardencontrol-controller-<wersja>.bin` i `SHA256SUMS` z `https://github.com/<GC_RELEASES_REPO>/releases/download/<tag>/`
+2. Ustawienia → Firmware → „Pobierz z wydania GitHub”: podaj tag (`vX.Y.Z` albo `vX.Y.Z-alpha|beta|rc.N`, np. `v0.4.0`,
+   `v0.4.0-rc.1`). Serwer pobiera `gardencontrol-controller-<wersja>.bin` i `SHA256SUMS` z `https://github.com/<GC_RELEASES_REPO>/releases/download/<tag>/`
    i zapisuje obraz jako **zweryfikowany** tylko przy zgodnej sumie, wersji i znaczniku obrazu sterownika. Atestacji
    pochodzenia (Sigstore) serwer nie sprawdza.
 3. Przy sterowniku wybierz obraz i „Wyślij do sterownika”. Serwer sprawdza `caps` (`ota_v1`), stan (rozbrojony,
