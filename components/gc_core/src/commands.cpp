@@ -18,6 +18,7 @@ const char* to_string(CmdType t) {
         case CmdType::SetManualDuration: return "set_manual_duration";
         case CmdType::ReportAlarm: return "report_alarm";
         case CmdType::ClearAlarm: return "clear_alarm";
+        case CmdType::SetMaintenance: return "set_maintenance";
     }
     return "unknown";
 }

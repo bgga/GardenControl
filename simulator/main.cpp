@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -432,9 +433,46 @@ int main(int argc, char** argv) {
         std::string s;
         return kv.get("mqtt_pw", s) && !s.empty();
     };
+    // SIMULATED firmware update: the router runs the real checks (session, maintenance lock, image kind,
+    // SHA-256); this writer only parses the ESP image header and app descriptor. Nothing is flashed, nothing restarts.
+    struct SimOtaWriter : gc::OtaWriter {
+        std::atomic<uint32_t>* uploads;
+        std::string head;
+        explicit SimOtaWriter(std::atomic<uint32_t>* u) : uploads(u) {}
+        bool begin(size_t, std::string&) override { return true; }
+        bool write(const uint8_t* d, size_t n, std::string&) override {
+            if (head.size() < 112) head.append(reinterpret_cast<const char*>(d), std::min(n, 112 - head.size()));
+            return true;
+        }
+        bool finish(std::string& version, std::string& err) override {
+            // ESP image: magic 0xE9; app descriptor (magic 0xABCD5432) after the image and first segment headers.
+            static const char kDescMagic[4] = {'\x32', '\x54', '\xcd', '\xab'};
+            if (head.size() < 112 || static_cast<uint8_t>(head[0]) != 0xE9 || head.compare(32, 4, kDescMagic, 4) != 0) {
+                err = "not_an_esp_app_image";
+                return false;
+            }
+            std::string project(head.c_str() + 80, strnlen(head.c_str() + 80, 32));
+            if (project != "gardencontrol") {
+                err = "project_mismatch";
+                return false;
+            }
+            version.assign(head.c_str() + 48, strnlen(head.c_str() + 48, 32));
+            ++*uploads;
+            return true;
+        }
+        bool activate(std::string&) override { return true; }
+        void abort() override {}
+    };
+    static std::atomic<uint32_t> ota_uploads{0};
+    hooks.ota_writer = [] { return std::unique_ptr<gc::OtaWriter>(new SimOtaWriter(&ota_uploads)); };
+    hooks.ota_max_size = [] { return static_cast<size_t>(0x300000); };  // ota_1 size in partitions.csv
+    hooks.ota_restart = [] { return false; };
     if (history_ok)
         hooks.history_query = [&history](uint32_t a, uint32_t b, size_t l, bool t) { return history.query(a, b, l, t); };
     hooks.diagnostics = [&](cJSON* o) {
+        cJSON* oj = cJSON_AddObjectToObject(o, "ota");
+        gc::jadd_bool(oj, "simulated", true);
+        gc::jadd_int(oj, "uploads_accepted", ota_uploads.load());
         gc::HistoryStats hs = history.stats();
         cJSON* h = cJSON_AddObjectToObject(o, "history");
         gc::jadd_bool(h, "persistent", hs.mounted);

@@ -92,6 +92,7 @@ Json status_json(const StatusSnapshot& s, uint64_t now_ms, const DeviceInfo& d) 
     jadd_int(r, "version", s.version);
     jadd_str(r, "mode", to_string(s.mode));
     jadd_bool(r, "armed", is_armed(s.mode));
+    jadd_bool(r, "maintenance", s.maintenance);
     jadd_str(r, "phase", to_string(s.phase));
     jadd_int(r, "revision", cfg ? cfg->revision : 0);
     jadd_int(r, "uptime_s", static_cast<int64_t>(now_ms / 1000));

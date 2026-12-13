@@ -16,17 +16,18 @@ Odpowiedź błędu: `{"error":"<kod>","message":"<opcjonalnie>"}`; błędy walid
 
 | HTTP | Kody `error` |
 |---|---|
-| 400 | `bad_json`, `bad_request`, `request_id_required`, `confirmation_required` |
+| 400 | `bad_json`, `bad_request`, `request_id_required`, `confirmation_required`, `ota_incomplete` |
 | 401 | `unauthorized` (brak/nieważny token, złe hasło) |
-| 403 | `not_allowed`, `setup_closed` (okno kodu setup minęło — restart urządzenia daje nowy kod), `forbidden_host`, `forbidden_origin` |
+| 403 | `not_allowed`, `session_required` (token API zamiast sesji hasła), `setup_closed` (okno kodu setup minęło — restart urządzenia daje nowy kod), `forbidden_host`, `forbidden_origin` |
 | 404 | `not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `disarmed`, `fault`, `busy` (także: poprzednie polecenie wyjścia zdalnego jeszcze niepotwierdzone), `zone_disabled`, `program_disabled`, `already_active`, `queue_full`, `cycle_limit`, `output_unavailable`, `output_unknown`, `alarms_pending`, `outputs_not_off`, `revision_conflict`, `stale_command`, `stop_input_active` (wejście STOP aktywne lub nieczytelne), `cancelled_by_stop` (polecenie było w kolejce, gdy przyszedł STOP — nie zostało wykonane) |
+| 409 | `disarmed`, `fault`, `busy` (także: poprzednie polecenie wyjścia zdalnego jeszcze niepotwierdzone), `zone_disabled`, `program_disabled`, `already_active`, `queue_full`, `cycle_limit`, `output_unavailable`, `output_unknown`, `alarms_pending`, `outputs_not_off`, `revision_conflict`, `stale_command`, `stop_input_active` (wejście STOP aktywne lub nieczytelne), `cancelled_by_stop` (polecenie było w kolejce, gdy przyszedł STOP — nie zostało wykonane), `must_disarm`, `maintenance` (od 0.4.0: aktualizacja firmware) |
+| 408 | `ota_timeout` (od 0.4.0) |
 | 413 | `payload_too_large` |
-| 415 | `unsupported_media_type` (brak `Content-Type: application/json`) |
-| 422 | `invalid_duration`, `invalid_mode`, `invalid_config`, `program_empty`, `weak_password` |
+| 415 | `unsupported_media_type` (brak `Content-Type: application/json`; przy aktualizacji firmware: `application/octet-stream`) |
+| 422 | `invalid_duration`, `invalid_mode`, `invalid_config`, `program_empty`, `weak_password`, `ota_wrong_image`, `ota_not_gardencontrol`, `ota_sha256_mismatch`, `ota_image_invalid` |
 | 429 | `rate_limited` (także backoff logowania; `Retry-After` w sekundach) |
-| 500 | `hal_error`, `storage_error` |
+| 500 | `hal_error`, `storage_error`, `ota_write_failed`, `ota_unavailable` |
 | 501 | `not_implemented` |
 | 503 | `timeout` (silnik nie podjął polecenia w 3 s — polecenie jest wtedy anulowane i **nie** wykona się później; STOP: 2 s) |
 
@@ -59,7 +60,7 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 
 | Ścieżka | Zawartość |
 |---|---|
-| `GET status` | `device`, `boot_id` (od 0.3.0), `version` (licznik snapshotu), `mode` (`disarmed`/`auto`/`manual`/`service`/`fault`), `armed`, `phase` (`idle`/`preopen`/`watering`/`gap`/`postclose`), `revision`, `uptime_s`, `time{valid,utc,local,tz}`, `current` (aktywna sekcja z `remaining_s` lub `null`), `queue`, `outputs[]{ref,role,zone_id,state,simulated,confirmation}`, `inputs[]`, `alarms`, `alarms_blocking`, `next_runs[]{program_id,utc}`, `stats{last_stop_latency_ms,commands_ok,commands_rejected}`, `signals{led,color,blink,brightness_pct,buzzer,quiet,simulated}` (od 0.3.0, patrz „Sygnalizacja”) |
+| `GET status` | `device`, `boot_id` (od 0.3.0), `version` (licznik snapshotu), `mode` (`disarmed`/`auto`/`manual`/`service`/`fault`), `armed`, `maintenance` (od 0.4.0: trwa aktualizacja firmware — uzbrojenie i zmiana konfiguracji odrzucane), `phase` (`idle`/`preopen`/`watering`/`gap`/`postclose`), `revision`, `uptime_s`, `time{valid,utc,local,tz}`, `current` (aktywna sekcja z `remaining_s` lub `null`), `queue`, `outputs[]{ref,role,zone_id,state,simulated,confirmation}`, `inputs[]`, `alarms`, `alarms_blocking`, `next_runs[]{program_id,utc}`, `stats{last_stop_latency_ms,commands_ok,commands_rejected}`, `signals{led,color,blink,brightness_pct,buzzer,quiet,simulated}` (od 0.3.0, patrz „Sygnalizacja”) |
 | `GET zones` | lista sekcji z `active`, `pending`, `queued`, `remaining_s`, `manual_duration_s`, `output_state` |
 | `GET programs` | programy z krokami, dniami, godzinami, `running`, `next_run` |
 | `GET alarms` | aktywne/zatrzaśnięte alarmy `{id,code,detail,severity,active,acked,latched,count,raised_utc}` (`latched` od v0.2.0) |
@@ -114,9 +115,39 @@ Sygnały dźwiękowe: potwierdzenie STOP ALL (400 ms, także w ciszy nocnej; nie
 | `PUT config` | `{"expected_revision":N,"config":{…}}` | walidacja atomowa; `409 revision_conflict`; `409 busy` w trakcie podlewania; zapis A/B z CRC |
 | `POST config/reset` | `{"confirm":"RESET","expected_revision":N}` | przywraca bezpieczną konfigurację domyślną (nie usuwa hasła administratora) |
 | `POST secrets/mqtt` | `{"password":"…"}` | hasło MQTT tylko do zapisu (pusty ciąg usuwa) |
+| `POST ota` | obraz `.bin` (`application/octet-stream`) | od 0.4.0: aktualizacja firmware, patrz „Aktualizacja firmware” |
 | `POST signals/test` | `{}` | od 0.3.0: test diody stanu (czerwona, zielona, niebieska, biała po 0,6 s) i jeden dźwięk 200 ms — także gdy są wyłączone w konfiguracji lub trwa cisza nocna; `501 not_implemented` bez sprzętowej obsługi |
 
 Odpowiedź polecenia: `{"ok":true,…}` lub błąd z tabeli powyżej.
+
+### Aktualizacja firmware (od 0.4.0, ADR-032)
+
+`POST /api/v1/ota`, treść: plik obrazu sterownika (`controller/gardencontrol-controller-<wersja>.bin` z wydania),
+`Content-Type: application/octet-stream`, opcjonalnie nagłówek `X-Image-SHA256: <64 hex>` (wartość z `SHA256SUMS`).
+
+- **Kto:** wyłącznie sesja hasła z panelu lokalnego. Token API (GardenControl Server) → `403 session_required`.
+- **Kiedy:** sterownik rozbrojony (`409 must_disarm`), bez pracującej ani oczekującej sekcji (`409 busy`), wszystkie wyjścia
+  potwierdzone jako wyłączone (`409 outputs_not_off`). Sprawdza to silnik i zakłada blokadę konserwacji (`maintenance` w
+  `GET status`): do restartu albo błędu uzbrojenie i zmiana konfiguracji zwracają `409 maintenance`. STOP działa zawsze.
+  Pozostawiona blokada wygasa po 10 min.
+- **Kontrola obrazu:**
+  - znacznik typu obrazu w treści: obraz commissioning → `422 ota_wrong_image`; obraz bez znacznika (także sterowniki
+    sprzed 0.4.0) → `422 ota_not_gardencontrol`;
+  - SHA-256 całego pliku, jeśli podano nagłówek → `422 ota_sha256_mismatch`;
+  - na urządzeniu: format, układ, suma kontrolna i SHA-256 dołączone przez ESP-IDF, nazwa projektu → `422 ota_image_invalid`;
+  - rozmiar ≤ partycja OTA (3 MB) → `413`.
+  - Podpisu obrazu nie ma (decyzja właściciela 2026-12-13): każdy, kto zna hasło panelu, może wgrać dowolny obraz z tym znacznikiem.
+- **Wynik:** `{"ok":true,"version":"…","bytes":N,"restarting":true}`. Restart po 2 s. Nowa wersja startuje **na próbę**: po
+  `CONFIG_GC_OTA_CONFIRM_AFTER_S` (60 s) poprawnej pracy (przekaźniki zainicjowane i wyłączone, NVS, konfiguracja, serwer
+  WWW, silnik) zatwierdza się sama (zdarzenie `ota_confirmed`). Jeśli przed `CONFIG_GC_OTA_CONFIRM_DEADLINE_S` (180 s) nie
+  jest zdrowa albo zrestartuje się wcześniej, bootloader wraca do poprzedniej wersji (`ota_rollback`).
+- **W trakcie** (kilka sekund na 1 MB) jedyny wątek serwera WWW jest zajęty: panel i REST nie odpowiadają. STOP z wejścia
+  DI i z MQTT działa.
+- Zdarzenia (`type: info`): `maintenance_on`, `ota_started`, `ota_failed` (`detail`: kod), `ota_applied` (`detail`: wersja),
+  `maintenance_off`, po restarcie `ota_confirmed` / `ota_rollback`.
+- `GET diagnostics` → `ota{image, running_partition, running_version, pending_verify, next_partition, max_image_bytes,
+  last_rejected_version}`; w symulatorze `ota{simulated, uploads_accepted}`: symulator sprawdza obraz tak samo, ale niczego
+  nie wgrywa i nie restartuje się.
 
 ## Symulator (`/api/v1/sim/*`)
 

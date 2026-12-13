@@ -159,3 +159,18 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Decyzja: niezależne odcięcie zasilania zaworów (wyłącznik 24 VAC albo zawór główny NC sterowany poza ekspanderem) jest warunkiem instalacji z wodą. Przed wgrywaniem firmware, podłączeniem USB do komputera i otwarciem konsoli: STOP i odcięcie zasilania zaworów. Zasady w `SAFETY.md`. Bez zmiany firmware i bez haka w bootloaderze (zysk tylko w oknie około 0,2 s po resecie).
 - Konsekwencje: HIL-04 zostaje opisanym ograniczeniem sprzętu. O tym, czy bramka wydania stabilnego może go przyjąć z tym warunkiem, decyduje właściciel. Instrukcja instalacji musi opisać odcięcie, zanim zawory zostaną podłączone.
 
+## ADR-032 — Aktualizacja firmware przez panel lokalny (OTA) bez podpisu, z blokadą konserwacji i rollbackiem
+- Kontekst: wgrywanie przez USB przełącza układ w tryb pobierania, w którym przekaźnik zostaje włączony (HIL-04), i wymaga komputera przy płytce. Tablica partycji ma dwa sloty aplikacji po 3 MB, rollback bootloadera jest włączony (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`). REQUIREMENTS P1: OTA przez lokalne WWW, zakaz podczas podlewania, rollback.
+- Decyzja:
+  - `POST /api/v1/ota` tylko z sesją hasła (token API serwera nie może), strumieniowo (dedykowany handler HTTP, bez buforowania obrazu w RAM).
+  - Warunki sprawdza silnik przy zakładaniu blokady konserwacji (`CmdType::SetMaintenance`): rozbrojony, nic nie pracuje ani nie czeka, wyjścia potwierdzone OFF. Blokada odrzuca uzbrojenie i zmianę konfiguracji do restartu lub błędu, wygasa po 10 min. STOP działa zawsze.
+  - Kontrola obrazu: znacznik typu `GC-IMAGE-KIND:controller;` / `…commissioning;` wyszukiwany w strumieniu (skaner trzyma znaczniki zaciemnione XOR, więc obraz zawiera tylko własny), opcjonalny SHA-256 z `SHA256SUMS`, kontrola ESP-IDF (`esp_ota_end`: format, układ, suma, dołączony SHA-256) i nazwa projektu.
+  - **Bez podpisu** — decyzja właściciela 2026-12-13 („tylko integralność”). Autentyczność zapewnia hasło panelu.
+  - Nowy obraz startuje na próbę (`ESP_OTA_IMG_PENDING_VERIFY`). Logika `gc::ota_health` w `gc_core`: zatwierdzenie po 60 s, gdy przekaźniki są zainicjowane i wyłączone, NVS i konfiguracja w porządku, serwer WWW działa, silnik publikuje migawki. Brak zdrowia po 180 s albo restart przed zatwierdzeniem → rollback. Łącze sieciowe nie jest wymagane (kabel może być wyjęty).
+  - Symulator: te same kontrole w routerze, zapis symulowany (nagłówek obrazu i deskryptor aplikacji), bez restartu.
+- Konsekwencje:
+  - Obrazy sprzed 0.4.0 nie mają znacznika, więc nie da się do nich wrócić przez OTA (tylko USB).
+  - W trakcie wysyłania (kilka sekund) jedyny wątek serwera WWW jest zajęty; STOP z DI i MQTT działa.
+  - Nowe kody błędów `must_disarm`, `maintenance`, `ota_*`; pole `maintenance` w `GET status`; `ota` w diagnostyce; zdarzenia `ota_*`, `maintenance_*`.
+  - HIL-26 wymagany od 0.4.0. Wysyłanie aktualizacji z GardenControl Server (H9) wymagałoby osobnej decyzji, bo token celowo nie ma tego prawa.
+

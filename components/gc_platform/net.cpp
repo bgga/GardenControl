@@ -2,6 +2,7 @@
 // outputs directly; every command goes through the engine CommandBus via ApiRouter/MqttBridge.
 #include <sys/time.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -16,12 +17,15 @@
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_netif_sntp.h"
+#include "esp_ota_ops.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "gc/api.hpp"
 #include "gc/auth.hpp"
 #include "gc/mqtt_bridge.hpp"
+#include "gc/ota.hpp"
 #include "gcp/app.hpp"
 #include "gcp/eth.hpp"
 #include "gcp/modbus_rtu.hpp"
@@ -41,6 +45,10 @@ extern const uint8_t app_css_gz_end[] asm("_binary_app_css_gz_end");
 namespace gcp {
 
 static const char* TAG = "gc.net";
+
+// Image kind marker found by gc::ImageKindScanner during a firmware upload (ADR-032). Referenced by the
+// diagnostics, so the linker keeps it.
+__attribute__((used)) static const char kImageMarker[] = "GC-IMAGE-KIND:controller;";
 static const char* kCsp =
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
     "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
@@ -221,6 +229,7 @@ static const char* status_line(int s) {
         case 404: return "404 Not Found";
         case 405: return "405 Method Not Allowed";
         case 409: return "409 Conflict";
+        case 408: return "408 Request Timeout";
         case 413: return "413 Payload Too Large";
         case 415: return "415 Unsupported Media Type";
         case 422: return "422 Unprocessable Entity";
@@ -239,8 +248,7 @@ static void common_headers(httpd_req_t* req, bool api) {
     httpd_resp_set_hdr(req, "Cache-Control", api ? "no-store" : "no-cache");
 }
 
-static esp_err_t api_handler(httpd_req_t* req) {
-    gc::HttpRequest r;
+static void read_request(httpd_req_t* req, gc::HttpRequest& r) {
     switch (req->method) {
         case HTTP_GET: r.method = "GET"; break;
         case HTTP_POST: r.method = "POST"; break;
@@ -267,8 +275,28 @@ static esp_err_t api_handler(httpd_req_t* req) {
     header("Content-Type", 64, r.content_type);
     header("Origin", 128, r.origin);
     header("Host", 128, r.host);
+    header("X-Image-SHA256", 72, r.image_sha256);
+}
+
+static esp_err_t send_response(httpd_req_t* req, const gc::HttpResponse& resp) {
+    char retry[12];
+    httpd_resp_set_status(req, status_line(resp.status));
+    httpd_resp_set_type(req, resp.content_type.c_str());
+    common_headers(req, true);
+    if (resp.retry_after_s) {
+        snprintf(retry, sizeof retry, "%u", static_cast<unsigned>(resp.retry_after_s));
+        httpd_resp_set_hdr(req, "Retry-After", retry);
+    }
+    return httpd_resp_send(req, resp.body.data(), static_cast<ssize_t>(resp.body.size()));
+}
+
+static esp_err_t api_handler(httpd_req_t* req) {
+    gc::HttpRequest r;
+    read_request(req, r);
     gc::HttpResponse resp;
-    if (req->content_len > gc::ApiRouter::body_limit(r.method, r.path)) {
+    if (r.path == gc::ApiRouter::kOtaPath) {
+        resp = gc::ApiRouter::error(404, "not_found");  // served by ota_handler; never buffered here
+    } else if (req->content_len > std::min(gc::ApiRouter::body_limit(r.method, r.path), gc::ApiRouter::kMaxBody)) {
         resp = gc::ApiRouter::error(413, "payload_too_large");  // before reading anything
     } else {
         r.body.resize(req->content_len);
@@ -286,15 +314,128 @@ static esp_err_t api_handler(httpd_req_t* req) {
         }
         resp = s_net.api->handle(r);
     }
-    char retry[12];
-    httpd_resp_set_status(req, status_line(resp.status));
-    httpd_resp_set_type(req, resp.content_type.c_str());
-    common_headers(req, true);
-    if (resp.retry_after_s) {
-        snprintf(retry, sizeof retry, "%u", static_cast<unsigned>(resp.retry_after_s));
-        httpd_resp_set_hdr(req, "Retry-After", retry);
+    return send_response(req, resp);
+}
+
+// ---------------------------------------------------------------- firmware update (ADR-032)
+// Writes the inactive slot with sequential erase (no multi-second erase of the whole slot up front).
+class EspOtaWriter : public gc::OtaWriter {
+public:
+    bool begin(size_t size, std::string& err) override {
+        part_ = esp_ota_get_next_update_partition(nullptr);
+        if (!part_) { err = "no_update_partition"; return false; }
+        if (size > part_->size) { err = "too_large"; return false; }
+        esp_err_t e = esp_ota_begin(part_, OTA_WITH_SEQUENTIAL_WRITES, &h_);
+        if (e != ESP_OK) { err = esp_err_to_name(e); return false; }
+        open_ = true;
+        return true;
     }
-    return httpd_resp_send(req, resp.body.data(), static_cast<ssize_t>(resp.body.size()));
+    bool write(const uint8_t* data, size_t len, std::string& err) override {
+        esp_err_t e = esp_ota_write(h_, data, len);
+        if (e != ESP_OK) { err = esp_err_to_name(e); return false; }
+        return true;
+    }
+    bool finish(std::string& version, std::string& err) override {
+        esp_err_t e = esp_ota_end(h_);  // verifies the image (format, chip, checksum, appended SHA-256)
+        open_ = false;
+        if (e != ESP_OK) { err = esp_err_to_name(e); return false; }
+        esp_app_desc_t d = {};
+        e = esp_ota_get_partition_description(part_, &d);
+        if (e != ESP_OK) { err = esp_err_to_name(e); return false; }
+        if (std::strncmp(d.project_name, esp_app_get_description()->project_name, sizeof d.project_name) != 0) {
+            err = "project_mismatch";
+            return false;
+        }
+        version.assign(d.version, strnlen(d.version, sizeof d.version));
+        return true;
+    }
+    bool activate(std::string& err) override {
+        esp_err_t e = esp_ota_set_boot_partition(part_);
+        if (e != ESP_OK) { err = esp_err_to_name(e); return false; }
+        return true;
+    }
+    void abort() override {
+        if (open_) esp_ota_abort(h_);
+        open_ = false;
+    }
+
+private:
+    const esp_partition_t* part_ = nullptr;
+    esp_ota_handle_t h_ = 0;
+    bool open_ = false;
+};
+
+static esp_err_t ota_handler(httpd_req_t* req) {
+    gc::HttpRequest r;
+    read_request(req, r);
+    int timeouts = 0;
+    gc::HttpResponse resp = s_net.api->ota_upload(r, req->content_len, [req, &timeouts](uint8_t* buf, size_t max) {
+        int n = httpd_req_recv(req, reinterpret_cast<char*>(buf), max);
+        if (n == HTTPD_SOCK_ERR_TIMEOUT) return ++timeouts > 3 ? -1 : 0;
+        timeouts = 0;
+        return n > 0 ? n : -1;
+    });
+    return send_response(req, resp);
+}
+
+static void ota_restart_cb(void*) {
+    ESP_LOGW(TAG, "restarting into the new firmware image");
+    esp_restart();  // shutdown handler switches the relays off first
+}
+
+// Trial boot after an update: confirm the image once it is healthy, otherwise roll back (bootloader rollback).
+struct OtaTrial {
+    bool pending = false;
+    bool done = false;
+};
+static OtaTrial s_ota;
+
+static void ota_trial_check(App& a, uint64_t now) {
+    if (!s_ota.pending || s_ota.done) return;
+    auto snap = a.engine.snapshot();
+    gc::OtaHealthInput in;
+    in.uptime_ms = now;
+    // Outputs belong to the engine thread: judge them from its snapshot.
+    in.relays_ok = a.board.relays_ok && snap &&
+                   std::all_of(snap->outputs.begin(), snap->outputs.end(),
+                               [](const gc::OutputChannelState& c) { return c.state == gc::OutState::Off; });
+    in.storage_ok = a.board.nvs_ok;
+    in.config_ok = snap && !snap->boot.config_corrupt;
+    in.http_ok = s_net.http != nullptr;
+    in.engine_alive = snap && now - snap->taken_ms < 5000;
+    gc::OtaVerdict v = gc::ota_health(in, CONFIG_GC_OTA_CONFIRM_AFTER_S * 1000ull, CONFIG_GC_OTA_CONFIRM_DEADLINE_S * 1000ull);
+    if (v == gc::OtaVerdict::Wait) return;
+    s_ota.done = true;
+    const char* ver = esp_app_get_description()->version;
+    if (v == gc::OtaVerdict::Valid) {
+        esp_err_t e = esp_ota_mark_app_valid_cancel_rollback();
+        ESP_LOGI(TAG, "firmware %s confirmed after trial boot: %s", ver, esp_err_to_name(e));
+        a.log.add(gc::Event{0, now, a.board.clock.wall().utc, gc::EventType::Info, gc::Origin::System, 0, 0, 0,
+                            "ota_confirmed", ver});
+        return;
+    }
+    ESP_LOGE(TAG, "firmware %s failed its trial (relays=%d nvs=%d config=%d http=%d engine=%d) - rolling back", ver,
+             in.relays_ok, in.storage_ok, in.config_ok, in.http_ok, in.engine_alive);
+    a.log.add(gc::Event{0, now, a.board.clock.wall().utc, gc::EventType::Info, gc::Origin::System, 0, 0, 0,
+                        "ota_rollback", ver});
+    vTaskDelay(pdMS_TO_TICKS(200));  // let the history writer see the event
+    esp_ota_mark_app_invalid_rollback_and_reboot();
+}
+
+static void ota_diag(cJSON* o) {
+    cJSON* j = cJSON_AddObjectToObject(o, "ota");
+    const esp_partition_t* run = esp_ota_get_running_partition();
+    const esp_partition_t* next = esp_ota_get_next_update_partition(nullptr);
+    gc::jadd_str(j, "image", std::string(kImageMarker + 14, sizeof kImageMarker - 16));
+    gc::jadd_str(j, "running_partition", run ? run->label : "");
+    gc::jadd_str(j, "running_version", esp_app_get_description()->version);
+    gc::jadd_bool(j, "pending_verify", s_ota.pending && !s_ota.done);
+    gc::jadd_str(j, "next_partition", next ? next->label : "");
+    gc::jadd_int(j, "max_image_bytes", next ? static_cast<int64_t>(next->size) : 0);
+    const esp_partition_t* bad = esp_ota_get_last_invalid_partition();
+    esp_app_desc_t d = {};
+    if (bad && esp_ota_get_partition_description(bad, &d) == ESP_OK)
+        gc::jadd_str(j, "last_rejected_version", std::string(d.version, strnlen(d.version, sizeof d.version)));
 }
 
 struct Asset {
@@ -343,6 +484,14 @@ static void http_start() {
         u.user_ctx = const_cast<Asset*>(&a);
         httpd_register_uri_handler(s_net.http, &u);
     }
+    {
+        // Registered before /api/*: handlers are matched in registration order.
+        httpd_uri_t u = {};
+        u.uri = gc::ApiRouter::kOtaPath;
+        u.method = HTTP_POST;
+        u.handler = ota_handler;
+        httpd_register_uri_handler(s_net.http, &u);
+    }
     for (httpd_method_t m : {HTTP_GET, HTTP_POST, HTTP_PUT, HTTP_DELETE}) {
         httpd_uri_t u = {};
         u.uri = "/api/*";
@@ -388,6 +537,7 @@ static void service_task(void*) {
             last_rtc = now;
         }
         if (s_net.app->history_ok) s_net.app->history.pump(8);
+        ota_trial_check(*s_net.app, now);
         if (s_net.mqtt_restart.exchange(false)) mqtt_start(s_net.app->engine.snapshot()->config->mqtt);
         {
             std::lock_guard<std::mutex> lk(s_net.mqtt_mu);
@@ -490,6 +640,7 @@ void net_start(App& a) {
         gc::jadd_str(n, "ip", es.ip);
         gc::jadd_str(n, "mac", es.mac);
         gc::jadd_int(n, "link_changes", es.link_changes);
+        ota_diag(o);
         modbus_diag(o);
         cJSON* q = cJSON_AddObjectToObject(o, "mqtt");
         std::lock_guard<std::mutex> lk(s_net.mqtt_mu);
@@ -512,6 +663,29 @@ void net_start(App& a) {
             gc::jadd_int(q, "event_gaps", st.event_gaps);
         }
     };
+    hooks.ota_writer = []() { return std::unique_ptr<gc::OtaWriter>(new EspOtaWriter()); };
+    hooks.ota_max_size = []() {
+        const esp_partition_t* p = esp_ota_get_next_update_partition(nullptr);
+        return p ? static_cast<size_t>(p->size) : static_cast<size_t>(0);
+    };
+    hooks.ota_restart = []() {
+        static esp_timer_handle_t t = nullptr;
+        if (!t) {
+            esp_timer_create_args_t ta = {};
+            ta.callback = ota_restart_cb;
+            ta.name = "gc_ota_restart";
+            if (esp_timer_create(&ta, &t) != ESP_OK) return false;
+        }
+        return esp_timer_start_once(t, 2000 * 1000) == ESP_OK;  // lets the HTTP response reach the browser
+    };
+    {
+        esp_ota_img_states_t st;
+        const esp_partition_t* run = esp_ota_get_running_partition();
+        s_ota.pending = run && esp_ota_get_state_partition(run, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY;
+        if (s_ota.pending)
+            ESP_LOGW(TAG, "firmware %s on trial: confirmed after %d s if healthy, otherwise rolled back",
+                     esp_app_get_description()->version, CONFIG_GC_OTA_CONFIRM_AFTER_S);
+    }
     s_net.api.reset(new gc::ApiRouter(a.engine, a.log, *s_net.auth, s_net.info, a.inv, hooks));
 
     gc::ConfigPtr cfg = a.engine.snapshot()->config;

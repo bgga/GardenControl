@@ -26,6 +26,9 @@ namespace gcp {
 
 static constexpr uint32_t kMaxPulseMs = 5000;
 
+// Image kind marker (ADR-032): a firmware upload over the controller's web panel refuses this image.
+__attribute__((used)) static const char kImageMarker[] = "GC-IMAGE-KIND:commissioning;";
+
 static int cmd_info(int, char**) {
     Board& b = board();
     esp_chip_info_t ci;
@@ -37,6 +40,7 @@ static int cmd_info(int, char**) {
     const esp_app_desc_t* d = esp_app_get_description();
     printf("GardenControl COMMISSIONING firmware %s (IDF %s)\n", d->version, d->idf_ver);
     printf("status: UNVERIFIED_HARDWARE - bench use only, no valves connected\n");
+    printf("image: %.13s (not accepted by a firmware upload over the web panel)\n", kImageMarker + 14);
     printf("chip: esp32s3 rev %d.%d cores=%d flash=%" PRIu32 " bytes\n", ci.revision / 100, ci.revision % 100,
            ci.cores, flash);
     printf("eth mac (derived): %02x:%02x:%02x:%02x:%02x:%02x\n", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);

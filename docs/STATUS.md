@@ -367,3 +367,26 @@ Bez sprzętu:
     0.3.0-rc.1 (commissioning i sterownik, `UNVERIFIED_HARDWARE`). Wersji 0.2.0 tam nie ma, bo nie ma wydania GitHub.
   - Pages włączone przez właściciela: źródło GitHub Actions, `GC_PAGES=true`, w środowisku `github-pages` reguły
     `master` i tag `v*`.
+
+## Sesja 11 — aktualizacja firmware przez panel (OTA), 0.4.0-dev (2026-12-13, gałąź `feature/ota`)
+- Prośba właściciela: Wi-Fi i OTA. Decyzje: OTA najpierw; **bez podpisu obrazu** („tylko integralność”); antena jest;
+  PSRAM włączony razem z Wi-Fi (następny krok). `VERSION` → `0.4.0-dev`.
+- Zakres OTA (ADR-032):
+  - `gc_core`: `ota.hpp/.cpp` (skaner typu obrazu, decyzja kontroli zdrowia), blokada konserwacji w kontrolerze
+    (`CmdType::SetMaintenance`, `Err::MustDisarm`, `Err::Maintenance`), `ApiRouter::ota_upload` (strumieniowo).
+  - Firmware: `EspOtaWriter` (zapis sekwencyjny, `esp_ota_end`, nazwa projektu), dedykowany handler HTTP, restart
+    po 2 s, próba po restarcie w zadaniu serwisowym, diagnostyka `ota`, znaczniki obrazu w sterowniku i commissioning.
+  - Symulator: symulowany zapis (nagłówek ESP i deskryptor aplikacji), bez restartu.
+  - Panel: karta „Aktualizacja firmware” (XHR z postępem, opcjonalny SHA-256, oczekiwanie na nowy `boot_id`).
+  - Dokumentacja: API.md („Aktualizacja firmware”), SAFETY, DECISIONS (ADR-032), REQUIREMENTS, ROADMAP, TESTING,
+    README, CHANGELOG, HARDWARE_VALIDATION (HIL-26, bramka od 0.4.0).
+- Sprawdzone na serwerze:
+  - znaczniki w prawdziwych obrazach: sterownik zawiera tylko `controller`, commissioning tylko `commissioning`;
+  - symulator przez REST na obrazach z `dist/`: obraz sterownika 0.4.0-dev z SHA-256 → 200; commissioning →
+    `ota_wrong_image`; obraz 0.3.0-rc.1 bez znacznika → `ota_not_gardencontrol`; zła suma → `ota_sha256_mismatch`;
+    uzbrojony → odrzucone; blokada zwalniana po każdym błędzie (zdarzenia w historii).
+- Weryfikacja (`gc-verify`): testy hosta ALL PASS (`gc_tests` 143/143 ×3 Debug, ASan+UBSan, TSan; symulacje awarii,
+  E2E MQTT, pytest 57, E2E serwera, vitest 17), lint PASS (po poprawce dwóch ustaleń clang-tidy), build ESP32-S3
+  0 ostrzeżeń: sterownik 847 776 B (0.3.0: około 0,8 MB), commissioning 470 592 B.
+- **Niezweryfikowane na płytce:** zapis do slotu, próba i rollback, czas wysyłania, zachowanie przekaźników przy
+  restarcie po aktualizacji — HIL-26.

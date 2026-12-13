@@ -160,6 +160,9 @@ void HttpServer::serve(int fd) {
         return;
     }
     size_t clen = 0;
+    // Firmware upload (simulated): the image may be larger than any other request body.
+    const bool ota = req.method == "POST" && target == gc::ApiRouter::kOtaPath;
+    const size_t max_body = ota ? gc::ApiRouter::kMaxOtaBody : cfg_.max_body;
     while (std::getline(hs, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         size_t c = line.find(':');
@@ -170,7 +173,7 @@ void HttpServer::serve(int fd) {
         if (k == "content-length") {
             char* end = nullptr;
             unsigned long long x = std::strtoull(v.c_str(), &end, 10);
-            if (*end != '\0' || x > cfg_.max_body) {
+            if (*end != '\0' || x > max_body) {
                 respond(fd, gc::ApiRouter::error(413, "payload_too_large"), true);
                 return;
             }
@@ -183,6 +186,8 @@ void HttpServer::serve(int fd) {
             req.origin = v;
         } else if (k == "host") {
             req.host = v;
+        } else if (k == "x-image-sha256") {
+            req.image_sha256 = v;
         } else if (k == "transfer-encoding") {
             respond(fd, gc::ApiRouter::error(501, "not_implemented"), true);
             return;

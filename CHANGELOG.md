@@ -2,7 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantyczne. Wydania przed walidacją HIL mają status UNVERIFIED_HARDWARE.
 
-## [Unreleased]
+## [Unreleased] — 0.4.0-dev — UNVERIFIED_HARDWARE
+
+### Dodano
+- **Aktualizacja firmware przez panel lokalny (OTA, ADR-032):** `POST /api/v1/ota`, karta „Aktualizacja firmware” w
+  zakładce System.
+  - Tylko sesja hasła, tylko przy rozbrojonym i bezczynnym sterowniku. Silnik zakłada blokadę konserwacji
+    (`maintenance` w `GET status`), która odrzuca uzbrojenie i zmianę konfiguracji do restartu.
+  - Kontrola: typ obrazu (znacznik `GC-IMAGE-KIND`), opcjonalny SHA-256 z `SHA256SUMS`, kontrola obrazu ESP-IDF, nazwa
+    projektu. Bez podpisu (decyzja właściciela).
+  - Nowa wersja startuje na próbę: zatwierdza się po 60 s poprawnej pracy, inaczej bootloader wraca do poprzedniej.
+  - Symulator: te same kontrole, zapis symulowany. Diagnostyka `ota`, zdarzenia `ota_*`, kody błędów `must_disarm`,
+    `maintenance`, `ota_*`. Kconfig `GC_OTA_CONFIRM_AFTER_S`, `GC_OTA_CONFIRM_DEADLINE_S`.
+  - Testy: `tests/test_ota.cpp` (7 przypadków, `gc_tests` 143/143). Na płytce: HIL-26 (wymagany od 0.4.0).
 
 ## [0.3.0-rc.1] — 2026-12-13 — pre-release, UNVERIFIED_HARDWARE
 

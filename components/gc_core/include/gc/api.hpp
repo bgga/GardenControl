@@ -3,6 +3,7 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 
@@ -22,6 +23,7 @@ struct HttpRequest {
     std::string content_type;   // Content-Type header
     std::string origin;         // Origin header (browsers send it on cross-origin and POST requests)
     std::string host;           // Host header
+    std::string image_sha256;   // X-Image-SHA256 header (firmware upload only, optional)
 };
 
 struct HttpResponse {
@@ -29,6 +31,20 @@ struct HttpResponse {
     std::string content_type = "application/json; charset=utf-8";
     std::string body;
     uint32_t retry_after_s = 0;
+};
+
+// Firmware update target (docs/API.md "Aktualizacja firmware", ADR-032). The platform writes the inactive
+// application slot; the router decides what is accepted. Every call reports a short error code on failure.
+class OtaWriter {
+public:
+    virtual ~OtaWriter() = default;
+    virtual bool begin(size_t image_size, std::string& err) = 0;
+    virtual bool write(const uint8_t* data, size_t len, std::string& err) = 0;
+    // Completes the image and validates it (format, checksum, chip, project). Fills the image's version.
+    virtual bool finish(std::string& version, std::string& err) = 0;
+    // Selects the new image for the next boot (on trial until it confirms itself).
+    virtual bool activate(std::string& err) = 0;
+    virtual void abort() = 0;
 };
 
 struct ApiHooks {
@@ -46,6 +62,11 @@ struct ApiHooks {
     // Local signalling (optional, docs/API.md): adds "signals" to GET status; starts the LED/buzzer test.
     std::function<void(cJSON* status)> signals_status;
     std::function<void()> signals_test;
+    // Firmware update (optional; nullptr => 501 not_implemented). ota_max_size: inactive slot size in bytes.
+    // ota_restart: schedule the restart into the new image; false = no restart (simulator).
+    std::function<std::unique_ptr<OtaWriter>()> ota_writer;
+    std::function<size_t()> ota_max_size;
+    std::function<bool()> ota_restart;
     // Simulator-only endpoints under /api/v1/sim/ (nullptr on the device => 404).
     std::function<HttpResponse(const HttpRequest& r, const std::string& subpath)> sim;
 };
@@ -63,6 +84,13 @@ public:
 
     ApiRouter(Engine& engine, EventLog& log, Auth& auth, const DeviceInfo& info, const Inventory& inv, ApiHooks hooks);
     HttpResponse handle(const HttpRequest& r);
+    // Streaming firmware upload (POST /api/v1/ota). read() returns bytes (>0), 0 when nothing arrived yet
+    // (timeout, retry) or <0 on a broken connection. handle() uses it with the request body (simulator, tests).
+    using BodyReader = std::function<int(uint8_t* buf, size_t max)>;
+    static constexpr const char* kOtaPath = "/api/v1/ota";
+    static constexpr size_t kMaxOtaBody = 4 * 1024 * 1024;
+    static constexpr uint32_t kOtaTimeoutMs = 180000;
+    HttpResponse ota_upload(const HttpRequest& r, size_t content_len, const BodyReader& read);
 
     static int http_status(Err e);
     static HttpResponse error(int status, const char* code, const std::string& message = std::string());
@@ -71,6 +99,7 @@ public:
 
 private:
     HttpResponse route(const HttpRequest& r, uint64_t now);
+    bool precheck(const HttpRequest& r, HttpResponse& out) const;
     HttpResponse auth_routes(const HttpRequest& r, const std::string& sub, uint64_t now);
     HttpResponse token_routes(const HttpRequest& r, const std::string* seg, size_t n, uint64_t now);
     HttpResponse get_config();

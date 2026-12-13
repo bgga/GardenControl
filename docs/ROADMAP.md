@@ -25,7 +25,7 @@ Nie zaczynaj P2 przed stabilizacją P0. Realizuj P1 małymi fragmentami; nie blo
 | H10 | Lokalna sygnalizacja: dioda RGB i brzęczyk (P1, ADR-030) | testy hosta, symulator, panel, build ESP32-S3 bez ostrzeżeń | ukończona; na płytce kolory, ton 4000 Hz i stany potwierdzone (HIL-15/24/25 częściowo) |
 | H7 | Tokeny API w panelu sterownika | panel + test w przeglądarce | ukończona |
 | H8 | CI/CD: GitHub Actions, wydania, obraz GHCR, instalator ESP Web Tools (ADR-028) | lint + pełna regresja lokalnie; pierwszy przebieg na GitHubie | CI na `master` zielone, obraz GHCR opublikowany; *Release*, *Pages*, *Promote* jeszcze nie uruchomione |
-| H9 | OTA (P1) → dystrybucja firmware z serwera; przepływomierz → pomiar wody | każda funkcja testowana; sprzętowo niezweryfikowane wyłączone | nie rozpoczęta |
+| H9 | OTA (P1) → dystrybucja firmware z serwera; przepływomierz → pomiar wody | każda funkcja testowana; sprzętowo niezweryfikowane wyłączone | OTA przez panel lokalny w 0.4.0-dev (ADR-032, testy hosta i symulator, HIL-26 do wykonania); dystrybucja z serwera i przepływomierz nie rozpoczęte |
 
 Serwer nie przesuwa bramek bezpieczeństwa: sterownik bez HIL pozostaje UNVERIFIED_HARDWARE niezależnie od stanu serwera. Wydanie 0.3.0 (firmware + serwer) dopiero po scaleniu gałęzi i decyzji, na której wersji firmware wykonano HIL.
 
