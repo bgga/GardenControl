@@ -1,9 +1,9 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-12 (sesja 10: płytka dostarczona, pierwsza sesja stołowa — kopia fabrycznej flash, commissioning 0.2.0 na płytce; wcześniej sesja 9: skille Claude Code; sesja 6: audyt 0.3.0-dev — [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md))
+Ostatnia aktualizacja: 2026-12-13 (sesja 10: pierwsza sesja stołowa na płytce, PR #12 scalony — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5; wcześniej sesja 9: skille Claude Code; sesja 6: audyt 0.3.0-dev — [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md))
 
-- **Wydanie do testów sprzętowych: 0.2.0** — tag `v0.2.0`, artefakty `dist/0.2.0` (UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS). Do HIL używać tej wersji (prompt na tagu: `PROMPT_HARDWARE.md` w katalogu głównym; na `master`: `docs/development/PROMPT_HARDWARE.md`).
-- **Wersja rozwojowa: 0.3.0-dev** — gałąź `master` (od scalenia `76a2a30`, 2026-12-11; wcześniej `feature/hybrid-server` i `feature/ci-cd`): protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Obrazy `dist/0.3.0-dev` zbudowane z commitu `f0ca748` (wyłącznie do przyszłych HIL-21…23, nie zamiast 0.2.0). Na płytce działał dotąd tylko obraz commissioning 0.2.0 (sesja 10). Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
+- **Wersja na płytce i do dalszych testów HIL: 0.3.0-dev** (decyzja właściciela 2026-12-13) — gałąź `master`, obrazy `dist/0.3.0-dev` (lokalnie, z `f08bd23`). Status UNVERIFIED_HARDWARE. Zaliczone: HIL-02, 05, 08, 12, 14, 15, 16, 19, 20; częściowo: HIL-01, 03, 07, 09, 10, 11, 17, 18, 21, 22, 24, 25; HIL-04 niezaliczony (ograniczenie sprzętu); niewykonane: HIL-06, 13, 23. Prompt kolejnej sesji: `docs/development/PROMPT_HARDWARE.md`.
+- **0.2.0** (tag `v0.2.0`, `dist/0.2.0`): wersja pierwszych testów na płytce (commissioning i sterownik), zastąpiona przez 0.3.0-dev. Zawory nadal odłączone: bramka HIL nie jest zamknięta, a niezależne odcięcie zasilania zaworów jest obowiązkowe (SAFETY.md).
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -131,8 +131,8 @@ Pełny raport: [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md). 27 ustaleń: 1 wysoki
   - Panel w przeglądarce (Playwright): wskaźnik na pulpicie, sekcja konfiguracji, przycisk testu, konsola bez błędów.
   - Pełna regresja `GC_TEST_STRICT=1 scripts/test.sh`: `gc_tests` 136/136 ×3 (Debug, ASan+UBSan, TSan), `node --check`, symulacje awarii ALL PASS, E2E MQTT, pytest 57, E2E serwera, vitest 17 — ALL HOST TESTS PASSED. `scripts/lint.sh`: LINT PASSED (clang-tidy wykrył powtórzone gałęzie `switch` w `signals.cpp` — poprawione).
 - Niezweryfikowane sprzętowo:
-  - kolejność kolorów (GRB według noty katalogowej), widoczność przy 15 %;
-  - typ brzęczyka i najlepsza częstotliwość (domyślnie 2700 Hz);
+  - kolejność kolorów (GRB według noty katalogowej), widoczność przy 15 % — sesja 10: na płytce RGB, poprawione;
+  - typ brzęczyka i najlepsza częstotliwość (domyślnie 2700 Hz) — sesja 10: PWM, najlepiej 4000 Hz, poprawione;
   - stan GPIO46 przy starcie.
   - Wszystko to sprawdzą HIL-15, HIL-24 i HIL-25.
 
@@ -343,3 +343,17 @@ Bez sprzętu:
   - bateria RTC, zdjęcie płytki (`0x53`), niezależne odcięcie zasilania zaworów;
   - decyzja o HIL-04 jako opisanym ograniczeniu sprzętu;
   - wydanie 0.3.0 (pre-release) po wypchnięciu gałęzi `feature/hil-bench-1`.
+- 2026-12-13, zakończenie sesji 10:
+  - HIL-07 (częściowo, polecenie `i2c_fault` w commissioning, commit `f08bd23`) i HIL-14 zaliczony.
+  - PR #12 scalony do `master` (`a2b7af0`) za zgodą właściciela. CI, CodeQL i Security na `master` zielone.
+    Obraz serwera nie był publikowany ponownie (serwer bez zmian).
+  - Dokumentacja zsynchronizowana z wynikami (README, HARDWARE, FIRST_FLASH, ROADMAP, TESTING, DECISIONS ADR-031,
+    PROMPT_HARDWARE).
+- Backlog z sesji 10:
+  - `last_stop_latency_ms: 0` niejednoznaczne;
+  - brak zdarzenia „sekcja przerwana restartem”;
+  - brak informacji w HA o odrzuconym poleceniu;
+  - `eth` w commissioning pokazuje IP bez linku;
+  - nazwa i opis `mqtt.publish_failures` (ponowienia, nie utrata);
+  - test łączny HTTP + burza zdarzeń + MQTT i limit outboxu (`heap_min_free` 94 KB);
+  - start MQTT dopiero po uzyskaniu IP.

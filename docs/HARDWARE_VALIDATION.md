@@ -44,7 +44,7 @@ Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do 
 3. Task watchdog obejmuje zadanie silnika; panic → restart → ponowna bezpieczna inicjalizacja.
 4. Odczyt rejestru OUTPUT/INPUT ekspandera to tylko potwierdzenie logiczne, nie potwierdzenie fizycznych styków. Interfejs nigdy nie przedstawia go jako pomiaru.
 6. Dioda stanu i brzęczyk (od 0.3.0, ADR-030) są tylko informacyjne. `board_early_init()` gasi diodę zaraz po bezpiecznej inicjalizacji przekaźników (WS2812 zachowuje ostatni kolor przez reset MCU, więc bez tego po restarcie mogłaby dalej pokazywać „podlewanie”) i trzyma brzęczyk w ciszy. Zadanie sygnalizacji (priorytet 2, poza task watchdog) czyta tylko migawkę stanu i dziennik zdarzeń — nie może opóźnić STOP ani przełączania wyjść; błąd RMT/LEDC jest tylko zliczany w `diagnostics.hardware.signal_errors`.
-5. Okno „przekaźnik zachowuje stan podczas resetu MCU” jest **ryzykiem sprzętowym niemożliwym do usunięcia programowo** — wymaga pomiaru HIL i, przy instalacji wodnej, niezależnego odcięcia (zawór główny NC / wyłącznik zasilania 24 VAC).
+5. Okno „przekaźnik zachowuje stan podczas resetu MCU” jest **ryzykiem sprzętowym niemożliwym do usunięcia programowo**. Potwierdzone na płytce 2026-12-13 (HIL-04, HIL-05, HIL-07): po zwykłym resecie przekaźnik wyłącza się po starcie firmware, w trybie pobierania i przy awarii I2C zostaje włączony. Przy instalacji wodnej niezależne odcięcie jest obowiązkowe (zawór główny NC / wyłącznik zasilania 24 VAC, ADR-031).
 
 ## 4. Checklista HIL
 

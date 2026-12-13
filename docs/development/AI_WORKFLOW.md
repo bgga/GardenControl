@@ -15,7 +15,7 @@ Każda faza kończy się aktualizacją [`docs/STATUS.md`](../STATUS.md), która 
 |---|---|
 | [`CLAUDE.md`](../../CLAUDE.md) | Trwałe instrukcje projektu i granice autonomii (czytane automatycznie przez Claude Code). |
 | [`PROMPT_START.md`](PROMPT_START.md) | Pierwsza sesja: implementacja i testy bez płytki. |
-| [`PROMPT_HARDWARE.md`](PROMPT_HARDWARE.md) | Sesja po dostawie płytki: testy HIL według [`HARDWARE_VALIDATION.md`](../HARDWARE_VALIDATION.md). |
+| [`PROMPT_HARDWARE.md`](PROMPT_HARDWARE.md) | Sesje z płytką: testy HIL według [`HARDWARE_VALIDATION.md`](../HARDWARE_VALIDATION.md); pierwsza wykonana 2026-12-12/13. |
 
 ## Skille projektu (`.claude/skills/`)
 

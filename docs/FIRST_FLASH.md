@@ -1,12 +1,15 @@
 # Pierwsze wgranie firmware na płytkę
 
-Instrukcja dla Waveshare ESP32-S3-ETH-8DI-8RO (bez PoE), wersja do testów sprzętowych **0.2.0** (tag `v0.2.0`).
-Firmware nie był jeszcze uruchomiony na płytce (UNVERIFIED_HARDWARE). Pierwsze wgranie to obraz **commissioning**:
+Instrukcja dla Waveshare ESP32-S3-ETH-8DI-8RO (bez PoE; napis na PCB „ESP32-S3-POE-ETH-8DI-8RO”, moduł PoE
+niewlutowany). Przykłady używają plików 0.2.0. Dla 0.3.0-dev (wersja na płytce od 2026-12-13) zamień katalog
+i nazwy plików na `0.3.0-dev`, adresy są te same. Procedurę przeszła płytka 2026-12-12/13 z Windows 11 (wyniki:
+[HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md), rozdz. 5). Status nadal UNVERIFIED_HARDWARE. Pierwsze wgranie to obraz **commissioning**:
 narzędzie do testów stołowych, które nigdy nie podlewa samo. Obraz sterownika (`controller`) wgrywasz dopiero
 po zaliczeniu testów z [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md).
 
 > **Bez obciążeń.** Do przekaźników nie może być nic podłączone: żadnych zaworów, transformatora 24 VAC ani pompy.
-> Przekaźnik może pozostać włączony podczas restartu procesora (ryzyko HW-1), a tego jeszcze nikt nie zmierzył.
+> Przekaźnik włączony przed resetem zostaje włączony do startu firmware, a w trybie pobierania (BOOT + RESET, także
+> wywołanym przez esptool) — bez końca (HIL-04, ADR-031). Przed każdym wgrywaniem: STOP i odcięcie zasilania zaworów.
 
 ## 1. Co przygotować
 

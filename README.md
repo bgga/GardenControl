@@ -14,9 +14,12 @@ Lokalny, autonomiczny sterownik nawadniania ogrodu na płytce **Waveshare ESP32-
 [![CI](https://github.com/bgga/GardenControl/actions/workflows/ci.yml/badge.svg)](https://github.com/bgga/GardenControl/actions/workflows/ci.yml)
 
 > [!WARNING]
-> **Projekt przed testami na fizycznej płytce.**
-> - Firmware przeszedł testy na komputerze (testy jednostkowe, sanitizery, symulacje awarii) i w symulatorze,
->   ale **jeszcze nie działał na płytce**.
+> **Projekt w trakcie testów na fizycznej płytce.**
+> - Firmware przeszedł testy na komputerze (testy jednostkowe, sanitizery, symulacje awarii) i w symulatorze.
+>   Od 2026-12-12 działa też na płytce, bez obciążeń: większość testów sprzętowych zaliczona, część jeszcze nie
+>   wykonana ([wyniki](docs/HARDWARE_VALIDATION.md#5-wyniki-z-płytki)).
+> - Test HIL-04 potwierdził ograniczenie sprzętu: w trybie pobierania przekaźnik zostaje włączony. Instalacja
+>   z wodą wymaga **niezależnego odcięcia zasilania zaworów** ([SAFETY.md](docs/SAFETY.md)).
 > - Nie podłączaj elektrozaworów ani instalacji wodnej, dopóki nie przejdziesz checklisty
 >   [testów sprzętowych (HIL)](docs/HARDWARE_VALIDATION.md).
 > - Wszystkie wydania mają status *pre-release* `UNVERIFIED_HARDWARE`.
@@ -24,7 +27,7 @@ Lokalny, autonomiczny sterownik nawadniania ogrodu na płytce **Waveshare ESP32-
 **In English:** GardenControl is a local, autonomous garden irrigation controller for the Waveshare
 ESP32-S3-ETH-8DI-8RO board. It has its own ESP-IDF firmware with a web panel, REST API and MQTT/Home Assistant
 integration, plus an optional server (FastAPI + React PWA, Docker) to manage several controllers. Watering never
-depends on the server, the network or the Internet. The firmware has **not been validated on real hardware yet**.
+depends on the server, the network or the Internet. Bench testing on the real board started on 2026-12-12 (no valves connected): most hardware tests pass, a few are still open, and the firmware remains **UNVERIFIED_HARDWARE**. A relay that is on stays on in ROM download mode, so an independent valve power cut-off is required.
 Documentation is in Polish; code and commit messages are in English. Licensed under Apache-2.0.
 
 ## Spis treści
@@ -165,16 +168,17 @@ Nadrzędne zasady ([SAFETY.md](docs/SAFETY.md)):
 - STOP ma pierwszeństwo przed wszystkim;
 - polecenie startu nigdy nie jest ponawiane automatycznie.
 
-Znane ograniczenie sprzętowe: ekspander wyjść płytki nie ma linii resetu, więc przekaźnik może pozostać włączony
-przez chwilę podczas restartu procesora. Dlatego zalecany jest **niezależny zawór główny lub wyłącznik zasilania
-zaworów**. Zgłaszanie podatności: [SECURITY.md](SECURITY.md).
+Znane ograniczenie sprzętowe (potwierdzone na płytce, HIL-04 i HIL-07): ekspander wyjść nie ma linii resetu
+i trzyma stan przez restart procesora. Przekaźnik włączony przed resetem wyłącza się dopiero po starcie firmware,
+a w trybie pobierania i przy awarii magistrali I2C nie wyłącza się wcale. Dlatego **niezależny zawór główny lub
+wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SECURITY.md](SECURITY.md).
 
 ## Stan projektu
 
 | Wersja | Gdzie | Status |
 |---|---|---|
-| 0.2.0 | tag `v0.2.0` | UNVERIFIED_HARDWARE — kandydat do testów stołowych (HIL) |
-| 0.3.0-dev | gałąź `master` | rozwojowa: serwer, protokół `proto` 1, CI/CD |
+| 0.2.0 | tag `v0.2.0` | UNVERIFIED_HARDWARE — przetestowany na płytce w pierwszej sesji, zastąpiony przez 0.3.0-dev |
+| 0.3.0-dev | gałąź `master` | UNVERIFIED_HARDWARE — działa na płytce od 2026-12-13, testy HIL w toku; serwer, protokół `proto` 1, CI/CD |
 
 Bieżący stan, wyniki testów i ryzyka: [docs/STATUS.md](docs/STATUS.md). Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 Zmiany: [CHANGELOG.md](CHANGELOG.md).
@@ -186,7 +190,7 @@ Pełny indeks według odbiorcy: **[docs/README.md](docs/README.md)**. Najczęśc
 | Chcę… | Dokument |
 |---|---|
 | zainstalować i obsługiwać serwer | [SERVER.md](docs/SERVER.md) |
-| przetestować płytkę po dostawie | [HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md) |
+| przetestować płytkę albo zobaczyć wyniki testów | [HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md) |
 | połączyć z Home Assistant / MQTT | [MQTT.md](docs/MQTT.md) |
 | używać REST API | [API.md](docs/API.md) |
 | zrozumieć architekturę | [HYBRID_ARCHITECTURE.md](docs/HYBRID_ARCHITECTURE.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md) |

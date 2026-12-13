@@ -16,7 +16,7 @@ według tego, czego szukasz.
 |---|---|
 | [SAFETY.md](SAFETY.md) | Inwarianty bezpieczeństwa — nadrzędne wobec wszystkich funkcji |
 | [HARDWARE.md](HARDWARE.md) | Płytka Waveshare ESP32-S3-ETH-8DI-8RO: profil, źródła, ograniczenia elektryczne |
-| [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) | Profil pinów, checklista testów HIL po dostawie płytki |
+| [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) | Profil pinów, checklista testów HIL i wyniki z płytki |
 | [hil-reports/](hil-reports/README.md) | Raporty HIL — warunek oznaczenia wydania jako stabilnego |
 
 ## Architektura i protokoły

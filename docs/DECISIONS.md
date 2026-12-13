@@ -152,3 +152,10 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   - Pole `signals` w `GET status`; polecenia `led` i `beep` w obrazie commissioning; HIL-24 i HIL-25 wymagane od 0.3.0.
   - Obraz sterownika większy o ok. 29 KB (sterowniki RMT i LEDC).
   - Kolejność kolorów (GRB), typ brzęczyka i częstotliwość pozostają niepotwierdzone do HIL; obie wartości można zmienić w Kconfig bez zmiany kodu.
+  - Aktualizacja 2026-12-13 (HIL-24/25): dioda na płytce przyjmuje RGB (`GC_LED_ORDER_GRB` domyślnie `n`), brzęczyk sterowany PWM brzmi najlepiej przy 4000 Hz (`GC_BUZZER_FREQ_HZ` domyślnie 4000).
+
+## ADR-031 — Niezależne odcięcie zasilania zaworów po wynikach HIL-04 i HIL-07
+- Kontekst: na płytce (2026-12-13) przekaźnik włączony przed wejściem w tryb pobierania ROM zostaje włączony przez cały postój (HIL-04). Przy awarii I2C przekaźnika nie da się wyłączyć programowo (HIL-07). TCA9554 nie ma linii resetu, a w trybie pobierania nie działa żaden kod GardenControl. Hak w bootloaderze 2. stopnia nie obejmuje trybu pobierania.
+- Decyzja: niezależne odcięcie zasilania zaworów (wyłącznik 24 VAC albo zawór główny NC sterowany poza ekspanderem) jest warunkiem instalacji z wodą. Przed wgrywaniem firmware, podłączeniem USB do komputera i otwarciem konsoli: STOP i odcięcie zasilania zaworów. Zasady w `SAFETY.md`. Bez zmiany firmware i bez haka w bootloaderze (zysk tylko w oknie około 0,2 s po resecie).
+- Konsekwencje: HIL-04 zostaje opisanym ograniczeniem sprzętu. O tym, czy bramka wydania stabilnego może go przyjąć z tym warunkiem, decyduje właściciel. Instrukcja instalacji musi opisać odcięcie, zanim zawory zostaną podłączone.
+

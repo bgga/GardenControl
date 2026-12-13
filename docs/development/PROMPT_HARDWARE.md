@@ -1,4 +1,11 @@
-# Prompt na dzień dostawy płytki
+# Prompt na sesje z płytką
+
+> **Stan 2026-12-13:** pierwsza sesja stołowa wykonana (kroki 1–5 poniżej, wyniki w `docs/HARDWARE_VALIDATION.md`
+> rozdz. 5). Na płytce działa sterownik 0.3.0-dev. Płytka jest podłączona do komputera właściciela z Windows 11,
+> nie do serwera: polecenia wykonuje właściciel (PowerShell, `docs/FIRST_FLASH.md`), a wyniki wkleja do sesji.
+> Kolejna sesja zaczyna od listy „Następna sesja” w `docs/STATUS.md`. Przed każdym wgrywaniem: STOP i odcięcie
+> zasilania zaworów (ADR-031).
+
 
 Kontynuujemy GardenControl. Płytka Waveshare ESP32-S3-ETH-8DI-8RO bez PoE jest dostępna. Przeczytaj CLAUDE.md, docs/STATUS.md, HARDWARE.md, SAFETY.md, TESTING.md, DEPLOYMENT.md i rzeczywiste wyniki ostatniej sesji. Nie zaczynaj projektu od początku.
 
