@@ -258,3 +258,5 @@ przez właściciela stoperem i na słuch; rozdzielczość około 0,5 s):
   - niezależne odcięcie zasilania zaworów jest obowiązkowe przed podłączeniem wody;
   - przed każdym wgrywaniem firmware i każdym podłączeniem USB do komputera: STOP i odcięcie zasilania zaworów.
     esptool i monitor przełączają układ w tryb pobierania sygnałami USB.
+- Po testach obraz sterownika 0.2.0 wgrany ponownie. Logowanie tym samym hasłem działa, a konfiguracja (w tym MQTT)
+  zachowana w NVS po przejściu przez commissioning.
