@@ -484,3 +484,61 @@ TEST("signals: API status field and test endpoint") {
     gc::HttpResponse s = rig.get("/api/v1/status");
     CHECK(s.body.find("\"signals\":{\"led\":\"auto_idle\",\"color\":\"#00ff00\"") != std::string::npos);
 }
+
+TEST("signals: optional breathing of calm states") {
+    SignalPlanner p;
+    SignalsCfg cfg;
+    cfg.led_brightness_pct = 40;
+    p.configure(cfg);
+    p.update(0, idle(Mode::Auto));
+    CHECK(p.blink(0) == Blink::None);  // off by default: steady, as validated on the bench
+    CHECK(p.led(0) == scale({0, 255, 0}, 40));
+
+    cfg.led_breathe = true;
+    p.configure(cfg);
+    p.update(0, idle(Mode::Auto));
+    CHECK(p.blink(0) == Blink::Breathe);
+    const uint32_t T = SignalPlanner::kBreathePeriodMs;
+    const uint8_t full = scale({0, 255, 0}, 40).g;              // 102
+    const uint8_t dim = p.led(0).g;                             // darkest point at the start of a period
+    CHECK_EQ(int(p.led(T / 2).g), int(full));                    // brightest half way
+    CHECK_EQ(int(dim), int((255u * 40 * SignalPlanner::kBreatheFloorPermille + 50000) / 100000));
+    CHECK(p.led(T / 4).g > dim && p.led(T / 4).g < full);       // ramps in between
+    CHECK(p.led(T).g == dim);                                    // periodic
+    uint8_t prev = dim;
+    for (uint32_t t = 0; t <= T / 2; t += SignalRunner::kPeriodMs) {  // monotonic rise at the task rate
+        CHECK(p.led(t).g >= prev);
+        prev = p.led(t).g;
+    }
+
+    SignalInput wat = idle(Mode::Auto);
+    wat.phase = Phase::Watering;
+    p.update(10, wat);
+    CHECK(p.blink(10) == Blink::Breathe);
+    p.update(20, idle(Mode::Disarmed));
+    CHECK(p.blink(20) == Blink::Breathe);
+
+    SignalInput w = idle(Mode::Auto);
+    w.warning = true;  // warnings and faults keep their blink patterns
+    p.update(30, w);
+    CHECK(p.blink(30) == Blink::Slow);
+    SignalInput f = idle(Mode::Auto);
+    f.fault = true;
+    p.update(40, f);
+    CHECK(p.blink(40) == Blink::Fast);
+    p.on_stop(50);
+    CHECK(p.blink(50) == Blink::None);
+
+    SignalInput night = idle(Mode::Auto);
+    night.local_minute = 23 * 60;  // quiet hours: steady dim light
+    p.update(5000, night);
+    CHECK(p.blink(5000) == Blink::None);
+
+    Config c;
+    c.signals.led_breathe = true;
+    Config back;
+    Errors errs;
+    Json j = config_to_json(c);
+    REQUIRE(config_from_json(j.get(), back, errs));
+    CHECK(back.signals.led_breathe);
+}

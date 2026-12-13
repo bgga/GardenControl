@@ -477,3 +477,37 @@ Bez sprzętu:
   testowy z awarią I2C (decyzja właściciela, ADR-036). Gałąź `feature/bench-i2c-fault`: endpoint `bench/i2c_fault`,
   `scripts/build-bench.sh`, blokada w `build.sh` i bramce, panel i odznaka w serwerze, `tests/test_bench.cpp`.
 
+
+## Sesja 13 — sesja stołowa 3 (2026-12-13, gałąź `docs/hil-bench-3`)
+
+- PR #22 (obraz testowy z awarią I2C, ADR-036) scalony (`39c28e0`), CI na `master` zielone.
+- Na płytce, obraz testowy `0.4.0-rc.1-bench`, potem `v0.4.0-rc.1`: zaliczone HIL-01, 03, 07, 09, 10, 17, 21, 23, 25,
+  27; HIL-18 zamknięty decyzją właściciela; HIL-24 bez oceny jasności w dzień. Wyniki: `HARDWARE_VALIDATION.md`.
+- Wniosek z HIL-07: przy awarii I2C przekaźnik trzyma stan do odzyskania magistrali — potwierdza konieczność
+  niezależnego odcięcia zasilania zaworów (ADR-031) przed podłączeniem zaworów.
+- Ustalenie z sesji 2 (`internal_min_free` 40 KB) nie powtórzyło się: 109 KB po aktualizacji i przez 36 min
+  obciążenia (HIL-23). Zamknięte jako niepowtarzalne; obserwować w kolejnych odczytach.
+- `compose.yaml`: przekazanie `GC_REST_POLL_S` do kontenera (wcześniej ignorowane). Serwer w LAN tymczasowo z
+  odpytywaniem co 1 s na czas HIL-23 (zgoda właściciela), potem przywrócone 5 s.
+- Dalej w tej sesji: HIL-06 zaliczony (praca do 4,5 V, reset `brownout`, start rozbrojony, K1 wyłączony; 24 V
+  stabilnie); HIL-24 zaliczony (jasność, obserwacja właściciela); HIL-11 zamknięty decyzją właściciela bez baterii.
+- Dołek `internal_min_free` (52 KB po starcie przy 4,5 V, wcześniej 40 KB), `alloc_failures` 0: drzewo cJSON
+  strony historii (100 zdarzeń, około 2300 przydziałów, szacunkowo 70–100 KB na ESP32) w wewnętrznej RAM. Poprawka:
+  `cJSON_InitHooks` z PSRAM w `controller_app.cpp`. `gc-verify`: wszystkie testy hosta, lint, firmware 0 ostrzeżeń
+  (sterownik 1 198 464 B). Potwierdzone na płytce z `0.4.0-rc.2-dev`: po stronach Historii `internal_min_free`
+  104 484 B bez zmian, `heap_min_free` −44 KB (PSRAM).
+- Pozostało do wersji stabilnej: HIL-22 (`meta`, `event`, `cmd_result` przez MQTT), HIL-26 przypadki przerwań
+  i rollbacku (zamknięty decyzją),  wydanie `v0.4.0`, ponowna weryfikacja na obrazach wydania,
+  `docs/hil-reports/0.4.0.json`, Promote.
+- Prośby właściciela: (1) panel — po „Dodaj sekcję” strona przeskakiwała na górę: `render()` zachowuje teraz pozycję
+  przewijania przy ponownym rysowaniu tej samej zakładki (nowa zakładka od góry); sprawdzone w symulatorze
+  (Playwright, 390 px: 1024 → 1055 px po dwóch kliknięciach, zmiana zakładki → 0). (2) Pulsacja diody:
+  `signals.led_breathe` (domyślnie wyłączona), `Blink::Breathe` dla stanów spokojnych, okres 4 s, 20–100 %,
+  nie w ciszy nocnej; zadanie sygnalizacji i tak działa co 20 ms (zapis WS2812 co takt tylko przy pulsacji).
+  Test `signals: optional breathing of calm states`; symulator: `blink` `breathe` po włączeniu.
+- `VERSION` 0.4.0-rc.2-dev (obraz do testów na płytce, odróżnialny od `v0.4.0-rc.1`).
+- `gc-verify`: 151 przypadków ×3, lint, firmware 0 ostrzeżeń (sterownik 1 199 168 B).
+- Właściciel: przewijanie w panelu i pulsacja diody działają na płytce. Decyzja: wydanie `v0.4.0` jako pierwsze
+  wydanie stabilne. `VERSION` 0.4.0, CHANGELOG `[0.4.0]`. Dalej: tag, obrazy z wydania na płytce (krótka kontrola),
+  `docs/hil-reports/0.4.0.json`, Promote.
+

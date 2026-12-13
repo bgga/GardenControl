@@ -23,6 +23,7 @@ services:
       GC_ALLOWED_HOSTS: ${GC_ALLOWED_HOSTS:-}
       GC_FORWARDED_ALLOW_IPS: ${GC_FORWARDED_ALLOW_IPS:-127.0.0.1}
       GC_LOG_LEVEL: ${GC_LOG_LEVEL:-info}
+      GC_REST_POLL_S: ${GC_REST_POLL_S:-5}
     secrets:
       - mqtt_password
     volumes:

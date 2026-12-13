@@ -608,6 +608,7 @@
       h('p', { class: 'muted small', text: t('cfg.signals_note') }),
       h('div', { class: 'checks' },
         bindBool(c.signals, 'led_enabled', t('cfg.led_enabled')),
+        bindBool(c.signals, 'led_breathe', t('cfg.led_breathe')),
         bindBool(c.signals, 'buzzer_enabled', t('cfg.buzzer_enabled')),
         bindBool(c.signals, 'beep_stop', t('cfg.beep_stop')),
         bindBool(c.signals, 'beep_fault', t('cfg.beep_fault')),
@@ -867,6 +868,9 @@
   const TABS = ['dash', 'zones', 'programs', 'history', 'config', 'system'];
   function render() {
     S.updaters = [];
+    // Re-rendering the same tab (add zone, remove step, ...) rebuilds the view: keep the scroll position instead of
+    // letting the briefly empty page jump to the top. A new tab starts at the top.
+    const keepY = S.renderedTab === S.tab && S.token ? window.scrollY : 0;
     header();
     const main = clear($('view'));
     const nav = $('tabs');
@@ -884,6 +888,8 @@
     if (act && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, act.offsetLeft - nav.offsetLeft - 10);
     ({ dash: viewDash, zones: viewZones, programs: viewPrograms, history: viewHistory, config: viewConfig, system: viewSystem }[S.tab] || viewDash)(main);
     for (const u of S.updaters) u();
+    S.renderedTab = S.tab;
+    window.scrollTo(0, keepY);
   }
 
   async function boot() {

@@ -4,13 +4,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-13 — pre-release do walidacji, kandydat na pierwsze wydanie stabilne
+
+Pierwsze wydanie po pełnej sesji stołowej (sesje 1–3, `docs/HARDWARE_VALIDATION.md`). Status UNVERIFIED_HARDWARE
+do czasu powtórnej kontroli obrazów z tego wydania na płytce, raportu `docs/hil-reports/0.4.0.json` i workflow
+„Promote release”. HIL-04 przyjęte jako ograniczenie sprzętu (ADR-035): przekaźnik może pozostać załączony
+w trybie pobierania i przy awarii I2C (HIL-07) — nie podłączaj zaworów bez niezależnego odcięcia ich zasilania
+(`docs/SAFETY.md`, ADR-031). Modbus RTU poza zakresem tego wydania.
+
 ### Dodano
 - **Obraz testowy z symulacją awarii I2C (ADR-036):** `scripts/build-bench.sh` → `dist/<wersja>-bench/`, opcja
   `CONFIG_GC_BENCH_FAULT_INJECT`, `POST /api/v1/bench/i2c_fault` (tylko sesja hasła), `hw_status` `BENCH_TEST`,
   karta „Test awarii I2C” w panelu, odznaka w serwerze. Do HIL-07, HIL-24 (FAULT) i HIL-25 (alarm krytyczny).
   Build wydania i bramka wersji stabilnej odrzucają tę opcję. Testy: `tests/test_bench.cpp`.
+- **Dioda stanu, pulsacja:** opcja `signals.led_breathe` (panel: Konfiguracja → Sygnalizacja, domyślnie wyłączona) —
+  w stanach spokojnych (rozbrojony, automat, podlewanie) dioda płynnie pulsuje zamiast świecić stale; ostrzeżenia,
+  FAULT i STOP bez zmian, w ciszy nocnej stałe przyciemnione światło. Zadanie sygnalizacji i tak działa co 20 ms.
 
 ### Zmieniono
+- **Walidacja sprzętu (sesja stołowa 3, `0.4.0-rc.1`):** zaliczone HIL-01, 03, 06, 07, 09, 10, 17, 21, 23, 24, 25, 27;
+  HIL-11 i HIL-18 zamknięte decyzją właściciela. Szczegóły: `docs/HARDWARE_VALIDATION.md`.
 - **Bramka wersji stabilnej (ADR-035):** HIL-04 jako przyjęte ograniczenie sprzętu (`ACCEPTED` w raporcie,
   warunek: niezależne odcięcie zasilania zaworów); Modbus RTU poza zakresem wersji stabilnej od 0.4.0 — HIL-13 nie
   jest wymagany, a bramka sprawdza, że obrazy wydania są zbudowane bez Modbus.
@@ -18,6 +31,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 ### Poprawiono
 - **Serwer:** wersja firmware sterownika połączonego tylko przez REST (bez MQTT) była odczytywana wyłącznie przy
   dodaniu; po aktualizacji serwer dalej pokazywał starą. Teraz odświeża ją z `GET status` (audyt `device_fw_version`).
+- **Firmware, pamięć:** dokumenty JSON (np. strona 100 zdarzeń historii) zajmowały do około 100 KB wewnętrznej RAM
+  w drobnych przydziałach; `internal_min_free` spadał do 40–52 KB. cJSON przydziela teraz z PSRAM.
+- **Panel sterownika:** po „Dodaj sekcję”, usunięciu kroku i innych zmianach w tej samej zakładce strona
+  przeskakiwała na górę; teraz zostaje w miejscu.
+- **Docker Compose:** `GC_REST_POLL_S` (`docs/SERVER.md`) nie był przekazywany do kontenera serwera; teraz jest
+  (domyślnie 5 s).
 
 ## [0.4.0-rc.1] — 2026-12-13 — pre-release, UNVERIFIED_HARDWARE
 

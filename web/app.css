@@ -109,5 +109,7 @@ pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; background
   border: 1px solid var(--line); background: transparent; box-shadow: 0 0 6px rgba(0, 0, 0, .15); }
 .led.blink-slow { animation: led-blink 2s steps(1, end) infinite; }
 .led.blink-fast { animation: led-blink .5s steps(1, end) infinite; }
+.led.blink-breathe { animation: led-breathe 4s ease-in-out infinite; }
 @keyframes led-blink { 50% { opacity: .15; } }
-@media (prefers-reduced-motion: reduce) { .led.blink-slow, .led.blink-fast { animation: none; } }
+@keyframes led-breathe { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .led.blink-slow, .led.blink-fast, .led.blink-breathe { animation: none; } }
