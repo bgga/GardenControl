@@ -10,7 +10,7 @@ Pierwsze wydanie GitHub z architekturą hybrydową i wynikami pierwszej sesji na
 stabilną:** HIL-04 niezaliczony (przekaźnik zostaje włączony w trybie pobierania, ADR-031), HIL-06, HIL-13 i HIL-23
 niewykonane, część testów zaliczona częściowo (`docs/HARDWARE_VALIDATION.md`, rozdz. 4–5). Nie podłączaj zaworów
 bez niezależnego odcięcia ich zasilania (`docs/SAFETY.md`). Zawartość: wszystkie zmiany opisane niżej, od 0.2.0.
-Wydanie bez strony instalatora (GitHub Pages wyłączone, `docs/CI_CD.md` rozdz. 5).
+Strona instalatora (ESP Web Tools) na GitHub Pages, sterowana zmienną `GC_PAGES` (`docs/CI_CD.md` rozdz. 5).
 
 Architektura hybrydowa: autonomiczny sterownik + opcjonalny GardenControl Server (ADR-024…027).
 
