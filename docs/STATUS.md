@@ -1,9 +1,9 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-11 (sesja 6: audyt 0.3.0-dev przez 2 subagentów i alerty CodeQL — [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md); sesja 5: porządki po scaleniu do `master`, diagnoza czerwonego CI na PR-ach Dependabota; wcześniej sesja 4: CI/CD, licencja Apache-2.0; sesja 3: domknięcie 0.2.0, architektura hybrydowa; nadal przed dostawą płytki)
+Ostatnia aktualizacja: 2026-12-12 (sesja 10: płytka dostarczona, pierwsza sesja stołowa — kopia fabrycznej flash, commissioning 0.2.0 na płytce; wcześniej sesja 9: skille Claude Code; sesja 6: audyt 0.3.0-dev — [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md))
 
 - **Wydanie do testów sprzętowych: 0.2.0** — tag `v0.2.0`, artefakty `dist/0.2.0` (UNVERIFIED_HARDWARE / READY_FOR_BENCH_TESTS). Do HIL używać tej wersji (prompt na tagu: `PROMPT_HARDWARE.md` w katalogu głównym; na `master`: `docs/development/PROMPT_HARDWARE.md`).
-- **Wersja rozwojowa: 0.3.0-dev** — gałąź `master` (od scalenia `76a2a30`, 2026-12-11; wcześniej `feature/hybrid-server` i `feature/ci-cd`): protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Obrazy `dist/0.3.0-dev` zbudowane z commitu `f0ca748` (wyłącznie do przyszłych HIL-21…23, nie zamiast 0.2.0). **Żaden** element nie był uruchomiony na fizycznej płytce. Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
+- **Wersja rozwojowa: 0.3.0-dev** — gałąź `master` (od scalenia `76a2a30`, 2026-12-11; wcześniej `feature/hybrid-server` i `feature/ci-cd`): protokół serwer↔sterownik `proto` 1 (rozszerzenia firmware addytywne), GardenControl Server (backend + UI + Docker Compose). Obrazy `dist/0.3.0-dev` zbudowane z commitu `f0ca748` (wyłącznie do przyszłych HIL-21…23, nie zamiast 0.2.0). Na płytce działał dotąd tylko obraz commissioning 0.2.0 (sesja 10). Nie podłączać elektrozaworów przed przejściem bramki HIL (docs/HARDWARE_VALIDATION.md).
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -287,3 +287,59 @@ Bez sprzętu:
 2. Kontrolna przebudowa `scripts/build.sh --clean` na `0a7705a`: 10/10 plików `.bin`/`.elf` bajtowo identycznych z `dist/0.2.0`, 0 ostrzeżeń; oryginalny `dist/0.2.0` zachowany (`sha256sum -c` 12/12).
 3. `docs/releases/0.2.0.md` dla 0.2.0, [`AUDIT_REPORT.md`](AUDIT_REPORT.md) w wersji końcowej.
 4. Tag `v0.2.0` — wersja do testów sprzętowych; wypchnięty do `origin` za zgodą właściciela (2026-12-11) razem z `master` i gałęzią `feature/hybrid-server`.
+
+## Sesja 10 — pierwsza sesja stołowa na płytce (2026-12-12, gałąź `feature/hil-bench-1`)
+- Płytka dostarczona. Podłączona przez USB do komputera właściciela z Windows 11, nie do serwera z repozytorium.
+  Polecenia wykonuje właściciel, wyniki wkleja do sesji. Zasilanie tylko z USB-C, bez obciążeń.
+- Przed startem sprawdzone na serwerze: `sha256sum -c` w `dist/0.2.0` i `dist/0.3.0-dev` (wszystko OK), adresy
+  w poleceniach zgodne z `partitions.csv`, esptool w toolchainie 4.14.0, esp-idf-monitor 1.11.0.
+- Wykonane (szczegóły i cytaty z logów: [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md), rozdz. 5):
+  - HIL-01 częściowo: ESP32-S3 rev v0.2, PSRAM 8 MB w obudowie, flash 16 MB, Secure Boot i Flash Encryption
+    wyłączone. **Napis na PCB „ESP32-S3-POE-ETH-8DI-8RO”** (zamówiony wariant bez PoE) — do wyjaśnienia.
+  - HIL-02: kopia fabrycznej flash, 2 zgodne odczyty, SHA-256 `e237d550…c988`, u właściciela.
+  - Commissioning 0.2.0 wgrany i uruchomiony: `info`, `i2c_scan`, `relays`, `di`, `rtc`, `eth` odpowiadają.
+    Na I2C dodatkowo nieznane urządzenie `0x53`.
+- Problem i poprawka instrukcji: `miniterm` na Windows kończy się błędem `ClearCommError` po każdym resecie
+  (wbudowane USB odłącza się przy resecie układu). [`FIRST_FLASH.md`](FIRST_FLASH.md) zaleca teraz esp-idf-monitor
+  1.11.0, który łączy się ponownie sam, i ma kroki dla Windows 11 (PowerShell, `"16MB"` w cudzysłowie, podwójny odczyt kopii).
+- 2026-12-13: moduł PoE niewlutowany, więc to wariant bez PoE. HIL-08 logicznie zgodny (K1–K8 = bity P0–P7, aktywny
+  stan wysoki), bez zgłoszonej obserwacji styków. HIL-10: link down/up i ponowny DHCP działają. HIL-11: zapis
+  i odczyt RTC działają, baterii brak.
+- Kolejne kroki: obserwacja styków K1–K8 (HIL-03/08); test zaniku zasilania bez baterii (RTC ma być INVALID);
+  oznaczenie modułu, urządzenie 0x53; potem HIL-04/05 (przekaźnik przez reset) z miernikiem.
+- 2026-12-13, ciąg dalszy:
+  - **HIL-04 nie przeszedł.** Przekaźnik zostaje załączony w trybie pobierania i wyłącza się dopiero po normalnym
+    starcie. Zasady dopisane do SAFETY.md: obowiązkowe niezależne odcięcie zasilania zaworów, a przed wgrywaniem
+    firmware STOP i odcięcie zasilania.
+  - Zaliczone: HIL-05 (wyłączenie po resecie, pomiar stoperem), HIL-08, HIL-19, HIL-20.
+  - W większości sprawdzone: HIL-09 (DI1–DI8), HIL-17 (panel, konfiguracja, restart, sekcja, STOP 3 ms bez
+    obciążenia), HIL-18 (produkcyjny broker z HA, decyzja właściciela: discovery, sterowanie, LWT, ponowne łączenie).
+  - Backlog z sesji:
+    - `last_stop_latency_ms` = 0 jest niejednoznaczne;
+    - brak zdarzenia „sekcja przerwana restartem”;
+    - brak informacji w HA o odrzuconym poleceniu;
+    - `eth` w commissioning pokazuje IP przy braku linku.
+- 2026-12-13, ciąg dalszy, część 2:
+  - HIL-15 zaliczony na commissioning 0.3.0-dev.
+  - HIL-24: dioda przyjmuje kolejność RGB, więc domyślne `CONFIG_GC_LED_ORDER_GRB=n`.
+  - HIL-25: najlepszy ton 4000 Hz, więc domyślne `CONFIG_GC_BUZZER_FREQ_HZ=4000`. Commit `14eadf8`.
+  - Testy hosta `--only unit,fault,mqtt` PASS.
+  - `scripts/build.sh --clean`: 0 ostrzeżeń, nowe `dist/0.3.0-dev` z `14eadf8`, sterownik `5f553e3c…`,
+    commissioning `e851e103…`. Poprzednie `dist/0.3.0-dev` (z `f87eab9`) skopiowane do katalogu tymczasowego sesji.
+  - **Decyzja właściciela: na płytce zostaje 0.3.0-dev** (sterownik), zamiast 0.2.0. Testy HIL od teraz na
+    0.3.0-dev, w tym HIL-21…25. Powrót do 0.2.0 może wymagać resetu konfiguracji, bo 0.3.0 zapisuje nowe sekcje.
+- 2026-12-13, ciąg dalszy, część 3:
+  - HIL-21: tokeny, w tym odrzucenie zmiany `inputs` tokenem → `403 session_required`.
+  - HIL-24 i HIL-25: stany diody i STOP w sterowniku.
+  - HIL-12 zaliczony programowo: STOP 6 ms przy około 66 zapytaniach/s, 0 błędów, `heap_min_free` 143 KB.
+  - HIL-22, etap REST, zaliczony: serwer w LAN steruje płytką, sterownik działa przy zatrzymanym serwerze.
+  - **Decyzja właściciela: MQTT serwer ↔ sterownik (reszta HIL-22) i HIL-23 pominięte na razie.** Serwer
+    zostaje na brokerze symulatora, sterownik na brokerze produkcyjnym.
+  - Serwer w LAN ma zarejestrowany sterownik `gc-3ac4e3` (REST, token `gcserver`).
+- Następna sesja:
+  - HIL-16;
+  - token jawnie w NVS (odczyt partycji);
+  - HIL-06, HIL-07, HIL-13, HIL-14 według dostępnego sprzętu;
+  - bateria RTC, zdjęcie płytki (`0x53`), niezależne odcięcie zasilania zaworów;
+  - decyzja o HIL-04 jako opisanym ograniczeniu sprzętu;
+  - wydanie 0.3.0 (pre-release) po wypchnięciu gałęzi `feature/hil-bench-1`.

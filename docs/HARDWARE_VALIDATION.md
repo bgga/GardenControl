@@ -1,7 +1,8 @@
 # Walidacja sprzętu — Waveshare ESP32-S3-ETH-8DI-8RO (bez PoE, RS485)
 
-Status: **UNVERIFIED_HARDWARE** — płytka nie była jeszcze fizycznie dostępna (stan na 2026-12-10). Wszystkie dane poniżej pochodzą z dokumentacji
-i kodu producenta. Żaden wiersz nie jest wynikiem pomiaru.
+Status: **UNVERIFIED_HARDWARE**. Płytka jest dostępna od 2026-12-12, podłączona przez USB do komputera właściciela
+z Windows 11 (nie do serwera z repozytorium). Rozdziały 1–3 pochodzą z dokumentacji i kodu producenta. Wyniki
+z płytki są wyłącznie w rozdz. 4 i 5, każdy z datą i dowodem.
 
 ## 1. Źródła przeanalizowane (2026-12-10)
 
@@ -20,18 +21,18 @@ Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do 
 
 | Funkcja | Wartość w firmware | Źródła zgodne | Rozbieżności / niepewność | Do sprawdzenia na stole (HIL) |
 |---|---|---|---|---|
-| Moduł | wg źródeł ESP32-S3-WROOM-1U-N16R8; firmware: flash 16 MB **DIO** 80 MHz, **PSRAM wyłączony** (ADR-016) | S2, S3 | S2: „customizable for other modules” | `esptool flash-id`, `chip-id`, oznaczenie na module; log PSRAM przy starcie |
+| Moduł | wg źródeł ESP32-S3-WROOM-1U-N16R8; firmware: flash 16 MB **DIO** 80 MHz, **PSRAM wyłączony** (ADR-016) | S2, S3 | S2: „customizable for other modules” | odczyt 2026-12-12: układ z PSRAM 8 MB w obudowie, flash 16 MB (HIL-01); oznaczenie na module — do odczytania |
 | Przekaźniki 1–8 | TCA9554 @0x20, bity P0–P7 = przekaźnik 1–8, **aktywny stan wysoki** | S1 (EXIO1–8), S3 (`inverted: false`), S4 (ALL_ON = high) | brak schematu toru transoptor/tranzystor | polaryzacja i stan przy power-on/reset/bootloaderze/brownout/awarii I2C dla każdego kanału |
 | Inicjalizacja TCA9554 | OUTPUT=0x00 → POLARITY=0x00 → CONFIG=0x00, odczyt kontrolny wszystkich trzech | S4 `TCA9554PWR_Init()`: `Set_EXIOS(0)` przed `Mode_EXIOS(0)` | po power-on TCA9554 ma piny jako wejścia z wewnętrznymi podciągnięciami (dane katalogowe TI) — czy to wystarcza do wysterowania transoptora, nieznane | stan styków w oknie od podania zasilania do inicjalizacji firmware; czas tego okna |
 | Reset TCA9554 | brak linii reset z MCU (TCA9554 nie ma pinu RESET) | S4 brak obsługi resetu | **ekspander zachowuje stan wyjść podczas resetu MCU** (watchdog, panic, esp_restart, bootloader) | zmierzyć, jak długo przekaźnik pozostaje ON po resecie MCU w trakcie pracy |
-| I2C | SDA GPIO42, SCL GPIO41, 100 kHz | S1, S3, S5 | — | przebieg/pull-upy; odporność na zakłócenia od przekaźników |
+| I2C | SDA GPIO42, SCL GPIO41, 100 kHz | S1, S3, S5 | 2026-12-12: na magistrali odpowiada też **0x53** — urządzenie nieopisane w S1/S2, nieznane | przebieg/pull-upy; odporność na zakłócenia od przekaźników; co jest pod 0x53 |
 | RTC | PCF85063ATL @0x51, INT GPIO40 | S1 (INT GPIO40), S3, S4 | S4 liczy rok od 1970 (niestandardowo) i nie ustawia CAP_SEL; firmware GardenControl (v0.2.0) liczy od 2000, uznaje czas za ważny tylko ze znacznikiem 0xA5 w RAM_byte (0x03), przy STOP=0, trybie 24 h, OS=0 i poprawnym BCD, w latach 2025–2099; ustawia CAP_SEL = 12,5 pF (`CONFIG_GC_PCF85063_CAP_12P5`, do potwierdzenia z kwarcem na płytce). Czas zapisany kodem producenta będzie przez GardenControl odrzucony do synchronizacji SNTP | flaga OS, podtrzymanie bateryjne, dryft przy CAP_SEL 7 pF vs 12,5 pF |
 | DI1–DI8 | GPIO4–GPIO11, pull-up, aktywne niskie (odwrócone) | S1, S3 (`INPUT_PULLUP`, `inverted: true`), S4 | parametry izolacji (napięcia, prąd, max częstotliwość) nieznane | poziomy, NPN/PNP, czas reakcji, max częstotliwość (dla przepływomierza) |
 | W5500 | SPI2: SCLK15, MOSI13, MISO14, CS16, INT12, **RST GPIO39** | S1, S3, S5 (bez RST); **RST tylko S4** (`ETH_PHY_RST 39`) | GPIO39 nie występuje w tabelach wiki; przyjęto za S4 | czy GPIO39 jest podłączony do RST W5500; DHCP, link down/up |
 | RS485 | UART1 TX GPIO17, RX GPIO18, auto-kierunek (brak pinu DE; `CONFIG_GC_RS485_DE_GPIO=-1`) | S1, S3, S4, S5 | prędkość w S4: 9600 8N1; w S3: 38400 8E1 (to parametry modułu podrzędnego); nieznane, czy transceiver zwraca echo własnej transmisji (`CONFIG_GC_RS485_ECHO`, domyślnie n) | kierunek, echo, terminacja 120R (zworka), bias |
 | microSD/TF | SDMMC 1-bit: CLK GPIO48, CMD GPIO47, D0 GPIO45; D1–D3 NC | S4 (`SD_MMC.setPins(48,47,45)`), S5 | S1 opisuje jako „MISO/MOSI/SCLK, CS=NC” (nazwy SPI); **GPIO45 to pin strapping VDD_SPI** | wpływ karty/podciągnięcia na GPIO45 przy starcie; P1 — domyślnie wyłączone |
-| LED RGB | WS2812 GPIO38 | S1, S3, S4 | kolejność kolorów: GRB według noty katalogowej WS2812, niepotwierdzona na płytce (`CONFIG_GC_LED_ORDER_GRB`) | od 0.3.0 wskaźnik stanu (ADR-030); kolory, jasność i kolejność — HIL-24 |
-| Buzzer | GPIO46 (LEDC PWM) | S1, S3, S4 | **GPIO46 to pin strapping**; typ (pasywny/aktywny) i najlepsza częstotliwość nieznane | firmware ustawia LOW przy inicjalizacji; od 0.3.0 sygnały (PWM 50 %, `CONFIG_GC_BUZZER_FREQ_HZ` = 2700) — HIL-25 |
+| LED RGB | WS2812 GPIO38 | S1, S3, S4 | nota katalogowa WS2812: GRB; **na płytce RGB** (HIL-24, 2026-12-13), `CONFIG_GC_LED_ORDER_GRB=n` | od 0.3.0 wskaźnik stanu (ADR-030); kolory, jasność i kolejność — HIL-24 |
+| Buzzer | GPIO46 (LEDC PWM) | S1, S3, S4 | **GPIO46 to pin strapping**; ton zależy od częstotliwości PWM (najlepiej 4000 Hz, HIL-25 2026-12-13) | firmware ustawia LOW przy inicjalizacji; od 0.3.0 sygnały (PWM 50 %, `CONFIG_GC_BUZZER_FREQ_HZ` = 4000) |
 | BOOT | GPIO0 | S1, S3 | strapping | nieużywany przez firmware |
 | Zasilanie | 7–36 V DC zacisk lub 5 V USB-C | S1, S2, S3 („either … or”) | jednoczesne zasilanie USB + zacisk: brak informacji | nie łączyć obu źródeł bez potwierdzenia |
 | Przekaźniki — styki | 1NO 1NC, ≤10 A 250 VAC / 30 VDC | S1, S2 | parametry dla obciążenia indukcyjnego AC nieznane | dobór RC/warystora dla 24 VAC |
@@ -45,41 +46,314 @@ Materiały pobrane w sesji przechowywane były tylko w katalogu tymczasowym; do 
 6. Dioda stanu i brzęczyk (od 0.3.0, ADR-030) są tylko informacyjne. `board_early_init()` gasi diodę zaraz po bezpiecznej inicjalizacji przekaźników (WS2812 zachowuje ostatni kolor przez reset MCU, więc bez tego po restarcie mogłaby dalej pokazywać „podlewanie”) i trzyma brzęczyk w ciszy. Zadanie sygnalizacji (priorytet 2, poza task watchdog) czyta tylko migawkę stanu i dziennik zdarzeń — nie może opóźnić STOP ani przełączania wyjść; błąd RMT/LEDC jest tylko zliczany w `diagnostics.hardware.signal_errors`.
 5. Okno „przekaźnik zachowuje stan podczas resetu MCU” jest **ryzykiem sprzętowym niemożliwym do usunięcia programowo** — wymaga pomiaru HIL i, przy instalacji wodnej, niezależnego odcięcia (zawór główny NC / wyłącznik zasilania 24 VAC).
 
-## 4. Checklista HIL (do wykonania po dostawie; żadna pozycja nie została wykonana)
+## 4. Checklista HIL
+
+Stan kolumny „Wynik”: `not-run`, `partial` (wykonana część metody, opis w rozdz. 5), `pass`, `fail`.
 
 Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instalacja przez `FLASHING.md` (esptool) albo instalator ESP Web Tools (GitHub Pages, `docs/CI_CD.md` rozdz. 5). Po zaliczeniu: raport `docs/hil-reports/<wersja>.json` (SHA-256 testowanych obrazów) i ręczny workflow *Promote release* — dopiero wtedy wersja staje się stabilna.
 
 | ID | Test | Metoda | Oczekiwane | Wynik | Data |
 |---|---|---|---|---|---|
-| HIL-01 | Identyfikacja: model, rewizja PCB, moduł, flash ID, PSRAM | oględziny, `esptool chip-id`, `flash-id` | N16R8, 16 MB | not-run | |
-| HIL-02 | Backup fabrycznej flash (jeżeli dozwolone) | `esptool read-flash` po potwierdzeniu rozmiaru | plik + SHA256 prywatnie | not-run | |
-| HIL-03 | Stan 8 przekaźników po podaniu zasilania (fabryczny firmware i commissioning) | miernik ciągłości COM–NO, bez obciążeń | wszystkie OFF | not-run | |
-| HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning: `relay_pulse` nie wystarcza (wyłącza po czasie) — użyć `reset_test <n> restart_raw CONFIRM` z przytrzymanym BOOT **oraz** osobno: kanał ON przez `reset_test`, następnie przytrzymać BOOT i nacisnąć EN (reset sprzętowy, shutdown handler nie działa). Tryb `restart` (z handlerem) **nie** jest miarodajny — dałby fałszywe PASS | opisać faktyczny stan i czas dla każdego wariantu | not-run | |
-| HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `reset_test <n> restart_raw\|panic\|wdt CONFIRM` (wdt ≈ 5 s TWDT), po starcie `relays` i `info`; dla `panic`/`wdt` zmierzyć osobno czas zapisu core dump do flash (styki pozostają ON przez cały ten czas) | OFF po inicjalizacji; zmierzyć czas ON po resecie (oscyloskop/miernik na COM–NO) | not-run | |
+| HIL-01 | Identyfikacja: model, rewizja PCB, moduł, flash ID, PSRAM | oględziny, `esptool chip-id`, `flash-id` | N16R8, 16 MB | partial — układ, PSRAM i flash zgodne; wariant bez PoE (moduł PoE niewlutowany); brak odczytu modułu i rewizji PCB (rozdz. 5) | 2026-12-12 |
+| HIL-02 | Backup fabrycznej flash (jeżeli dozwolone) | `esptool read-flash` po potwierdzeniu rozmiaru | plik + SHA256 prywatnie | pass — 2 odczyty po 16 777 216 B, ten sam SHA-256 | 2026-12-12 |
+| HIL-03 | Stan 8 przekaźników po podaniu zasilania (fabryczny firmware i commissioning) | miernik ciągłości COM–NO, bez obciążeń | wszystkie OFF | partial — commissioning: przy podłączeniu USB żaden przekaźnik nie klika, rejestry 0x00; fabryczny firmware nie obserwowany, miernika nie użyto | 2026-12-13 |
+| HIL-04 | Stan przekaźników w bootloaderze (BOOT+RESET) przy wcześniej załączonym kanale | commissioning: `relay_pulse` nie wystarcza (wyłącza po czasie) — użyć `reset_test <n> restart_raw CONFIRM` z przytrzymanym BOOT **oraz** osobno: kanał ON przez `reset_test`, następnie przytrzymać BOOT i nacisnąć EN (reset sprzętowy, shutdown handler nie działa). Tryb `restart` (z handlerem) **nie** jest miarodajny — dałby fałszywe PASS | opisać faktyczny stan i czas dla każdego wariantu | **fail (ryzyko HW-1 potwierdzone)** — K1 załączony przez cały postój w trybie pobierania; wyłącza się dopiero po normalnym starcie | 2026-12-13 |
+| HIL-05 | Reset MCU / watchdog / panic przy załączonym kanale | commissioning `reset_test <n> restart_raw\|panic\|wdt CONFIRM` (wdt ≈ 5 s TWDT), po starcie `relays` i `info`; dla `panic`/`wdt` zmierzyć osobno czas zapisu core dump do flash (styki pozostają ON przez cały ten czas) | OFF po inicjalizacji; zmierzyć czas ON po resecie (oscyloskop/miernik na COM–NO) | pass — `restart_raw`, `panic`, `wdt`, RESET: K1 wyłącza się po starcie firmware (RESET: „praktycznie od razu”, `wdt`: około 6 s od załączenia, zgodnie z logiem); pomiar stoperem i słuchem | 2026-12-13 |
 | HIL-06 | Brownout zasilania | regulowany zasilacz, bez wody | opisać | not-run | |
-| HIL-07 | Awaria I2C (odczyt błędów) | wyłącznie programowa symulacja / bezpieczna metoda, bez zwarć | alarm, UNKNOWN | not-run | |
-| HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | not-run | |
-| HIL-09 | DI1–DI8 polaryzacja i debounce | źródło sygnału zgodne ze specyfikacją izolacji | zmiana stanu w UI/konsoli | not-run | |
-| HIL-10 | W5500: DHCP, odłączenie kabla, RST GPIO39 | commissioning `eth` | IP, link down/up | not-run | |
-| HIL-11 | RTC: odczyt, zapis, podtrzymanie bateryjne, flaga OS, znacznik, CAP_SEL | commissioning `rtc`, `rtc set <unix>`; odłączenie zasilania na ≥ 1 h; porównanie dryftu z SNTP po 24 h; sprawdzić, że czas ustawiony fabrycznym firmware jest odrzucany (brak znacznika) | czas zachowany po zaniku zasilania, dryft < 2 s/dobę | not-run | |
-| HIL-12 | Latencja STOP pod obciążeniem HTTP/MQTT | log czasu engine + pomiar styków | ≤250 ms (cel software) | not-run | |
+| HIL-07 | Awaria I2C (odczyt błędów) | wyłącznie programowa symulacja / bezpieczna metoda, bez zwarć; commissioning `i2c_fault <n> <ms> CONFIRM` (od `f08bd23`) | alarm, UNKNOWN | partial — sterownik ekspandera: błędy zamiast fałszywego OFF, przekaźnik trzyma, odzyskanie OK; alarm i UNKNOWN w obrazie sterownika nie sprawdzone na płytce | 2026-12-13 |
+| HIL-08 | Każdy przekaźnik 1–8: polaryzacja i mapowanie | commissioning `relay_pulse <n> 1000` | właściwy kanał, aktywny high | pass — K1–K8: bit ekspandera zgodny z kanałem, właściwy przekaźnik przełącza (obserwacja właściciela) | 2026-12-13 |
+| HIL-09 | DI1–DI8 polaryzacja i debounce | źródło sygnału zgodne ze specyfikacją izolacji | zmiana stanu w UI/konsoli | partial — DI1–DI8 zwierane do DGND: właściwe wejście aktywne w panelu; debounce i wejście aktywne (wet) nie sprawdzone | 2026-12-13 |
+| HIL-10 | W5500: DHCP, odłączenie kabla, RST GPIO39 | commissioning `eth` | IP, link down/up | partial — DHCP, link down i link up z ponownym DHCP działają; połączenie GPIO39 z RST niesprawdzone | 2026-12-13 |
+| HIL-11 | RTC: odczyt, zapis, podtrzymanie bateryjne, flaga OS, znacznik, CAP_SEL | commissioning `rtc`, `rtc set <unix>`; odłączenie zasilania na ≥ 1 h; porównanie dryftu z SNTP po 24 h; sprawdzić, że czas ustawiony fabrycznym firmware jest odrzucany (brak znacznika) | czas zachowany po zaniku zasilania, dryft < 2 s/dobę | partial — odczyt i zapis działają; brak baterii, więc podtrzymanie i dryft niesprawdzalne | 2026-12-13 |
+| HIL-12 | Latencja STOP pod obciążeniem HTTP/MQTT | log czasu engine + pomiar styków | ≤250 ms (cel software) | pass (programowo) — obciążenie HTTP około 66 zapytań/s: STOP z panelu 6 ms (silnik < 1 ms), DI1 i HA bez zauważalnego opóźnienia; czas styków nie mierzony | 2026-12-13 |
 | HIL-13 | RS485 z rzeczywistym modułem Modbus RTU Relay — obraz z `CONFIG_GC_MODBUS_ENABLE=y` (monitor, zapisy zablokowane) | 1) echo: czy odbiornik widzi własną ramkę (`modbus.worker[].crc_errors`/`timeouts` w `diagnostics`; jeśli tak — `CONFIG_GC_RS485_ECHO=y`); 2) odczyt wersji 0x8000 i adresu 0x4000 **przed** jakimkolwiek zapisem; 3) timeout pierwszego bajtu vs prędkość (9600 i docelowa); 4) odpięcie A/B, restart MCU, zanik zasilania modułu — stan przekaźników po każdym zdarzeniu. Zapisy (przełączanie bez obciążenia) dopiero po osobnej zmianie kodu odblokowującej wyjścia (ADR-023) | zachowanie opisane; bez potwierdzonego odcięcia wody moduł nie steruje zaworami | not-run | |
-| HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | not-run | |
-| HIL-15 | Buzzer/LED przy starcie i po resecie (GPIO46 strapping; WS2812 zachowuje kolor przez reset MCU) | obserwacja przy włączeniu zasilania i po `reset_test`/`reboot`; normalny start (nie tryb pobierania) | brak dźwięku; dioda gaśnie najpóźniej po inicjalizacji przekaźników | not-run | |
-| HIL-16 | Wpływ kasowania flash (historia, NVS) na latencję STOP i TWDT | obraz sterownika, generowanie zdarzeń (np. arm/disarm w pętli) + STOP; `diagnostics.last_stop_latency_ms`, log | STOP ≤ 250 ms, brak resetów TWDT | not-run | |
-| HIL-17 | Obraz sterownika: kod setup na konsoli USB, panel WWW, logowanie, konfiguracja, restart → rozbrojony | przeglądarka w LAN, `GET /api/v1/diagnostics` | zgodnie z docs/API.md | not-run | |
-| HIL-18 | MQTT na urządzeniu wyłącznie z testowym brokerem | `scripts/mqtt-test-broker.sh` na komputerze w izolowanej sieci (wymaga bind na adresie LAN — osobna decyzja) | availability, discovery, odrzucenie retained, LWT po odłączeniu kabla | not-run | |
-| HIL-19 | Wejście DI z funkcją `stop` | przycisk/zestyk zgodny ze specyfikacją izolacji | STOP ALL, blokada uzbrojenia przy aktywnym wejściu | not-run | |
-| HIL-20 | Trwała historia po zaniku zasilania | odłączenie zasilania w trakcie generowania zdarzeń | po starcie historia odczytywalna, `torn_records` ≤ 1 | not-run | |
-| HIL-21 | Tokeny API (firmware 0.3.0-dev): utworzenie, użycie, odwołanie, unieważnienie po zmianie hasła, trwałość po restarcie (NVS); token nie zmienia wejść STOP/deszczu, zaworu głównego, limitów, sieci ani MQTT i nie resetuje konfiguracji (audyt A-1/A-2) | `POST/GET /api/v1/auth/tokens`, restart zasilania; `PUT config` z tokenem zmieniający funkcję wejścia STOP przy wciśniętym przycisku | token działa po restarcie; po zmianie hasła i odwołaniu — 401; w NVS brak jawnego tokenu; zmiana sekcji chronionej — `403 session_required`, sterownika nie da się uzbroić przy wciśniętym STOP | not-run | |
-| HIL-22 | Protokół `proto` 1 z brokerem testowym i serwerem w izolowanej sieci: `meta`, `event`, `cmd_result`, `boot_id` po resecie, praca sterownika przy wyłączonym serwerze/brokerze | `scripts/mqtt-test-broker.sh` + `scripts/run-server.sh` na komputerze w LAN testowym (decyzja właściciela o bind) | jak w `test_server_sim.py`; latencja STOP z serwera zmierzona | not-run | |
+| HIL-14 | microSD obecność/wyjęcie, GPIO45 strapping | P1 | — | pass (start) — z kartą: wielokrotny start (RESET, zasilanie) i wyjęcie w trakcie pracy bez wpływu; strapping `boot:0x1b` zamiast `0x1a`; obsługa karty niezaimplementowana (P1) | 2026-12-13 |
+| HIL-15 | Buzzer/LED przy starcie i po resecie (GPIO46 strapping; WS2812 zachowuje kolor przez reset MCU) | obserwacja przy włączeniu zasilania i po `reset_test`/`reboot`; normalny start (nie tryb pobierania) | brak dźwięku; dioda gaśnie najpóźniej po inicjalizacji przekaźników | pass — commissioning 0.3.0-dev: przy RESET i podłączeniu USB brak dźwięku i błysku; dioda zapalona przed RESET gaśnie po starcie | 2026-12-13 |
+| HIL-16 | Wpływ kasowania flash (historia, NVS) na latencję STOP i TWDT | obraz sterownika, generowanie zdarzeń (np. arm/disarm w pętli) + STOP; `diagnostics.last_stop_latency_ms`, log | STOP ≤ 250 ms, brak resetów TWDT | pass — około 1100 zdarzeń w 3 min (arm/disarm), STOP około 4 ms, bez resetu, historia bez strat; MQTT z przeciwciśnieniem (rozdz. 5) | 2026-12-13 |
+| HIL-17 | Obraz sterownika: kod setup na konsoli USB, panel WWW, logowanie, konfiguracja, restart → rozbrojony | przeglądarka w LAN, `GET /api/v1/diagnostics` | zgodnie z docs/API.md | partial — logowanie, konfiguracja zachowana po restarcie, start rozbrojony, sekcja 1 min, STOP; `diagnostics` nie odczytane | 2026-12-13 |
+| HIL-18 | MQTT na urządzeniu wyłącznie z testowym brokerem | `scripts/mqtt-test-broker.sh` na komputerze w izolowanej sieci (wymaga bind na adresie LAN — osobna decyzja) | availability, discovery, odrzucenie retained, LWT po odłączeniu kabla | partial — broker produkcyjny (decyzja właściciela): discovery, start K1 i STOP z HA, LWT po odłączeniu LAN, powrót po restarcie; odrzucenie retained nie sprawdzone na płytce | 2026-12-13 |
+| HIL-19 | Wejście DI z funkcją `stop` | przycisk/zestyk zgodny ze specyfikacją izolacji | STOP ALL, blokada uzbrojenia przy aktywnym wejściu | pass — STOP przy zwarciu, blokada uzbrojenia przy aktywnym wejściu, uzbrojenie po rozwarciu (DI1, zestyk bezpotencjałowy) | 2026-12-13 |
+| HIL-20 | Trwała historia po zaniku zasilania | odłączenie zasilania w trakcie generowania zdarzeń | po starcie historia odczytywalna, `torn_records` ≤ 1 | pass — zanik zasilania w trakcie sekcji, `torn_records` 0 (jedna próba, bez obciążenia zdarzeniami) | 2026-12-13 |
+| HIL-21 | Tokeny API (firmware 0.3.0-dev): utworzenie, użycie, odwołanie, unieważnienie po zmianie hasła, trwałość po restarcie (NVS); token nie zmienia wejść STOP/deszczu, zaworu głównego, limitów, sieci ani MQTT i nie resetuje konfiguracji (audyt A-1/A-2) | `POST/GET /api/v1/auth/tokens`, restart zasilania; `PUT config` z tokenem zmieniający funkcję wejścia STOP przy wciśniętym przycisku | token działa po restarcie; po zmianie hasła i odwołaniu — 401; w NVS brak jawnego tokenu; zmiana sekcji chronionej — `403 session_required`, sterownika nie da się uzbroić przy wciśniętym STOP | partial — token po RESET działa, po odwołaniu i po zmianie hasła 401, zmiana `inputs` tokenem → `403 session_required`; brak jawnego tokenu w NVS nie sprawdzony | 2026-12-13 |
+| HIL-22 | Protokół `proto` 1 z brokerem testowym i serwerem w izolowanej sieci: `meta`, `event`, `cmd_result`, `boot_id` po resecie, praca sterownika przy wyłączonym serwerze/brokerze | `scripts/mqtt-test-broker.sh` + `scripts/run-server.sh` na komputerze w LAN testowym (decyzja właściciela o bind) | jak w `test_server_sim.py`; latencja STOP z serwera zmierzona | partial — tryb REST bez MQTT: rejestracja z weryfikacją ID, stan, uzbrojenie, start/stop sekcji, STOP, offline/online po zaniku zasilania; praca bez serwera; MQTT (`meta`, `event`, `cmd_result`) nie sprawdzone | 2026-12-13 |
 | HIL-23 | Obciążenie: serwer odpytuje REST co 1 s + strumień zdarzeń; latencja STOP, `heap_min_free`, `publish_failures`, `event_gaps` | obraz 0.3.0-dev, `diagnostics` | STOP ≤ 250 ms, brak wycieków pamięci, luki zdarzeń uzupełniane przez REST | not-run | |
-| HIL-24 | Dioda stanu WS2812 (firmware 0.3.0): kolejność kolorów, jasność, stany | commissioning: `led 40 0 0`, `led 0 40 0`, `led 0 0 40`, `led off` — zapisać **widziany** kolor; obraz sterownika: `POST /api/v1/signals/test`, stany rozbrojony / automat / podlewanie (zestyki bez zaworów) / STOP / niepotwierdzony alarm / cisza nocna, porównać z `GET status` → `signals` | kolory i miganie zgodne z `docs/API.md` (Sygnalizacja); przy zamienionych R/G zbudować z `CONFIG_GC_LED_ORDER_GRB=n` i powtórzyć; jasność 15 % czytelna w dzień | not-run | |
-| HIL-25 | Brzęczyk (firmware 0.3.0): słyszalność, częstotliwość, sygnały | commissioning: `beep 200`, `beep 200 1000`, `beep 200 4000` (pasywny czy aktywny, najlepsza częstotliwość → `CONFIG_GC_BUZZER_FREQ_HZ`); obraz sterownika: STOP z panelu, nowy alarm krytyczny, potwierdzenie, cisza nocna; latencja STOP mierzona w trakcie sygnału | STOP: jeden dźwięk 400 ms; alarm: 3 krótkie, powtórka po 10 min, potwierdzenie wycisza; w ciszy nocnej tylko potwierdzenie STOP; STOP ≤ 250 ms także podczas sygnału | not-run | |
+| HIL-24 | Dioda stanu WS2812 (firmware 0.3.0): kolejność kolorów, jasność, stany | commissioning: `led 40 0 0`, `led 0 40 0`, `led 0 0 40`, `led off` — zapisać **widziany** kolor; obraz sterownika: `POST /api/v1/signals/test`, stany rozbrojony / automat / podlewanie (zestyki bez zaworów) / STOP / niepotwierdzony alarm / cisza nocna, porównać z `GET status` → `signals` | kolory i miganie zgodne z `docs/API.md` (Sygnalizacja); przy zamienionych R/G zbudować z `CONFIG_GC_LED_ORDER_GRB=n` i powtórzyć; jasność 15 % czytelna w dzień | partial — kolejność RGB po poprawce (`14eadf8`); standby żółta, podlewanie niebieska, STOP czerwona ~2 s, automat zielona, test sygnalizacji; ostrzeżenie/FAULT i jasność w dzień nie sprawdzone | 2026-12-13 |
+| HIL-25 | Brzęczyk (firmware 0.3.0): słyszalność, częstotliwość, sygnały | commissioning: `beep 200`, `beep 200 1000`, `beep 200 4000` (pasywny czy aktywny, najlepsza częstotliwość → `CONFIG_GC_BUZZER_FREQ_HZ`); obraz sterownika: STOP z panelu, nowy alarm krytyczny, potwierdzenie, cisza nocna; latencja STOP mierzona w trakcie sygnału | STOP: jeden dźwięk 400 ms; alarm: 3 krótkie, powtórka po 10 min, potwierdzenie wycisza; w ciszy nocnej tylko potwierdzenie STOP; STOP ≤ 250 ms także podczas sygnału | partial — 4000 Hz (nowy domyślny); STOP: jeden dźwięk także w ciszy nocnej; alarm krytyczny, powtórka i wyciszenie nie sprawdzone | 2026-12-13 |
 
 Wyniki należy wpisywać wyłącznie po faktycznym pomiarze, z opisem metody i dowodem (log/zdjęcie).
+
+## 5. Wyniki z płytki
+
+### Sesja stołowa 1 — 2026-12-12
+
+Warunki: zasilanie wyłącznie z USB-C komputera właściciela (Windows 11), bez obciążeń na przekaźnikach, kabel LAN
+podłączony. Narzędzia: esptool 4.14.0, esp-idf-monitor 1.11.0 (te same wersje co w ESP-IDF v5.5.6 projektu).
+Polecenia według [FIRST_FLASH.md](FIRST_FLASH.md). Dowód: logi konsoli wklejone przez właściciela do sesji Claude Code.
+Adres MAC i adres IP nie są zapisywane w repozytorium.
+
+**HIL-01, identyfikacja (`chip_id`, `flash_id`, `get_security_info`):**
+- Układ: `ESP32-S3 (QFN56) (revision v0.2)`, `Features: WiFi, BLE, Embedded PSRAM 8MB (AP_3v3)`, kwarc 40 MHz.
+- USB: `USB mode: USB-Serial/JTAG`, port COM z `VID_303A`. Mostka USB-UART brak, zgodnie z ADR-016.
+- Flash: `Manufacturer: 46`, `Device: 4018`, `Detected flash size: 16MB`, `Flash type set in eFuse: quad`,
+  `Flash voltage set by eFuse to 3.3V`. Bootloader GardenControl: `SPI Flash Size : 16MB`, `spi_flash: detected chip: generic`.
+- Zabezpieczenia: `Secure Boot: Disabled`, `Flash Encryption: Disabled`, `SPI_BOOT_CRYPT_CNT: 0x0`,
+  `BLOCK_KEY0…5 - USER/EMPTY`. eFuse nie zmieniano.
+- Oznaczenie PCB (odczyt właściciela): **„ESP32-S3-POE-ETH-8DI-8RO”**. Zamówiony był wariant bez PoE. Wiki
+  producenta opisuje jedną płytkę w dwóch wersjach („includes both common network port and POE Ethernet port
+  versions”; port PoE „can be connected to PoE module (PoE port version only)”), ale nie podaje, jak je odróżnić. Do
+  sprawdzenia: czy moduł PoE jest wlutowany i jaki SKU jest na opakowaniu. Jeśli moduł jest, a switch podaje PoE,
+  płytka ma dwa źródła zasilania naraz.
+- Moduł PoE **nie jest wlutowany** (oględziny właściciela). Płytka to więc wariant bez PoE na wspólnej PCB, zgodny
+  z zamówieniem. Jedno źródło zasilania (USB-C).
+- Nie odczytano jeszcze: napisu na module ESP32-S3 i rewizji PCB.
+- Wniosek: układ z 8 MB PSRAM w obudowie i 16 MB flash jest zgodny z N16R8. Firmware nie używa PSRAM (ADR-016).
+
+**HIL-02, kopia fabrycznej flash:**
+- Dwa odczyty `read_flash 0 0x1000000`, każdy 16 777 216 B w 384 s.
+- Oba pliki: SHA-256 `e237d55046a1919f7879ea7a493fdadbb270265996cc63b1a8ebef5a65b5c988`.
+- Kopia jest u właściciela, poza repozytorium.
+- Do potwierdzenia: że kopia powstała przed wgraniem GardenControl (zawiera program producenta) i że NVS
+  wyczyszczono (`erase_region 0x9000 0x20000`) przed wgraniem commissioning.
+
+**Commissioning 0.2.0** (`gardencontrol-commissioning-0.2.0.bin`, SHA-256 `f6980559…`):
+- Wgranie: 4× `Hash of data verified`, start z `ota_0`.
+- Log startu: `App version: 0.2.0`, `ELF file SHA256: 0f5c188fb...` (zgodny z `dist/0.2.0`),
+  `gc.board: reset=usb relays=1 inputs=1 rtc=1/0 nvs=1`.
+- `info`: `chip: esp32s3 rev 0.2 cores=2 flash=16777216 bytes`, `reset: usb abnormal=0`, `heap free=348880`.
+- `i2c_scan`: `0x20` (TCA9554), `0x51` (PCF85063) i dodatkowo **`0x53`**. Urządzenie pod 0x53 nie jest opisane
+  w źródłach S1–S5. Firmware go nie adresuje. Do zidentyfikowania (oględziny układów przy RTC, schemat od producenta).
+- `relays`: `input=0x00 output=0x00 polarity=0x00 config=0x00`, K1–K8 `latch=0 pin=0`. To stan logiczny ekspandera,
+  nie pomiar styków (HIL-03 nadal wymaga miernika albo obserwacji).
+- `di`: `energised=00000000`, `raw_levels=0xff`, nic nie podłączone. Zgodne z pull-up i logiką odwróconą.
+- `rtc`: `rtc time INVALID (oscillator stop flag or implausible)`. Zgodne z oczekiwaniem: czasu nie ustawiał
+  GardenControl (brak znacznika), a flaga OS mogła zostać po montażu. Bateria podtrzymująca: do sprawdzenia.
+- `eth`: `link up` około 2 s po starcie interfejsu, adres z DHCP w LAN, `rst_gpio=39`. Działanie z resetem na GPIO39
+  nie dowodzi jeszcze, że GPIO39 jest połączony z RST W5500.
 
 ### Uwagi do kolejności (audyt v0.2.0)
 - Po HIL-02 (kopia fabrycznej flash) i przed pierwszym wgraniem GardenControl wyczyścić jednorazowo partycję NVS: `python -m esptool --chip esp32s3 -p PORT erase_region 0x9000 0x20000` (adres i rozmiar z `partitions.csv` — sprawdzić przed wykonaniem). Pozostałości fabrycznego firmware w NVS nie mogą być interpretowane jako konfiguracja. Partycja `history` (0x630000) nie wymaga czyszczenia: sektory bez nagłówka `GCH1` są traktowane jako puste (ADR-020).
 - HIL-12/HIL-16: zmierzyć latencję STOP także przy burzy pakietów broadcast w LAN (zadanie silnika ma priorytet 16, odbiór W5500 15 — ADR-023) i odnotować `diagnostics.memory.heap_min_free` oraz `alloc_failures` po teście `PUT config` z maksymalną konfiguracją.
 - Okno między resetem MCU a `board_early_init` (HW-1) jest ryzykiem sprzętowym: jeśli HIL-04/05 pokażą przekaźnik ON w bootloaderze, rozważyć hook bootloadera zerujący TCA9554 i obowiązkowo niezależne odcięcie zasilania zaworów.
+
+### Sesja stołowa 1, ciąg dalszy — 2026-12-13
+
+**HIL-08, `relay_pulse <n> 1000 CONFIRM` dla K1–K8:**
+- Każdy kanał: `readback during pulse: ok mask=` równy dokładnie bitowi kanału (K1 `0x01` … K8 `0x80`),
+  po impulsie `mask=0x00 OK`. Bity P0–P7 odpowiadają K1–K8, aktywny stan wysoki.
+- Wyjątek w logu: dla K2 brak linii `readback after` i `Note`. Kod drukuje te trzy linie razem, po wyłączeniu kanału.
+  Następne polecenie (K3) przeszło kontrolę wstępną „wszystkie wyjścia OFF”. Wniosek: K2 był wyłączony, a w logu
+  zabrakło wydruku albo fragmentu wklejenia. Do powtórzenia.
+- Powtórzenie z obserwacją płytki: właściciel potwierdził, że dla każdego kanału przełącza się właściwy przekaźnik
+  („wszystko jest ok”). Metoda pomiaru styków (miernik czy obserwacja) nie została opisana.
+
+**HIL-10, odłączenie kabla LAN:**
+- `W gc.eth: link down` po wyjęciu kabla, `eth` → `link=0`, po włożeniu `I gc.eth: link up` i po około 2 s
+  ponownie adres z DHCP.
+- Uwaga: przy `link=0` polecenie `eth` nadal pokazuje ostatni adres IP. W commissioning to tylko informacja.
+  Sterownik ma zgłaszać brak łączności według stanu linku (do sprawdzenia w HIL-17).
+
+**HIL-11, RTC:**
+- `rtc set 1797116544` → `ESP_OK`, `2026-12-12T23:02:24Z`. Po 8 s `rtc` → `utc=1797116552`, czas biegnie.
+- **W gnieździe nie ma baterii** i właściciel nie ma jej teraz pod ręką. Podtrzymania czasu i dryftu po zaniku
+  zasilania nie da się sprawdzić. Bez baterii czas po każdym zaniku zasilania musi zostać odrzucony (flaga OS),
+  a sterownik bierze czas z SNTP.
+- Typ baterii: wiki podaje tylko „RTC battery header”. Na stronie produktu, w części, której nie udało się odczytać
+  dosłownie, jest zapis „1220 … supports only rechargeable 3V~3.3V Batt”. Przed zakupem potwierdzić u producenta.
+  Do czasu potwierdzenia nie wkładać zwykłej, nieładowalnej CR1220.
+
+**HIL-11, zanik zasilania bez baterii:** po odłączeniu USB na około 10 s i ponownym podłączeniu `rtc` →
+`rtc time INVALID (oscillator stop flag or implausible)`, `info` → `rtc present=1 valid=0`. Czas bez baterii
+jest poprawnie odrzucany.
+
+**HIL-05, `reset_test 1 <tryb> CONFIRM`** (K1 załączony, reset po 1 s):
+- `restart_raw`: `rst:0xc (RTC_SW_CPU_RST)`, `gc.board: reset=sw` po 189 ms od startu bootloadera.
+- `panic`: `abort()`, zapis core dump do flash około 40 ms (`11743` → `11784`), `reset=panic` po 207 ms od startu.
+- `wdt`: TWDT po około 5 s, zapis core dump około 80 ms (`12808` → `12888`), `reset=task_wdt` po 206 ms od startu.
+- Po resecie programowym USB się nie odłącza, monitor pokazał cały log bez ponownego łączenia.
+- Wniosek z logów (nie pomiar): K1 może pozostać załączony od resetu do `board_early_init`, czyli w przybliżeniu
+  zapis core dump plus około 0,2 s startu. Czy styki faktycznie tak się zachowują, wymaga obserwacji K1
+  albo miernika. Po restarcie nie wpisano `relays`.
+- HIL-04 (tryb pobierania) odłożony przez właściciela.
+
+**HIL-03 i HIL-05, obserwacja właściciela:**
+- Przy podłączeniu USB (commissioning) żaden przekaźnik nie klika.
+- Przy `reset_test 1 restart_raw|panic|wdt` K1 był załączony „około sekundę” i wyłączył się po resecie, po czym
+  `relays` → `output=0x00`, K1–K8 `latch=0`.
+- Niezgodność do wyjaśnienia: w trybie `wdt` log pokazuje około 6 s od załączenia do resetu (`t=6737` → `12881` ms).
+  Oszacowanie „około sekundę” jest więc niedokładne albo dotyczyło innego testu. Do powtórzenia ze stoperem
+  albo miernikiem.
+
+**HIL-17, obraz sterownika 0.2.0** (`gardencontrol-controller-0.2.0.bin`, `ELF file SHA256: 25320886a...`, zgodny z `dist/0.2.0`):
+- Start: `reset=usb relays=1 inputs=1 rtc=1/0 nvs=1`, `config load: empty rev=0`, `history: … torn records 0`,
+  `wall time invalid until SNTP sync - scheduler inactive`, `http server on port 80`, link i DHCP po około 3 s.
+- Po około 30 s `rtc updated from sntp: ESP_OK`.
+- Kod setup wypisany na konsoli USB (`W gc.net: *** SETUP CODE …`). Kod wylosowany przy pierwszym starcie
+  przepadł po RESET, bo monitor połączył się ponownie dopiero po jego wypisaniu. Kod z kolejnego startu zadziałał.
+- Właściciel ustawił hasło i zalogował się. Panel pokazuje: rozbrojony, sprzęt niezweryfikowany, przekaźniki wyłączone.
+- Ciąg dalszy (obserwacja właściciela): konfiguracja z sekcją testową na K1 zachowana po restarcie, po starcie
+  sterownik rozbrojony. Po uzbrojeniu ręczny start sekcji na 1 minutę: K1 załączył się i sam wyłączył po minucie.
+  Ponowny start i STOP w panelu: K1 wyłączony, sterownik rozbrojony, zgodnie z SAFETY.md („STOP … domyślnie
+  rozbraja”). Latencji STOP nie mierzono (HIL-12).
+- `GET diagnostics` (zakładka System, uptime 405 s): `reset_reason: poweron` (ESP32-S3 zgłasza tak też reset
+  przyciskiem RESET/EN), `rtc_valid_at_boot: true`, `sntp_synced: true`, `relays_ok: true`, `tca9554_errors: 0`,
+  `tca9554_reinit: 0`, `heap_min_free: 256040`, `largest_block: 229376`, `alloc_failures: 0`, `history.dropped: 0`,
+  `write_errors: 0`, `torn_records: 0`, `command_queue_dropped: 0`, `link_changes: 1`, Modbus wyłączony
+  z zablokowanymi wyjściami, MQTT wyłączone.
+- `last_stop_latency_ms: 0`: STOP był przed tym restartem, a wartość nie przetrwa restartu. Do powtórzenia.
+- Diagnostyka wymaga tokenu w nagłówku (`Authorization: Bearer`). Adres wpisany ręcznie w nowej karcie
+  zwraca `{"error":"unauthorized"}`, zgodnie z API.md. Odczyt przez panel: zakładka System.
+- STOP z panelu w trakcie sekcji (bez obciążenia sieci): odpowiedź API `latency_ms` = **3 ms** (od przyjęcia żądania
+  HTTP do potwierdzenia wyłączenia wyjść), `last_stop_latency_ms` = **0** (od zgłoszenia STOP do `all_off` w silniku,
+  rozdzielczość 1 ms, czyli poniżej 1 ms). Oba czasy to pomiar programowy bez czasu zwolnienia styków przekaźnika.
+  Latencja pod obciążeniem HTTP/MQTT to osobny test (HIL-12).
+- Uwaga do backlogu: `last_stop_latency_ms: 0` znaczy zarówno „STOP poniżej 1 ms”, jak i „STOP jeszcze nie było”.
+  Do rozważenia `null` przed pierwszym STOP albo rozdzielczość w µs.
+
+**HIL-20, zanik zasilania w trakcie sekcji** (sekcja K1 na 60 s, po około 10 s wyjęte USB, po kilku sekundach włożone):
+- Po starcie: sterownik rozbrojony, K1 wyłączony (obserwacja właściciela i panel).
+- Historia (od najnowszych): `Alarm ustąpił — Czas nieustalony`, `Czas time_valid` (po SNTP), `Alarm — Czas
+  nieustalony — harmonogram wstrzymany`, `Start systemu poweron · outputs_off · 2` (rewizja konfiguracji 2), wcześniej
+  `Start sekcji Test1 · manual · 60` i zmiany trybu. Zdarzenia sprzed zaniku zasilania zachowane, przed SNTP zdarzenia
+  mają czas względny (`+0 s`).
+- `torn_records: 0`, `rtc_valid_at_boot: false`: bez baterii czas po zaniku zasilania odrzucony, harmonogram
+  wstrzymany do SNTP.
+- Uwaga do backlogu: po starcie historia nie zaznacza, że sekcja przerwana zanikiem zasilania nie dobiegła końca
+  (jest `Start sekcji`, brak `Stop sekcji`). Do rozważenia zdarzenie „przerwane przez restart” przy starcie.
+
+**HIL-09 i HIL-19, wejście DI1** (obraz sterownika 0.2.0, zwarcie DI1–DGND przewodem lub pęsetą; producent:
+„Supports passive (dry contact) and active (wet contact) digital input”, „Input voltage: 5V~36V”):
+- Zwarcie DI1–DGND zapala diodę wejścia na płytce, a panel pokazuje DI1 jako aktywne. Polaryzacja zgodna z firmware
+  (pull-up, logika odwrócona).
+- DI1 z funkcją `stop`, sekcja K1 w trakcie pracy: zwarcie DI1 wyłącza K1.
+- Przy zwartym DI1 uzbrojenie jest niemożliwe.
+- Po rozwarciu DI1 sterownik daje się uzbroić. DI2–DI8 zwierane kolejno do DGND: aktywne właściwe wejście w panelu.
+- Nie sprawdzono jeszcze: czasu debounce i wejścia aktywnego (wet contact).
+
+**HIL-18, MQTT:**
+- **Decyzja właściciela (2026-12-13):** test na produkcyjnym brokerze MQTT z Home Assistant, bo brokera testowego
+  nie ma. To odstępstwo od zasady „MQTT tylko z lokalnym brokerem testowym” (CLAUDE.md). Zalecenia przekazane
+  właścicielowi przed testem: osobne konto z ACL `gardencontrol/<device_id>/#` i `homeassistant/#`, `allow_arm`
+  wyłączone, hasło tylko przez panel, świadomość braku TLS. Konfigurację brokera wykonuje właściciel. Agent jej
+  nie zmieniał i nie zna danych logowania.
+- Wynik (obserwacja właściciela): sterownik połączony, HA wykrył urządzenie (discovery), start sekcji K1 i STOP
+  z HA działają.
+- Odłączenie kabla LAN: po pewnym czasie encje w HA niedostępne (LWT). Po podłączeniu wracają same.
+- Start K1 z HA przy rozbrojonym sterowniku: nie uruchamia się. HA nie pokazuje żadnego komunikatu (wynik trafia
+  tylko do `B/cmd_result`). Uwaga do backlogu: brak informacji zwrotnej w HA o odrzuconym poleceniu.
+- Odłączenie i ponowne podłączenie zasilania: MQTT łączy się samo.
+- Nie sprawdzono na płytce: odrzucenia poleceń retained i z flagą DUP (wymaga klienta MQTT; pokryte testami
+  hosta i E2E symulatora), restartu brokera, czasu wykrycia LWT.
+
+**HIL-04 i HIL-05, pomiar stoperem** (commissioning 0.2.0 wgrany ponownie, K1 bez obciążenia, czas mierzony
+przez właściciela stoperem i na słuch; rozdzielczość około 0,5 s):
+- T1 `reset_test 1 wdt CONFIRM`: K1 załączony przez około 6 s (1 s opóźnienia, 5 s TWDT, restart), potem wyłączony.
+  Wcześniejsze „około sekundę” dotyczyło innych trybów.
+- T2 `reset_test 1 wdt CONFIRM` i w trakcie sam RESET (EN): K1 wyłącza się „praktycznie od razu” po RESET.
+- T3 `reset_test 1 wdt CONFIRM`, potem BOOT przytrzymany + RESET (tryb pobierania ROM): **K1 pozostaje załączony
+  przez cały postój (obserwowane około 20 s)**. Po samym RESET (normalny start) K1 się wyłącza.
+- Wniosek: TCA9554 nie resetuje się z MCU i trzyma stan wyjść, a w trybie pobierania żaden kod GardenControl nie
+  działa. Hak w bootloaderze 2. stopnia nie pomoże, bo tryb pobierania to kod ROM. Ryzyko HW-1 jest potwierdzone
+  i **nie da się go usunąć programowo**.
+- Konsekwencje (dopisane do SAFETY.md):
+  - niezależne odcięcie zasilania zaworów jest obowiązkowe przed podłączeniem wody;
+  - przed każdym wgrywaniem firmware i każdym podłączeniem USB do komputera: STOP i odcięcie zasilania zaworów.
+    esptool i monitor przełączają układ w tryb pobierania sygnałami USB.
+- Po testach obraz sterownika 0.2.0 wgrany ponownie. Logowanie tym samym hasłem działa, a konfiguracja (w tym MQTT)
+  zachowana w NVS po przejściu przez commissioning.
+
+**HIL-15, HIL-24, HIL-25, commissioning 0.3.0-dev** (`dist/0.3.0-dev` z `f87eab9`, sumy sprawdzone):
+- `led 40 0 0` → widać **zielony**, `led 0 40 0` → **czerwony**, `led 0 0 40` → niebieski, `led off` → zgaszona.
+  Czerwony i zielony są zamienione: dioda na płytce przyjmuje kolejność RGB, nie GRB z noty WS2812. Domyślne
+  `CONFIG_GC_LED_ORDER_GRB` zmienione na `n`. Do powtórzenia na nowym buildzie.
+- `beep`, `beep 200 1000`, `beep 200 2700`, `beep 200 4000`: wszystkie słychać, najlepiej 4000 Hz. Ton zależy od
+  częstotliwości, więc to brzęczyk sterowany PWM (pasywny). Domyślne `CONFIG_GC_BUZZER_FREQ_HZ` zmienione
+  z 2700 na 4000.
+- Przy RESET i ponownym podłączeniu USB nie słychać brzęczyka i dioda nie błyska. Dioda ustawiona na zielony przed
+  RESET gaśnie po starcie.
+- Nowy build `dist/0.3.0-dev` z `14eadf8` (`CONFIG_GC_LED_ORDER_GRB=n`, 4000 Hz), commissioning:
+  `led 40 0 0` → czerwony, `led 0 40 0` → zielony, `led 0 0 40` → niebieski; `beep` (domyślnie 4000 Hz) słychać.
+  Kolejność kolorów poprawna.
+- Sterownik 0.3.0-dev wgrany na NVS z 0.2.0: konfiguracja (sekcja, DI1 = STOP, MQTT) i hasło zachowane. Dioda
+  w stanie rozbrojonym żółta (`standby`), zgodnie z API.md. Test w ciszy nocnej (domyślnie 22:00–07:00).
+
+**HIL-24, HIL-25, HIL-21, sterownik 0.3.0-dev** (`build: elf:4c96dcec6`, zgodny z `dist/0.3.0-dev` z `14eadf8`;
+cisza nocna aktywna, `brightness_pct: 3`):
+- Dioda: ręczny start K1 → niebieska; STOP → czerwona przez około 2 s i jeden dźwięk (także w ciszy nocnej),
+  potem żółta; tryb automatyczny bez harmonogramów → zielona. Test sygnalizacji z panelu: dźwięk i kolory
+  czerwony, zielony, niebieski, biały.
+- Token API `test` utworzony w panelu. `curl.exe` z `Authorization: Bearer` → `GET status` 200 (`fw_version
+  0.3.0-dev`, `confirmation: register_only` dla wyjść). Po RESET (nowy `boot_id`, `uptime_s: 5`) token nadal
+  działa. Po odwołaniu w panelu → `{"error":"unauthorized"}`.
+- Po RESET `time.valid: true` po 5 s: RTC miał zasilanie przez reset przyciskiem (`reset_reason: poweron`).
+- Drugi token `test2`: `PUT config` z tokenem zmieniający `inputs[0].function` ze `stop` na `none` →
+  `{"error":"session_required","message":"local admin session required for: inputs"}` (poprawka audytu A-1
+  działa na płytce). Po zmianie hasła w panelu ten sam token → `{"error":"unauthorized"}`.
+- Nie sprawdzono: czy w NVS nie ma jawnego tokenu (wymaga odczytu partycji `nvs` przez esptool).
+
+**HIL-12, STOP pod obciążeniem HTTP** (sterownik 0.3.0-dev, cisza nocna, MQTT połączone z brokerem produkcyjnym):
+- Obciążenie: serwer w LAN, skrypt w katalogu tymczasowym sesji (nie w repozytorium), 5 równoległych połączeń
+  przez 300 s, tylko odczyty bez tokenu (`GET info`, `GET /`, `GET status` → 401). Wynik: około 66 zapytań/s,
+  18 493+ odpowiedzi w 280 s, 0 błędów HTTP i 0 nieudanych połączeń, p50 około 75 ms, p95 80–92 ms, maksimum 134 ms.
+- W trakcie obciążenia: STOP z panelu → „Zatrzymano wszystko (6 ms)”, `last_stop_latency_ms: 0`; STOP przez
+  zwarcie DI1 i STOP z HA (`mqtt.commands` 0 → 1) — K1 wyłączony bez zauważalnego opóźnienia (obserwacja właściciela).
+  Panel działał płynnie.
+- Diagnostyka po teście: `heap_min_free: 143516` (bez obciążenia 256 040), `alloc_failures: 0`, `largest_block:
+  176128`, `history.dropped/write_errors/torn_records: 0`, `tca9554_errors: 0`, `signal_errors: 0`,
+  `mqtt.publish_failures: 0`, `event_gaps: 0`, `outbox_full: 0`.
+- Nie sprawdzono: obciążenia MQTT i burzy broadcastów w LAN, czasu zwolnienia styków.
+
+**HIL-22, etap 1: serwer GardenControl ↔ sterownik przez REST** (serwer w Dockerze na hoście z repozytorium,
+obraz `gardencontrol-server:0.3.0-dev`, MQTT serwera nadal na wewnętrznym brokerze symulatora; sterownik
+0.3.0-dev z MQTT na brokerze produkcyjnym):
+- Token `gcserver` utworzony w panelu sterownika. „Dodaj sterownik” z ręcznym ID `gc-3ac4e3`, adresem
+  `http://<IP sterownika>` i tokenem: przyjęty, sterownik `online`, rozbrojony, sekcje widoczne.
+- Log serwera: `GET status` co około 6 s, odpowiedzi 200. Start sekcji przy rozbrojonym sterowniku → `409 Conflict`
+  (sterownik odrzuca). `POST arm` → 200, start i stop sekcji 1 i 2 → 200, `POST stop` → 200.
+- Obserwacja właściciela: K1 klika przy starcie z serwera, STOP z serwera wyłącza go od razu. Po odłączeniu
+  zasilania sterownika serwer pokazuje `offline`, po podłączeniu wraca `online`.
+- Praca bez serwera (za zgodą właściciela `docker compose stop server`, tylko kontener `server`): w panelu lokalnym
+  uzbrojenie, sekcja K1 i STOP działają, STOP od razu. Po `docker compose start server`: `healthy`, `/api/health` →
+  `ok`, serwer od razu pobiera `config` i `status` sterownika (200).
+
+**HIL-16, zapis historii do flash a STOP** (sterownik 0.3.0-dev, token `hil16` tylko na PC właściciela):
+- Pętla PowerShell przez 3 min: `POST arm {"mode":"manual"}` i `POST disarm {}` na zmianę, około 4 polecenia/s
+  (poniżej limitu 5/s). Wynik: 591 × 200, 11 × 409 (uzbrojenie odrzucone w trakcie STOP / zwartego DI1).
+  Historia: `newest_seq` 1584 → 2684, czyli około 1100 zdarzeń i kilkadziesiąt kasowań sektora 4 KB.
+- W trakcie: kilka STOP z panelu, „około 4 ms”, `last_stop_latency_ms: 0`; zwarcie DI1 działa.
+- Po teście: `uptime_s: 744`, `reset_reason: poweron` (bez resetu TWDT w trakcie), `history.queued/dropped/
+  write_errors/torn_records: 0`, `alloc_failures: 0`, `tca9554_errors: 0`.
+- **MQTT pod burzą zdarzeń:** `outbox_full: 1435`, `publish_failures: 1050`, `events_published: 953`,
+  `event_gaps: 0`. To przeciwciśnienie z założenia: kolejka transportu (64 wiadomości) i outbox esp-mqtt (32 KB)
+  są pełne, a zdarzenie wraca do kolejki przy następnym przebiegu (`mqtt_bridge.cpp`). `event_gaps: 0` oznacza, że
+  w strumieniu `event` nie było luki. Licznik `publish_failures` liczy więc ponowienia, a nie utracone wiadomości.
+  Do backlogu: nazwa i opis licznika w API.md, żeby nie sugerował utraty.
+- **Pamięć:** `heap_min_free: 93936` (bez obciążenia 256 040, przy samym HTTP 143 516), `largest_block: 139264`.
+  Zapas jest, ale maleje przy burzy zdarzeń z zapełnionym outboxem MQTT. Do backlogu: test łączny (HTTP + burza
+  zdarzeń + MQTT) i ewentualnie mniejszy limit outboxu.
+
+**HIL-14, karta microSD a start** (sterownik 0.3.0-dev, który karty nie obsługuje):
+- `flash_id` z 2026-12-12: `Flash voltage set by eFuse to 3.3V`. Napięcie VDD_SPI ustala eFuse, więc stan GPIO45
+  (pin karty i pin strapping) nie zmienia napięcia flash przy starcie.
+- Obserwacja właściciela: z włożoną kartą płytka startuje normalnie, a panel działa.
+- Log startu z kartą: `rst:0x15 (USB_UART_CHIP_RESET),boot:0x1b (SPI_FAST_FLASH_BOOT)`, `SPI Flash Size : 16MB`,
+  `App version: 0.3.0-dev`, `gc.board: reset=usb relays=1 inputs=1 rtc=1/0 nvs=1 led=1 buzzer=1`, `config load: ok rev=5`.
+  Bez karty wszystkie dotychczasowe starty miały `boot:0x1a`. Z kartą ustawia się najmłodszy bit rejestru strapping.
+  Interpretacja, do potwierdzenia w TRM: to GPIO45 (VDD_SPI) podciągnięty przez kartę. Ignoruje go eFuse
+  (`Flash voltage set by eFuse to 3.3V`), więc start jest poprawny.
+- Właściciel: kolejne starty z kartą (RESET, odłączenie zasilania) i wyjęcie karty w trakcie pracy bez wpływu.
+- Przy okazji w logu: przed linkiem Ethernet klient MQTT próbuje się połączyć (`connect() error: Host is
+  unreachable`), a po uzyskaniu IP łączy się po około 4 s. Nieszkodliwe. Do backlogu: start MQTT dopiero po IP.
+- Obsługa karty (wykrywanie, zapis) to P1, niezaimplementowana.
+
+**HIL-07, awaria I2C** (commissioning 0.3.0-dev z `f08bd23`, polecenie `i2c_fault`: uchwyt TCA9554 przestawiony
+na nieobecny adres 0x27, więc każda transakcja kończy się NACK; ekspander i linie magistrali nietknięte):
+- `i2c_fault 1 3000 CONFIRM`, 2 powtórzenia: `during fault: 30 attempts, all_off failed 30 (first: error),
+  read_back failed 30 (first: error)`, `I2C errors counted: 90`, `recovery: address back ok, all_off ok, readback ok
+  mask=0x00 OK`. Potem `relays` → wszystkie rejestry 0x00, `reinit=0`.
+- Obserwacja właściciela: K1 załączony przez całe 3 s awarii, wyłącza się dopiero po odzyskaniu magistrali.
+- Wniosek: przy awarii I2C sterownik przekaźników zgłasza błąd, a nie „wyłączony”, przekaźnika nie da się wtedy
+  wyłączyć programowo (potwierdza potrzebę niezależnego odcięcia, jak przy HIL-04), a po ustąpieniu awarii
+  sterownik sam wraca do pracy.
+- Nie sprawdzono na płytce: reakcji obrazu sterownika (alarm krytyczny, stan wyjść UNKNOWN, blokada uzbrojenia).
+  Ten przypadek pokrywają testy hosta i symulatora (`sim/fault`). Awarii elektrycznej (linia zwarta do masy,
+  zakłócenia) nie symulowano.

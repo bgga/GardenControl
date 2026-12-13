@@ -154,6 +154,14 @@ gc::HalStatus Tca9554Relays::read_back(uint32_t& mask) {
     return gc::HalStatus::Ok;
 }
 
+#if CONFIG_GC_COMMISSIONING
+esp_err_t Tca9554Relays::retarget_for_test(uint16_t addr) {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (!dev_) return ESP_ERR_INVALID_STATE;
+    return i2c_master_device_change_address(dev_, addr, CONFIG_GC_I2C_TIMEOUT_MS);
+}
+#endif
+
 void Tca9554Relays::emergency_off() {
     if (!dev_) return;
     // No mutex: may be called from a shutdown handler while another task holds it.
