@@ -464,4 +464,7 @@ sesji Claude Code (adresy IP i MAC pominięte).
   a serwer przy uzupełnianiu historii, to drzewo cJSON z około 2300 małych przydziałów — szacunkowo 70 KB drzewa
   i około 100 KB w szczycie z serializacją na ESP32. Przydziały poniżej `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL`
   (16 KB) szły do wewnętrznej RAM. Poprawka: cJSON przydziela najpierw z PSRAM (`cJSON_InitHooks`,
-  `controller_app.cpp`). Do potwierdzenia na płytce: `internal_min_free` po zalogowaniu i otwarciu Historii.
+  `controller_app.cpp`). Potwierdzone na płytce (`0.4.0-rc.2-dev`, aktualizacja z panelu, tryb `both`): po
+  zalogowaniu, kilku stronach Historii i ponownym zalogowaniu `internal_min_free` 104 484 B bez zmian (63 s → 147 s),
+  a `heap_min_free` spadł o około 44 KB (8 403 020 → 8 358 488 B) — dokumenty JSON trafiły do PSRAM;
+  `alloc_failures` 0.

@@ -494,9 +494,10 @@ Bez sprzętu:
 - Dołek `internal_min_free` (52 KB po starcie przy 4,5 V, wcześniej 40 KB), `alloc_failures` 0: drzewo cJSON
   strony historii (100 zdarzeń, około 2300 przydziałów, szacunkowo 70–100 KB na ESP32) w wewnętrznej RAM. Poprawka:
   `cJSON_InitHooks` z PSRAM w `controller_app.cpp`. `gc-verify`: wszystkie testy hosta, lint, firmware 0 ostrzeżeń
-  (sterownik 1 198 464 B). Do potwierdzenia na płytce.
+  (sterownik 1 198 464 B). Potwierdzone na płytce z `0.4.0-rc.2-dev`: po stronach Historii `internal_min_free`
+  104 484 B bez zmian, `heap_min_free` −44 KB (PSRAM).
 - Pozostało do wersji stabilnej: HIL-22 (`meta`, `event`, `cmd_result` przez MQTT), HIL-26 przypadki przerwań
-  i rollbacku (zamknięty decyzją), potwierdzenie poprawki pamięci na płytce, wydanie `v0.4.0`, ponowna weryfikacja na obrazach wydania,
+  i rollbacku (zamknięty decyzją),  wydanie `v0.4.0`, ponowna weryfikacja na obrazach wydania,
   `docs/hil-reports/0.4.0.json`, Promote.
 - Prośby właściciela: (1) panel — po „Dodaj sekcję” strona przeskakiwała na górę: `render()` zachowuje teraz pozycję
   przewijania przy ponownym rysowaniu tej samej zakładki (nowa zakładka od góry); sprawdzone w symulatorze
