@@ -185,3 +185,21 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   - Commissioning: `wifi_scan` (tylko skanowanie) i rozmiar PSRAM w `info`.
 - Konsekwencje: obraz sterownika większy o około 330 KB (1,17 MB, 62 % slotu wolne). Zmiany sieci działają po restarcie. Wi-Fi nie wpływa na ścieżkę bezpieczeństwa: STOP z DI działa bez sieci. HIL-27 wymagany od 0.4.0 (PSRAM, zasięg, ponowne łączenie, brownout przy nadawaniu z zasilaniem USB).
 
+## ADR-034 — Aktualizacja firmware z GardenControl Server: uprawnienie przy tokenie
+- Kontekst: właściciel chce wysyłać aktualizacje z serwera (2026-12-13). ADR-032 dopuszczał tylko sesję hasła. Bez podpisu
+  obrazów każdy, kto może wysłać obraz, może wgrać dowolny firmware ze znacznikiem GardenControl.
+- Decyzja (właściciel wybrał „Uprawnienie przy tokenie”, bez podpisu):
+  - Token API ma flagę `firmware`, domyślnie wyłączoną, nadawaną tylko przy tworzeniu tokenu w sesji hasła (panel
+    sterownika). Token nie może tworzyć tokenów, więc nie nada sobie uprawnienia. Zapis `t2` tylko dla tokenów z flagą;
+    pozostałe zostają w formacie `t1` czytelnym dla 0.3.x.
+  - `POST ota` przyjmuje sesję albo token z flagą. Pozostałe warunki ADR-032 bez zmian (blokada konserwacji w silniku,
+    rozbrojony, wyjścia wyłączone, kontrola obrazu, próbny start z powrotem).
+  - Serwer wysyła tylko obrazy **zweryfikowane**: pobrane z wydania GitHub `GC_RELEASES_REPO` i zgodne z `SHA256SUMS`
+    wydania (wersja z tagu, znacznik obrazu sterownika). Pobranie tylko na żądanie administratora. Wysyłka jako zadanie
+    w tle, wynik w Ustawienia → Firmware i w dzienniku audytu.
+  - Atestacji pochodzenia serwer nie sprawdza (wymagałoby klienta Sigstore w obrazie serwera); do rozważenia razem
+    z podpisem obrazów.
+- Konsekwencje: przejęcie serwera z tokenem z flagą pozwala wgrać obcy obraz ze znacznikiem — świadomie przyjęte ryzyko
+  (domyślnie wyłączone, jawne ostrzeżenie w panelu). Silnik i STOP nie zależą od serwera. HIL-26 obejmuje też wysyłkę
+  z serwera.
+

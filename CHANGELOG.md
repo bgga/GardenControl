@@ -21,6 +21,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
   w karcie sieci. Commissioning: `wifi_scan`. Symulator bez radia (zapisuje konfigurację). Testy: `tests/test_wifi.cpp`
   (`gc_tests` 147/147).
   Na płytce: HIL-27.
+- **Aktualizacja firmware z GardenControl Server (ADR-034):** token API może mieć uprawnienie `firmware`
+  (domyślnie wyłączone, nadawane tylko przy tworzeniu w panelu sterownika, zapis `t2`; tokeny bez uprawnienia zostają
+  w formacie 0.3.x). `POST ota` przyjmuje sesję albo taki token; `GET info` → `caps` `ota_v1`. Serwer: pobranie obrazu
+  sterownika z wydania GitHub (`POST /api/firmware/import`, sprawdzenie z SHA256SUMS, wersji i znacznika), wysyłka
+  tylko zweryfikowanych obrazów do rozbrojonego sterownika (`POST /api/devices/{id}/firmware`, zadanie w tle, stan
+  w `GET /api/firmware` → `jobs`), audyt, migracja bazy 2, `GC_RELEASES_REPO`. UI serwera: Ustawienia → Firmware.
+  Testy: `test_ota.cpp` (uprawnienie, zapis, odczyt), `test_firmware_ota.py` (4), symulator przez klienta REST serwera.
 - **PSRAM włączony** (8 MB octal, potwierdzony w HIL-01): bufory Wi-Fi i lwIP oraz duże alokacje. Diagnostyka
   `memory.psram`, `memory.internal_free`, `memory.internal_min_free`; commissioning `info` pokazuje rozmiar PSRAM.
 

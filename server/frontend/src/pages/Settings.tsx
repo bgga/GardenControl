@@ -333,10 +333,25 @@ function Backups() {
   );
 }
 
+type FwImage = { id: number; version: string; sha256: string; size: number; notes: string; uploaded_at: number; source: string; release_tag: string; verified: number; kind: string };
+type FwDevice = { device_id: string; name: string; fw_version: string; proto: number; simulated: number };
+type FwJob = { state: "uploading" | "restarting" | "done" | "failed"; version: string; from_version: string; started: number; finished?: number; error: string; detail: string };
+
 function Firmware({ isAdmin }: { isAdmin: boolean }) {
   const { t, lang } = useT();
-  const f = useApi<{ images: { id: number; version: string; sha256: string; size: number; notes: string; uploaded_at: number }[]; devices: { device_id: string; name: string; fw_version: string; proto: number; simulated: number }[]; ota_available: boolean }>("firmware");
+  const f = useApi<{ images: FwImage[]; devices: FwDevice[]; ota_available: boolean; jobs: Record<string, FwJob> }>("firmware");
   const ref = useRef<HTMLInputElement>(null);
+  const [tag, setTag] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pick, setPick] = useState<Record<string, number>>({});
+  const jobs = f.data?.jobs ?? {};
+  const uploading = Object.values(jobs).some((j) => j.state === "uploading");
+  useEffect(() => {
+    if (!uploading) return;
+    const id = setInterval(() => f.reload(), 2000);
+    return () => clearInterval(id);
+  }, [uploading]); // f.reload is stable for the hook lifetime
+  const verified = (f.data?.images ?? []).filter((i) => i.verified && i.kind === "controller");
   const upload = async (file: File) => {
     try {
       await api.upload("POST", `firmware?notes=${encodeURIComponent(file.name)}`, file, "application/octet-stream");
@@ -346,9 +361,60 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
     }
     f.reload();
   };
+  const importRelease = async () => {
+    setBusy(true);
+    try {
+      await api.post("firmware/import", { tag: tag.trim() });
+      store.toast("ok", t("set.fw_imported"));
+      setTag("");
+    } catch (e) {
+      store.toast("error", errorText(lang, e));
+    }
+    setBusy(false);
+    f.reload();
+  };
+  const send = async (d: FwDevice) => {
+    const imageId = pick[d.device_id] ?? verified[0]?.id;
+    const img = verified.find((i) => i.id === imageId);
+    if (!img || !window.confirm(t("set.fw_send_confirm", { device: d.name, version: img.version }))) return;
+    try {
+      await api.post(`devices/${encodeURIComponent(d.device_id)}/firmware`, { image_id: img.id });
+      store.toast("ok", t("set.fw_send_started"));
+    } catch (e) {
+      store.toast("error", errorText(lang, e));
+    }
+    f.reload();
+  };
+  const jobText = (j: FwJob) => {
+    const base = t(`set.fw_job_${j.state}` as Key, { version: j.version });
+    if (j.state !== "failed") return base;
+    const k = `err.${j.error}`;
+    const e = t(k as Key);
+    return `${base}: ${e === k ? j.error : e}`;
+  };
   return (
     <div className="grid gap-4">
       <Alert kind="warn">{t("set.fw_ota_note")}</Alert>
+      {isAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("set.fw_import")}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2">
+            <p className="text-sm text-muted-foreground">{t("set.fw_import_help")}</p>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-0 flex-1 sm:max-w-xs">
+                <Field label={t("set.fw_tag")}>
+                  <Input value={tag} onChange={(e) => setTag(e.target.value)} placeholder="v0.4.0" maxLength={64} />
+                </Field>
+              </div>
+              <Button onClick={importRelease} disabled={busy || !/^v\d+\.\d+\.\d+/.test(tag.trim())}>
+                <Download /> {t("set.fw_import_btn")}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
@@ -368,11 +434,15 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
             <TBody>
               {(f.data?.images ?? []).map((i) => (
                 <TR key={i.id}>
-                  <TD className="font-medium">{i.version}</TD>
+                  <TD className="whitespace-nowrap font-medium">{i.version}</TD>
+                  <TD>
+                    {i.verified ? <Badge variant="success">{t("set.fw_verified")}</Badge> : <Badge variant="muted">{t("set.fw_unverified")}</Badge>}
+                  </TD>
+                  <TD>{i.kind || "—"}</TD>
                   <TD className="font-mono text-xs">{i.sha256.slice(0, 16)}…</TD>
                   <TD>{(i.size / 1024).toFixed(0)} KiB</TD>
                   <TD>{dateTime(i.uploaded_at, lang)}</TD>
-                  <TD className="text-xs text-muted-foreground">{i.notes}</TD>
+                  <TD className="text-xs text-muted-foreground">{i.release_tag || i.notes}</TD>
                 </TR>
               ))}
             </TBody>
@@ -383,15 +453,40 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
         <CardHeader>
           <CardTitle className="text-base">{t("set.fw_installed")}</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-1 text-sm">
-          {(f.data?.devices ?? []).map((d) => (
-            <div key={d.device_id} className="flex gap-2">
-              <span className="flex-1">{d.name}</span>
-              <span>{d.fw_version || "—"}</span>
-              <Badge variant="muted">proto {d.proto}</Badge>
-              {!!d.simulated && <Badge variant="warning">{t("common.simulator")}</Badge>}
-            </div>
-          ))}
+        <CardContent className="grid gap-3 text-sm">
+          {(f.data?.devices ?? []).map((d) => {
+            const j = jobs[d.device_id];
+            return (
+              <div key={d.device_id} className="grid gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="min-w-0 flex-1 font-medium">{d.name}</span>
+                  <span>{d.fw_version || "—"}</span>
+                  <Badge variant="muted">proto {d.proto}</Badge>
+                  {!!d.simulated && <Badge variant="warning">{t("common.simulator")}</Badge>}
+                </div>
+                {isAdmin && verified.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                      value={String(pick[d.device_id] ?? verified[0].id)}
+                      onChange={(e) => setPick({ ...pick, [d.device_id]: Number(e.target.value) })}
+                      className="w-full sm:w-56"
+                      aria-label={t("set.fw_image")}
+                    >
+                      {verified.map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {i.version}
+                        </option>
+                      ))}
+                    </Select>
+                    <Button variant="outline" onClick={() => send(d)} disabled={j?.state === "uploading"}>
+                      <Upload /> {t("set.fw_send")}
+                    </Button>
+                  </div>
+                )}
+                {j && <div className={j.state === "failed" ? "text-destructive" : "text-muted-foreground"}>{jobText(j)}</div>}
+              </div>
+            );
+          })}
         </CardContent>
       </Card>
     </div>

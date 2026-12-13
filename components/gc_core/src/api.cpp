@@ -170,9 +170,14 @@ HttpResponse ApiRouter::ota_upload(const HttpRequest& r, size_t content_len, con
     if (!precheck(r, out)) return out;
     if (r.method != "POST") return error(405, "method_not_allowed");
     if (!hooks_.ota_writer || !hooks_.ota_max_size) return error(501, "not_implemented");
-    Principal who = principal(r, now);
+    // A password session, or an API token created with the firmware permission (GardenControl Server, ADR-034).
+    bool may_update = false;
+    static const char kBearer[] = "Bearer ";
+    Principal who = r.authorization.compare(0, sizeof kBearer - 1, kBearer) == 0
+                        ? auth_.authenticate(r.authorization.substr(sizeof kBearer - 1), now, &may_update)
+                        : Principal::None;
     if (who == Principal::None) return error(401, "unauthorized");
-    if (who != Principal::Session) return error(403, "session_required", "local admin session required");
+    if (!may_update) return error(403, "session_required", "password session or a token with the firmware permission required");
     if (!take_token(now)) return error(429, "rate_limited");
     if (r.content_type.compare(0, 24, "application/octet-stream") != 0) return error(415, "unsupported_media_type");
     if (content_len == 0) return error(400, "bad_request", "empty image");
@@ -210,7 +215,7 @@ HttpResponse ApiRouter::ota_upload(const HttpRequest& r, size_t content_len, con
         return error(status, code, detail);
     };
     if (!w) return fail(500, "ota_unavailable", "");
-    event("ota_started", "");
+    event("ota_started", who == Principal::ApiToken ? "api_token" : "session");
     if (!w->begin(content_len, err)) return fail(500, "ota_write_failed", err);
 
     ImageKindScanner scanner;
@@ -342,6 +347,7 @@ HttpResponse ApiRouter::token_routes(const HttpRequest& r, const std::string* se
             jadd_int(x.get(), "id", t.id);
             jadd_str(x.get(), "name", t.name);
             jadd_int(x.get(), "created_utc", t.created_utc);
+            jadd_bool(x.get(), "firmware", t.firmware);
             cJSON_AddItemToArray(arr.get(), x.release());
         }
         cJSON_AddItemToObject(o.get(), "tokens", arr.release());
@@ -359,16 +365,21 @@ HttpResponse ApiRouter::token_routes(const HttpRequest& r, const std::string* se
         if (!jget_str(body.get(), "name", Auth::kApiTokenNameMax, name, errs, "", true) ||
             !Auth::api_token_name_ok(name))
             return error(400, "bad_request", "name: 1-32 characters [A-Za-z0-9 _.-]");
+        bool firmware = false;
+        jget_bool(body.get(), "firmware", firmware, errs, "", false);
+        if (!errs.empty()) return error(400, "bad_request", "firmware: boolean");
         ApiTokenInfo info;
         std::string token;
-        Err e = auth_.create_api_token(name, utc, info, token);
+        Err e = auth_.create_api_token(name, utc, info, token, firmware);
         if (e == Err::NotAllowed) return error(409, "token_limit", "revoke a token first");
         if (e != Err::Ok) return error(e);
-        log_.add(Event{0, now, utc, EventType::Auth, Origin::Web, 0, 0, info.id, "api_token_created", name});
+        log_.add(Event{0, now, utc, EventType::Auth, Origin::Web, 0, 0, info.id, "api_token_created",
+                       firmware ? name + " +firmware" : name});
         Json o = Json::object();
         jadd_bool(o.get(), "ok", true);
         jadd_int(o.get(), "id", info.id);
         jadd_str(o.get(), "name", info.name);
+        jadd_bool(o.get(), "firmware", info.firmware);
         jadd_str(o.get(), "token", token);
         return ok_json(std::move(o));
     }
@@ -607,6 +618,10 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         jadd_str(o.get(), "api", "v1");
         auto s = engine_.snapshot();
         add_link_info(o.get());
+        if (hooks_.ota_writer) {
+            // Firmware update over REST (POST ota) is available on this device (ADR-032/034).
+            if (cJSON* caps = cJSON_GetObjectItemCaseSensitive(o.get(), "caps")) cJSON_AddItemToArray(caps, cJSON_CreateString("ota_v1"));
+        }
         jadd_str(o.get(), "boot_id", s->boot.boot_id);
         jadd_str(o.get(), "language", s->config ? s->config->language : std::string("pl"));
         return ok_json(std::move(o));

@@ -409,5 +409,28 @@ Bez sprzętu:
 - **Niezweryfikowane na płytce:** PSRAM octal przy starcie, Wi-Fi z anteną, ponowne łączenie, tryb `both`, zużycie
   pamięci i brownout przy nadawaniu — HIL-27.
 - Decyzja właściciela (2026-12-13): aktualizacje OTA mają być też wysyłane z GardenControl Server — przez **uprawnienie
-  przy tokenie** (domyślnie wyłączone, nadawane w panelu lokalnym), bez podpisu, tylko obrazy z wydań GitHub
-  sprawdzone sumą i atestacją. Kolejny etap.
+  przy tokenie** (domyślnie wyłączone, nadawane w panelu lokalnym), bez podpisu, tylko obrazy z wydań GitHub. Zrobione
+  w części 3 (bez sprawdzania atestacji — patrz niżej).
+
+### Sesja 11, część 3 — aktualizacja firmware z GardenControl Server (ADR-034, gałąź `feature/ota`)
+- Firmware: flaga `firmware` przy tokenie API (tylko przy tworzeniu, w sesji hasła; zapis `t2`, tokeny bez flagi dalej
+  `t1` dla zgodności z 0.3.x), `POST ota` przyjmuje sesję albo token z flagą, `caps` `ota_v1` w `GET info`, `detail`
+  zdarzenia `ota_started` (`session`/`api_token`). Panel: pole wyboru przy tworzeniu tokenu z ostrzeżeniem.
+- Serwer: migracja bazy 2 (`source`, `release_tag`, `verified`, `kind`), `POST /api/firmware/import` (pobranie z wydania
+  `GC_RELEASES_REPO`, zgodność z `SHA256SUMS`, wersją z tagu i znacznikiem obrazu sterownika), `POST
+  /api/devices/{id}/firmware` (tylko zweryfikowane obrazy; sprawdza `ota_v1`, rozbrojenie, bezczynność; zadanie w tle,
+  `X-Image-SHA256`), `jobs` w `GET /api/firmware`, audyt. UI: Ustawienia → Firmware (import po tagu, wybór obrazu
+  i wysyłka przy sterowniku, stan zadania), komunikaty błędów PL/EN.
+- Sprawdzone na symulatorze klientem REST serwera z obrazem `0.4.0-dev` z builda: token bez flagi → `403
+  session_required`, token z flagą → `200`, zła suma → `422 ota_sha256_mismatch`.
+- Przegląd UI (izolowane demo, 1280 i 390 px, bez błędów konsoli i bez przewijania w poziomie): Ustawienia → Firmware
+  (import, lista z oznaczeniem zweryfikowany/niezweryfikowany, wysyłka), odmowa przy podlewaniu (`device_not_idle`),
+  token demo bez uprawnienia → błąd zadania `firmware_permission_missing` z instrukcją; panel sterownika: karta tokenów
+  z polem uprawnienia. Poprawione: szerokość wyboru obrazu i zawijanie wersji na telefonie.
+- Zadanie wysyłki kończy się stanem `failed` także przy nieoczekiwanym wyjątku (`internal_error`), żeby nie blokować
+  kolejnych prób.
+- Weryfikacja (`gc-verify`, 2026-12-13): ALL CHECKS PASSED — `gc_tests` 148/148 ×3 (Debug, ASan+UBSan, TSan), symulacje
+  awarii, E2E MQTT, pytest 62, E2E serwera, vitest 17, lint, build UI serwera (CSP OK), firmware 0 ostrzeżeń.
+- **Nie zrobione:** weryfikacja atestacji pochodzenia (Sigstore) na serwerze — wymagałaby dodatkowej zależności;
+  ADR-034 zostawia to razem z podpisem obrazów. **Niezweryfikowane na płytce** — HIL-26 punkt 4.
+

@@ -48,8 +48,8 @@ Tokeny API dla GardenControl Server (od 0.3.0, `docs/PROTOCOL.md`): `Authorizati
 
 | Metoda i ścieżka | Treść | Odpowiedź |
 |---|---|---|
-| `GET auth/tokens` | — | `{"tokens":[{"id","name","created_utc"}],"max":4}` |
-| `POST auth/tokens` | `{"name":"server"}` (1–32 znaki `[A-Za-z0-9 _.-]`) | `{"ok":true,"id","name","token"}` — token widoczny tylko raz; `409 token_limit` przy 4 tokenach |
+| `GET auth/tokens` | — | `{"tokens":[{"id","name","created_utc","firmware"}],"max":4}` |
+| `POST auth/tokens` | `{"name":"server","firmware":false}` (1–32 znaki `[A-Za-z0-9 _.-]`; `firmware` opcjonalne, od 0.4.0) | `{"ok":true,"id","name","firmware","token"}` — token widoczny tylko raz; `409 token_limit` przy 4 tokenach |
 | `POST auth/tokens/{id}/revoke` | `{}` | `{"ok":true}`; `404` dla nieznanego id |
 
 W NVS przechowywany jest wyłącznie SHA-256 tokenu; uszkodzony zapis nie daje dostępu nikomu.
@@ -132,12 +132,15 @@ zapisuje konfigurację i hasło, w diagnostyce `wifi{simulated:true}`.
 
 Odpowiedź polecenia: `{"ok":true,…}` lub błąd z tabeli powyżej.
 
-### Aktualizacja firmware (od 0.4.0, ADR-032)
+### Aktualizacja firmware (od 0.4.0, ADR-032, ADR-034)
 
 `POST /api/v1/ota`, treść: plik obrazu sterownika (`controller/gardencontrol-controller-<wersja>.bin` z wydania),
 `Content-Type: application/octet-stream`, opcjonalnie nagłówek `X-Image-SHA256: <64 hex>` (wartość z `SHA256SUMS`).
 
-- **Kto:** wyłącznie sesja hasła z panelu lokalnego. Token API (GardenControl Server) → `403 session_required`.
+- **Kto:** sesja hasła z panelu lokalnego albo token API utworzony z `"firmware":true` (GardenControl Server, ADR-034).
+  Uprawnienie nadaje się tylko przy tworzeniu tokenu w sesji hasła i nie da się go dodać później; token bez niego →
+  `403 session_required`. Zdarzenie `ota_started` ma `detail` `session` albo `api_token`. `GET info` → `caps` zawiera
+  `ota_v1`, gdy urządzenie obsługuje aktualizację.
 - **Kiedy:** sterownik rozbrojony (`409 must_disarm`), bez pracującej ani oczekującej sekcji (`409 busy`), wszystkie wyjścia
   potwierdzone jako wyłączone (`409 outputs_not_off`). Sprawdza to silnik i zakłada blokadę konserwacji (`maintenance` w
   `GET status`): do restartu albo błędu uzbrojenie i zmiana konfiguracji zwracają `409 maintenance`. STOP działa zawsze.
@@ -148,7 +151,8 @@ Odpowiedź polecenia: `{"ok":true,…}` lub błąd z tabeli powyżej.
   - SHA-256 całego pliku, jeśli podano nagłówek → `422 ota_sha256_mismatch`;
   - na urządzeniu: format, układ, suma kontrolna i SHA-256 dołączone przez ESP-IDF, nazwa projektu → `422 ota_image_invalid`;
   - rozmiar ≤ partycja OTA (3 MB) → `413`.
-  - Podpisu obrazu nie ma (decyzja właściciela 2026-12-13): każdy, kto zna hasło panelu, może wgrać dowolny obraz z tym znacznikiem.
+  - Podpisu obrazu nie ma (decyzja właściciela 2026-12-13): każdy, kto zna hasło panelu albo ma token z uprawnieniem
+    `firmware`, może wgrać dowolny obraz z tym znacznikiem.
 - **Wynik:** `{"ok":true,"version":"…","bytes":N,"restarting":true}`. Restart po 2 s. Nowa wersja startuje **na próbę**: po
   `CONFIG_GC_OTA_CONFIRM_AFTER_S` (60 s) poprawnej pracy (przekaźniki zainicjowane i wyłączone, NVS, konfiguracja, serwer
   WWW, silnik) zatwierdza się sama (zdarzenie `ota_confirmed`). Jeśli przed `CONFIG_GC_OTA_CONFIRM_DEADLINE_S` (180 s) nie

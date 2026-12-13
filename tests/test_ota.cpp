@@ -223,3 +223,45 @@ TEST("ota: without platform support the endpoint reports not implemented") {
     CHECK_EQ(upload(r, image(kCtrlMarker)).status, 501);
     CHECK(!r.snap()->maintenance);
 }
+
+TEST("ota: an API token with the firmware permission may update; the permission persists, plain tokens stay t1") {
+    FakeOta s;
+    s.restart_result = false;
+    EngineRig r(base_config(), true, 512, with_ota(s));
+    CHECK(r.get("/api/v1/info", false).body.find("\"ota_v1\"") != std::string::npos);
+    HttpResponse plain = r.post("/api/v1/auth/tokens", "{\"name\":\"plain\"}");
+    HttpResponse fw = r.post("/api/v1/auth/tokens", "{\"name\":\"server\",\"firmware\":true}");
+    REQUIRE(plain.status == 200 && fw.status == 200);
+    CHECK_EQ(jstr(fw.body, "firmware"), std::string("true"));
+    CHECK_EQ(r.post("/api/v1/auth/tokens", "{\"name\":\"x\",\"firmware\":1}").status, 400);
+    HttpResponse list = r.get("/api/v1/auth/tokens");
+    CHECK(list.body.find("\"firmware\":true") != std::string::npos);
+    CHECK(list.body.find("\"firmware\":false") != std::string::npos);
+    // Storage: the plain token keeps the 0.3.x record format, the permission uses t2.
+    std::string rec;
+    REQUIRE(r.auth_kv.get("api_tokens", rec));
+    CHECK(rec.find("t1:1:") != std::string::npos);
+    CHECK(rec.find("t2:2:") != std::string::npos);
+    // Reload from storage keeps the permission.
+    Auth again(r.auth_kv, r.rng, 1000);
+    again.init(r.clock.mono_ms());
+    bool may = false;
+    CHECK(again.authenticate(jstr(fw.body, "token"), r.clock.mono_ms(), &may) == Principal::ApiToken);
+    CHECK(may);
+    CHECK(again.authenticate(jstr(plain.body, "token"), r.clock.mono_ms(), &may) == Principal::ApiToken);
+    CHECK(!may);
+    // Upload: plain token refused, firmware token accepted.
+    const std::string session = r.token;
+    std::string img = image(kCtrlMarker);
+    r.token = jstr(plain.body, "token");
+    CHECK_EQ(upload(r, img).status, 403);
+    r.token = jstr(fw.body, "token");
+    CHECK_EQ(upload(r, img).status, 200);
+    // The permission cannot be granted by a token.
+    CHECK_EQ(r.post("/api/v1/auth/tokens", "{\"name\":\"more\",\"firmware\":true}").status, 403);
+    r.token = session;
+    bool via_token = false;
+    for (const Event& e : r.log.since(0, 300))
+        if (e.code == "ota_started" && e.detail == "api_token") via_token = true;
+    CHECK(via_token);
+}

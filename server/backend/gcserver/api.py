@@ -835,7 +835,45 @@ async def backup_restore(request: Request, u: dict = Depends(admin)):
 
 @router.get("/firmware")
 async def firmware_list(request: Request, _u: dict = Depends(viewer)):
-    return firmware.listing(ctx(request).db)
+    c = ctx(request)
+    return firmware.listing(c.db, c.manager.fw_jobs)
+
+
+class FirmwareImport(BaseModel):
+    tag: str = Field(min_length=2, max_length=64)
+
+
+@router.post("/firmware/import")
+async def firmware_import(body: FirmwareImport, request: Request, u: dict = Depends(admin)):
+    """Imports the controller image of a GitHub release (verified against its SHA256SUMS, ADR-034)."""
+    c = ctx(request)
+    r = await firmware.import_release(c.db, c.settings.data_dir, c.settings.releases_repo, body.tag.strip(), u,
+                                      c.release_transport)
+    if "error" in r:
+        raise ApiError(422, r.pop("error"), **r)
+    return r
+
+
+class FirmwareSend(BaseModel):
+    image_id: int = Field(ge=1)
+
+
+@router.post("/devices/{device_id}/firmware", status_code=202)
+async def firmware_send(device_id: str, body: FirmwareSend, request: Request, u: dict = Depends(admin)):
+    """Sends a verified controller image to one controller (OTA). The controller must be disarmed and idle and
+    the server's token needs the firmware permission (set when the token was created on the controller)."""
+    c = ctx(request)
+    if c.manager.device_row(device_id) is None:
+        raise ApiError(404, "not_found")
+    spec, err = await firmware.precheck(c.manager, c.db, device_id, body.image_id)
+    if err:
+        code = err.pop("error")
+        raise ApiError(404 if code == "not_found" else 409, code, **err)
+    c.manager.fw_jobs[device_id] = {"state": "uploading", "version": spec["version"], "from_version": spec["from_version"],
+                                    "started": int(time.time()), "error": "", "detail": ""}
+    c.manager.spawn(firmware.upload(c.manager, c.settings.data_dir, device_id, spec, u), "firmware_upload")
+    c.db.audit("firmware_send", u, device_id, spec["version"])
+    return {"ok": True, "job": c.manager.fw_jobs[device_id]}
 
 
 @router.post("/firmware")

@@ -22,6 +22,7 @@ struct ApiTokenInfo {
     uint32_t id = 0;
     std::string name;
     int64_t created_utc = 0;  // 0 = wall time unknown at creation
+    bool firmware = false;    // may upload firmware (POST ota); granted only at creation, in a password session (ADR-034)
 };
 
 class Auth {
@@ -51,7 +52,8 @@ public:
     Err setup(const std::string& code, const std::string& password, uint64_t now_ms, std::string& token);
     Err login(const std::string& password, uint64_t now_ms, std::string& token, uint32_t& retry_after_s);
     bool check(const std::string& token, uint64_t now_ms) { return authenticate(token, now_ms) != Principal::None; }
-    Principal authenticate(const std::string& token, uint64_t now_ms);
+    // firmware (optional): set to whether the principal may update firmware (sessions: always; API tokens: per token).
+    Principal authenticate(const std::string& token, uint64_t now_ms, bool* firmware = nullptr);
     void logout(const std::string& token);
     // Requires the current password; invalidates every session and every API token, returns a fresh token.
     Err change_password(const std::string& current, const std::string& next, uint64_t now_ms, std::string& token);
@@ -59,7 +61,8 @@ public:
 
     // API tokens ("gct_" + 64 hex). The plain token is returned only here. NotAllowed = limit reached,
     // BadRequest = invalid name, StorageError = not persisted (token not created).
-    Err create_api_token(const std::string& name, int64_t now_utc, ApiTokenInfo& info, std::string& token);
+    Err create_api_token(const std::string& name, int64_t now_utc, ApiTokenInfo& info, std::string& token,
+                         bool firmware = false);
     std::vector<ApiTokenInfo> api_tokens() const;
     Err revoke_api_token(uint32_t id);  // NotFound, StorageError
     static bool api_token_name_ok(const std::string& name);  // [A-Za-z0-9 _.-]{1,32}

@@ -789,6 +789,7 @@
     const list = h('div');
     const out = h('div');
     const name = h('input', { type: 'text', maxlength: 32, value: 'server', pattern: '[A-Za-z0-9 _.\\-]{1,32}' });
+    const fw = h('input', { type: 'checkbox' });
     const load = async () => {
       const r = await api('GET', 'auth/tokens');
       clear(list);
@@ -796,7 +797,7 @@
       if (!r.data.tokens.length) list.append(h('p', { class: 'muted', text: t('sys.tokens_none') }));
       for (const tk of r.data.tokens) {
         list.append(h('div', { class: 'row between' },
-          h('span', { text: '#' + tk.id + ' ' + tk.name + (tk.created_utc ? ' · ' + fmtTime(tk.created_utc) : '') }),
+          h('span', { text: '#' + tk.id + ' ' + tk.name + (tk.created_utc ? ' · ' + fmtTime(tk.created_utc) : '') + (tk.firmware ? ' · ' + t('sys.token_fw_short') : '') }),
           h('button', { class: 'btn', text: t('sys.token_revoke'), onclick: async () => {
             const x = await api('POST', 'auth/tokens/' + tk.id + '/revoke', {});
             if (x.ok) { clear(out); load(); } else toast(errText(x), true);
@@ -804,7 +805,8 @@
       }
     };
     const create = async () => {
-      const r = await api('POST', 'auth/tokens', { name: name.value });
+      const r = await api('POST', 'auth/tokens', { name: name.value, firmware: fw.checked });
+      fw.checked = false;
       if (!r.ok) { toast(errText(r), true); return; }
       const field = h('input', { type: 'text', readonly: true, value: r.data.token, onfocus: (e) => e.target.select() });
       clear(out).append(F(t('sys.token_created'), field));
@@ -814,7 +816,9 @@
     load();
     return h('section', { class: 'card' }, h('h2', { text: t('sys.tokens') }),
       h('p', { class: 'muted', text: t('sys.tokens_help') }), list,
-      F(t('sys.token_name'), name), h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.token_create'), onclick: create })), out);
+      F(t('sys.token_name'), name), h('label', { class: 'cb' }, fw, t('sys.token_fw')),
+      h('p', { class: 'muted small', text: t('sys.token_fw_help') }),
+      h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.token_create'), onclick: create })), out);
   }
 
   // Simulator-only controls (rendered only when the device reports simulated=true).

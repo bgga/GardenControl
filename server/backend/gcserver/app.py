@@ -80,11 +80,13 @@ class Ctx:
         self.throttle = LoginThrottle()
         self.started = time.monotonic()
         self.weather_transport: httpx.AsyncBaseTransport | None = None
+        self.release_transport: httpx.AsyncBaseTransport | None = None  # GitHub releases (tests: mock)
 
 
 def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | None = None,
                weather_transport: httpx.AsyncBaseTransport | None = None,
                notify_transport: httpx.AsyncBaseTransport | None = None,
+               release_transport: httpx.AsyncBaseTransport | None = None,
                background: bool = True) -> FastAPI:
 
     @asynccontextmanager
@@ -103,6 +105,7 @@ def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | No
         mgr.notifier = Notifier(db, notify_transport)
         c = Ctx(settings, db, hub, mgr)
         c.weather_transport = weather_transport
+        c.release_transport = release_transport
         app.state.ctx = c
         if db.one("SELECT COUNT(*) AS n FROM users")["n"] == 0:
             c.setup = SetupCode()

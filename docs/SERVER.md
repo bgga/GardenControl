@@ -41,6 +41,7 @@ Kontener: użytkownik bez uprawnień (uid 10001), system plików tylko do odczyt
 | `GC_FORWARDED_ALLOW_IPS` | `127.0.0.1` | zaufane proxy dla `X-Forwarded-*` (adresy lub podsieci CIDR); nakładka Traefik ustawia je z `GC_TRAEFIK_PROXY_IPS` — podaj podsieć sieci Traefika, bo przy `*` każdy kontener w tej sieci może podać dowolny adres klienta i obejść blokadę logowania |
 | `GC_REST_POLL_S`, `GC_SYNC_PERIOD_S` | 5, 300 | odpytywanie REST bez MQTT, okresowa synchronizacja |
 | `GC_BACKUP_KEEP` | 7 | liczba automatycznych kopii dobowych |
+| `GC_RELEASES_REPO` | `bgga/GardenControl` | repozytorium GitHub, z którego wydań serwer pobiera obrazy firmware (tylko po kliknięciu „Pobierz i sprawdź”) |
 | `GC_DATA_DIR`, `GC_STATIC_DIR`, `GC_HTTP_HOST`, `GC_HTTP_PORT` | `/data`, `/app/static`, `0.0.0.0`, 8088 | w obrazie ustawione |
 
 ### Z paczki wydania (obraz z GHCR, bez budowania)
@@ -101,9 +102,21 @@ Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TL
 | Mapa ogrodu (obraz + obszary sekcji) | zaimplementowane, ręcznie sprawdzone |
 | Alarmy (sterownika i serwera), powiadomienia w aplikacji + webhook | zaimplementowane, testy |
 | Pogoda Open-Meteo | opcjonalne, domyślnie wyłączone; tylko propozycja korekty |
-| Rejestr obrazów firmware | zaimplementowany; **aktualizacja OTA niedostępna** (firmware bez OTA — P1) |
+| Rejestr obrazów firmware i aktualizacja OTA | od 0.4.0-dev (ADR-034): pobranie obrazu z wydania GitHub i sprawdzenie z SHA256SUMS, wysłanie do sterownika ≥ 0.4.0 (rozbrojonego, token z uprawnieniem `firmware`), stan w Ustawienia → Firmware; testy; **niezweryfikowane na płytce** (HIL-26) |
 | PWA, PL/EN, jasny/ciemny | zaimplementowane |
 | Czujniki (przepływ, ciśnienie, wilgotność) | **brak** — firmware ich jeszcze nie obsługuje |
+
+### Aktualizacja firmware z serwera (od 0.4.0-dev, ADR-034)
+
+1. W panelu sterownika (System → Tokeny API) utwórz token z zaznaczonym „Pozwól temu tokenowi aktualizować firmware”
+   i podłącz nim sterownik w serwerze (Sterowniki → Dodaj sterownik; dla już dodanego sterownika dodaj go ponownie z nowym tokenem). Istniejącemu tokenowi nie da się dodać uprawnienia.
+2. Ustawienia → Firmware → „Pobierz z wydania GitHub”: podaj tag (np. `v0.4.0`). Serwer pobiera
+   `gardencontrol-controller-<wersja>.bin` i `SHA256SUMS` z `https://github.com/<GC_RELEASES_REPO>/releases/download/<tag>/`
+   i zapisuje obraz jako **zweryfikowany** tylko przy zgodnej sumie, wersji i znaczniku obrazu sterownika. Atestacji
+   pochodzenia (Sigstore) serwer nie sprawdza.
+3. Przy sterowniku wybierz obraz i „Wyślij do sterownika”. Serwer sprawdza `caps` (`ota_v1`), stan (rozbrojony,
+   bezczynny) i wysyła obraz z `X-Image-SHA256`. Sterownik sprawdza wszystko ponownie, restartuje się i po 60 s
+   potwierdza nową wersję albo wraca do poprzedniej. Ręcznie wgranych obrazów (`.bin` z dysku) serwer nie wysyła.
 
 ## 9. Bez Dockera (rozwój, testy)
 
