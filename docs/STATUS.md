@@ -391,8 +391,7 @@ Bez sprzętu:
 - **Niezweryfikowane na płytce:** zapis do slotu, próba i rollback, czas wysyłania, zachowanie przekaźników przy
   restarcie po aktualizacji — HIL-26.
 - Backlog od właściciela (2026-12-13): **poprawić UI panelu sterownika (`web/`)** — niektóre ramki (karty) rozjeżdżają
-  się. Do zrobienia w jednym z kolejnych kroków: przegląd wszystkich zakładek w kilku szerokościach (skill `gc-ui-check`,
-  symulator), zrzuty przed/po, poprawki siatki i szerokości pól.
+  się. **Zrobione w sesji 12** (gałąź `fix/panel-layout-alarm-ack`).
 
 ### Sesja 11, część 2 — Wi-Fi i PSRAM (gałąź `feature/ota`)
 - Zakres (ADR-033): `network.mode`/`wifi_ssid` z walidacją, `POST secrets/wifi`, `gcp/wifi.cpp` (STA, WPA2/WPA3,
@@ -438,4 +437,31 @@ Bez sprzętu:
   vitest 17.
 - **Nie zrobione:** weryfikacja atestacji pochodzenia (Sigstore) na serwerze — wymagałaby dodatkowej zależności;
   ADR-034 zostawia to razem z podpisem obrazów. **Niezweryfikowane na płytce** — HIL-26 punkt 4.
+
+## Sesja 12 — układ panelu sterownika i potwierdzanie alarmów na serwerze (2026-12-13, gałąź `fix/panel-layout-alarm-ack`)
+
+- PR #17 scalony (`ffc8ca8`), CI na `master` zielone, obraz `edge` z atestacją na `ffc8ca8`. Serwer w LAN zaktualizowany
+  do 0.4.0-dev (przebudowa z `master`), wcześniej pełna kopia bazy w `backups/` wolumenu danych (`*-pre-0.4.0.sqlite`,
+  integrity ok, schemat 1). Migracja do schematu 2 przeszła, liczby rekordów bez zmian.
+- **Panel sterownika, zakładka Konfiguracja** (zgłoszenie właściciela: karty nachodzą na siebie, wszystko ściśnięte):
+  - karty ułożone bezpośrednio w `<main>` nie miały odstępów — stykały się krawędziami (`main > * + *`);
+  - pierwsza siatka 3 + 1 karta z pustymi polami → dwie kolumny (`.grid.two`): Ogólne, Czas, Limity, Zawór główny;
+    Sieć i MQTT obok siebie, Sygnalizacja na całą szerokość;
+  - pola w siatce mają wspólną linię dolną (etykieta zawijana nie przesuwa pola), jednakowe wysokości pól i list,
+    pola wyboru wyrównane do linii pól; na telefonie dwie kolumny krótkich pól zamiast jednej;
+  - Sygnalizacja: przełączniki w osobnej grupie, wartości (jasności, cisza nocna) w siatce;
+  - kroki programu w jednej linii także na telefonie (przyciski ↑ i × z opisem `aria-label`);
+  - przy haśle Wi-Fi przycisk miał napis „Zapisz hasło MQTT” → „Zapisz hasło Wi-Fi”;
+  - pasek zakładek na telefonie przewija się do aktywnej zakładki; karta tokenów: odstęp przy polu uprawnienia.
+  - Sprawdzone w symulatorze (1280, 900, 390, 320 px; wszystkie zakładki): brak przewijania w poziomie, brak
+    stykających się bloków, pola w każdym wierszu siatki wyrównane, brak błędów konsoli.
+- **Serwer: alarm sterownika, którego nie da się potwierdzić.** Lista alarmów sterownika jest w RAM; po restarcie
+  płytki alarm znika z niej, serwer oznacza go jako ustąpiony, ale niepotwierdzony, więc dalej go pokazuje.
+  „Potwierdź” wysyłał komendę do sterownika, który odpowiadał `not_found`. Teraz alarm ustąpiony na sterowniku jest
+  potwierdzany na serwerze (audyt `alarm_ack` z dopiskiem `cleared_on_device`), a odpowiedź `not_found` wymusza
+  synchronizację stanu. Test: `test_alarm_gone_from_device_is_acknowledged_on_the_server` (bez poprawki nie przechodzi).
+- Weryfikacja (`gc-verify`, 2026-12-13): ALL CHECKS PASSED — `gc_tests` 148/148 ×3 (Debug, ASan+UBSan, TSan), symulacje
+  awarii, E2E MQTT, pytest 64, E2E serwera, vitest 17, lint, build UI serwera (CSP OK), firmware 0 ostrzeżeń:
+  sterownik 1 197 152 B (62% slotu wolne), commissioning 880 736 B.
+- **Niezweryfikowane na płytce:** wygląd panelu z prawdziwego urządzenia (te same pliki `web/`, spakowane w obrazie).
 

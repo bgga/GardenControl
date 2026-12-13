@@ -594,9 +594,17 @@ async def alarm_ack(alarm_id: int, request: Request, u: dict = Depends(operator)
         c.db.x("UPDATE alarms SET acked=1 WHERE id=?", (alarm_id,))
         c.db.audit("alarm_ack", u, a["device_id"], a["code"])
         return {"ok": True}
+    if a["cleared_at"] is not None:
+        # The controller no longer lists this alarm (its alarm list lives in RAM and a restart empties it), so there
+        # is nothing to acknowledge there: forwarding would only return not_found and the record would stay open.
+        c.db.x("UPDATE alarms SET acked=1 WHERE id=?", (alarm_id,))
+        c.db.audit("alarm_ack", u, a["device_id"], f"{a['code']} cleared_on_device")
+        return {"ok": True}
     # Device alarms are acknowledged on the controller (acknowledging never arms it).
     r = await c.manager.command(a["device_id"], P.CommandSpec("ack", a["device_alarm_id"]), u)
-    if r["status"] in ("ok", "duplicate"):
+    if r["status"] in ("ok", "duplicate") or (r["status"] == "rejected" and r.get("result") == "not_found"):
+        # not_found: the controller dropped the alarm before the server noticed; the sync marks it cleared, and the
+        # next acknowledgement is then recorded on the server.
         c.manager.request_sync(a["device_id"], "alarm_ack")
     return r
 

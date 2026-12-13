@@ -161,6 +161,30 @@ def test_device_alarms_synced_and_ack_forwarded(admin, device):
     assert any(n["code"] == "device_alarm" and n["level"] == "critical" for n in notes["notifications"])
 
 
+def test_alarm_gone_from_device_is_acknowledged_on_the_server(admin, device):
+    """A controller restart empties its RAM alarm list: the server marks the alarm cleared, and acknowledging it must
+    close the record without asking the controller (which would answer not_found)."""
+    app, c = admin
+    device.alarms = [{"id": 1, "code": "time_invalid", "severity": "warning", "active": True, "acked": False,
+                      "detail": "", "raised_utc": 1_800_000_000}]
+    assert adopt(c).status_code == 200
+    assert wait_for(lambda: any(a["code"] == "time_invalid" for a in c.get("/api/alarms").json()["alarms"]))
+    device.alarms = []  # restart
+
+    def cleared():
+        return [a for a in c.get("/api/alarms").json()["alarms"] if a["code"] == "time_invalid" and not a["active"]]
+
+    assert wait_for(lambda: bool(cleared()), timeout=6)
+    a = cleared()[0]
+    assert a["acked"] == 0  # still listed: nobody acknowledged it
+    before = len(device.requests)
+    assert c.post(f"/api/alarms/{a['id']}/ack").json() == {"ok": True}
+    assert not any(r[1].startswith("alarms/") for r in device.requests[before:])
+    assert not any(x["code"] == "time_invalid" for x in c.get("/api/alarms").json()["alarms"])
+    hist = c.get("/api/alarms?active=0").json()["alarms"]
+    assert any(x["code"] == "time_invalid" and x["acked"] == 1 for x in hist)
+
+
 def test_forget_device(admin, device):
     app, c = admin
     assert adopt(c).status_code == 200

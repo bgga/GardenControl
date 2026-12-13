@@ -31,6 +31,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 - **PSRAM włączony** (8 MB octal, potwierdzony w HIL-01): bufory Wi-Fi i lwIP oraz duże alokacje. Diagnostyka
   `memory.psram`, `memory.internal_free`, `memory.internal_min_free`; commissioning `info` pokazuje rozmiar PSRAM.
 
+### Poprawiono
+- **Panel sterownika, Konfiguracja:** karty nie stykają się, dwie kolumny kart ustawień zamiast siatki z pustymi polami,
+  pola i pola wyboru wyrównane w wierszach, dwie kolumny krótkich pól na telefonie, kroki programu w jednej linii,
+  pasek zakładek pokazuje aktywną zakładkę; przy haśle Wi-Fi przycisk miał napis „Zapisz hasło MQTT”.
+- **Serwer:** alarmu sterownika, który zniknął z listy sterownika (np. po restarcie), nie dało się potwierdzić
+  (`rejected: not_found`); teraz jest potwierdzany na serwerze.
+
 ## [0.3.0-rc.1] — 2026-12-13 — pre-release, UNVERIFIED_HARDWARE
 
 Pierwsze wydanie GitHub z architekturą hybrydową i wynikami pierwszej sesji na płytce. **Nie jest wersją
