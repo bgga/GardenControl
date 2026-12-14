@@ -695,3 +695,16 @@ Bez sprzętu:
   odliczanie wsiąkania, pola Cycle & Soak, podstrona Liczniki bez przewijania w poziomie, konsola bez błędów.
 - **Bramka HIL:** nowe HIL-29 (szybki test, Cycle & Soak na płytce) i HIL-30 (liczniki w NVS po restarcie i zaniku
   zasilania), wymagane od 0.5.0 (`SINCE`, `checklist_drift()` pusta). **Niewykonane — UNVERIFIED_HARDWARE.**
+- **Testy** (`gc-verify` na czystym drzewie, commit `2dad347`): `gc_tests` 186 przypadków ×3 (Debug, ASan+UBSan,
+  TSan; wcześniej 162), symulacje awarii ALL PASS, E2E MQTT PASS, serwer 79 passed, E2E serwera PASS, vitest 17,
+  lint PASS (po przestawieniu pól `Controller` dla `optin.performance.Padding`), build UI + CSP OK, firmware
+  0 ostrzeżeń. Obrazy: sterownik 1 228 080 B (61 % slotu wolne, +17 KB), commissioning 880 736 B.
+  Lokalny `dist/0.5.0-rc.1/` nadpisany obrazem tej gałęzi (`VERSION` bez zmian, jak między poprzednimi wydaniami);
+  artefakty wydania `v0.5.0-rc.1` na GitHubie bez zmian.
+- **Decyzje do potwierdzenia przez właściciela:** test pomija sekcje wyłączone i nie dotyka przekaźników bez sekcji;
+  bez przerwy tylko między sekcjami testu, zawór główny otwarty przez cały test; Cycle & Soak tylko w programach
+  (nie ręczny start sekcji ani test); przeplatanie domyślnie włączone; w czasie wsiąkania zawór główny zamknięty;
+  cykle równe; zerowanie liczników tylko sesją hasłem; zapis liczników najwyżej co minutę.
+- **Nie wykonano / dalej:** brak pushu i PR (każdy push i scalenie wymaga zgody właściciela); HIL-29/30 na płytce;
+  GardenControl Server bez widoku liczników i bez przycisku testu (backlog); progi zużycia przekaźników i alarmy (P2);
+  liczniki w Home Assistant (MQTT) — backlog.
