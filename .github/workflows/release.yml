@@ -1,12 +1,13 @@
-# GitHub Release from a version tag vX.Y.Z[-pre] (docs/CI_CD.md):
+# Firmware GitHub Release from a version tag vX.Y.Z[-pre] (docs/CI_CD.md):
 #   full scripts/test.sh -> firmware build (fresh toolchain, no cache) -> release payload (scripts/package_release.py)
-#   -> server image ghcr.io/<owner>/gardencontrol-server:<version> (if the tag contains the server)
 #   -> build provenance attestations -> GitHub *pre-release* -> installer site on GitHub Pages.
+# The server has its own version and release train (server/VERSION, tags server-vX.Y.Z, release-server.yml,
+# ADR-038); a firmware release builds no server image.
 # Releases are ALWAYS pre-releases (UNVERIFIED_HARDWARE). Only the manual "Promote release" workflow marks one
 # stable, after a passed HIL report. Nothing is deployed to any server.
 # workflow_dispatch builds an existing tag (also tags created before this pipeline, e.g. v0.2.0): the source
 # always comes from the tag; only helper scripts (setup, packaging) come from the workflow's own commit.
-name: Release
+name: Release (firmware)
 
 on:
   push:
@@ -39,7 +40,6 @@ jobs:
       tag: ${{ steps.tag.outputs.tag }}
       version: ${{ steps.info.outputs.version }}
       sha: ${{ steps.info.outputs.sha }}
-      server: ${{ steps.info.outputs.server }}
     steps:
       - id: tag
         env:
@@ -67,7 +67,6 @@ jobs:
           {
             echo "version=$version"
             echo "sha=$(git rev-parse HEAD)"
-            if [ -f server/Dockerfile ]; then echo "server=true"; else echo "server=false"; fi
           } >> "$GITHUB_OUTPUT"
 
   test:
@@ -125,19 +124,16 @@ jobs:
       # Release builds use a freshly installed toolchain (no restored cache).
       - run: scripts/setup-toolchain.sh
       - run: scripts/build.sh
-      - name: Package (checksums, deterministic zip, server package)
+      - name: Package (checksums, deterministic zip)
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
           SHA: ${{ needs.prepare.outputs.sha }}
-          SERVER: ${{ needs.prepare.outputs.server }}
-          OWNER: ${{ github.repository_owner }}
         run: |
           built="$(python3 -c "import json; print(json.load(open('dist/$VERSION/manifest.json'))['git_commit'])")"
           if [ "$built" != "$SHA" ]; then echo "::error::built from $built, tag is $SHA"; exit 1; fi
-          args=(--dist "dist/$VERSION" --tag "$TAG" --require-clean --root . --out "release/$VERSION")
-          if [ "$SERVER" = "true" ]; then args+=(--server-image "ghcr.io/${OWNER,,}/gardencontrol-server"); fi
-          python3 _ci/scripts/package_release.py "${args[@]}"
+          python3 _ci/scripts/package_release.py --dist "dist/$VERSION" --tag "$TAG" --require-clean \
+            --out "release/$VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-payload
@@ -145,64 +141,9 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-  image:
-    name: Server image (GHCR, version tag)
-    needs: [prepare, test]
-    if: needs.prepare.outputs.server == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    environment:
-      name: release
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
-    outputs:
-      ref: ${{ steps.image.outputs.name }}:${{ needs.prepare.outputs.version }}
-      digest: ${{ steps.build.outputs.digest }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ needs.prepare.outputs.tag }}
-          persist-credentials: false
-      - id: image
-        env:
-          OWNER: ${{ github.repository_owner }}
-        run: echo "name=ghcr.io/${OWNER,,}/gardencontrol-server" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: build
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: server/Dockerfile
-          push: true
-          # Version tag only; never `latest` (no automatic updates of running installations).
-          tags: ${{ steps.image.outputs.name }}:${{ needs.prepare.outputs.version }}
-          labels: |
-            org.opencontainers.image.title=GardenControl Server
-            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
-            org.opencontainers.image.revision=${{ needs.prepare.outputs.sha }}
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-          provenance: mode=max
-          sbom: true
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ${{ steps.image.outputs.name }}
-          subject-digest: ${{ steps.build.outputs.digest }}
-          push-to-registry: true
-
   release:
     name: GitHub pre-release
-    needs: [prepare, firmware, image]
-    if: >-
-      always() && needs.firmware.result == 'success' &&
-      (needs.image.result == 'success' || needs.image.result == 'skipped')
+    needs: [prepare, firmware]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
@@ -227,19 +168,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
-          IMAGE_REF: ${{ needs.image.outputs.ref }}
-          IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
         run: |
           cd release
-          if [ -n "$IMAGE_DIGEST" ]; then
-            {
-              echo
-              echo "### Server image"
-              echo "\`$IMAGE_REF\`"
-              echo
-              echo "Digest: \`$IMAGE_DIGEST\`"
-            } >> release-notes.md
-          fi
           mapfile -t assets < <(ls gardencontrol-* SHA256SUMS)
           if gh release view "$TAG" > /dev/null 2>&1; then
             if [ "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" != "true" ]; then
@@ -249,14 +179,12 @@ jobs:
             gh release edit "$TAG" --notes-file release-notes.md
           else
             gh release create "$TAG" --verify-tag --prerelease --latest=false \
-              --title "GardenControl $VERSION (UNVERIFIED_HARDWARE)" --notes-file release-notes.md "${assets[@]}"
+              --title "GardenControl Firmware $VERSION (UNVERIFIED_HARDWARE)" --notes-file release-notes.md "${assets[@]}"
           fi
 
   pages:
     name: Installer site
     needs: release
-    # Explicit result check: with the implicit success(), a skipped `image` job (tags without the server, e.g.
-    # v0.2.0) would skip this job as well.
     # The installer site is opt-in: set the repository variable GC_PAGES=true once Pages uses GitHub Actions.
     if: ${{ !cancelled() && needs.release.result == 'success' && vars.GC_PAGES == 'true' }}
     permissions:

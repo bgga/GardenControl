@@ -62,7 +62,7 @@ jobs:
           gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/notes-old.md"
           python3 scripts/ci/promote_notes.py --version "$version" --report "docs/hil-reports/$version.json" \
             --repo "$GH_REPO" < "$RUNNER_TEMP/notes-old.md" > "$RUNNER_TEMP/notes.md"
-          gh release edit "$TAG" --prerelease=false --latest --title "GardenControl $version" \
+          gh release edit "$TAG" --prerelease=false --latest --title "GardenControl Firmware $version" \
             --notes-file "$RUNNER_TEMP/notes.md"
 
   pages:

@@ -18,12 +18,13 @@ for _ in $(seq 1 60); do
 done
 if [ $ok -ne 1 ]; then docker logs "$name"; echo "FAIL: /api/health not reachable" >&2; exit 1; fi
 echo "health: $body"
-expected="$(cat "$root/VERSION")"
+# The server has its own version (server/VERSION, ADR-038).
+expected="$(cat "$root/server/VERSION")"
 python3 - "$body" "$expected" <<'EOF'
 import json, sys
 h = json.loads(sys.argv[1])
 assert h["status"] == "ok", h
-assert h["version"] == sys.argv[2], f"image reports {h['version']}, VERSION is {sys.argv[2]}"
+assert h["version"] == sys.argv[2], f"image reports {h['version']}, server/VERSION is {sys.argv[2]}"
 EOF
 uid="$(docker exec "$name" id -u)"
 [ "$uid" != "0" ] || { echo "FAIL: container runs as root" >&2; exit 1; }

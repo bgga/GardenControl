@@ -48,3 +48,4 @@ Use this instead of exploring. Open a file only when you are about to change it.
 - `pkill -f <pattern>` also matches the calling shell. Stop processes by PID or by port.
 - Playwright files must go under `.playwright-mcp/` (gitignored); paths outside the project are refused.
 - The repository is public. The owner's LAN address and host name live only in the untracked `.env`.
+- Two version files (ADR-038): root `VERSION` = firmware (tags `vX.Y.Z`, `release.yml`, `CHANGELOG.md`); `server/VERSION` = server (tags `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md`). Server changes go to `server/CHANGELOG.md`.

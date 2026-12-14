@@ -23,9 +23,10 @@ AREAS = {
     # MQTT end-to-end with the isolated test broker (firmware protocol and/or server side).
     "mqtt": ["components/**", "simulator/**", "tests/integration/**", "tools/mqtt-test/**", "server/backend/**",
              "shared/protocol/**"],
-    "server": ["server/backend/**", "shared/protocol/**", "tests/integration/test_server_sim.py"],
+    "server": ["server/backend/**", "server/VERSION", "shared/protocol/**", "tests/integration/test_server_sim.py"],
     "frontend": ["server/frontend/**", "server/backend/gcserver/**"],
-    "docker": ["server/**", "simulator/Dockerfile", "compose*.yaml", ".dockerignore", "VERSION"],
+    # The server image carries server/VERSION only (ADR-038): a firmware version bump does not publish a new image.
+    "docker": ["server/**", "simulator/Dockerfile", "compose*.yaml", ".dockerignore", "scripts/package_server_release.py"],
     "installer": ["installer/**", "scripts/build_installer.py", "scripts/package_release.py"],
     "deps": ["**/requirements*.lock", "**/requirements*.in", "**/package-lock.json", "**/package.json",
              "tools/**", "server/Dockerfile", "simulator/Dockerfile"],

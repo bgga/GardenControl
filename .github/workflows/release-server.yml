@@ -1,0 +1,247 @@
+# GardenControl Server release from a tag server-vX.Y.Z[-pre] (docs/CI_CD.md, ADR-038):
+#   server tests (pytest, end-to-end with the simulator, UI) -> image build, smoke test and vulnerability scan
+#   -> image ghcr.io/<owner>/gardencontrol-server:<version> + provenance -> installation package
+#   (scripts/package_server_release.py) -> GitHub Release `server-vX.Y.Z`.
+# The server has its own version (server/VERSION) and no hardware gate: it never changes a controller and cannot
+# bypass its safety. Firmware releases stay on tags vX.Y.Z (release.yml, HIL, Promote); a server release is never
+# marked "Latest" (that badge belongs to the stable firmware). A version with a suffix (e.g. 0.5.0-rc.1) becomes a
+# GitHub pre-release. A published (non-pre-release) server release is immutable: re-running it is refused before
+# anything is pushed. Nothing is deployed to any server.
+name: Release (server)
+
+on:
+  push:
+    tags: ["server-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing server tag to release, e.g. server-v0.5.0"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-server-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.13"
+  NODE_VERSION: "24.23.0"
+
+jobs:
+  prepare:
+    name: Validate tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.info.outputs.version }}
+      sha: ${{ steps.info.outputs.sha }}
+      prerelease: ${{ steps.info.outputs.prerelease }}
+    steps:
+      - id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then tag="$INPUT_TAG"
+          elif [ "$REF_TYPE" = "tag" ]; then tag="$REF_NAME"
+          else echo "::error::run on a tag or pass the tag input"; exit 1; fi
+          if ! [[ "$tag" =~ ^server-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::not a server version tag: $tag"; exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+      - id: info
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ ! -f server/VERSION ]; then echo "::error::$TAG has no server/VERSION (before ADR-038)"; exit 1; fi
+          version="$(tr -d '[:space:]' < server/VERSION)"
+          if [ "server-v$version" != "$TAG" ]; then echo "::error::server/VERSION ($version) does not match tag $TAG"; exit 1; fi
+          # A published server release is immutable; refuse before the image tag in GHCR would be overwritten.
+          if gh release view "$TAG" > /dev/null 2>&1 && \
+             [ "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" != "true" ]; then
+            echo "::error::$TAG is already published; its image and assets are immutable"; exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "sha=$(git rev-parse HEAD)"
+            if [[ "$version" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi
+          } >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Server tests (pytest, end-to-end, UI)
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          # Release builds never restore caches (no cache poisoning of published artifacts).
+          package-manager-cache: false
+      - name: Use GCC 14 (simulator for the end-to-end test)
+        run: if command -v g++-14 > /dev/null; then { echo "CC=gcc-14"; echo "CXX=g++-14"; } >> "$GITHUB_ENV"; fi
+      - run: scripts/setup-dev.sh --only host,mqtt,server,frontend
+      # The end-to-end test runs the server against simulators built from the controller code at this tag.
+      - run: scripts/test.sh --only server,server-e2e,frontend
+        env:
+          GC_TEST_STRICT: "1"
+
+  verify-image:
+    name: Image (build, smoke test, scan)
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build server image
+        # No layer cache: the Debian security-update layer must be fresh for the image scan below.
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: server/Dockerfile
+          tags: gardencontrol-server:release
+          load: true
+          push: false
+      - name: Smoke test (hardened container, health endpoint, version)
+        run: scripts/ci/docker_smoke.sh gardencontrol-server:release
+      - run: scripts/setup-dev.sh --only tools
+      - name: Image vulnerability scan (OS packages + Python)
+        run: scripts/security-scan.sh image gardencontrol-server:release
+
+  image:
+    name: Server image (GHCR, version tag)
+    needs: [prepare, test, verify-image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      name: ${{ steps.image.outputs.name }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - id: image
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: echo "name=ghcr.io/${OWNER,,}/gardencontrol-server" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        # No build cache here: the published image is built from scratch (no cache poisoning).
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: server/Dockerfile
+          push: true
+          # Version tag only; never `latest` (no automatic updates of running installations).
+          tags: ${{ steps.image.outputs.name }}:${{ needs.prepare.outputs.version }}
+          labels: |
+            org.opencontainers.image.title=GardenControl Server
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          provenance: mode=max
+          sbom: true
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  release:
+    name: GitHub release (server)
+    needs: [prepare, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - name: Package (installation package, checksums, notes)
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          IMAGE: ${{ needs.image.outputs.name }}
+        run: python3 scripts/package_server_release.py --image "$IMAGE" --tag "$TAG" --out "release-server/$VERSION"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-server/${{ needs.prepare.outputs.version }}/gardencontrol-server-*
+            release-server/${{ needs.prepare.outputs.version }}/SHA256SUMS
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          IMAGE_NAME: ${{ needs.image.outputs.name }}
+          IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          cd "release-server/$VERSION"
+          {
+            echo
+            echo "### Server image"
+            echo "\`$IMAGE_NAME:$VERSION\`"
+            echo
+            echo "Digest: \`$IMAGE_DIGEST\`"
+          } >> release-notes.md
+          mapfile -t assets < <(ls gardencontrol-server-* SHA256SUMS)
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            if [ "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" != "true" ]; then
+              echo "::error::$TAG is already published; its assets are immutable"; exit 1
+            fi
+            gh release upload "$TAG" "${assets[@]}" --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            flags=(--verify-tag --latest=false)
+            if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+            gh release create "$TAG" "${flags[@]}" --title "GardenControl Server $VERSION" \
+              --notes-file release-notes.md "${assets[@]}"
+          fi

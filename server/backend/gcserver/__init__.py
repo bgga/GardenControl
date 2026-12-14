@@ -4,7 +4,8 @@ from pathlib import Path
 
 
 def _find_version() -> str:
-    """GC_VERSION wins; otherwise the nearest VERSION file above the package (repo root, or /app in the image)."""
+    """GC_VERSION wins; otherwise the nearest VERSION file above the package: server/VERSION in the repository
+    (the server has its own version, ADR-038; the root VERSION belongs to the firmware), /app/VERSION in the image."""
     env = os.environ.get("GC_VERSION", "").strip()
     if env:
         return env

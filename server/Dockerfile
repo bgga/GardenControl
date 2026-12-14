@@ -25,7 +25,8 @@ RUN pip install --only-binary=:all: -r requirements.lock \
  && mkdir -p /data && chown gc:gc /data && chmod 0700 /data
 COPY server/backend/gcserver ./gcserver
 COPY --from=ui /ui/dist ./static
-COPY VERSION ./VERSION
+# Server version (server/VERSION, ADR-038); the firmware version is the root VERSION.
+COPY server/VERSION ./VERSION
 ENV GC_DATA_DIR=/data GC_STATIC_DIR=/app/static GC_HTTP_HOST=0.0.0.0 GC_HTTP_PORT=8088
 USER gc
 VOLUME ["/data"]

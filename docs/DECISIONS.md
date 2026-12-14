@@ -244,3 +244,30 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Konsekwencje: obraz `v0.4.0` zostaje z `UNVERIFIED_HARDWARE`; odznaka pojawi się od `v0.4.1`. Status nie zastępuje
   bramki wydania: każde wydanie jest pre-release, dopóki jego własny raport nie przejdzie Promote. Serwer odczytuje
   status także z `GET status` (sterownik bez MQTT nie wysyła `meta`).
+
+## ADR-038 — Osobne wersje i wydania serwera i firmware w jednym repozytorium (2026-12-14)
+- Kontekst: jeden plik `VERSION` i jeden tag `vX.Y.Z` obejmowały firmware i serwer. Poprawka samego serwera
+  wymagała nowej wersji całości, czyli nowego obrazu firmware, który do raportu HIL i Promote ma status
+  `UNVERIFIED_HARDWARE`. Właściciel chce wydawać serwer bez przebudowy firmware i bez procedury HIL. Podział repozytorium
+  odrzucony: wspólne schematy `shared/protocol/`, test E2E serwera z symulatorem zbudowanym z kodu firmware, zmiany
+  protokołu w jednym PR, jeden zestaw CI i reguł.
+- Decyzja (właściciel: „zacznijmy od rozdzielenia wersjonowania serwera i firmware”; szczegóły przyjęte jako
+  odwracalne wartości domyślne):
+  - **Firmware** bez zmian: główny `VERSION`, tagi `vX.Y.Z[-pre]`, `release.yml`, bramka HIL, Promote, strona
+    instalatora, `CHANGELOG.md`. Tagi `v*` zostają, bo opierają się na nich Promote, raporty HIL (`hw_status`),
+    instalator i import obrazów w serwerze (także w serwerach już zainstalowanych). `release.yml` nie buduje już
+    obrazu ani paczki serwera. Tytuł wydania: „GardenControl Firmware X”.
+  - **Serwer:** własny `server/VERSION` (start `0.5.0-dev`; poprzednie wydania łączone kończą się na 0.4.3), tagi
+    `server-vX.Y.Z[-pre]`, workflow `release-server.yml`: testy serwera (pytest, E2E z symulatorem z kodu tagu, UI),
+    build obrazu z testem dymnym i skanem podatności, obraz `ghcr.io/<owner>/gardencontrol-server:<wersja>` z atestacją,
+    paczka `gardencontrol-server-<wersja>.tar.gz` (`scripts/package_server_release.py`) i wydanie GitHub
+    „GardenControl Server X”. Bez HIL: serwer nie zmienia sterownika bez jego zgody i nie omija jego zabezpieczeń
+    (ADR-024). Wersja bez sufiksu jest od razu zwykłym wydaniem, z sufiksem (`-rc.1`) — pre-release. Wydanie serwera
+    nigdy nie jest *Latest* (to oznaczenie należy do stabilnego firmware). Opublikowanego wydania serwera nie da się
+    nadpisać (workflow odmawia przed wypchnięciem obrazu). Zmiany serwera trafiają do `server/CHANGELOG.md`.
+  - Zgodność serwer ↔ sterownik nadal przez `proto` i `caps` (`docs/PROTOCOL.md`), nie przez numer wersji.
+  - Obraz `edge` z `master` publikowany tylko przy zmianach serwera (obszar `docker` bez głównego `VERSION`).
+  - Strona instalatora i Promote biorą tylko tagi `v*`; wydania serwera nie zajmują miejsca na liście instalatora.
+- Konsekwencje: wydania `v0.2.0`…`v0.4.3` zostają łączone (zawierają paczkę serwera). Ponowne uruchomienie
+  `release.yml` dla starego tagu nie zbuduje już obrazu serwera. Serwer z `master` zgłasza `0.5.0-dev` zamiast `0.4.3`.
+  Każde wydanie wymaga własnego tagu; wydanie obu części to dwa tagi.

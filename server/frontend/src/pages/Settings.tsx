@@ -526,7 +526,7 @@ function System() {
     <Card>
       <CardContent className="pt-4 text-sm">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          <dt className="text-muted-foreground">Version</dt>
+          <dt className="text-muted-foreground">{t("set.server_version")}</dt>
           <dd>{d.version}</dd>
           <dt className="text-muted-foreground">{t("dev.proto")}</dt>
           <dd>{d.protocol}</dd>

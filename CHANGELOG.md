@@ -2,7 +2,15 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantyczne. Wydania przed walidacją HIL mają status UNVERIFIED_HARDWARE.
 
+Od 2026-12-14 ten plik opisuje **firmware** (wersja w `VERSION`, tagi `vX.Y.Z`). GardenControl Server ma własną wersję
+i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4.3 obejmują oba elementy.
+
 ## [Unreleased]
+
+### Zmieniono
+- **Wydania:** osobne wersjonowanie firmware i serwera (ADR-038). Firmware: `VERSION`, tagi `vX.Y.Z`, `release.yml`
+  (już bez obrazu i paczki serwera), tytuł wydania „GardenControl Firmware X”. Serwer: `server/VERSION`, tagi
+  `server-vX.Y.Z`, nowy `release-server.yml`. Strona instalatora pomija wydania serwera.
 
 ## [0.4.3] — 2026-12-14 — pre-release, płytka zweryfikowana (HIL 0.4.1)
 
