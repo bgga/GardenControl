@@ -23,6 +23,8 @@ public:
     Controller& controller() { return ctl_; }
     // Persist scheduler dedupe state (called from owner thread; must not block for long).
     void set_schedule_persist(std::function<void(const std::string&)> fn) { persist_ = std::move(fn); }
+    // Persist the power-loss record (ADR-040): mode and watering progress. Same rules as above.
+    void set_power_persist(std::function<void(const std::string&)> fn) { power_persist_ = std::move(fn); }
 
     // Any thread ----------------------------------------------------------------
     CommandBus& bus() { return bus_; }
@@ -43,6 +45,7 @@ private:
     uint32_t stopped_gen_ = 0;  // last STOP generation processed
     uint64_t published_ms_ = 0;
     std::function<void(const std::string&)> persist_;
+    std::function<void(const std::string&)> power_persist_;
 };
 
 }  // namespace gc

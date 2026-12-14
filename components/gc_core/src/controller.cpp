@@ -1,6 +1,7 @@
 #include "gc/controller.hpp"
 
 #include <algorithm>
+#include <limits>
 
 namespace gc {
 
@@ -70,13 +71,220 @@ void Controller::boot(ConfigPtr cfg, const BootInfo& info, uint64_t now, const W
     busy_ = false;
     master_open_ = false;
     bool off_ok = outs_.all_off(now);
+    rearm_pending_ = false;
+    resume_pending_ = false;
+    resumes_ = 0;
+    boot_ms_ = now;
+    power_written_ = false;  // the first engine step saves the state of this boot
+    // A run that a reset interrupted: its start is in the history but nothing ended it (HIL-20).
+    if (have_prev_power_ && !prev_power_.pending) log_interrupted(prev_power_, info.reset_reason, now, wt);
     log(EventType::Boot, Origin::System, 0, 0, cfg_->revision, info.reset_reason, off_ok ? "outputs_off" : "outputs_unknown",
         now, wt);
     if (info.config_corrupt) raise("config_load_failed", Severity::Warning, "defaults_in_use", now, wt, true);
     if (info.reset_abnormal) raise("reset_abnormal", Severity::Warning, info.reset_reason, now, wt, true);
     if (!off_ok) enter_fault("output_unknown", "boot_all_off_failed", now, wt);
+    if (have_prev_power_) {
+        have_prev_power_ = false;
+        plan_restore(prev_power_, info, cfg_ok, off_ok, now, wt);
+    }
     next_dirty_ = true;
     bump();
+}
+
+// ---------------------------------------------------------------- power-loss policy (ADR-040)
+
+bool Controller::import_power_state(const std::string& text) {
+    PowerState p;
+    if (!decode_power_state(text, p)) return false;
+    prev_power_ = std::move(p);
+    have_prev_power_ = true;
+    return true;
+}
+
+void Controller::log_interrupted(const PowerState& p, const std::string& reason, uint64_t now, const WallTime& wt) {
+    if (p.has_current && p.watering)
+        log(EventType::ZoneStopped, p.current.origin, p.current.zone_id, p.current.program_id, p.elapsed_s,
+            "interrupted", reason, now, wt);
+    if (p.open_program) log(EventType::ProgramFinished, Origin::System, 0, p.open_program, 0, "interrupted", reason, now, wt);
+}
+
+// Decides at boot what may be restored. Only after a power loss, only the mode the controller had (auto or manual),
+// only with the configuration it had, never from FAULT. Nothing is switched here: re-arming waits for debounced
+// inputs (restore_step), resuming also for a valid clock.
+void Controller::plan_restore(const PowerState& p, const BootInfo& info, bool cfg_ok, bool off_ok, uint64_t now,
+                              const WallTime& wt) {
+    const PowerLossCfg& P = cfg_->power_loss;
+    if (!P.rearm || !is_power_loss_reset(info.reset_reason)) return;
+    if (p.mode != Mode::Auto && p.mode != Mode::Manual) return;  // disarmed, service or fault before the reset
+    const char* why = nullptr;
+    if (!cfg_ok || !info.config_loaded || info.config_corrupt) why = "config_not_loaded";
+    else if (p.config_revision != cfg_->revision) why = "config_changed";
+    else if (!off_ok || mode_ == Mode::Fault) why = "fault";
+    if (why) {
+        log(EventType::Info, Origin::System, 0, 0, 0, "power_rearm_skipped", why, now, wt);
+        return;
+    }
+    rearm_pending_ = true;
+    rearm_mode_ = p.mode;
+    if (!P.resume || !p.has_run()) return;
+    if (p.resumes >= kMaxPowerResumes) {
+        log(EventType::Info, Origin::System, 0, 0, p.resumes, "power_resume_skipped", "too_many_restarts", now, wt);
+        return;
+    }
+    resume_pending_ = true;
+    resume_ = p;
+}
+
+void Controller::skip_resume(const char* why, uint32_t value, uint64_t now, const WallTime& wt) {
+    resume_pending_ = false;
+    log(EventType::Info, Origin::System, 0, 0, value, "power_resume_skipped", why, now, wt);
+    bump();
+}
+
+void Controller::cancel_restore(const char* why, uint64_t now, const WallTime& wt) {
+    if (rearm_pending_) {
+        rearm_pending_ = false;
+        log(EventType::Info, Origin::System, 0, 0, 0, "power_rearm_skipped", why, now, wt);
+        bump();
+    }
+    if (resume_pending_) skip_resume(why, 0, now, wt);
+}
+
+void Controller::restore_step(uint64_t now, const WallTime& wt) {
+    if (rearm_pending_) {
+        // Until debounced, a STOP or rain input reads as unknown and would refuse arming or skip the resume.
+        if (!inputs_.all_valid() && now - boot_ms_ < kRestoreInputWaitMs) return;
+        rearm_pending_ = false;
+        if (!is_armed(mode_)) {  // somebody may have armed it meanwhile
+            // The same checks as a manual arm: no FAULT, no blocking alarm, STOP input released, outputs off.
+            CommandResult r = set_mode(rearm_mode_, Origin::System, now, wt);
+            if (r.err != Err::Ok) {
+                log(EventType::Info, Origin::System, 0, 0, 0, "power_rearm_skipped", to_string(r.err), now, wt);
+                if (resume_pending_) skip_resume("not_armed", 0, now, wt);
+                bump();
+                return;
+            }
+            log(EventType::Info, Origin::System, 0, 0, 0, "power_rearmed", to_string(mode_), now, wt);
+        }
+    }
+    if (!resume_pending_) return;
+    const int64_t window_s = static_cast<int64_t>(cfg_->power_loss.resume_window_min) * 60;
+    if (!wt.valid) {
+        // Without a clock the interruption lies at least the uptime back (no battery in the RTC: until SNTP).
+        if (now - boot_ms_ >= static_cast<uint64_t>(window_s) * 1000) skip_resume("time_unknown", 0, now, wt);
+        return;
+    }
+    if (resume_.utc == 0) { skip_resume("time_unknown", 0, now, wt); return; }
+    const int64_t late = wt.utc - resume_.utc;
+    if (late < 0) { skip_resume("time_inconsistent", 0, now, wt); return; }
+    const uint32_t late_s = static_cast<uint32_t>(std::min<int64_t>(late, std::numeric_limits<uint32_t>::max()));
+    if (late > window_s) { skip_resume("expired", late_s, now, wt); return; }
+    if (!is_armed(mode_) || mode_ == Mode::Service) { skip_resume("not_armed", late_s, now, wt); return; }
+    if (has_current_ || !queue_.empty() || phase_ != Phase::Idle) { skip_resume("busy", late_s, now, wt); return; }
+    if (resume_.config_revision != cfg_->revision) { skip_resume("config_changed", late_s, now, wt); return; }
+    if (inputs_.function_active_or_unknown(InputFunction::Stop)) {
+        skip_resume("stop_input_active", late_s, now, wt);
+        return;
+    }
+    std::vector<RunItem> items;
+    if (resume_.has_current) {
+        RunItem it = resume_.current;
+        it.duration_s = it.duration_s > resume_.elapsed_s ? it.duration_s - resume_.elapsed_s : 0;
+        if (it.duration_s >= kResumeMinS) items.push_back(it);
+    }
+    items.insert(items.end(), resume_.queue.begin(), resume_.queue.end());
+    // A scheduled run follows the scheduler's rain rule; a manual one does not (as a manual start).
+    const bool scheduled =
+        std::any_of(items.begin(), items.end(), [](const RunItem& it) { return it.origin == Origin::Schedule; });
+    if (scheduled && inputs_.function_active(InputFunction::Rain)) { skip_resume("rain", late_s, now, wt); return; }
+    if (scheduled && inputs_.function_active_or_unknown(InputFunction::Rain)) {
+        skip_resume("rain_unknown", late_s, now, wt);
+        return;
+    }
+    // Same configuration revision as before the reset; checked again anyway.
+    items.erase(std::remove_if(items.begin(), items.end(),
+                               [&](const RunItem& it) {
+                                   const Zone* z = cfg_->zone(it.zone_id);
+                                   return !z || !z->enabled || it.duration_s < 1 || it.duration_s > z->max_s;
+                               }),
+                items.end());
+    if (items.empty()) { skip_resume("nothing_left", late_s, now, wt); return; }
+    if (items.size() > static_cast<size_t>(kMaxQueue)) { skip_resume("queue_full", late_s, now, wt); return; }
+    uint64_t sum_ms = 0;
+    for (const RunItem& it : items) sum_ms += it.duration_s * 1000ull;
+    if (projected_busy_ms(now, sum_ms, items.size()) > cfg_->limits.cycle_max_s * 1000ull) {
+        skip_resume("cycle_limit", late_s, now, wt);
+        return;
+    }
+    std::map<uint32_t, uint32_t> runs;  // program run before the reset -> new number
+    for (RunItem& it : items) {
+        it.run_id = next_run_id_++;
+        if (it.program_run != 0) {
+            auto f = runs.find(it.program_run);
+            if (f == runs.end()) f = runs.emplace(it.program_run, next_program_run_++).first;
+            it.program_run = f->second;
+        }
+        queue_.push_back(it);
+    }
+    resume_pending_ = false;
+    resumes_ = static_cast<uint8_t>(resume_.resumes + 1);
+    log(EventType::Info, Origin::System, 0, 0, late_s, "power_resumed", std::to_string(items.size()) + " steps", now, wt);
+    bump();
+    advance(now, wt);
+}
+
+Controller::PowerSig Controller::power_sig() const {
+    PowerSig s;
+    s.mode = rearm_pending_ ? rearm_mode_ : mode_;
+    s.revision = cfg_->revision;
+    s.current_run = has_current_ ? current_.run_id : 0;
+    s.watering = has_current_ && phase_ == Phase::Watering;
+    s.queued = queue_.size();
+    for (const RunItem& q : queue_) s.queue_ids += q.run_id;  // ids only grow: any change alters size or sum
+    s.rearm_pending = rearm_pending_;
+    s.resume_pending = resume_pending_;
+    s.resumes = resumes_;
+    return s;
+}
+
+bool Controller::power_state_due(uint64_t now) const {
+    if (!power_written_ || !(power_sig() == power_written_sig_)) return true;
+    return has_current_ && phase_ == Phase::Watering && now - power_written_ms_ >= kPowerCheckpointMs;
+}
+
+std::string Controller::export_power_state(uint64_t now, const WallTime& wt) {
+    PowerState s;
+    s.mode = rearm_pending_ ? rearm_mode_ : mode_;  // a second outage while waiting must not lose the mode
+    s.config_revision = cfg_->revision;
+    const bool idle = !has_current_ && queue_.empty() && phase_ == Phase::Idle;
+    if (resume_pending_ && idle) {
+        // Still waiting: keep the original record, so the window keeps counting from the first interruption.
+        s.utc = resume_.utc;
+        s.resumes = resume_.resumes;
+        s.pending = true;
+        s.has_current = resume_.has_current;
+        s.current = resume_.current;
+        s.elapsed_s = resume_.elapsed_s;
+        s.queue = resume_.queue;
+    } else {
+        s.utc = wt.valid ? wt.utc : 0;
+        s.resumes = resumes_;
+        if (has_current_) {
+            s.has_current = true;
+            s.watering = phase_ == Phase::Watering;
+            s.current = current_;
+            s.elapsed_s = s.watering && now > zone_started_ms_ ? static_cast<uint32_t>((now - zone_started_ms_) / 1000) : 0;
+        }
+        if (current_.program_run != 0 &&
+            ((has_current_ && phase_ != Phase::Idle) ||
+             (phase_ == Phase::Gap && !queue_.empty() && queue_.front().program_run == current_.program_run)))
+            s.open_program = current_.program_id;
+        s.queue.assign(queue_.begin(), queue_.end());
+    }
+    power_written_ = true;
+    power_written_sig_ = power_sig();
+    power_written_ms_ = now;
+    return encode_power_state(s);
 }
 
 CommandResult Controller::handle(const Command& c, uint64_t now, const WallTime& wt) {
@@ -400,6 +608,7 @@ void Controller::stop_all(Origin origin, const char* reason, uint64_t now, const
     if (requested_ms && now >= requested_ms) last_stop_latency_ms_ = static_cast<uint32_t>(now - requested_ms);
     Mode old = mode_;
     if (mode_ != Mode::Fault) mode_ = Mode::Disarmed;
+    cancel_restore("stopped", now, wt);
     if (had_current) log(EventType::ZoneStopped, origin, cur.zone_id, cur.program_id, ran_s, "stop_all", reason, now, wt);
     log(EventType::StopAll, origin, 0, 0, static_cast<uint32_t>(dropped), reason, ok ? "outputs_off" : "outputs_unknown",
         now, wt);
@@ -422,6 +631,7 @@ void Controller::enter_fault(const std::string& code, const std::string& detail,
     phase_ = Phase::Idle;
     busy_ = false;
     master_open_ = false;
+    cancel_restore("fault", now, wt);
     outs_.all_off(now);  // best effort; failures remain UNKNOWN and keep the fault latched
     if (outs_.any_unknown()) raise("output_unknown", Severity::Critical, "after_fault", now, wt);
     if (mode_ != Mode::Fault) {
@@ -731,7 +941,9 @@ void Controller::tick(uint64_t now, const WallTime& wt) {
         bump();
     }
 
+    if (rearm_pending_ || resume_pending_) restore_step(now, wt);
     advance(now, wt);
+    if (resumes_ && !busy_ && !has_current_ && queue_.empty()) resumes_ = 0;  // the resumed run has ended
     run_scheduler(now, wt);
 
     if (!wt.valid) {
@@ -773,6 +985,11 @@ void Controller::fill(StatusSnapshot& s, uint64_t now, const WallTime& wt) const
     s.commands_ok = commands_ok_;
     s.commands_rejected = commands_rejected_;
     s.boot = boot_;
+    s.rearm_pending = rearm_pending_;
+    s.resume_pending = resume_pending_;
+    s.resume_until_utc = resume_pending_ && resume_.utc
+                             ? resume_.utc + static_cast<int64_t>(cfg_->power_loss.resume_window_min) * 60
+                             : 0;
 }
 
 }  // namespace gc

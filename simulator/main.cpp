@@ -324,6 +324,11 @@ int main(int argc, char** argv) {
         }
         std::string fired;
         if (kv.get("sched_fired", fired)) engine.controller().scheduler().import_fired(fired);
+        // Power-loss policy (ADR-040). Restarting the simulator process counts as a power loss ("poweron"),
+        // the reboot endpoint as a software restart ("sim_reboot").
+        std::string power;
+        if (kv.get("pl_state", power) && !engine.controller().import_power_state(power))
+            fprintf(stderr, "power-loss record unreadable - ignored\n");
         engine.boot(cfg, bi);
     };
     std::thread mb_th;
@@ -335,6 +340,7 @@ int main(int argc, char** argv) {
     }
     boot_engine("poweron");
     engine.set_schedule_persist([&kv](const std::string& s) { kv.set("sched_fired", s); });
+    engine.set_power_persist([&kv](const std::string& s) { kv.set("pl_state", s); });
 
     gc::HostRandom rng;
     gc::Auth auth(kv, rng);

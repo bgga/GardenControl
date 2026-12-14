@@ -17,6 +17,7 @@ add_executable(gc_tests
     test_ota.cpp
     test_wifi.cpp
     test_bench.cpp
+    test_power_loss.cpp
 )
 target_link_libraries(gc_tests PRIVATE gc_core gc_fake)
 target_compile_options(gc_tests PRIVATE -Wall -Wextra -fno-exceptions -fno-rtti)

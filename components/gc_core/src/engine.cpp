@@ -67,6 +67,7 @@ void Engine::step(uint32_t max_wait_ms) {
         persist_(ctl_.scheduler().export_fired());
         ctl_.scheduler().clear_dirty();
     }
+    if (power_persist_ && ctl_.power_state_due(now)) power_persist_(ctl_.export_power_state(now, wt));
     publish(now, wt, false);
 }
 

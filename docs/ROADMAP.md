@@ -27,6 +27,7 @@ Nie zaczynaj P2 przed stabilizacją P0. Realizuj P1 małymi fragmentami; nie blo
 | H8 | CI/CD: GitHub Actions, wydania, obraz GHCR, instalator ESP Web Tools (ADR-028) | lint + pełna regresja lokalnie; pierwszy przebieg na GitHubie | ukończona: CI, obraz GHCR, *Release* (od `v0.3.0-rc.1`), *Pages*, *Promote* (`v0.4.0` stabilne 2026-12-13) |
 | H9 | OTA (P1) → dystrybucja firmware z serwera; przepływomierz → pomiar wody | każda funkcja testowana; sprzętowo niezweryfikowane wyłączone | OTA z panelu i z serwera w 0.4.0 (ADR-032/034), sprawdzone na płytce (HIL-26); przepływomierz nie rozpoczęty |
 | H11 | Bramka HIL i pierwsze wydanie stabilne | raport HIL, Promote | ukończona: `v0.4.0` stabilne 2026-12-13; od 0.4.1 status sprzętu z raportu HIL (ADR-037) |
+| H12 | Uzbrojenie i wznowienie po zaniku zasilania (ADR-040, decyzja właściciela) | testy hosta, symulator, panel, build bez ostrzeżeń; HIL-28 | zaimplementowane 2026-12-14 (domyślnie wyłączone); HIL-28 do wykonania |
 
 Serwer nie przesuwa bramek bezpieczeństwa: wydanie bez własnego raportu HIL pozostaje UNVERIFIED_HARDWARE niezależnie od stanu serwera.
 

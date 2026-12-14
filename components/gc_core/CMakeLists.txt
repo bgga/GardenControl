@@ -11,6 +11,7 @@ set(GC_CORE_SRCS
     src/scheduler.cpp
     src/inputs.cpp
     src/commands.cpp
+    src/power_state.cpp
     src/controller.cpp
     src/engine.cpp
     src/status_json.cpp

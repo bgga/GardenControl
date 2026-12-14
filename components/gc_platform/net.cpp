@@ -72,6 +72,8 @@ struct Net {
     std::mutex persist_mu;
     std::string sched_pending;
     bool sched_dirty = false;
+    std::string power_pending;  // power-loss record (ADR-040), newest wins
+    bool power_dirty = false;
     std::atomic<bool> rtc_write{false};
     std::atomic<bool> sntp_synced{false};
 };
@@ -562,8 +564,8 @@ static void service_task(void*) {
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(100));
         {
-            std::string pending;
-            bool write = false;
+            std::string pending, power;
+            bool write = false, write_power = false;
             {
                 std::lock_guard<std::mutex> lk(s_net.persist_mu);
                 if (s_net.sched_dirty) {
@@ -571,7 +573,14 @@ static void service_task(void*) {
                     s_net.sched_dirty = false;
                     write = true;
                 }
+                if (s_net.power_dirty) {
+                    power.swap(s_net.power_pending);
+                    s_net.power_dirty = false;
+                    write_power = true;
+                }
             }
+            // The power-loss record first: a disarm must reach flash before anything less important.
+            if (write_power && !s_net.app->kv.set("pl_state", power)) ESP_LOGW(TAG, "power-loss record not saved");
             if (write) s_net.app->kv.set("sched_fired", pending);
         }
         uint64_t now = mono_ms();
@@ -599,6 +608,12 @@ void net_schedule_persist(const std::string& s) {
     std::lock_guard<std::mutex> lk(s_net.persist_mu);
     s_net.sched_pending = s;
     s_net.sched_dirty = true;
+}
+
+void net_power_persist(const std::string& s) {
+    std::lock_guard<std::mutex> lk(s_net.persist_mu);
+    s_net.power_pending = s;
+    s_net.power_dirty = true;
 }
 
 void net_start(App& a) {

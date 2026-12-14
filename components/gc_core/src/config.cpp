@@ -243,6 +243,13 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
         if (jget_int(l, "service_max_s", 5, kHardServiceMaxS, v, errs, "limits", false))
             c.limits.service_max_s = uint32_t(v);
     }
+    if (const cJSON* pl = section(root, "power_loss", errs)) {
+        jget_bool(pl, "rearm", c.power_loss.rearm, errs, "power_loss", false);
+        jget_bool(pl, "resume", c.power_loss.resume, errs, "power_loss", false);
+        if (jget_int(pl, "resume_window_min", kMinResumeWindowMin, kHardResumeWindowMaxMin, v, errs, "power_loss",
+                     false))
+            c.power_loss.resume_window_min = uint16_t(v);
+    }
     if (const cJSON* mv = section(root, "master", errs)) {
         jget_bool(mv, "enabled", c.master.enabled, errs, "master", false);
         parse_output_ref(mv, "output", c.master.output, errs, "master", c.master.enabled);
@@ -445,6 +452,11 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
     if (S.quiet_start_min >= 24 * 60) errs.push_back({"signals.quiet_start", "range"});
     if (S.quiet_end_min >= 24 * 60) errs.push_back({"signals.quiet_end", "range"});
     if (S.quiet_enabled && S.quiet_start_min == S.quiet_end_min) errs.push_back({"signals.quiet_end", "same_as_start"});
+
+    const PowerLossCfg& P = c.power_loss;
+    if (P.resume_window_min < kMinResumeWindowMin || P.resume_window_min > kHardResumeWindowMaxMin)
+        errs.push_back({"power_loss.resume_window_min", "range"});
+    if (P.resume && !P.rearm) errs.push_back({"power_loss.resume", "requires_rearm"});
 
     const Limits& L = c.limits;
     if (L.zone_max_s < 60 || L.zone_max_s > kHardZoneMaxS) errs.push_back({"limits.zone_max_s", "range"});
@@ -652,6 +664,11 @@ Json config_to_json(const Config& c) {
     jadd_bool(sg, "quiet_enabled", c.signals.quiet_enabled);
     jadd_str(sg, "quiet_start", hhmm(c.signals.quiet_start_min));
     jadd_str(sg, "quiet_end", hhmm(c.signals.quiet_end_min));
+
+    cJSON* pl = cJSON_AddObjectToObject(r, "power_loss");
+    jadd_bool(pl, "rearm", c.power_loss.rearm);
+    jadd_bool(pl, "resume", c.power_loss.resume);
+    jadd_int(pl, "resume_window_min", c.power_loss.resume_window_min);
     return root;
 }
 

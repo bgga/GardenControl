@@ -11,5 +11,7 @@ struct App;
 void net_start(App& a);
 // Persist scheduler dedupe state from the engine task without blocking it (written by a service task).
 void net_schedule_persist(const std::string& s);
+// Same for the power-loss record (ADR-040): mode and watering progress, key "pl_state".
+void net_power_persist(const std::string& s);
 
 }  // namespace gcp

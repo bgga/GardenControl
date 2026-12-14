@@ -116,6 +116,14 @@ struct SignalsCfg {
     uint16_t quiet_end_min = 7 * 60;
 };
 
+// Behaviour after a power loss (ADR-040, SAFETY.md). Off by default: the controller then starts disarmed after
+// every reset, as before 0.5.0. Missing in older configurations => these defaults.
+struct PowerLossCfg {
+    bool rearm = false;   // restore auto/manual mode after a power-on or brownout reset
+    bool resume = false;  // finish the watering run the reset interrupted (requires rearm)
+    uint16_t resume_window_min = kDefaultResumeWindowMin;  // latest resume, counted from the interruption
+};
+
 struct Config {
     uint32_t schema_version = kSchemaVersion;
     uint32_t revision = 0;
@@ -131,6 +139,7 @@ struct Config {
     std::vector<Program> programs;
     std::vector<InputCfg> inputs;
     SignalsCfg signals;
+    PowerLossCfg power_loss;
 
     const Zone* zone(uint16_t id) const;
     const Program* program(uint16_t id) const;

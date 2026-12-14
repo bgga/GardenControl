@@ -51,7 +51,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - **Programy:** kroki, dni tygodnia, wiele godzin startu, korekta procentowa; poprawna obsługa zmiany czasu (DST)
   bez nadrabiania pominiętych startów.
 - **Tryby pracy:** rozbrojony, automatyczny, ręczny, serwis oraz zatrzask awarii. Po każdym starcie sterownik
-  jest rozbrojony, a wszystkie wyjścia wyłączone.
+  jest rozbrojony, a wszystkie wyjścia wyłączone. Opcjonalnie (od 0.5.0, domyślnie wyłączone) po zaniku zasilania
+  wraca do poprzedniego trybu i dokańcza przerwane podlewanie, jeżeli przerwa była krótka (ADR-040).
 - **Zabezpieczenia:** jedna sekcja naraz, przerwa między zaworami, twardy limit czasu włączenia, priorytetowy STOP
   (także przyciskiem), czujnik deszczu.
 - **Interfejsy:** lokalny panel WWW (PL/EN), REST API v1 z tokenami API, MQTT z automatycznym wykrywaniem

@@ -7,6 +7,17 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+### Dodano
+- **Po zaniku zasilania** (ADR-040, decyzja właściciela; obie opcje domyślnie wyłączone, zmiana tylko sesją hasłem
+  w panelu, Konfiguracja → Ogólne): sterownik może wrócić do trybu `auto`/`manual` sprzed zaniku lub spadku
+  zasilania i dokończyć przerwane podlewanie (reszta sekcji i dalsze kroki), jeżeli od przerwania minęło nie więcej
+  niż limit (domyślnie 60 min, według RTC z baterią albo SNTP). Nigdy po panice, watchdogu, restarcie z panelu,
+  aktualizacji, z FAULT, z trybu serwisowego ani po rozbrojeniu; najwyżej 3 wznowienia jednego przebiegu. Przycisk
+  RESET na płytce działa jak zanik zasilania. Na pulpicie panelu informacja, gdy wznowienie czeka na czas;
+  `GET status` → `boot.rearm_pending`, `resume_pending`, `resume_until`. Na płytce niesprawdzone (HIL-28).
+- **Historia:** sekcja i program przerwane restartem dostają przy starcie zdarzenie `interrupted` (przyczyna resetu,
+  czas podlewania z ostatniego zapisu postępu) — wcześniej był tylko start (uwaga z HIL-20).
+
 ### Zmieniono
 - **Wydania:** osobne wersjonowanie firmware i serwera (ADR-038). Firmware: `VERSION`, tagi `vX.Y.Z`, `release.yml`
   (już bez obrazu i paczki serwera), tytuł wydania „GardenControl Firmware X”. Serwer: `server/VERSION`, tagi
