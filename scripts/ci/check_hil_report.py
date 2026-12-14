@@ -21,7 +21,11 @@ import zipfile
 
 BASE = [f"HIL-{i:02d}" for i in range(1, 21)]
 # Tests that apply from a firmware version on (audit A-3): proto 1, API tokens, server load; status LED and buzzer.
-SINCE = {(0, 3, 0): ["HIL-21", "HIL-22", "HIL-23", "HIL-24", "HIL-25"], (0, 4, 0): ["HIL-26", "HIL-27"]}
+SINCE = {
+    (0, 3, 0): ["HIL-21", "HIL-22", "HIL-23", "HIL-24", "HIL-25"],
+    (0, 4, 0): ["HIL-26", "HIL-27"],
+    (0, 5, 0): ["HIL-28"],  # ADR-040: re-arm and resume after a power loss
+}
 # Owner decision 2026-12-13 (ADR-035): Modbus RTU is outside the stable scope from 0.4.0. Release images are built
 # without CONFIG_GC_MODBUS_ENABLE, which the gate checks in the released sdkconfig.
 NOT_REQUIRED_SINCE = {(0, 4, 0): ["HIL-13"]}

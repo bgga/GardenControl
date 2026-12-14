@@ -44,7 +44,7 @@ Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `len
 | `POST auth/login` | `{"password":"…"}` → `{"token":…}`; po 5 nieudanych próbach opóźnienie 1 s·2ⁿ (maks. 300 s) |
 | `POST auth/logout` | unieważnia bieżący token |
 
-Tokeny API dla GardenControl Server (od 0.3.0, `docs/PROTOCOL.md`): `Authorization: Bearer gct_<64 hex>`. Token działa jak sesja administratora, ale **nie** pozwala na `auth/password`, `auth/tokens*` ani `secrets/mqtt` (`403 not_allowed`). Nie może też zmienić sekcji konfiguracji istotnych dla bezpieczeństwa — `inputs` (wejścia STOP i deszczu), `master`, `limits`, `network`, `mqtt` — ani wykonać `config/reset`: `PUT config` z tokenem musi przesłać te sekcje bez zmian, inaczej `403 session_required` (komunikat wymienia zmienione sekcje). Ich zmiana wymaga lokalnej sesji (hasła). Nie wygasa przy bezczynności; zmiana hasła unieważnia wszystkie tokeny, a utrata zapisu hasła (ponowny `auth/setup`) usuwa je. Zarządzanie wymaga sesji (hasła):
+Tokeny API dla GardenControl Server (od 0.3.0, `docs/PROTOCOL.md`): `Authorization: Bearer gct_<64 hex>`. Token działa jak sesja administratora, ale **nie** pozwala na `auth/password`, `auth/tokens*` ani `secrets/mqtt` (`403 not_allowed`). Nie może też zmienić sekcji konfiguracji istotnych dla bezpieczeństwa — `inputs` (wejścia STOP i deszczu), `master`, `limits`, `network`, `mqtt`, `power_loss` (od 0.5.0) — ani wykonać `config/reset`: `PUT config` z tokenem musi przesłać te sekcje bez zmian, inaczej `403 session_required` (komunikat wymienia zmienione sekcje). Ich zmiana wymaga lokalnej sesji (hasła). Nie wygasa przy bezczynności; zmiana hasła unieważnia wszystkie tokeny, a utrata zapisu hasła (ponowny `auth/setup`) usuwa je. Zarządzanie wymaga sesji (hasła):
 
 | Metoda i ścieżka | Treść | Odpowiedź |
 |---|---|---|
@@ -60,7 +60,7 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 
 | Ścieżka | Zawartość |
 |---|---|
-| `GET status` | `device`, `boot_id` (od 0.3.0), `version` (licznik snapshotu), `mode` (`disarmed`/`auto`/`manual`/`service`/`fault`), `armed`, `maintenance` (od 0.4.0: trwa aktualizacja firmware — uzbrojenie i zmiana konfiguracji odrzucane), `phase` (`idle`/`preopen`/`watering`/`gap`/`postclose`), `revision`, `uptime_s`, `time{valid,utc,local,tz}`, `current` (aktywna sekcja z `remaining_s` lub `null`), `queue`, `outputs[]{ref,role,zone_id,state,simulated,confirmation}`, `inputs[]`, `alarms`, `alarms_blocking`, `next_runs[]{program_id,utc}`, `stats{last_stop_latency_ms,commands_ok,commands_rejected}`, `signals{led,color,blink,brightness_pct,buzzer,quiet,simulated}` (od 0.3.0, patrz „Sygnalizacja”) |
+| `GET status` | `device`, `boot_id` (od 0.3.0), `version` (licznik snapshotu), `mode` (`disarmed`/`auto`/`manual`/`service`/`fault`), `armed`, `maintenance` (od 0.4.0: trwa aktualizacja firmware — uzbrojenie i zmiana konfiguracji odrzucane), `phase` (`idle`/`preopen`/`watering`/`gap`/`postclose`), `revision`, `uptime_s`, `time{valid,utc,local,tz}`, `current` (aktywna sekcja z `remaining_s` lub `null`), `queue`, `outputs[]{ref,role,zone_id,state,simulated,confirmation}`, `inputs[]`, `alarms`, `alarms_blocking`, `next_runs[]{program_id,utc}`, `stats{last_stop_latency_ms,commands_ok,commands_rejected}`, `signals{led,color,blink,brightness_pct,buzzer,quiet,simulated}` (od 0.3.0, patrz „Sygnalizacja”), `boot{reset_reason,reset_abnormal,config_loaded,config_corrupt,rearm_pending,resume_pending,resume_until}` (trzy ostatnie od 0.5.0, patrz „Po zaniku zasilania”) |
 | `GET zones` | lista sekcji z `active`, `pending`, `queued`, `remaining_s`, `manual_duration_s`, `output_state` |
 | `GET programs` | programy z krokami, dniami, godzinami, `running`, `next_run` |
 | `GET alarms` | aktywne/zatrzaśnięte alarmy `{id,code,detail,severity,active,acked,latched,count,raised_utc}` (`latched` od v0.2.0) |
@@ -89,6 +89,29 @@ Tylko informacyjna (ADR-030): nie steruje wyjściami i nie zastępuje alarmów. 
 Konfiguracja (`config.signals`, brak sekcji = wartości domyślne): `{led_enabled:true, led_brightness_pct:15 (1–100), led_night_pct:3 (0–100, 0 = zgaszona w nocy), led_breathe:false (od 0.4.0: pulsacja w stanach spokojnych), buzzer_enabled:true, beep_stop:true, beep_fault:true, beep_watering:false, quiet_enabled:true, quiet_start:"22:00", quiet_end:"07:00"}`. Przy włączonej ciszy początek i koniec muszą się różnić (`signals.quiet_end: same_as_start`). Sekcja nie jest chroniona przed tokenem API (nie wpływa na bezpieczeństwo).
 
 Sygnały dźwiękowe: potwierdzenie STOP ALL (400 ms, także w ciszy nocnej; nie dla zatrzymań wewnętrznych `system`), nowy niepotwierdzony alarm krytyczny (3 × 150 ms, powtarzane co 10 min do potwierdzenia; potwierdzenie wycisza), start (2 × 80 ms) i koniec (80 ms) podlewania, gdy `beep_watering`. Cisza nocna wycisza alarmy i sygnały podlewania oraz przyciemnia diodę.
+
+### Po zaniku zasilania (od 0.5.0, ADR-040)
+
+Konfiguracja `config.power_loss` (sekcja chroniona: tylko sesja hasła; brak sekcji = wartości domyślne):
+`{rearm:false, resume:false, resume_window_min:60 (5–240)}`. `resume` wymaga `rearm` (`power_loss.resume:
+requires_rearm`).
+
+- `rearm`: po resecie `poweron` lub `brownout` (na ESP32-S3 także przycisk RESET/EN) sterownik wraca do trybu
+  `auto` albo `manual`, w którym był, jeżeli konfiguracja ma tę samą rewizję, nie ma FAULT ani blokujących alarmów,
+  wejście STOP jest zwolnione, a wyjścia potwierdzone OFF. Czeka na ustabilizowane wejścia (do 12 s). Po innym
+  resecie (`sw`, `panic`, watchdog, `usb`, `sim_reboot`), z `service`, z FAULT albo po rozbrojeniu — `disarmed`.
+- `resume`: dokańcza przebieg przerwany resetem: pozostały czas sekcji (zapis postępu co 30 s, więc do 30 s
+  nadmiaru; reszta poniżej 10 s pominięta) i dalsze kroki z kolejki, z tym samym źródłem. Tylko przy znanym czasie
+  i gdy od zapisu postępu minęło ≤ `resume_window_min`; bez czasu czeka (SNTP), a po upływie okna od startu
+  przepada. Przepada też po STOP/rozbrojeniu, FAULT, zmianie konfiguracji, gdy coś już podlewa, przy deszczu
+  (tylko przebieg z harmonogramu), przy limicie cyklu i po 3 wznowieniach tego samego przebiegu.
+- `GET status` → `boot.rearm_pending`, `boot.resume_pending`, `boot.resume_until` (UTC, najpóźniejsze wznowienie;
+  `null` gdy nie czeka albo czas przerwania nieznany).
+- Historia: `zone_stopped`/`interrupted` (`detail` = przyczyna resetu, `value` = sekundy z ostatniego zapisu
+  postępu) i `program_finished`/`interrupted` — zawsze, także przy wyłączonych opcjach; `info` z kodem
+  `power_rearmed` (`detail` = tryb), `power_rearm_skipped` / `power_resume_skipped` (`detail` = przyczyna, np.
+  `config_changed`, `fault`, `stop_input_active`, `stopped`, `time_unknown`, `expired`, `rain`, `too_many_restarts`)
+  i `power_resumed` (`value` = opóźnienie w sekundach, `detail` = liczba kroków).
 
 ### Sieć: Ethernet i Wi-Fi (od 0.4.0, ADR-033)
 

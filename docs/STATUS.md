@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-14 (sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-14 (sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040; sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne: 0.4.1** (tag `v0.4.1`, *Latest*, Promote 2026-12-14); pierwsze stabilne 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
 - **0.4.1:** status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela (`board_checked_images`: `controller`).
@@ -11,7 +11,9 @@ Ostatnia aktualizacja: 2026-12-14 (sesja 17: osobne wersje i wydania serwera i f
   nic nowego nie dojdzie.
 - **Na płytce:** sterownik z wydania 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
 - **Wersje:** firmware — `VERSION` (0.4.3), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0-dev), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
-- **Otwarte (do decyzji właściciela):** automatyczne uzbrojenie po zaniku zasilania.
+- **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
+  (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
+  na płytce niesprawdzone — HIL-28 wymagany od 0.5.0.
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -630,3 +632,33 @@ Bez sprzętu:
   500) — dotyczyło dodawania sterownika przy błędzie HTTP `/info` i importu przy błędzie HTTP GitHub. Parametry
   `ApiError` są teraz positional-only; test regresji w `test_devices.py`.
 - Serwer: 79 testów (było 67).
+
+## Sesja 18 — uzbrojenie i wznowienie po zaniku zasilania (2026-12-14, gałąź `feat/power-loss-restore`)
+
+- Decyzja właściciela: po zaniku zasilania sterownik ma się ponownie uzbrajać i dokańczać przerwane podlewanie.
+  Na pytania: obie opcje domyślnie wyłączone, limit wznowienia 60 min. Zapisane jako ADR-040 (ADR-013 bez opcji
+  obowiązuje dalej), SAFETY.md uzupełniony.
+- Rdzeń: `gc/power_state.hpp` (rekord `pl_state`: tryb, rewizja konfiguracji, przerwana sekcja z czasem
+  podlewania, kolejka, liczba wznowień, czas zapisu), `Controller::import_power_state` / `power_state_due` /
+  `export_power_state` (zapis przy każdej zmianie przebiegu i co 30 s podlewania), plan przy `boot()`,
+  uzbrojenie po ustabilizowaniu wejść (do 12 s; te same warunki co ręczne), wznowienie przy znanym czasie w limicie
+  (bez czasu czeka do upływu limitu), najwyżej 3 wznowienia jednego przebiegu. Konfiguracja `power_loss`
+  (`rearm`, `resume`, `resume_window_min` 5–240), sekcja tylko dla sesji hasłem. `GET status` → `boot.rearm_pending`,
+  `resume_pending`, `resume_until`. Zdarzenia `interrupted` dla przerwanej sekcji i programu przy każdym starcie
+  (uwaga z HIL-20), decyzje jako `info` `power_*`.
+- Ustalenie: ESP32-S3 zgłasza przycisk RESET (EN) jako `poweron` (sesja stołowa 2), więc przycisk działa jak zanik
+  zasilania; do zatrzymania służy STOP (zapisuje rozbrojenie). Opisane w panelu, SAFETY.md i ADR-040.
+- Płytka: rekord czytany z NVS przed `engine.boot()`, zapisywany przez zadanie serwisowe przed `sched_fired`.
+  Symulator: restart procesu = `poweron`, `sim/reboot` = `sim_reboot` (bez uzbrojenia).
+- Panel: karta „Po zaniku zasilania” w Konfiguracja → Ogólne, informacja na pulpicie, gdy uzbrojenie lub wznowienie
+  czeka (Playwright: karta, komunikat walidacji `requires_rearm`, 390 px bez przewijania w poziomie).
+- Symulator przez REST: `auto`, sekcja 120 s, po 36 s SIGKILL procesu, ponowny start → `auto`, w historii
+  `zone_stopped interrupted poweron 30`, `power_rearmed auto`, `power_resumed 1 steps`, sekcja dalej 90 s; STOP
+  rozbraja.
+- Testy: `tests/test_power_loss.cpp` (10 przypadków) i sekcja `power_loss` w teście sekcji chronionych przed tokenem.
+  `gc-verify`: `gc_tests` 162 ×3 (Debug, ASan+UBSan, TSan), symulacje awarii, E2E MQTT, serwer 79, E2E serwera,
+  vitest 17, lint (po zmianie kolejności pól `Controller` dla `optin.performance.Padding`), UI, firmware 0 ostrzeżeń.
+  Obrazy: sterownik 1 210 496 B (62 % slotu wolne, +13 KB), commissioning 880 800 B.
+- Bramka HIL: nowy HIL-28 (dziewięć przypadków, w tym przycisk RESET, restart z panelu, wejście STOP, brak SNTP,
+  brownout), wymagany od firmware 0.5.0 (`SINCE` w `check_hil_report.py`, `checklist_drift()` pusta).
+  **Niewykonany — UNVERIFIED_HARDWARE.** Wersja w `VERSION` bez zmian (0.4.3) do decyzji o wydaniu.

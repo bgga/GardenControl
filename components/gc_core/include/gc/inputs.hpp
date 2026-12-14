@@ -34,6 +34,8 @@ public:
     bool function_configured(InputFunction f) const;
     // True when an enabled input with this function is active OR its state is unknown (fail-safe).
     bool function_active_or_unknown(InputFunction f) const;
+    // True when every enabled input with a function has a debounced state (after start or a read error).
+    bool all_valid() const;
 
 private:
     struct Track {

@@ -195,6 +195,11 @@ Json status_json(const StatusSnapshot& s, uint64_t now_ms, const DeviceInfo& d) 
     jadd_bool(b.get(), "reset_abnormal", s.boot.reset_abnormal);
     jadd_bool(b.get(), "config_loaded", s.boot.config_loaded);
     jadd_bool(b.get(), "config_corrupt", s.boot.config_corrupt);
+    // Power-loss policy (ADR-040): restore steps still waiting after this boot.
+    jadd_bool(b.get(), "rearm_pending", s.rearm_pending);
+    jadd_bool(b.get(), "resume_pending", s.resume_pending);
+    if (s.resume_until_utc) jadd_int(b.get(), "resume_until", s.resume_until_utc);
+    else jadd_null(b.get(), "resume_until");
     cJSON_AddItemToObject(r, "boot", b.release());
     return o;
 }

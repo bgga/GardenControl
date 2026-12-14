@@ -89,6 +89,12 @@ bool InputProcessor::function_active_or_unknown(InputFunction f) const {
     return false;
 }
 
+bool InputProcessor::all_valid() const {
+    for (const auto& s : st_)
+        if (s.configured && s.enabled && s.function != InputFunction::None && !s.valid) return false;
+    return true;
+}
+
 bool InputProcessor::function_configured(InputFunction f) const {
     for (const auto& s : st_)
         if (s.configured && s.enabled && s.function == f) return true;

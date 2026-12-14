@@ -473,7 +473,7 @@ HttpResponse ApiRouter::apply(ConfigPtr next, uint32_t expected, Origin origin) 
 // inputs, the master valve, safety limits, network and the MQTT connection (a token could otherwise unmap a pressed
 // STOP button, or point MQTT at its own listener and receive the stored broker password). An API token - the
 // optional server - may edit zones, programs, adjustment, names and time; it sends these sections back unchanged.
-static const char* const kSessionOnlySections[] = {"inputs", "master", "limits", "network", "mqtt"};
+static const char* const kSessionOnlySections[] = {"inputs", "master", "limits", "network", "mqtt", "power_loss"};
 
 static std::string changed_session_only_sections(const Config& current, const Config& next) {
     Json a = config_to_json(current);

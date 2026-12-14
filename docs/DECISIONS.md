@@ -53,6 +53,7 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 
 ## ADR-013 — Polityka po restarcie: zawsze rozbrojony
 - Decyzja: po każdym starcie tryb `disarmed`, brak wznowienia przerwanego cyklu. Opcja automatycznego uzbrojenia nie jest zaimplementowana (wymaga osobnej walidacji — SAFETY.md).
+- Zmiana 2026-12-14: opcjonalne uzbrojenie i wznowienie po zaniku zasilania — ADR-040 (domyślnie wyłączone; bez nich ta polityka obowiązuje nadal).
 
 ## ADR-014 — Partycje 16 MB z dwiema partycjami OTA
 - Decyzja (`partitions.csv`, zweryfikowane przez build IDF): `nvs` 0x9000 / 128 KB, `otadata` 0x29000 / 8 KB, `ota_0` 0x30000 / 3 MB, `ota_1` 0x330000 / 3 MB, `history` 0x630000 / 1 MB (trwała historia, ADR-020), `coredump` 0x730000 / 64 KB; ~8,8 MB rezerwy. Brak `phy_init` (W5500 nie używa kalibracji RF; Wi-Fi nieużywane). Obraz sterownika ≈ 0,78 MB (75% partycji wolne), commissioning ≈ 0,45 MB.
@@ -290,3 +291,38 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   kliknięciu; serwer bez Internetu działa jak dotąd (ręczny tag, ręczne wgranie `.bin`). Przy okazji poprawiony błąd
   `ApiError`: szczegół `status` w błędzie (np. HTTP sterownika przy dodawaniu, GitHub przy imporcie) kończył się
   błędem 500 zamiast czytelnego kodu.
+
+## ADR-040 — Ponowne uzbrojenie i wznowienie podlewania po zaniku zasilania (2026-12-14)
+- Kontekst: po każdym restarcie sterownik był rozbrojony (ADR-013). RTC na płytce właściciela nie ma baterii, więc
+  po zaniku zasilania harmonogram stał do ręcznego uzbrojenia (STATUS, sesja 15). Decyzja właściciela 2026-12-14:
+  sterownik ma się po zaniku zasilania ponownie uzbrajać i dokańczać przerwane podlewanie; obie opcje domyślnie
+  wyłączone, limit wznowienia 60 min.
+- Decyzja (zastępuje ADR-013 w zakresie opcji; bez nich zachowanie jak dotąd):
+  - Konfiguracja `power_loss`: `rearm`, `resume` (wymaga `rearm`), `resume_window_min` 5–240 (domyślnie 60).
+    Sekcja tylko dla sesji hasłem (`kSessionOnlySections`), jak limity: token API (serwer) jej nie zmieni. Starsze
+    konfiguracje bez sekcji = obie opcje wyłączone.
+  - Silnik zapisuje rekord `pl_state` (NVS, przez zadanie serwisowe, jak `sched_fired`): tryb, rewizja konfiguracji,
+    przerwana sekcja z czasem podlewania (punkt kontrolny co 30 s i przy każdej zmianie przebiegu), kolejka,
+    liczba wznowień, czas zapisu. Rekord jest zapisywany zawsze; opcje decydują tylko o tym, co się z nim stanie.
+  - Uzbrojenie tylko po resecie `poweron` lub `brownout` (ESP32-S3 zgłasza też przycisk RESET/EN jako `poweron` —
+    nie da się ich odróżnić), tylko do trybu sprzed resetu (`auto` lub `manual`; nie `service`, nie po FAULT,
+    nie gdy był rozbrojony), tylko przy tej samej rewizji konfiguracji wczytanej z pamięci. Panika, watchdog,
+    restart programowy (panel, aktualizacja), reset USB: rozbrojony jak dotąd. Uzbrojenie czeka na ustabilizowane
+    wejścia (do 12 s) i przechodzi te same warunki co ręczne (brak FAULT i blokujących alarmów, wejście STOP
+    zwolnione, wyjścia potwierdzone OFF). Samo uzbrojenie niczego nie włącza; zaległe starty z harmonogramu nie są
+    nadrabiane (ADR-009 bez zmian).
+  - Wznowienie: pozostały czas przerwanej sekcji (najwyżej 30 s nadmiaru względem planu przez punkt kontrolny; reszta
+    krótsza niż 10 s pomijana) i dalsze kroki z kolejki, jako nowy przebieg z tym samym źródłem (harmonogram, panel…).
+    Warunek: znany czas i opóźnienie od punktu kontrolnego ≤ `resume_window_min`. Bez czasu (RTC bez baterii, przed
+    SNTP) wznowienie czeka; po upływie okna od startu przepada (`time_unknown`). Przepada też po STOP, rozbrojeniu,
+    FAULT, zmianie konfiguracji, gdy coś już podlewa, przy deszczu dla przebiegu z harmonogramu, przy limicie cyklu
+    i po trzech wznowieniach tego samego przebiegu (pętla resetów, np. brownout przy włączaniu przekaźnika).
+    Kolejny zanik zasilania w trakcie oczekiwania nie gubi przebiegu ani nie przesuwa terminu.
+  - Historia: przerwana sekcja dostaje przy starcie zdarzenie `zone_stopped`/`interrupted` (przyczyna resetu,
+    czas z punktu kontrolnego), program `program_finished`/`interrupted` — także przy wyłączonych opcjach (uwaga
+    z HIL-20). Decyzje jako `info`: `power_rearmed`, `power_rearm_skipped`, `power_resumed` (opóźnienie w s),
+    `power_resume_skipped` (przyczyna). `GET status` → `boot.rearm_pending`, `boot.resume_pending`, `boot.resume_until`.
+- Konsekwencje: zmiana polityki z SAFETY.md wymaga walidacji na płytce — nowy test HIL-28, wymagany od 0.5.0.
+  Rozbrojenie dociera do flash w ciągu około 100 ms; zanik zasilania w tym oknie może przywrócić poprzedni tryb.
+  Przycisk RESET działa jak zanik zasilania, do zatrzymania służy STOP (rozbrojenie jest zapisywane). Niezależne
+  odcięcie zasilania zaworów (ADR-031) pozostaje obowiązkowe.

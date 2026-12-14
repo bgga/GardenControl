@@ -35,6 +35,11 @@ constexpr uint32_t kDefaultCycleMaxS = 7200;  // 120 min
 constexpr uint32_t kDefaultGapS = 2;
 constexpr uint32_t kDefaultServiceMaxS = 120;
 
+// Power-loss policy (ADR-040): how late an interrupted run may still be resumed (minutes).
+constexpr uint32_t kDefaultResumeWindowMin = 60;
+constexpr uint32_t kMinResumeWindowMin = 5;
+constexpr uint32_t kHardResumeWindowMaxMin = 240;
+
 enum class Mode : uint8_t { Disarmed, Auto, Manual, Service, Fault };
 enum class Phase : uint8_t { Idle, PreOpen, Watering, Gap, PostClose };
 enum class OutState : uint8_t { Off, On, Unknown };

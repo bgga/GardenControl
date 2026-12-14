@@ -13,20 +13,12 @@
 #include "gc/config.hpp"
 #include "gc/events.hpp"
 #include "gc/inputs.hpp"
+#include "gc/power_state.hpp"
 #include "gc/safe_outputs.hpp"
 #include "gc/scheduler.hpp"
 #include "gc/tz.hpp"
 
 namespace gc {
-
-struct RunItem {
-    uint32_t run_id = 0;
-    Origin origin = Origin::System;
-    uint16_t zone_id = 0;
-    uint16_t program_id = 0;     // 0 = manual zone run
-    uint32_t program_run = 0;    // groups steps of one program execution
-    uint32_t duration_s = 0;
-};
 
 struct BootInfo {
     std::string reset_reason = "unknown";  // poweron, sw, panic, task_wdt, int_wdt, brownout, ...
@@ -63,6 +55,10 @@ struct StatusSnapshot {
     uint32_t commands_ok = 0;
     uint32_t commands_rejected = 0;
     BootInfo boot;
+    // Power-loss policy (ADR-040): restore steps still waiting after this boot.
+    bool rearm_pending = false;
+    bool resume_pending = false;
+    int64_t resume_until_utc = 0;  // latest resume (0 = time of the interruption unknown)
 };
 
 class Controller {
@@ -72,6 +68,11 @@ public:
     static constexpr uint32_t kCycleMarginMs = 10000;
     // A maintenance lock left behind by an aborted update is released after this time.
     static constexpr uint32_t kMaintenanceMaxMs = 10 * 60 * 1000;
+    // Power-loss policy (ADR-040).
+    static constexpr uint32_t kRestoreInputWaitMs = 12000;  // re-arming waits for debounced inputs (max 10 s)
+    static constexpr uint32_t kPowerCheckpointMs = 30000;   // watering progress saved this often
+    static constexpr uint8_t kMaxPowerResumes = 3;          // per run: a reset loop must not keep watering
+    static constexpr uint32_t kResumeMinS = 10;             // shorter remainders of the interrupted zone are dropped
 
     Controller(SafeOutputs& outputs, EventLog& log, uint8_t input_channels);
 
@@ -91,6 +92,12 @@ public:
     const Inventory& inventory() const { return inv_; }
     Scheduler& scheduler() { return sched_; }
     const AlarmTable& alarms() const { return alarms_; }
+
+    // Power-loss policy (ADR-040). The platform hands over the record saved before the reset (before boot()) and
+    // saves export_power_state() outside the engine thread whenever power_state_due() is true.
+    bool import_power_state(const std::string& text);
+    bool power_state_due(uint64_t now) const;
+    std::string export_power_state(uint64_t now, const WallTime& wt);
 
 private:
     CommandResult start_zone(const Command& c, uint64_t now, const WallTime& wt);
@@ -112,6 +119,12 @@ private:
     void handle_violations(const std::vector<SupervisorViolation>& v, uint64_t now, const WallTime& wt);
     void run_scheduler(uint64_t now, const WallTime& wt);
     void recompute_next_runs(const WallTime& wt);
+    void log_interrupted(const PowerState& p, const std::string& reason, uint64_t now, const WallTime& wt);
+    void plan_restore(const PowerState& p, const BootInfo& info, bool cfg_ok, bool off_ok, uint64_t now,
+                      const WallTime& wt);
+    void restore_step(uint64_t now, const WallTime& wt);
+    void skip_resume(const char* why, uint32_t value, uint64_t now, const WallTime& wt);
+    void cancel_restore(const char* why, uint64_t now, const WallTime& wt);
 
     bool zone_active(uint16_t zone_id) const;
     bool program_active(uint16_t program_id) const;
@@ -162,6 +175,36 @@ private:
         CommandResult result;
     };
     std::deque<Dedupe> dedupe_;
+
+    // Power-loss policy (ADR-040).
+    struct PowerSig {
+        Mode mode = Mode::Disarmed;
+        uint32_t revision = 0;
+        uint32_t current_run = 0;
+        bool watering = false;
+        size_t queued = 0;
+        uint64_t queue_ids = 0;
+        bool rearm_pending = false;
+        bool resume_pending = false;
+        uint8_t resumes = 0;
+        bool operator==(const PowerSig& o) const {
+            return mode == o.mode && revision == o.revision && current_run == o.current_run &&
+                   watering == o.watering && queued == o.queued && queue_ids == o.queue_ids &&
+                   rearm_pending == o.rearm_pending && resume_pending == o.resume_pending && resumes == o.resumes;
+        }
+    };
+    PowerSig power_sig() const;
+    PowerState prev_power_;
+    PowerState resume_;  // the interrupted run waiting for its resume decision
+    PowerSig power_written_sig_;
+    uint64_t boot_ms_ = 0;
+    uint64_t power_written_ms_ = 0;
+    bool have_prev_power_ = false;
+    bool rearm_pending_ = false;
+    bool resume_pending_ = false;
+    bool power_written_ = false;
+    Mode rearm_mode_ = Mode::Disarmed;
+    uint8_t resumes_ = 0;  // resumes of the run in progress
 };
 
 }  // namespace gc

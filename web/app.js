@@ -267,6 +267,11 @@
       const dl = h('dl', { class: 'kv' });
       dl.append(h('dt', { text: t('dash.time') }), h('dd', { text: st.time.valid ? fmtTime(st.time.utc) : t('dash.time_invalid') }));
       if (st.rain && st.rain.configured) dl.append(h('dt', { text: t('dash.rain') }), h('dd', { text: st.rain.active ? t('dash.rain_on') : t('dash.rain_off') }));
+      const bt = st.boot || {};  // power-loss policy (ADR-040): restore steps still waiting after this start
+      if (bt.rearm_pending || bt.resume_pending) {
+        dl.append(h('dt', { text: t('dash.power_restore') }), h('dd', { text: bt.rearm_pending ? t('dash.pl_rearm_pending')
+          : bt.resume_until ? t('dash.pl_resume_until', { time: fmtTime(bt.resume_until) }) : t('dash.pl_resume_pending') }));
+      }
       if (st.signals) {
         // What the firmware drives on the status LED (logical state, not a measurement of the LED).
         const sg = st.signals;
@@ -640,6 +645,15 @@
       F(t('cfg.lead'), bindNum(c.master, 'lead_s', { min: 0, max: 30 })),
       F(t('cfg.lag'), bindNum(c.master, 'lag_s', { min: 0, max: 30 }))));
 
+    if (!c.power_loss) c.power_loss = { rearm: false, resume: false, resume_window_min: 60 };
+    const power = h('section', { class: 'card' }, h('h2', { text: t('cfg.power_loss') }),
+      h('p', { class: 'muted small', text: t('cfg.power_loss_note') }),
+      h('div', { class: 'checks' },
+        bindBool(c.power_loss, 'rearm', t('cfg.pl_rearm')),
+        bindBool(c.power_loss, 'resume', t('cfg.pl_resume'))),
+      h('div', { class: 'fields' },
+        F(t('cfg.pl_window'), bindNum(c.power_loss, 'resume_window_min', { min: 5, max: 240 }))));
+
     if (!c.signals) c.signals = {};  // configuration from firmware without local signalling
     const timeInput = (obj, key) => h('input', { type: 'time', value: obj[key] || '', oninput: (e) => { obj[key] = e.target.value; markDirty(); } });
     const signals = h('section', { class: 'card' }, h('h2', { text: t('cfg.signals') }),
@@ -749,7 +763,7 @@
 
     // Every card is built on each render (a few hundred nodes); only the current subpage's cards go into the page.
     const pages = {
-      general: () => h('div', { class: 'grid two' }, general, time, limits, master),
+      general: () => h('div', { class: 'grid two' }, general, time, limits, master, power),
       zones: () => zones, programs: () => programs, inputs: () => inputs,
       net: () => h('div', { class: 'grid two' }, net, mqtt), signals: () => signals,
     };

@@ -101,6 +101,11 @@ void run_controller() {
     if (b.nvs_ok && a.kv.get("sched_fired", fired)) a.engine.controller().scheduler().import_fired(fired);
     // NVS writes can stall for tens of ms: hand the data to the service task instead.
     a.engine.set_schedule_persist([](const std::string& s) { net_schedule_persist(s); });
+    // Power-loss policy (ADR-040): the mode and the watering run from before this reset.
+    std::string power;
+    if (b.nvs_ok && a.kv.get("pl_state", power) && !a.engine.controller().import_power_state(power))
+        ESP_LOGW(TAG, "power-loss record unreadable - ignored");
+    a.engine.set_power_persist([](const std::string& s) { net_power_persist(s); });
 
     // Persistent history (partition "history"): numbering continues after the stored events; the gap covers
     // events that were still in the write queue when power was lost. Writes happen in the service task.

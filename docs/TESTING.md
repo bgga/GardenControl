@@ -3,6 +3,7 @@
 ## Testy hosta (obowiązkowe bez sprzętu)
 Używaj deterministycznego zegara i fake HAL. Testy mają sprawdzać inwarianty, nie tylko wywołania funkcji.
 - [ ] Boot bez konfiguracji, poprawna/niepoprawna konfiguracja, restart po aktywnym cyklu: brak ON, rozbrojenie.
+- [x] Po zaniku zasilania (ADR-040, `tests/test_power_loss.cpp`): domyślnie rozbrojony i zdarzenie `interrupted`; uzbrojenie tylko po `poweron`/`brownout`, nie z rozbrojenia, serwisu, FAULT ani przy innej konfiguracji; czekanie na ustabilizowane wejścia, wciśnięte lub nieczytelne STOP; wznowienie z pozostałym czasem, czekanie na zegar, termin zachowany przy drugim zaniku, przekroczony limit, STOP, zmiana konfiguracji, deszcz, limit 3 wznowień; format rekordu. Symulator: restart procesu = `poweron`. Na płytce: HIL-28.
 - [ ] Manual start/stop, timeout, min/max, nieznane ID, disabled, ujemne/zerowe/za duże czasy, powtórzony command ID, pełna kolejka i STOP.
 - [ ] Sekwencja dwóch sekcji, break-before-make, master valve, konflikty i kolejka; zakaz jednoczesnych sekcji; błąd przy OFF i unknown blokuje następny start.
 - [ ] Harmonogram dni tygodnia, wiele startów, DST w obu kierunkach, RTC invalid, skok NTP do przodu/tyłu, restart w zaplanowanym oknie, deduplikacja, brak catch-up.

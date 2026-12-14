@@ -14,6 +14,13 @@
   powrocie I2C wyjścia są wyłączane, a wznowienie wymaga potwierdzenia alarmów. To kolejny powód niezależnego
   odcięcia zasilania zaworów.
 - Pierwsze uruchomienie, błąd konfiguracji, reset, awaria krytyczna, aktualizacja: rozbrojony. Uzbrojenie jest świadomą operacją po przejściu commissioning. Domyślna polityka: nie uzbrajaj po restarcie i nie wznawiaj przerwanego cyklu. Zmiana tej polityki tylko po odrębnej walidacji.
+- **Wyjątek z wyboru właściciela (ADR-040, od 0.5.0, domyślnie wyłączony):** po zaniku lub spadku zasilania
+  (`poweron`, `brownout`) sterownik może wrócić do trybu `auto`/`manual` sprzed resetu i dokończyć przerwane
+  podlewanie, jeżeli od przerwania minęło nie więcej niż ustawiony limit (domyślnie 60 min, według znanego czasu).
+  Nigdy po panice, watchdogu, restarcie programowym, aktualizacji, z FAULT, z trybu serwisowego, po rozbrojeniu
+  (STOP), przy innej konfiguracji, przy aktywnym lub nieczytelnym wejściu STOP; najwyżej 3 wznowienia jednego
+  przebiegu. Przycisk RESET na płytce ESP32-S3 zgłasza się jak zanik zasilania — do zatrzymania służy STOP.
+  Walidacja na płytce: HIL-28.
 - Maksymalnie jedna sekcja na raz (master valve wyjątek); break-before-make; brak duplikatów mapowania. Każdy start z ważnym, skończonym czasem, limit per zone i globalny limit; proponowane konserwatywne wartości początkowe 15 min domyślnie, 30 min twardy limit sekcji, 120 min limit cyklu, 2 s przerwa, wszystkie konfigurowalne w jawnych bezpiecznych granicach. Nie resetuj deadline przez powtórzone żądanie.
 - Deadline oparty o czas monotoniczny; zegar RTC/SNTP tylko dla harmonogramu. Błędny czas = brak automatycznych startów. Skok czasu, DST, restart nie mogą powtórzyć cyklu ani wydłużyć otwarcia. Nie uruchamiaj przeterminowanych harmonogramów po długim przestoju.
 - STOP ma najwyższy priorytet, czyści kolejkę i domyślnie rozbraja; alarm krytyczny zatrzymuje wszystkie sekcje, zamyka master, blokuje dalsze starty. Potwierdzenie alarmu nie uruchamia systemu. Testuj latencję STOP przy obciążeniu; cel software <= 250 ms dla lokalnego wyjścia w normalnych warunkach, nie obietnica bezpieczeństwa przy awarii busa. Nie oznaczaj unknown jako OFF.
@@ -34,6 +41,11 @@
 - **Wyjścia zdalne (Modbus RTU):** w v0.2.0 tylko monitor (odczyt), zapis zablokowany w kodzie (`kOutputsLocked`), domyślnie wyłączony. Sekcja na wyjściu zdalnym wymaga włączonego zaworu głównego na wyjściu **lokalnym** (walidacja). Kolejna sekcja startuje dopiero po potwierdzeniu odczytem stanu poprzedniego polecenia zdalnego.
 - **Czas RTC:** PCF85063 uznawany za ważny tylko ze znacznikiem GardenControl, przy działającym oscylatorze i poprawnym BCD — inaczej brak harmonogramu do synchronizacji SNTP.
 - **Sygnalizacja (dioda RGB, brzęczyk, od 0.3.0):** tylko informacyjna (ADR-030). Zadanie o najniższym priorytecie czyta migawkę stanu i dziennik zdarzeń, nie steruje wyjściami i nie może opóźnić STOP. Kolor diody nie jest potwierdzeniem stanu zaworów — tak jak odczyt rejestru. Cisza nocna nie wycisza potwierdzenia STOP. Po resecie MCU dioda jest gaszona zaraz po wyłączeniu przekaźników (WS2812 pamięta ostatni kolor).
+- **Po zaniku zasilania (od 0.5.0, ADR-040):** opcje `power_loss.rearm`/`resume` domyślnie wyłączone i zmieniane
+  tylko sesją hasłem w panelu. Uzbrojenie przechodzi te same warunki co ręczne i czeka na ustabilizowane wejścia;
+  samo nic nie włącza i nie nadrabia harmonogramu. Wznowienie tylko przy znanym czasie (RTC z baterią albo SNTP)
+  i w limicie od przerwania; reguła deszczu jak w harmonogramie. Testy: `tests/test_power_loss.cpp`; na płytce
+  HIL-28 (jeszcze nie wykonany — UNVERIFIED_HARDWARE).
 - Wszystkie powyższe zachowania mają testy regresji na hoście (`tests/test_audit_regressions.cpp`). Na płytce (bez obciążeń, `HARDWARE_VALIDATION.md` rozdz. 5) sprawdzone: wejście STOP (HIL-19), pomijanie harmonogramu przy deszczu (HIL-09), UNKNOWN i alarm przy awarii I2C (HIL-07), start rozbrojony z wyłączonymi wyjściami po resecie, watchdogu, panice i zaniku zasilania (HIL-05, HIL-06, HIL-20), sygnalizacja (HIL-15, HIL-24, HIL-25). Modbus RTU poza zakresem wersji stabilnej (ADR-035), obrazy wydania bez niego.
 
 ## Serwer centralny (architektura hybrydowa, ADR-024)

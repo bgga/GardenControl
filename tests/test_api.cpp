@@ -323,7 +323,7 @@ static void set_str(cJSON* obj, const char* key, const char* v) {
     cJSON_ReplaceItemInObjectCaseSensitive(obj, key, cJSON_CreateString(v));
 }
 
-TEST("audit A-1/A-2: an API token cannot unmap a pressed STOP input, change master/limits/network/MQTT or reset") {
+TEST("audit A-1/A-2: an API token cannot unmap a pressed STOP input, change master/limits/network/MQTT/power_loss or reset") {
     Config c = gctest::base_config();
     c.inputs[2].function = InputFunction::Stop;
     c.inputs[2].debounce_ms = 0;
@@ -354,6 +354,10 @@ TEST("audit A-1/A-2: an API token cannot unmap a pressed STOP input, change mast
         [](cJSON* cfg) {
             cJSON* m = cJSON_GetObjectItemCaseSensitive(cfg, "master");
             cJSON_ReplaceItemInObjectCaseSensitive(m, "lead_s", cJSON_CreateNumber(3));
+        },
+        [](cJSON* cfg) {  // ADR-040: re-arming after a power loss is a local decision
+            cJSON* pl = cJSON_GetObjectItemCaseSensitive(cfg, "power_loss");
+            cJSON_ReplaceItemInObjectCaseSensitive(pl, "rearm", cJSON_CreateBool(1));
         },
     };
     for (const auto& e : edits) CHECK_EQ(r.req("PUT", "/api/v1/config", config_put_body(r, e)).status, 403);
