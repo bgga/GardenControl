@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+## [0.4.3] — 2026-12-14 — pre-release, płytka zweryfikowana (HIL 0.4.1)
+
+Panel sterownika: zakładka System podzielona na podstrony. Kod sterowania, API i format konfiguracji bez zmian
+względem 0.4.2. Ograniczenie HIL-04 obowiązuje dalej: niezależne odcięcie zasilania zaworów (`docs/SAFETY.md`).
+
 ### Zmieniono
 - **Panel sterownika, zakładka System:** podzielona na podstrony jak Konfiguracja (Ogólne: język i hasło, Tokeny API,
   Aktualizacja firmware, Diagnostyka: test diody i brzęczyka, diagnostyka, w symulatorze i obrazie testowym ich
