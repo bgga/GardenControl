@@ -123,7 +123,8 @@ setup/test/lint, `tools/ci`, `tools/host`) uruchamia wszystko.
       z plikami wydania i z obrazami w paczce zip; workflow weryfikuje też atestację z `release.yml`;
    4. po zatwierdzeniu w środowisku `stable-release` wydanie staje się *Latest*; tytuł traci dopisek
       „(UNVERIFIED_HARDWARE)”, a ostrzeżenie na początku notatek zastępuje informacja o walidacji z odnośnikiem do
-      raportu i listą przyjętych ograniczeń (`scripts/ci/promote_notes.py`).
+      raportu, listą przyjętych ograniczeń i informacją, które obrazy uruchomiono na płytce (pole `board_checked_images`
+      raportu; `scripts/ci/promote_notes.py`).
 
    Zasobów wydania stabilnego nie da się już nadpisać (release.yml odmawia).
 

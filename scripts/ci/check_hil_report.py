@@ -7,8 +7,9 @@ Requires: result PASS; every test required for the version PASS (HIL-01..HIL-20;
 from 0.4.0 also HIL-26 and HIL-27, while HIL-13 / Modbus is out of the stable scope and the released sdkconfig must
 not enable it, nor the bench fault injection of ADR-036); an accepted hardware limitation (HIL-04, ADR-035) may be ACCEPTED instead of PASS; any other listed
 test PASS; the tested controller and commissioning application images identical (SHA-256) to the release assets;
-tester and date. With --assets, every downloaded asset must match SHA256SUMS and the application images inside the
-firmware zip must be the tested ones.
+tester and date; the optional board_checked_images (which release images were run on the board, for the release
+notes) a non-empty list of controller/commissioning. With --assets, every downloaded asset must match SHA256SUMS
+and the application images inside the firmware zip must be the tested ones.
 Format: docs/hil-reports/README.md."""
 import argparse
 import hashlib
@@ -99,6 +100,10 @@ def main() -> int:
     for t, res in tests.items():
         if t not in required and not passed(t, res):
             errors.append(f"{t}: {res}")
+    checked = r.get("board_checked_images")
+    if checked is not None and (not isinstance(checked, list) or not checked
+                                or any(i not in ("controller", "commissioning") for i in checked)):
+        errors.append(f"board_checked_images must be a non-empty list of controller/commissioning, not {checked!r}")
     for image in ("controller", "commissioning"):
         asset = f"gardencontrol-{image}-{version}.bin"
         want = sums.get(asset)

@@ -24,6 +24,10 @@ Raporty w repozytorium: [`0.4.0.json`](0.4.0.json) — pierwsze wydanie stabilne
 obraz sterownika sprawdzony na płytce, commissioning zamknięty decyzją właściciela (2026-12-14). Zaliczony raport wpływa też
 na status sprzętu w kolejnych buildach (`hw_status` `HIL_VALIDATED`, ADR-037, `scripts/hil_status.py`).
 
+Opcjonalne pole `board_checked_images` mówi, które obrazy z wydania uruchomiono na płytce (`controller`,
+`commissioning`). Notatki wydania stabilnego (`scripts/ci/promote_notes.py`) piszą tylko to, co z niego wynika; bez
+tego pola nie twierdzą, że obrazy sprawdzono na płytce. Bramka odrzuca pustą listę i nieznane nazwy.
+
 Szczegóły testów i dowody (zdjęcia, logi, pomiary) — `docs/HARDWARE_VALIDATION.md`. Raport nie może zawierać
 haseł, tokenów ani danych sieci.
 
@@ -38,6 +42,7 @@ Przykład (`docs/hil-reports/0.2.0.json`):
   "board": "Waveshare ESP32-S3-ETH-8DI-8RO (bez PoE), nr seryjny/oznaczenie",
   "controller_app_sha256": "<SHA-256 gardencontrol-controller-0.2.0.bin z wydania>",
   "commissioning_app_sha256": "<SHA-256 gardencontrol-commissioning-0.2.0.bin z wydania>",
+  "board_checked_images": ["controller", "commissioning"],
   "tests": { "HIL-01": "PASS", "HIL-02": "PASS", "...": "PASS", "HIL-20": "PASS" },
   "notes": "Odnośnik do sekcji z dowodami w docs/HARDWARE_VALIDATION.md"
 }
