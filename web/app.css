@@ -32,6 +32,13 @@ button, input, select { font: inherit; color: inherit; }
 .tabs button { border: 0; background: transparent; padding: 8px 12px; border-radius: 8px; cursor: pointer;
   white-space: nowrap; }
 .tabs button.active { background: var(--accent); color: var(--accent-fg); }
+/* Configuration subpages: a second row of tabs that wraps on a phone, so every subpage stays one tap away. */
+.subtabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.subtabs button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px;
+  cursor: pointer; white-space: nowrap; }
+.subtabs button.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.subtabs button.has-err { border-color: var(--bad); }
+.subtabs button.has-err:not(.active) { color: var(--bad); }
 main { max-width: 1100px; margin: 0 auto; padding: 12px; }
 /* Blocks stacked directly in <main> (config cards, grids) keep the same gap as cards inside a grid. */
 main > * + * { margin-top: 12px; }
@@ -89,6 +96,8 @@ th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--line); v
 pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; background: var(--bg); padding: 10px;
   border-radius: 8px; max-height: 60vh; overflow: auto; }
 .errors { border: 1px solid var(--bad); color: var(--bad); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.linkbtn { border: 0; background: none; padding: 0; color: inherit; font-weight: 600; text-decoration: underline;
+  cursor: pointer; }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--fg);
   color: var(--bg); padding: 10px 16px; border-radius: 8px; max-width: 90vw; z-index: 10; }
 .toast.bad { background: var(--bad); color: #fff; }

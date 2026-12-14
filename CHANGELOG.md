@@ -11,6 +11,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
   format.
 
 ### Zmieniono
+- **Panel sterownika, zakładka Konfiguracja:** podzielona na podstrony (Ogólne, Sekcje, Programy, Wejścia,
+  Sieć i MQTT, Sygnalizacja) z drugim rzędem zakładek; wcześniej wszystkie karty były na jednej długiej stronie.
+  Zmiany ze wszystkich podstron zapisuje jeden przycisk „Zapisz”. Błędy walidacji zostają widoczne na każdej
+  podstronie i prowadzą do właściwej, a zakładka z błędami pokazuje ich liczbę. Adres `#config/programs` otwiera
+  podstronę.
 - **Promote:** notatki wydania stabilnego mówią, że obrazy sprawdzono na płytce, tylko gdy wynika to z raportu
   (`board_checked_images`); wcześniej pisały to zawsze. Notatki `v0.4.1` poprawione ręcznie (commissioning nie
   był uruchomiony na płytce).
