@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-14 (sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-14 (sesja 16: podstrony konfiguracji w panelu sterownika; sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne: 0.4.1** (tag `v0.4.1`, *Latest*, Promote 2026-12-14); pierwsze stabilne 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
 - **0.4.1:** status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela (`board_checked_images`: `controller`).
@@ -568,3 +568,19 @@ Bez sprzętu:
   firmware i wymaga nowego raportu HIL). Propozycja: jedno repozytorium, osobne ścieżki wydań (własna wersja, tag
   i workflow serwera, bez HIL); dwa repozytoria odradzane (schematy protokołu, testy E2E z symulatorem, dwa PR-y
   przy zmianie protokołu). Decyzja właściciela później — najpierw ADR.
+
+## Sesja 16 — podstrony konfiguracji w panelu sterownika (2026-12-14, gałąź `feat/panel-config-subpages`)
+
+- Zgłoszenie właściciela: przy dwóch programach zakładka Konfiguracja jest bardzo długa i trzeba dużo przewijać.
+- Zakładka podzielona na podstrony z drugim rzędem zakładek: Ogólne (ogólne, czas, limity, zawór główny), Sekcje,
+  Programy, Wejścia, Sieć i MQTT, Sygnalizacja. Wszystkie podstrony edytują jedną kopię konfiguracji: przycisk
+  „Zapisz” wysyła całość, a przejście między podstronami nie gubi niezapisanych zmian. Błędy walidacji zostają
+  widoczne na każdej podstronie z odnośnikiem do właściwej; zakładka z błędami pokazuje ich liczbę. Adres
+  `#config/<podstrona>` otwiera podstronę; zmiana podstrony nie dodaje wpisu w historii przeglądarki.
+- Sprawdzone w symulatorze (Playwright; 8 sekcji, 2 programy): wysokość strony przy 1280 px z 5535 px do
+  900–2149 px na podstronę, przy 390 px z 9274 px do 1087–3291 px; brak przewijania w poziomie. Sprawdzone też:
+  zmiany zachowane między podstronami; błąd kroku programu zapisany z podstrony Sieć i MQTT → „Programy (1)”
+  i odnośnik do podstrony; poprawny zapis z podstrony; „Odrzuć zmiany” czyści błędy; odświeżenie z
+  `#config/inputs`; powrót z Pulpitu na ostatnią podstronę; pytanie o niezapisane zmiany przy wyjściu z zakładki.
+- Panel jest częścią obrazu firmware: zmiana trafi do kolejnej wersji firmware, która przed wydaniem stabilnym
+  potrzebuje raportu HIL.

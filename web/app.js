@@ -7,7 +7,7 @@
     token: sessionStorage.getItem('gc_token') || '',
     lang: localStorage.getItem('gc_lang') || 'pl',
     info: null, status: null, statusAt: 0, tab: 'dash', online: true,
-    cfg: null, cfgRev: 0, inventory: null, secrets: null, edit: null, dirty: false,
+    cfg: null, cfgRev: 0, inventory: null, secrets: null, edit: null, dirty: false, cfgPage: 'general', cfgErrors: null,
     events: [], lastSeq: 0, histLoaded: false, updaters: [], timer: null, histTimer: null, zoneDur: {},
   };
 
@@ -528,16 +528,42 @@
   let dirtyEl = null;
   function markDirty() { S.dirty = true; if (dirtyEl) dirtyEl.hidden = false; }
 
+  // The editor is split into subpages so a long list (programs, inputs) does not push the rest out of reach.
+  // All subpages edit one copy of the configuration (S.edit) and one Save sends all of it.
+  const CFG_PAGES = ['general', 'zones', 'programs', 'inputs', 'net', 'signals'];
+  // Validation paths look like "programs[1].steps[0].duration_s" or "mqtt.host": the first segment names the card.
+  function cfgPageOf(path) {
+    const head = String(path || '').split(/[.[]/)[0];
+    return { zones: 'zones', programs: 'programs', inputs: 'inputs', network: 'net', mqtt: 'net', signals: 'signals' }[head] || 'general';
+  }
+  function showCfgPage(pg) {
+    S.cfgPage = pg;
+    history.replaceState(null, '', '#config/' + pg);  // a link to the subpage; no history entry per click
+    render();
+  }
+
   function viewConfig(main) {
     if (!S.cfg) { main.append(h('p', { text: t('cfg.loading') })); return; }
     if (!S.edit) { S.edit = JSON.parse(JSON.stringify(S.cfg)); S.dirty = false; }
     const c = S.edit;
-    const errBox = h('div');
     dirtyEl = h('span', { class: 'badge warn', text: t('cfg.unsaved'), hidden: !S.dirty });
     const rerender = () => render();
 
+    // Save errors stay listed on every subpage until the next save or discard; each one links to its subpage.
+    const errCount = {};
+    for (const f of S.cfgErrors || []) { const pg = cfgPageOf(f.path); errCount[pg] = (errCount[pg] || 0) + 1; }
+    const errBox = S.cfgErrors ? h('div', { class: 'errors' }, h('strong', { text: t('cfg.errors') }),
+      h('ul', null, S.cfgErrors.map((f) => { const pg = cfgPageOf(f.path); return h('li', null,
+        h('button', { type: 'button', class: 'linkbtn', text: t('cfg.sub.' + pg), onclick: () => showCfgPage(pg) }),
+        ' — ' + f.path + ': ' + t('fe.' + f.code)); }))) : null;
+    const subnav = h('nav', { class: 'subtabs', 'aria-label': t('cfg.sub.nav') }, CFG_PAGES.map((pg) => h('button', {
+      type: 'button', class: (pg === S.cfgPage ? 'active' : '') + (errCount[pg] ? ' has-err' : ''),
+      'aria-current': pg === S.cfgPage ? 'page' : null,
+      text: t('cfg.sub.' + pg) + (errCount[pg] ? ' (' + errCount[pg] + ')' : ''), onclick: () => showCfgPage(pg) })));
+
     const save = async () => {
-      clear(errBox);
+      const hadErrors = !!S.cfgErrors;  // a new attempt replaces the old list, as before the split
+      S.cfgErrors = null;
       const r = await api('PUT', 'config', { expected_revision: S.cfgRev, config: c });
       if (r.ok) {
         toast(r.data.persisted ? t('cfg.saved', { rev: r.data.revision }) : t('cfg.not_persisted'), !r.data.persisted);
@@ -545,16 +571,18 @@
         S.edit = null; S.dirty = false;
         render();
       } else if (r.data && r.data.fields) {
-        errBox.append(h('div', { class: 'errors' }, h('strong', { text: t('cfg.errors') }),
-          h('ul', null, r.data.fields.map((f) => h('li', { text: f.path + ': ' + t('fe.' + f.code) })))));
-        errBox.scrollIntoView({ behavior: 'smooth' });
+        S.cfgErrors = r.data.fields;
+        render();
+        const box = $('view').querySelector('.errors');
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } else {
+        if (hadErrors) render();
         toast(errText(r), true);
       }
     };
     const toolbar = h('div', { class: 'row' },
       h('button', { class: 'btn primary', text: t('cfg.save'), onclick: save }),
-      h('button', { class: 'btn', text: t('cfg.discard'), onclick: () => { S.edit = null; S.dirty = false; render(); } }),
+      h('button', { class: 'btn', text: t('cfg.discard'), onclick: () => { S.edit = null; S.dirty = false; S.cfgErrors = null; render(); } }),
       h('button', { class: 'btn', text: t('cfg.export'), onclick: () => {
         const blob = new Blob([JSON.stringify(S.cfg, null, 2)], { type: 'application/json' });
         const a = h('a', { href: URL.createObjectURL(blob), download: 'gardencontrol-config-r' + S.cfgRev + '.json' });
@@ -569,14 +597,14 @@
             ['zones', 'programs', 'inputs'].every((k) => Array.isArray(c[k])) &&
             ['limits', 'master', 'mqtt'].every((k) => c[k] && typeof c[k] === 'object');
           if (!ok) { toast(t('err.invalid_config'), true); return; }
-          S.edit = c; S.dirty = true; render();
+          S.edit = c; S.dirty = true; S.cfgErrors = null; render();
         } catch (err) { toast(t('err.bad_json'), true); }
       } })),
       h('button', { class: 'btn danger', text: t('cfg.reset'), onclick: async () => {
         const v = prompt(t('cfg.reset_prompt'));
         if (v !== 'RESET') return;
         const r = await cmd('POST', 'config/reset', { confirm: 'RESET', expected_revision: S.cfgRev });
-        if (r.ok) { await loadConfig(); S.edit = null; render(); }
+        if (r.ok) { await loadConfig(); S.edit = null; S.cfgErrors = null; render(); }
       } }), dirtyEl);
 
     const days = t('days').split(',');
@@ -713,8 +741,13 @@
         if (r.ok) { await loadConfig(); }
       } })));
 
-    main.append(h('div', { class: 'card' }, toolbar, errBox), h('div', { class: 'grid two' }, general, time, limits, master), zones, programs, inputs,
-      h('div', { class: 'grid two' }, net, mqtt), signals);
+    // Every card is built on each render (a few hundred nodes); only the current subpage's cards go into the page.
+    const pages = {
+      general: () => h('div', { class: 'grid two' }, general, time, limits, master),
+      zones: () => zones, programs: () => programs, inputs: () => inputs,
+      net: () => h('div', { class: 'grid two' }, net, mqtt), signals: () => signals,
+    };
+    main.append(subnav, h('div', { class: 'card' }, toolbar, errBox), (pages[S.cfgPage] || pages.general)());
   }
 
   // ---------------------------------------------------------------- system
@@ -870,11 +903,12 @@
 
   // ---------------------------------------------------------------- shell
   const TABS = ['dash', 'zones', 'programs', 'history', 'config', 'system'];
+  const viewKey = () => (S.tab === 'config' ? 'config/' + S.cfgPage : S.tab);
   function render() {
     S.updaters = [];
-    // Re-rendering the same tab (add zone, remove step, ...) rebuilds the view: keep the scroll position instead of
-    // letting the briefly empty page jump to the top. A new tab starts at the top.
-    const keepY = S.renderedTab === S.tab && S.token ? window.scrollY : 0;
+    // Re-rendering the same view (add zone, remove step, ...) rebuilds it: keep the scroll position instead of
+    // letting the briefly empty page jump to the top. A new tab or configuration subpage starts at the top.
+    const keepY = S.renderedTab === viewKey() && S.token ? window.scrollY : 0;
     header();
     const main = clear($('view'));
     const nav = $('tabs');
@@ -884,7 +918,7 @@
     for (const tab of TABS) {
       nav.append(h('button', { class: S.tab === tab ? 'active' : '', text: t('tab.' + tab), onclick: () => {
         if (S.tab === 'config' && tab !== 'config' && S.dirty && !confirm(t('cfg.unsaved') + '?')) return;
-        S.tab = tab; location.hash = tab; render();
+        S.tab = tab; location.hash = tab === 'config' ? 'config/' + S.cfgPage : tab; render();
       } }));
     }
     // On a phone the tab bar scrolls sideways: keep the active tab visible (horizontal only, the page stays put).
@@ -892,7 +926,7 @@
     if (act && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, act.offsetLeft - nav.offsetLeft - 10);
     ({ dash: viewDash, zones: viewZones, programs: viewPrograms, history: viewHistory, config: viewConfig, system: viewSystem }[S.tab] || viewDash)(main);
     for (const u of S.updaters) u();
-    S.renderedTab = S.tab;
+    S.renderedTab = viewKey();
     window.scrollTo(0, keepY);
   }
 
@@ -910,7 +944,8 @@
   $('stop-all').addEventListener('click', stopAll);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
-  const hash = location.hash.replace('#', '');
-  if (TABS.includes(hash)) S.tab = hash;
+  const [hashTab, hashSub] = location.hash.replace('#', '').split('/');  // "#programs", "#config/inputs"
+  if (TABS.includes(hashTab)) S.tab = hashTab;
+  if (hashTab === 'config' && CFG_PAGES.includes(hashSub)) S.cfgPage = hashSub;
   boot();
 })();
