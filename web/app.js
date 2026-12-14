@@ -7,7 +7,8 @@
     token: sessionStorage.getItem('gc_token') || '',
     lang: localStorage.getItem('gc_lang') || 'pl',
     info: null, status: null, statusAt: 0, tab: 'dash', online: true,
-    cfg: null, cfgRev: 0, inventory: null, secrets: null, edit: null, dirty: false, cfgPage: 'general', cfgErrors: null,
+    cfg: null, cfgRev: 0, inventory: null, secrets: null, edit: null, dirty: false, cfgErrors: null,
+    sub: { config: 'general', system: 'general' },  // current subpage of each split tab
     events: [], lastSeq: 0, histLoaded: false, updaters: [], timer: null, histTimer: null, zoneDur: {},
   };
 
@@ -497,6 +498,23 @@
     S.histTimer = setInterval(() => { if (S.tab === 'history') load(); else clearInterval(S.histTimer); }, 3000);
   }
 
+  // ---------------------------------------------------------------- subpages
+  // Long tabs are split into subpages with a second row of tabs, so one long list does not push the rest out of reach.
+  const SUBPAGES = { config: ['general', 'zones', 'programs', 'inputs', 'net', 'signals'], system: ['general', 'tokens', 'ota', 'diag'] };
+  const SUB_LABEL = { config: 'cfg.sub.', system: 'sys.sub.' };
+  function showSub(tab, pg) {
+    S.sub[tab] = pg;
+    history.replaceState(null, '', '#' + tab + '/' + pg);  // a link to the subpage; no history entry per click
+    render();
+  }
+  // counts: save errors per subpage (configuration only); a subpage with errors shows their number.
+  function subTabs(tab, counts) {
+    const cur = S.sub[tab], n = counts || {};
+    return h('nav', { class: 'subtabs', 'aria-label': t(SUB_LABEL[tab] + 'nav') }, SUBPAGES[tab].map((pg) => h('button', {
+      type: 'button', class: (pg === cur ? 'active' : '') + (n[pg] ? ' has-err' : ''), 'aria-current': pg === cur ? 'page' : null,
+      text: t(SUB_LABEL[tab] + pg) + (n[pg] ? ' (' + n[pg] + ')' : ''), onclick: () => showSub(tab, pg) })));
+  }
+
   // ---------------------------------------------------------------- configuration editor
   function outputOptions(sel) {
     const opts = [h('option', { value: '', text: t('cfg.none_output') })];
@@ -528,20 +546,12 @@
   let dirtyEl = null;
   function markDirty() { S.dirty = true; if (dirtyEl) dirtyEl.hidden = false; }
 
-  // The editor is split into subpages so a long list (programs, inputs) does not push the rest out of reach.
-  // All subpages edit one copy of the configuration (S.edit) and one Save sends all of it.
-  const CFG_PAGES = ['general', 'zones', 'programs', 'inputs', 'net', 'signals'];
+  // All configuration subpages edit one copy of the configuration (S.edit) and one Save sends all of it.
   // Validation paths look like "programs[1].steps[0].duration_s" or "mqtt.host": the first segment names the card.
   function cfgPageOf(path) {
     const head = String(path || '').split(/[.[]/)[0];
     return { zones: 'zones', programs: 'programs', inputs: 'inputs', network: 'net', mqtt: 'net', signals: 'signals' }[head] || 'general';
   }
-  function showCfgPage(pg) {
-    S.cfgPage = pg;
-    history.replaceState(null, '', '#config/' + pg);  // a link to the subpage; no history entry per click
-    render();
-  }
-
   function viewConfig(main) {
     if (!S.cfg) { main.append(h('p', { text: t('cfg.loading') })); return; }
     if (!S.edit) { S.edit = JSON.parse(JSON.stringify(S.cfg)); S.dirty = false; }
@@ -554,12 +564,8 @@
     for (const f of S.cfgErrors || []) { const pg = cfgPageOf(f.path); errCount[pg] = (errCount[pg] || 0) + 1; }
     const errBox = S.cfgErrors ? h('div', { class: 'errors' }, h('strong', { text: t('cfg.errors') }),
       h('ul', null, S.cfgErrors.map((f) => { const pg = cfgPageOf(f.path); return h('li', null,
-        h('button', { type: 'button', class: 'linkbtn', text: t('cfg.sub.' + pg), onclick: () => showCfgPage(pg) }),
+        h('button', { type: 'button', class: 'linkbtn', text: t('cfg.sub.' + pg), onclick: () => showSub('config', pg) }),
         ' — ' + f.path + ': ' + t('fe.' + f.code)); }))) : null;
-    const subnav = h('nav', { class: 'subtabs', 'aria-label': t('cfg.sub.nav') }, CFG_PAGES.map((pg) => h('button', {
-      type: 'button', class: (pg === S.cfgPage ? 'active' : '') + (errCount[pg] ? ' has-err' : ''),
-      'aria-current': pg === S.cfgPage ? 'page' : null,
-      text: t('cfg.sub.' + pg) + (errCount[pg] ? ' (' + errCount[pg] + ')' : ''), onclick: () => showCfgPage(pg) })));
 
     const save = async () => {
       const hadErrors = !!S.cfgErrors;  // a new attempt replaces the old list, as before the split
@@ -747,35 +753,41 @@
       zones: () => zones, programs: () => programs, inputs: () => inputs,
       net: () => h('div', { class: 'grid two' }, net, mqtt), signals: () => signals,
     };
-    main.append(subnav, h('div', { class: 'card' }, toolbar, errBox), (pages[S.cfgPage] || pages.general)());
+    main.append(subTabs('config', errCount), h('div', { class: 'card' }, toolbar, errBox), (pages[S.sub.config] || pages.general)());
   }
 
   // ---------------------------------------------------------------- system
+  // Only the current subpage is built: the tokens and diagnostics cards fetch from the device when built.
   function viewSystem(main) {
-    const pre = h('pre');
-    const load = async () => { const r = await api('GET', 'diagnostics'); pre.textContent = JSON.stringify(r.data, null, 2); };
-    const cur = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 256 });
-    const nw = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 64 });
-    const langSel = h('select', { onchange: (e) => { S.lang = e.target.value; localStorage.setItem('gc_lang', S.lang); render(); } },
-      [['pl', 'Polski'], ['en', 'English']].map(([v, l]) => h('option', { value: v, text: l, selected: S.lang === v })));
-    main.append(h('div', { class: 'grid' },
-      h('section', { class: 'card' }, h('h2', { text: t('sys.lang') }), langSel),
-      h('section', { class: 'card' }, h('h2', { text: t('sys.password') }),
-        F(t('sys.current'), cur), F(t('sys.new'), nw),
-        h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.change'), onclick: async () => {
-          const r = await api('POST', 'auth/password', { current: cur.value, new: nw.value });
-          cur.value = ''; nw.value = '';
-          if (r.ok) { setToken(r.data.token); toast(t('sys.changed')); } else toast(errText(r), true);
-        } }), h('button', { class: 'btn', text: t('logout'), onclick: async () => { await api('POST', 'auth/logout', {}); setToken(''); render(); } })))),
-    tokensPanel(),
-    otaPanel(),
-    h('section', { class: 'card' }, h('h2', { text: t('sys.signals') }), h('p', { class: 'muted small', text: t('sys.signals_note') }),
-      h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.signals_test'), onclick: () => cmd('POST', 'signals/test', {}, t('sys.signals_started')) }))),
-    S.info && S.info.device.simulated ? simPanel() : null,
-    S.info && (S.info.caps || []).includes('bench_i2c_fault') ? benchPanel() : null,
-    h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: t('sys.diag') }),
-      h('button', { class: 'btn', text: t('sys.refresh'), onclick: load })), pre));
-    load();
+    const general = () => {
+      const cur = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 256 });
+      const nw = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 64 });
+      const langSel = h('select', { onchange: (e) => { S.lang = e.target.value; localStorage.setItem('gc_lang', S.lang); render(); } },
+        [['pl', 'Polski'], ['en', 'English']].map(([v, l]) => h('option', { value: v, text: l, selected: S.lang === v })));
+      return h('div', { class: 'grid' },
+        h('section', { class: 'card' }, h('h2', { text: t('sys.lang') }), langSel),
+        h('section', { class: 'card' }, h('h2', { text: t('sys.password') }),
+          F(t('sys.current'), cur), F(t('sys.new'), nw),
+          h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.change'), onclick: async () => {
+            const r = await api('POST', 'auth/password', { current: cur.value, new: nw.value });
+            cur.value = ''; nw.value = '';
+            if (r.ok) { setToken(r.data.token); toast(t('sys.changed')); } else toast(errText(r), true);
+          } }), h('button', { class: 'btn', text: t('logout'), onclick: async () => { await api('POST', 'auth/logout', {}); setToken(''); render(); } }))));
+    };
+    const diag = () => {
+      const pre = h('pre');
+      const load = async () => { const r = await api('GET', 'diagnostics'); pre.textContent = JSON.stringify(r.data, null, 2); };
+      load();
+      return [
+        h('section', { class: 'card' }, h('h2', { text: t('sys.signals') }), h('p', { class: 'muted small', text: t('sys.signals_note') }),
+          h('div', { class: 'row' }, h('button', { class: 'btn', text: t('sys.signals_test'), onclick: () => cmd('POST', 'signals/test', {}, t('sys.signals_started')) }))),
+        S.info && S.info.device.simulated ? simPanel() : null,
+        S.info && (S.info.caps || []).includes('bench_i2c_fault') ? benchPanel() : null,
+        h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: t('sys.diag') }),
+          h('button', { class: 'btn', text: t('sys.refresh'), onclick: load })), pre)];
+    };
+    const pages = { general, tokens: tokensPanel, ota: otaPanel, diag };
+    main.append(subTabs('system'), ...[(pages[S.sub.system] || general)()].flat().filter(Boolean));
   }
 
   // Firmware update (docs/API.md "Aktualizacja firmware"): local session only, disarmed controller. The browser
@@ -903,7 +915,7 @@
 
   // ---------------------------------------------------------------- shell
   const TABS = ['dash', 'zones', 'programs', 'history', 'config', 'system'];
-  const viewKey = () => (S.tab === 'config' ? 'config/' + S.cfgPage : S.tab);
+  const viewKey = () => (SUBPAGES[S.tab] ? S.tab + '/' + S.sub[S.tab] : S.tab);
   function render() {
     S.updaters = [];
     // Re-rendering the same view (add zone, remove step, ...) rebuilds it: keep the scroll position instead of
@@ -918,7 +930,7 @@
     for (const tab of TABS) {
       nav.append(h('button', { class: S.tab === tab ? 'active' : '', text: t('tab.' + tab), onclick: () => {
         if (S.tab === 'config' && tab !== 'config' && S.dirty && !confirm(t('cfg.unsaved') + '?')) return;
-        S.tab = tab; location.hash = tab === 'config' ? 'config/' + S.cfgPage : tab; render();
+        S.tab = tab; location.hash = viewKey(); render();
       } }));
     }
     // On a phone the tab bar scrolls sideways: keep the active tab visible (horizontal only, the page stays put).
@@ -946,6 +958,6 @@
   window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
   const [hashTab, hashSub] = location.hash.replace('#', '').split('/');  // "#programs", "#config/inputs"
   if (TABS.includes(hashTab)) S.tab = hashTab;
-  if (hashTab === 'config' && CFG_PAGES.includes(hashSub)) S.cfgPage = hashSub;
+  if (SUBPAGES[hashTab] && SUBPAGES[hashTab].includes(hashSub)) S.sub[hashTab] = hashSub;
   boot();
 })();
