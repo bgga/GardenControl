@@ -7,6 +7,12 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.5.0-rc.1] — 2026-12-14 — pre-release, UNVERIFIED_HARDWARE
+
+Opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania po zaniku zasilania (ADR-040, domyślnie
+wyłączone). Nowy test płytki HIL-28 jest wymagany od 0.5.0, więc obraz zgłasza `UNVERIFIED_HARDWARE`, dopóki raport
+HIL go nie obejmie. Ograniczenie HIL-04 obowiązuje dalej: niezależne odcięcie zasilania zaworów (`docs/SAFETY.md`).
+
 ### Dodano
 - **Po zaniku zasilania** (ADR-040, decyzja właściciela; obie opcje domyślnie wyłączone, zmiana tylko sesją hasłem
   w panelu, Konfiguracja → Ogólne): sterownik może wrócić do trybu `auto`/`manual` sprzed zaniku lub spadku
