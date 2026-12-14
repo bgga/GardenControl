@@ -188,6 +188,7 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 
 | Wersja | Gdzie | Status |
 |---|---|---|
+| 0.5.0-rc.1 | tag `v0.5.0-rc.1`, *pre-release* | `UNVERIFIED_HARDWARE` — opcjonalne uzbrojenie i wznowienie podlewania po zaniku zasilania (ADR-040, domyślnie wyłączone); nowy test HIL-28 nie był jeszcze wykonany, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
 | 0.4.3 | tag `v0.4.3`, *pre-release* | `UNVERIFIED_HARDWARE` do własnego raportu HIL i Promote; względem 0.4.1 zmieniony tylko panel sterownika (podstrony konfiguracji i zakładki System); panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.4.1)” |
 | 0.4.2 | tag `v0.4.2`, *pre-release* | zastąpiona przez 0.4.3 — podstrony konfiguracji w panelu |
 | 0.4.1 | tag `v0.4.1`, wydanie *Latest* | **stabilna** — Promote 2026-12-14 ([raport](docs/hil-reports/0.4.1.json): wyniki przeniesione z 0.4.0, obraz sterownika sprawdzony na płytce), bez prób z wodą; panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.4.0)” (obraz zbudowany przed raportem 0.4.1) |
