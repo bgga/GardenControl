@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased] — 0.5.0
 
+### Dodano
+- **Lista wydań firmware** w Ustawienia → Firmware zamiast wpisywania tagu (ADR-039): wydania firmware z repozytorium
+  `GC_RELEASES_REPO` od 0.4.0 z obrazem sterownika, najnowsze na górze, z oznaczeniem stabilne/pre-release, datą
+  i „pobrane”; przycisk odświeżania. Serwer pyta API GitHub najwyżej co 10 minut (odświeżenie: co 30 s), tylko dla
+  administratora. Bez dostępu do GitHub tag można wpisać ręcznie jak dotąd. Nowy endpoint `GET /api/firmware/releases`.
+
+### Poprawiono
+- Błąd HTTP sterownika przy dodawaniu (np. `/info` zwraca 503) albo GitHub przy imporcie obrazu kończył się błędem
+  500 zamiast komunikatu `device_info_failed` / `release_download_failed` (kolizja pola `status` z parametrem
+  `ApiError`).
+
 ### Zmieniono
 - **Własna wersja serwera:** `server/VERSION` (0.5.0-dev) zamiast wspólnego `VERSION` firmware. Obraz, `/api/health`
   i zakładka System pokazują wersję serwera. Wydanie serwera nie wymaga już nowego obrazu firmware ani raportu HIL.

@@ -30,7 +30,9 @@ RESTORE_MAX = 256 * 1024 * 1024
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, code: str, **extra: Any):
+    # Positional-only: details may carry their own "status" or "code" (e.g. the HTTP status of a controller or of
+    # GitHub) without clashing with the parameters (that raised TypeError, i.e. HTTP 500, before).
+    def __init__(self, status: int, code: str, /, **extra: Any):
         self.status, self.code, self.extra = status, code, extra
 
 
@@ -845,6 +847,22 @@ async def backup_restore(request: Request, u: dict = Depends(admin)):
 async def firmware_list(request: Request, _u: dict = Depends(viewer)):
     c = ctx(request)
     return firmware.listing(c.db, c.manager.fw_jobs)
+
+
+@router.get("/firmware/releases")
+async def firmware_releases(request: Request, refresh: int = 0, _u: dict = Depends(admin)):
+    """Firmware releases of GC_RELEASES_REPO that can be imported (ADR-039), newest version first. Queries the GitHub
+    API only for an admin and at most every 10 minutes (refresh=1: every 30 s); `imported` marks releases whose
+    controller image is already in the registry as verified."""
+    c = ctx(request)
+    data, fetched_at = await c.release_cache.get(c.settings.releases_repo, c.release_transport, refresh == 1)
+    if "error" in data:
+        extra = dict(data)
+        raise ApiError(502, extra.pop("error"), **extra)
+    imported = {r["release_tag"] for r in c.db.q(
+        "SELECT release_tag FROM firmware_images WHERE verified=1 AND kind='controller'")}
+    return {"repo": c.settings.releases_repo, "fetched_at": fetched_at,
+            "releases": [{**r, "imported": r["tag"] in imported} for r in data["releases"]]}
 
 
 class FirmwareImport(BaseModel):

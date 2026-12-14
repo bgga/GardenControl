@@ -3,17 +3,20 @@
 Images are checked (ESP32 image magic, esp_app_desc_t, chip, project, GardenControl image kind marker) and stored
 with SHA-256. Only images imported from a GitHub release of ``settings.releases_repo`` and matching that release's
 SHA256SUMS are *verified*; only verified controller images may be sent to a controller. A manual upload stays in the
-registry for reference. The controller itself decides whether it accepts the update (disarmed, idle, image kind,
+registry for reference. The import dialog offers the firmware releases of that repository (list_releases, ADR-039).
+The controller itself decides whether it accepts the update (disarmed, idle, image kind,
 SHA-256, trial boot with rollback) and the server's API token needs the firmware permission set on the controller.
 Build-provenance attestations are not verified here (no Sigstore client in the server image)."""
 from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import re
 import struct
 import time
+from datetime import datetime
 from pathlib import Path
 
 import httpx
@@ -155,6 +158,108 @@ def listing(db: Database, jobs: dict | None = None) -> dict:
                                   "kind FROM firmware_images ORDER BY uploaded_at DESC")]
     devs = [dict(r) for r in db.q("SELECT device_id,name,fw_version,proto,simulated FROM devices WHERE adopted=1")]
     return {"images": imgs, "devices": devs, "ota_available": OTA_AVAILABLE, "jobs": dict(jobs or {})}
+
+
+# ---- release list (Settings -> Firmware) ----------------------------------------------------------------------
+GITHUB_API = "https://api.github.com"
+RELEASES_PAGE = 50                 # newest releases of the repository (firmware and server)
+RELEASES_MAX_BYTES = 4 * 1024 * 1024
+MIN_OTA_VERSION = (0, 4, 0)        # controller images before 0.4.0 cannot be updated over the network
+_PRE_RANK = {"alpha": 0, "beta": 1, "rc": 2}
+
+
+def version_key(version: str) -> tuple[int, int, int, int, int, int]:
+    """Sort key of a version made by release_version(): 0.4.0-rc.1 < 0.4.0 < 0.4.1."""
+    core, _, pre = version.partition("-")
+    major, minor, patch = (int(x) for x in core.split("."))
+    if not pre:
+        return (major, minor, patch, 1, 0, 0)
+    label, _, num = pre.partition(".")
+    return (major, minor, patch, 0, _PRE_RANK[label], int(num))
+
+
+def _epoch(text: object) -> int:
+    if not isinstance(text, str):
+        return 0
+    try:
+        return int(datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp())
+    except ValueError:
+        return 0
+
+
+async def list_releases(repo: str, transport: httpx.AsyncBaseTransport | None = None) -> dict:
+    """Firmware releases of ``repo`` that the server can import: tag vX.Y.Z[-alpha|beta|rc.N] from 0.4.0 on, with
+    the controller image and SHA256SUMS among the assets. Server releases (server-v*, ADR-038), drafts and older
+    firmware are left out. Only numbers and flags leave this function (no release text from GitHub)."""
+    url = f"{GITHUB_API}/repos/{repo}/releases?per_page={RELEASES_PAGE}"
+    headers = {"User-Agent": "gardencontrol-server", "Accept": "application/vnd.github+json",
+               "X-GitHub-Api-Version": "2022-11-28"}
+    body = bytearray()
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0), transport=transport, headers=headers) as cl:
+            async with cl.stream("GET", url) as r:
+                if r.status_code == 429 or (r.status_code == 403 and r.headers.get("x-ratelimit-remaining") == "0"):
+                    reset = r.headers.get("x-ratelimit-reset", "")
+                    return {"error": "releases_rate_limited", "reset": int(reset) if reset.isdigit() else 0}
+                if r.status_code == 404:
+                    return {"error": "releases_repo_not_found", "repo": repo}
+                if r.status_code != 200:
+                    return {"error": "releases_list_failed", "status": r.status_code}
+                async for chunk in r.aiter_bytes():
+                    body += chunk
+                    if len(body) > RELEASES_MAX_BYTES:
+                        return {"error": "releases_list_failed", "detail": "too_large"}
+    except httpx.HTTPError as e:
+        return {"error": "releases_list_failed", "detail": type(e).__name__}
+    try:
+        data = json.loads(bytes(body))
+    except ValueError:
+        return {"error": "releases_list_failed", "detail": "bad_json"}
+    if not isinstance(data, list):
+        return {"error": "releases_list_failed", "detail": "bad_json"}
+    out = []
+    for rel in data:
+        if not isinstance(rel, dict) or rel.get("draft") is not False:
+            continue
+        tag = rel.get("tag_name")
+        version = release_version(tag) if isinstance(tag, str) else None
+        if version is None or version_key(version)[:3] < MIN_OTA_VERSION:
+            continue
+        assets = rel.get("assets")
+        names = {a.get("name") for a in assets if isinstance(a, dict)} if isinstance(assets, list) else set()
+        if f"gardencontrol-controller-{version}.bin" not in names or "SHA256SUMS" not in names:
+            continue
+        out.append({"tag": f"v{version}", "version": version, "prerelease": rel.get("prerelease") is not False,
+                    "published_at": _epoch(rel.get("published_at"))})
+    out.sort(key=lambda r: version_key(r["version"]), reverse=True)
+    return {"releases": out}
+
+
+class ReleaseCache:
+    """Last list_releases() result per server process. Opening Settings -> Firmware again does not query GitHub again
+    (the unauthenticated API allows 60 requests per hour and address): a list is kept for TTL_S, a failure for
+    ERROR_TTL_S, and an explicit refresh is served from the cache when it is younger than REFRESH_MIN_S."""
+    TTL_S = 600
+    ERROR_TTL_S = 30
+    REFRESH_MIN_S = 30
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.lock = asyncio.Lock()
+        self.entry: tuple[float, float, str, dict] | None = None  # (monotonic, wall clock, repo, result)
+
+    async def get(self, repo: str, transport: httpx.AsyncBaseTransport | None = None,
+                  refresh: bool = False) -> tuple[dict, int]:
+        """(result, fetched_at as Unix time). One request at a time: concurrent callers wait and reuse it."""
+        async with self.lock:
+            if self.entry and self.entry[2] == repo:
+                at, wall, _, data = self.entry
+                limit = self.REFRESH_MIN_S if refresh else (self.ERROR_TTL_S if "error" in data else self.TTL_S)
+                if self.clock() - at < limit:
+                    return data, int(wall)
+            data = await list_releases(repo, transport)
+            self.entry = (self.clock(), time.time(), repo, data)
+            return data, int(self.entry[1])
 
 
 # ---- distribution --------------------------------------------------------------------------------------------

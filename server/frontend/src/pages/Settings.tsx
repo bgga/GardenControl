@@ -1,4 +1,4 @@
-import { Download, Upload } from "lucide-react";
+import { Download, RefreshCw, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, setCsrf } from "@/lib/api";
 import { errorText } from "@/lib/commands";
@@ -336,13 +336,22 @@ function Backups() {
 type FwImage = { id: number; version: string; sha256: string; size: number; notes: string; uploaded_at: number; source: string; release_tag: string; verified: number; kind: string };
 type FwDevice = { device_id: string; name: string; fw_version: string; proto: number; simulated: number };
 type FwJob = { state: "uploading" | "restarting" | "done" | "failed"; version: string; from_version: string; started: number; finished?: number; error: string; detail: string };
+type FwRelease = { tag: string; version: string; prerelease: boolean; published_at: number; imported: boolean };
+type FwReleases = { repo: string; fetched_at: number; releases: FwRelease[] };
 
 function Firmware({ isAdmin }: { isAdmin: boolean }) {
   const { t, lang } = useT();
   const f = useApi<{ images: FwImage[]; devices: FwDevice[]; ota_available: boolean; jobs: Record<string, FwJob> }>("firmware");
   const ref = useRef<HTMLInputElement>(null);
+  // Firmware releases of the configured GitHub repository (only admins can import; the server caches the list).
+  const rel = useApi<FwReleases>(isAdmin ? "firmware/releases" : null);
+  const releases = rel.data?.releases ?? [];
   const [tag, setTag] = useState("");
+  const [manualTag, setManualTag] = useState("");
   const [busy, setBusy] = useState(false);
+  const [listBusy, setListBusy] = useState(false);
+  // Without a list (GitHub unreachable, rate limit) the tag can still be typed in.
+  const chosen = rel.data ? (releases.some((r) => r.tag === tag) ? tag : (releases[0]?.tag ?? "")) : manualTag.trim();
   const [pick, setPick] = useState<Record<string, number>>({});
   const jobs = f.data?.jobs ?? {};
   const uploading = Object.values(jobs).some((j) => j.state === "uploading");
@@ -364,15 +373,29 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
   const importRelease = async () => {
     setBusy(true);
     try {
-      await api.post("firmware/import", { tag: tag.trim() });
+      await api.post("firmware/import", { tag: chosen });
       store.toast("ok", t("set.fw_imported"));
-      setTag("");
+      setManualTag("");
     } catch (e) {
       store.toast("error", errorText(lang, e));
     }
     setBusy(false);
     f.reload();
+    rel.reload();
   };
+  const refreshReleases = async () => {
+    setListBusy(true);
+    try {
+      rel.setData(await api.get<FwReleases>("firmware/releases?refresh=1"));
+    } catch (e) {
+      store.toast("error", errorText(lang, e));
+    }
+    setListBusy(false);
+  };
+  const releaseLabel = (r: FwRelease) =>
+    [r.tag, r.prerelease ? t("set.fw_rel_prerelease") : t("set.fw_rel_stable"), dateTime(r.published_at, lang), r.imported ? t("set.fw_rel_imported") : ""]
+      .filter(Boolean)
+      .join(" · ");
   const send = async (d: FwDevice) => {
     const imageId = pick[d.device_id] ?? verified[0]?.id;
     const img = verified.find((i) => i.id === imageId);
@@ -402,16 +425,53 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
           </CardHeader>
           <CardContent className="grid gap-2">
             <p className="text-sm text-muted-foreground">{t("set.fw_import_help")}</p>
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-0 flex-1 sm:max-w-xs">
-                <Field label={t("set.fw_tag")}>
-                  <Input value={tag} onChange={(e) => setTag(e.target.value)} placeholder="v0.4.0" maxLength={64} />
-                </Field>
-              </div>
-              <Button onClick={importRelease} disabled={busy || !/^v\d+\.\d+\.\d+/.test(tag.trim())}>
-                <Download /> {t("set.fw_import_btn")}
-              </Button>
-            </div>
+            {rel.data ? (
+              <>
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="w-full min-w-0 sm:w-auto sm:max-w-md sm:flex-1">
+                    <Field label={t("set.fw_release")}>
+                      <Select value={chosen} onChange={(e) => setTag(e.target.value)} disabled={!releases.length}>
+                        {releases.map((r) => (
+                          <option key={r.tag} value={r.tag}>
+                            {releaseLabel(r)}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  </div>
+                  <Button onClick={importRelease} disabled={busy || !chosen}>
+                    <Download /> {t("set.fw_import_btn")}
+                  </Button>
+                  <Button variant="outline" size="icon" onClick={refreshReleases} disabled={listBusy} aria-label={t("set.fw_releases_refresh")} title={t("set.fw_releases_refresh")}>
+                    <RefreshCw className={listBusy ? "animate-spin" : undefined} />
+                  </Button>
+                </div>
+                {!releases.length && <p className="text-sm text-muted-foreground">{t("set.fw_releases_none")}</p>}
+                {releases.some((r) => r.tag === chosen && r.prerelease) && <p className="text-sm text-muted-foreground">{t("set.fw_rel_prerelease_note")}</p>}
+                <p className="text-xs text-muted-foreground">{t("set.fw_releases_source", { repo: rel.data.repo, time: dateTime(rel.data.fetched_at, lang) })}</p>
+              </>
+            ) : rel.error ? (
+              <>
+                <Alert kind="warn">
+                  {t("set.fw_releases_failed")}: {errorText(lang, rel.error)}
+                </Alert>
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="w-full min-w-0 sm:w-auto sm:max-w-xs sm:flex-1">
+                    <Field label={t("set.fw_tag")}>
+                      <Input value={manualTag} onChange={(e) => setManualTag(e.target.value)} placeholder="v0.4.1" maxLength={64} />
+                    </Field>
+                  </div>
+                  <Button onClick={importRelease} disabled={busy || !/^v\d+\.\d+\.\d+/.test(chosen)}>
+                    <Download /> {t("set.fw_import_btn")}
+                  </Button>
+                  <Button variant="outline" size="icon" onClick={refreshReleases} disabled={listBusy} aria-label={t("set.fw_releases_refresh")} title={t("set.fw_releases_refresh")}>
+                    <RefreshCw className={listBusy ? "animate-spin" : undefined} />
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+            )}
           </CardContent>
         </Card>
       )}

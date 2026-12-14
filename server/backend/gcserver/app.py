@@ -12,7 +12,7 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
-from . import __version__, backup, weather
+from . import __version__, backup, firmware, weather
 from .api import ApiError, api_error_handler, router, ws_endpoint
 from .db import Database, now
 from .hub import Hub
@@ -81,6 +81,7 @@ class Ctx:
         self.started = time.monotonic()
         self.weather_transport: httpx.AsyncBaseTransport | None = None
         self.release_transport: httpx.AsyncBaseTransport | None = None  # GitHub releases (tests: mock)
+        self.release_cache = firmware.ReleaseCache()  # firmware release list (Settings -> Firmware)
 
 
 def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | None = None,
