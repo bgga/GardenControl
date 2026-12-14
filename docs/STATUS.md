@@ -1,10 +1,10 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-13 (sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-14 (sesja 15: raport HIL 0.4.1 po nocnej pracy sterownika; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne: 0.4.0** (tag `v0.4.0`, *Latest*, Promote 2026-12-13). Bramka HIL zaliczona: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
-- **0.4.1** (tag `v0.4.1`, pre-release, UNVERIFIED_HARDWARE): status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Właściciel: kontrola obrazów 0.4.1 na płytce bez uwag (diagnostyka i linia `status:` z `info` jeszcze nie wklejone). Do zrobienia: raport `hil-reports/0.4.1.json`, Promote.
-- **Na płytce:** obrazy wydania 0.4.1 (wg właściciela). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
+- **0.4.1** (tag `v0.4.1`, pre-release, UNVERIFIED_HARDWARE do Promote): status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela; lokalnie `check_hil_report.py` PASS. Do zrobienia: PR z raportem, Promote.
+- **Na płytce:** sterownik z wydania 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
 - **Otwarte:** wdrożenie strony instalatora (GitHub Pages) z `v0.4.1` odrzucane przez GitHub („Deployment failed, try again later”, 3 próby 2026-12-13) — strona pokazuje 0.4.0; ponowić workflow *Pages (installer)*.
 
 ## Fazy sesji 1
@@ -541,3 +541,18 @@ Bez sprzętu:
 - Nie zmieniono: nazwy lokalnego obrazu w `compose.yaml` (`gardencontrol-server:0.3.0-dev` — tylko etykieta
   lokalnego builda, używana przez skrypt przebudowy serwera w LAN).
 
+## Sesja 15 — raport HIL 0.4.1 (2026-12-14, gałąź `docs/hil-report-0.4.1`)
+
+- Właściciel wkleił diagnostykę po nocnej pracy sterownika 0.4.1 i historię zdarzeń (seq 6912–6956). Wnioski:
+  brak restartów, błędów I2C, braków pamięci i luk MQTT; test ręczny sekcji 1–8 po 60 s i program 1
+  z harmonogramu (06:20, 6 × 100 s) z dokładnością do 50 ms, przerwy 2 s, nigdy dwie sekcje naraz. Szczegóły:
+  [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md), „Kontrola obrazów wydania `v0.4.1`”.
+- Zasoby wydania `v0.4.1` pobrane i sprawdzone: `SHA256SUMS`, atestacja paczki firmware, `sdkconfig` bez Modbus
+  i wstrzykiwania awarii; `build` `elf:bb91979aa` z diagnostyki = hash ELF w obrazie sterownika z wydania.
+- Decyzja właściciela: raport 0.4.1 bez uruchamiania commissioning 0.4.1 (zmiana względem 0.4.0 tylko w tekście
+  linii `status:`). Raport `docs/hil-reports/0.4.1.json`; `check_hil_report.py --assets` na pobranych zasobach:
+  PASS; `scripts/hil_status.py 0.4.1` → `0.4.1` (kolejne buildy pokażą „HIL 0.4.1”).
+- Obserwacja do decyzji właściciela: po każdym restarcie sterownik jest rozbrojony (ADR-013), a RTC nie ma baterii —
+  po zaniku zasilania harmonogram nie ruszy bez ręcznego uzbrojenia (i czasu z SNTP). Możliwości: powiadomienie
+  w Home Assistant o trybie innym niż `auto`; opcjonalne automatyczne uzbrojenie po zaniku zasilania (zmiana
+  polityki bezpieczeństwa: ADR, testy, HIL). Do monitorowania: `internal_free` w kolejnych odczytach diagnostyki.

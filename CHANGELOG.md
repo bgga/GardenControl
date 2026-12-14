@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+### Dodano
+- **Raport HIL 0.4.1** (`docs/hil-reports/0.4.1.json`): wyniki przeniesione z 0.4.0, obraz sterownika z wydania
+  sprawdzony na płytce po nocy pracy i cyklu programu z harmonogramu; commissioning zamknięty decyzją właściciela.
+
 ### Zmieniono
 - **Dokumentacja:** przegląd stanu po wydaniu 0.4.0 — README, STATUS, REQUIREMENTS, ROADMAP, SAFETY, HARDWARE, TESTING,
   FIRST_FLASH (pliki z wydania 0.4.0), DEPLOYMENT, SERVER, SECURITY (wspierane wersje), HYBRID_ARCHITECTURE.

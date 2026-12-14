@@ -1,8 +1,9 @@
 # Walidacja sprzętu — Waveshare ESP32-S3-ETH-8DI-8RO (bez PoE, RS485)
 
 Status: **bramka HIL zaliczona dla 0.4.0** (2026-12-13, raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json),
-wydanie stabilne), wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła. Nowe wydania są
-UNVERIFIED_HARDWARE do własnego raportu. Płytka jest dostępna od 2026-12-12, podłączona przez USB do komputera
+wydanie stabilne) i **0.4.1** (2026-12-14, raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) — wyniki
+przeniesione z 0.4.0, obraz sterownika sprawdzony na płytce, Promote po scaleniu raportu), wszystkie testy bez
+obciążeń — próba z wodą jeszcze się nie odbyła. Nowe wydania są UNVERIFIED_HARDWARE do własnego raportu. Płytka jest dostępna od 2026-12-12, podłączona przez USB do komputera
 właściciela z Windows 11 (nie do serwera z repozytorium). Rozdziały 1–3 pochodzą z dokumentacji i kodu producenta. Wyniki
 z płytki są wyłącznie w rozdz. 4 i 5, każdy z datą i dowodem.
 
@@ -487,3 +488,34 @@ Wgrane przez USB bez czyszczenia NVS, zawory odłączone.
 - Raport bramki: `docs/hil-reports/0.4.0.json` (`check_hil_report.py`: 26 testów PASS, HIL-04 ACCEPTED, obrazy
   zgodne z wydaniem).
 
+
+### Kontrola obrazów wydania `v0.4.1` — 2026-12-14
+
+Obrazy z wydania GitHub `v0.4.1` (pre-release, commit `ce1d685`): wszystkie pliki zgodne z `SHA256SUMS`, atestacja
+pochodzenia paczki firmware poprawna (`gh attestation verify`), `sdkconfig` obu obrazów bez
+`CONFIG_GC_BENCH_FAULT_INJECT` i bez `CONFIG_GC_MODBUS_ENABLE`. Zmiany względem 0.4.0 (`git diff v0.4.0 v0.4.1`)
+dotyczą tylko raportowania statusu sprzętu (ADR-037); kod sterowania bez zmian. Zawory odłączone.
+
+- Sterownik `gardencontrol-controller-0.4.1.bin` (SHA-256 `16656490…c12827`): w diagnostyce z płytki
+  `fw_version` 0.4.1 i `build` `elf:bb91979aa` — zgodny z hashem ELF w opisie aplikacji obrazu wydania
+  (`bb91979aa1d9…`); `running_partition` `ota_1`, `pending_verify` false; `hw_status` `HIL_VALIDATED`,
+  `hil_report` 0.4.0 (ADR-037 działa na płytce).
+- Praca bez restartu od włączenia zasilania 2026-12-13 około 21:52 do odczytu diagnostyki po 10 h 29 min
+  (`uptime_s` 37 765, `reset_reason` `poweron`). Historia zdarzeń (`GET history?since=6900`, seq 6912–6956):
+  - po starcie wyjścia wyłączone i alarm `time_invalid` (RTC bez baterii, jak w HIL-11); czas z SNTP po 34 s,
+    alarm skasowany; uzbrojenie (`auto`) z panelu;
+  - test ręczny sekcji 1–8 po 60 s z kolejki (21:54–22:02): czasy pracy 60,005–60,028 s, przerwy między
+    sekcjami 2,046–2,050 s (`gap_s` 2), każde `zone_stopped` przed następnym `zone_started`;
+  - program 1 z harmonogramu 2026-12-14 06:20:00 (start o pełnej minucie): 6 kroków po 100 s (sekcje 1, 8, 2,
+    4, 6, 3), czasy pracy 100,012–100,050 s, przerwy 2,046–2,050 s, koniec 06:30:10 (`completed`).
+- Diagnostyka po cyklu (`GET diagnostics`): `alloc_failures` 0, `internal_free` 172 799 B, `internal_min_free`
+  104 484 B (HIL-27 po obciążeniu: 109 KB), PSRAM wolne 8 342 660 B; `tca9554_errors` 0, `signal_errors` 0,
+  `command_queue_dropped` 0; tryb sieci `both`: `link_changes` 1, Wi-Fi `reconnects` 0, RSSI −41 dBm; MQTT
+  `connects` 1, `events_published` 43 (45 zdarzeń tego uruchomienia, z czego 2 w pierwszych 0,3 s przed startem
+  MQTT), `publish_failures` 0, `event_gaps` 0; historia `write_errors` 0, `torn_records` 0, `dropped` 0.
+- Commissioning `gardencontrol-commissioning-0.4.1.bin` (SHA-256 `048b1663…378440`): nie uruchomiony na płytce —
+  zamknięte decyzją właściciela (2026-12-14). Jedyna zmiana względem obrazu 0.4.0 sprawdzonego na płytce to tekst
+  linii `status:` w poleceniu `info` (`commissioning.cpp`).
+- Raport bramki: `docs/hil-reports/0.4.1.json` — wyniki HIL-01…HIL-27 przeniesione z 0.4.0 z tymi samymi
+  wyjątkami (HIL-04 ACCEPTED, HIL-13 poza zakresem); `check_hil_report.py` na pobranych zasobach: 26 testów PASS,
+  HIL-04 ACCEPTED, obrazy zgodne z wydaniem.
