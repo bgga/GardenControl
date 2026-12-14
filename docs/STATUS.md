@@ -1,9 +1,12 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-14 (sesja 16: podstrony konfiguracji w panelu sterownika; sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-14 (sesja 16: podstrony konfiguracji w panelu sterownika, wydanie `v0.4.2` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne: 0.4.1** (tag `v0.4.1`, *Latest*, Promote 2026-12-14); pierwsze stabilne 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
 - **0.4.1:** status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela (`board_checked_images`: `controller`).
+- **0.4.2 (pre-release):** podstrony konfiguracji w panelu sterownika (sesja 16); kod sterowania, API i format
+  konfiguracji jak w 0.4.1. Wydanie z tagu `v0.4.2` zostaje pre-release do własnego raportu HIL i Promote; obraz
+  zgłasza `HIL_VALIDATED` z raportem 0.4.1 (ADR-037).
 - **Na płytce:** sterownik z wydania 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
 - **Otwarte (do decyzji właściciela):** automatyczne uzbrojenie po zaniku zasilania; osobne wydania firmware i serwera w jednym repozytorium (sesja 15).
 
@@ -584,3 +587,5 @@ Bez sprzętu:
   `#config/inputs`; powrót z Pulpitu na ostatnią podstronę; pytanie o niezapisane zmiany przy wyjściu z zakładki.
 - Panel jest częścią obrazu firmware: zmiana trafi do kolejnej wersji firmware, która przed wydaniem stabilnym
   potrzebuje raportu HIL.
+- Właściciel zlecił wydanie: `VERSION` 0.4.2, sekcja `[0.4.2]` w CHANGELOG, wiersz w tabeli README. Tag `v0.4.2`
+  po scaleniu PR z wersją; wydanie jest pre-release (`UNVERIFIED_HARDWARE` w tytule) do raportu HIL 0.4.2 i Promote.
