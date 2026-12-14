@@ -1,12 +1,14 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-14 (sesja 16: podstrony konfiguracji w panelu sterownika, wydanie `v0.4.2` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-14 (sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne: 0.4.1** (tag `v0.4.1`, *Latest*, Promote 2026-12-14); pierwsze stabilne 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
 - **0.4.1:** status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela (`board_checked_images`: `controller`).
-- **0.4.2 (pre-release):** podstrony konfiguracji w panelu sterownika (sesja 16); kod sterowania, API i format
-  konfiguracji jak w 0.4.1. Wydanie z tagu `v0.4.2` zostaje pre-release do własnego raportu HIL i Promote; obraz
-  zgłasza `HIL_VALIDATED` z raportem 0.4.1 (ADR-037).
+- **0.4.3 (pre-release):** podstrony w zakładkach Konfiguracja (od 0.4.2) i System panelu sterownika (sesja 16);
+  kod sterowania, API i format konfiguracji jak w 0.4.1. Wydania pre-release zostają takie do własnego raportu HIL
+  i Promote; obraz zgłasza `HIL_VALIDATED` z raportem 0.4.1 (ADR-037). Decyzja właściciela: pre-release do wgrania
+  po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz na jakiś czas, gdy przez kilka dni
+  nic nowego nie dojdzie.
 - **Na płytce:** sterownik z wydania 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
 - **Otwarte (do decyzji właściciela):** automatyczne uzbrojenie po zaniku zasilania; osobne wydania firmware i serwera w jednym repozytorium (sesja 15).
 
@@ -601,3 +603,5 @@ Bez sprzętu:
 - CodeQL w PR #32 (`js/remote-property-injection`): nazwa zakładki z adresu była kluczem obiektu, więc `#constructor/x`
   lub `#__proto__/x` zatrzymywały skrypt panelu przy starcie (sprawdzone w symulatorze: bez formularza logowania).
   Poprawka: klucze tylko z `SUBPAGES`; po niej oba adresy otwierają Pulpit, `#system/diag` i `#config/zones` działają.
+- Właściciel zlecił pre-release z podstronami zakładki System: `VERSION` 0.4.3, sekcja `[0.4.3]` w CHANGELOG,
+  wiersz w tabeli README (0.4.2 zastąpiona). Stabilne wydanie później, zbiorczo.
