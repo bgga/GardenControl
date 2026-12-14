@@ -51,7 +51,7 @@ def rewrite(body: str, version: str, report: dict, repo: str) -> str:
 
     url = f"https://github.com/{repo}/blob/master/docs/hil-reports/{version}.json"
     head = [
-        f"## GardenControl {version} — hardware-validated (stable)",
+        f"## GardenControl Firmware {version} — hardware-validated (stable)",
         "",
         f"> **Promoted to stable after hardware validation** (HIL report [`docs/hil-reports/{version}.json`]({url}),"
         f" evidence in `docs/HARDWARE_VALIDATION.md`). {board_check_sentence(report)}",

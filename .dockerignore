@@ -1,6 +1,8 @@
-# Build context = repository root (VERSION, server/, simulator sources). Keep it small and secret-free.
+# Build context = repository root (server/, simulator sources). Keep it small and secret-free.
+# VERSION is the firmware version (simulator image), server/VERSION the server version (ADR-038).
 **
 !VERSION
+!server/VERSION
 !server/backend/requirements.lock
 !server/backend/gcserver/**
 !server/frontend/package.json

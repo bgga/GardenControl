@@ -164,6 +164,30 @@ def test_websocket_hello_and_origin(admin, device):
             ws.receive_json()
 
 
+def test_version_lookup_in_repo_layout_uses_server_version(tmp_path):
+    """In the repository the server reports server/VERSION, never the firmware's root VERSION (ADR-038)."""
+    import os
+    import subprocess
+    import sys
+    pkg = tmp_path / "server" / "backend" / "gcserver"
+    pkg.mkdir(parents=True)
+    src = Path(__file__).resolve().parents[1] / "gcserver" / "__init__.py"
+    (pkg / "__init__.py").write_text(src.read_text())
+    (tmp_path / "VERSION").write_text("1.0.0-firmware\n")
+    (tmp_path / "server" / "VERSION").write_text("2.0.0-server\n")
+    run_env = {k: v for k, v in os.environ.items() if k not in ("GC_VERSION", "PYTHONPATH")}
+    code = f"import sys; sys.path.insert(0, {str(pkg.parent)!r}); import gcserver; print(gcserver.__version__)"
+    out = subprocess.run([sys.executable, "-I", "-c", code],
+                         cwd=tmp_path, env=run_env, capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "2.0.0-server"
+    # And the real repository: the package reads the server's own version file.
+    from gcserver import __version__
+    repo_server_version = Path(__file__).resolve().parents[2] / "VERSION"
+    if not os.environ.get("GC_VERSION"):
+        assert __version__ == repo_server_version.read_text().strip()
+
+
 @pytest.mark.parametrize("env,expected", [("", "9.8.7-test"), ("1.2.3-env", "1.2.3-env")])
 def test_version_lookup_in_image_layout(tmp_path, env, expected):
     """The image has /app/gcserver and /app/VERSION (no repo above): import must not fail (regression)."""

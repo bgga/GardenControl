@@ -45,11 +45,11 @@ if want compose; then
             run docker compose $f config -q
         done
         GC_PUBLIC_HOST=garden.example.lan GC_TRAEFIK_NETWORK=traefik run docker compose -f compose.yaml -f compose.traefik.yaml config -q
-        # The release installation package rewrites compose.yaml (published image, no simulator): validate it too.
+        # The server release package rewrites compose.yaml (published image, no simulator): validate it too.
         pkg="$(mktemp -d)"
         mkdir -p "$pkg/server/deploy" && cp server/deploy/mosquitto.conf server/deploy/mosquitto.acl \
             server/deploy/mqtt_password.example "$pkg/server/deploy/"
-        python3 -c 'import sys; sys.path.insert(0, "scripts"); import package_release as p; sys.stdout.write(p.release_compose(open("compose.yaml").read(), "ghcr.io/example/gardencontrol-server:0.0.0"))' > "$pkg/compose.yaml"
+        python3 -c 'import sys; sys.path.insert(0, "scripts"); import package_server_release as p; sys.stdout.write(p.release_compose(open("compose.yaml").read(), "ghcr.io/example/gardencontrol-server:0.0.0"))' > "$pkg/compose.yaml"
         (cd "$pkg" && run docker compose config -q && run docker compose --profile mqtt config -q)
         rm -rf "$pkg"
     else

@@ -5,8 +5,9 @@ historia, statystyki zużycia wody i kosztów, kalendarz, mapa ogrodu, alarmy, u
 na telefonie, po polsku i angielsku.
 
 Serwer jest **opcjonalny**: sterowniki pracują bez niego, a on nie omija ich zabezpieczeń
-([HYBRID_ARCHITECTURE.md](HYBRID_ARCHITECTURE.md), ADR-024). Wersja serwera jest wspólna z firmware (stabilna 0.4.1,
-obraz `ghcr.io/bgga/gardencontrol-server:<wersja>`). Status sprzętu sterownika wynika z jego raportu HIL — serwer go
+([HYBRID_ARCHITECTURE.md](HYBRID_ARCHITECTURE.md), ADR-024). Serwer ma własną wersję i wydania (`server/VERSION`, tagi
+`server-vX.Y.Z`, obraz `ghcr.io/bgga/gardencontrol-server:<wersja>`, ADR-038); do 0.4.3 wydawany razem z firmware.
+Zgodność ze sterownikami wynika z protokołu (`proto`, `caps`), nie z numeru wersji. Status sprzętu sterownika wynika z jego raportu HIL — serwer go
 nie zmienia, tylko pokazuje.
 
 ![Widok sterownika w serwerze (symulator)](images/server-device.png)
@@ -46,7 +47,7 @@ Kontener: użytkownik bez uprawnień (uid 10001), system plików tylko do odczyt
 | `GC_DATA_DIR`, `GC_STATIC_DIR`, `GC_HTTP_HOST`, `GC_HTTP_PORT` | `/data`, `/app/static`, `0.0.0.0`, 8088 | w obrazie ustawione |
 
 ### Z paczki wydania (obraz z GHCR, bez budowania)
-Wydania GitHub z serwerem zawierają `gardencontrol-server-<wersja>.tar.gz` (compose z obrazem `ghcr.io/bgga/gardencontrol-server:<wersja>`, konfiguracja Mosquitto, nakładka Traefik, `INSTALL.md`). Obraz nie ma tagu `latest` — aktualizacja to świadoma zmiana wersji w `compose.yaml`. Pochodzenie: `gh attestation verify oci://ghcr.io/bgga/gardencontrol-server:<wersja> --repo bgga/GardenControl`. Szczegóły: `docs/CI_CD.md`.
+Wydania serwera (tagi `server-vX.Y.Z`, tytuł „GardenControl Server X”; wcześniej wydania łączone do `v0.4.3`) zawierają `gardencontrol-server-<wersja>.tar.gz` (compose z obrazem `ghcr.io/bgga/gardencontrol-server:<wersja>`, konfiguracja Mosquitto, nakładka Traefik, `INSTALL.md`). Obraz nie ma tagu `latest` — aktualizacja to świadoma zmiana wersji w `compose.yaml`. Pochodzenie: `gh attestation verify oci://ghcr.io/bgga/gardencontrol-server:<wersja> --repo bgga/GardenControl`. Szczegóły: `docs/CI_CD.md`.
 
 ## 3. Broker MQTT
 

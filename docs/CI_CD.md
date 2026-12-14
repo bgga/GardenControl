@@ -3,8 +3,10 @@
 Pipeline wywołuje **te same skrypty co praca lokalna**. Każdy krok CI da się powtórzyć bez GitHuba
 (rozdz. 6). Zasady nadrzędne:
 
-- **Żadne wydanie nie staje się stabilne automatycznie.** Każde wydanie z tagu jest *pre-release*
+- **Żadne wydanie firmware nie staje się stabilne automatycznie.** Każde wydanie z tagu `vX.Y.Z` jest *pre-release*
   `UNVERIFIED_HARDWARE`. Wersję stabilną ustawia wyłącznie ręczny workflow po raporcie HIL (rozdz. 4).
+- **Serwer i firmware mają osobne wersje i wydania** (ADR-038): firmware — główny `VERSION`, tagi `vX.Y.Z`;
+  serwer — `server/VERSION`, tagi `server-vX.Y.Z`, bez bramki HIL (rozdz. 4.2).
 - **Brak automatycznego wdrożenia.** Pipeline nie łączy się z żadnym serwerem. Obraz w GHCR nie ma tagu
   `latest`, więc nic (np. Watchtower) nie zaktualizuje działającej instalacji samo.
 - **Brak sekretów w pipeline.** Używany jest tylko krótkotrwały `GITHUB_TOKEN` z minimalnymi uprawnieniami
@@ -18,7 +20,8 @@ Pipeline wywołuje **te same skrypty co praca lokalna**. Każdy krok CI da się 
 | `ci.yml` | PR, push do `master` i `feature/**`, ręcznie | testy, build, analiza, skany; `ci-ok`; publikacja obrazu po merge'u do `master` | tylko job `publish-image`: `packages`, `id-token`, `attestations` |
 | `codeql.yml` | PR, push do `master`, co tydzień | CodeQL: C/C++, Python, JS/TS, workflowy | `security-events` |
 | `security.yml` | codziennie, push do `master`, ręcznie | sekrety w całej historii, podatności we wszystkich plikach blokad | — |
-| `release.yml` | tag `vX.Y.Z[-pre]`, ręcznie (istniejący tag) | pełne testy → firmware → paczki → obraz → atestacje → *pre-release* → strona instalatora | `contents` (wydanie), `packages`, `id-token`, `attestations` |
+| `release.yml` | tag `vX.Y.Z[-pre]`, ręcznie (istniejący tag) | firmware: pełne testy → build → paczki → atestacje → *pre-release* → strona instalatora | `contents` (wydanie), `id-token`, `attestations` |
+| `release-server.yml` | tag `server-vX.Y.Z[-pre]`, ręcznie (istniejący tag) | serwer: testy serwera → obraz (test dymny, skan) → GHCR + atestacja → paczka → wydanie | `contents` (wydanie), `packages`, `id-token`, `attestations` |
 | `pages.yml` | wywoływany przez release/promote, ręcznie | instalator ESP Web Tools na GitHub Pages | `pages`, `id-token` |
 | `promote-release.yml` | tylko ręcznie, z `master` | bramka HIL → oznaczenie wydania jako stabilnego | `contents` |
 | `dependabot.yml` | co tydzień | PR-y z aktualizacjami akcji, npm i obrazów bazowych (7 dni karencji) | — |
@@ -93,25 +96,36 @@ setup/test/lint, `tools/ci`, `tools/host`) uruchamia wszystko.
 
 ## 4. Wydania
 
+Firmware i serwer mają osobne wersje, tagi, workflowy i changelogi (ADR-038). Wydania `v0.2.0`…`v0.4.3` są
+łączone (zawierają też paczkę serwera); od wersji serwera 0.5.0 serwer wydaje się osobno.
+
+| | Firmware | Serwer |
+|---|---|---|
+| Wersja | `VERSION` | `server/VERSION` |
+| Tag | `vX.Y.Z[-pre]` | `server-vX.Y.Z[-pre]` |
+| Workflow | `release.yml` | `release-server.yml` |
+| Zmiany | `CHANGELOG.md` | `server/CHANGELOG.md` |
+| Bramka | raport HIL + Promote | testy serwera, test dymny i skan obrazu |
+| Wydanie GitHub | zawsze *pre-release*, po Promote *Latest* | zwykłe (z sufiksem: *pre-release*), nigdy *Latest* |
+
+### 4.1. Firmware
+
 1. W gałęzi z kodem gotowym do wydania ustaw `VERSION` (np. `0.3.0`) i zaktualizuj `CHANGELOG.md`.
    Workflow odrzuci tag niezgodny z `VERSION`.
-2. `git tag -a v0.3.0 -m "GardenControl 0.3.0" && git push origin v0.3.0`.
+2. `git tag -a v0.3.0 -m "GardenControl Firmware 0.3.0" && git push origin v0.3.0`.
 3. `release.yml` wykonuje kolejno:
    1. pełne `scripts/test.sh` w trybie ścisłym;
    2. build firmware na świeżym toolchainie. Manifest musi wskazywać commit tagu i czyste drzewo;
    3. `scripts/package_release.py`;
-   4. obraz `ghcr.io/bgga/gardencontrol-server:0.3.0`, jeśli tag zawiera serwer;
-   5. atestacje;
-   6. **pre-release** z zasobami:
+   4. atestacje;
+   5. **pre-release** „GardenControl Firmware X (UNVERIFIED_HARDWARE)” z zasobami:
       - `gardencontrol-firmware-<w>.zip` — cały `dist/<w>`: oba obrazy z bootloaderem, tablicą partycji i `ota_data`,
         `.elf`, `flasher_args.json`, `sdkconfig`, `manifest.json`, `SHA256SUMS`, `FLASHING.md`, licencje;
       - `gardencontrol-controller-<w>.bin` i `gardencontrol-commissioning-<w>.bin`;
       - `gardencontrol-<w>-manifest.json`;
-      - `gardencontrol-server-<w>.tar.gz` — paczka instalacyjna: compose z obrazem z GHCR, `.env.example`,
-        konfiguracja Mosquitto, nakładka Traefik, `SERVER.md`, `INSTALL.md`;
       - `SHA256SUMS` dla wszystkich zasobów;
-   7. przebudowa strony instalatora.
-4. **Istniejące tagi sprzed pipeline'u** (np. `v0.2.0`, wersja do HIL): Actions → *Release* → *Run workflow*,
+   6. przebudowa strony instalatora (tylko wydania z tagami `v*`).
+4. **Istniejące tagi sprzed pipeline'u** (np. `v0.2.0`, wersja do HIL): Actions → *Release (firmware)* → *Run workflow*,
    pole `tag`. Kod, testy i build pochodzą z tagu, a z gałęzi workflow tylko skrypty pomocnicze
    (`scripts/setup-dev.sh`, `scripts/package_release.py`).
 5. **Wersja stabilna po HIL:**
@@ -128,9 +142,27 @@ setup/test/lint, `tools/ci`, `tools/host`) uruchamia wszystko.
 
    Zasobów wydania stabilnego nie da się już nadpisać (release.yml odmawia).
 
+### 4.2. Serwer
+
+1. W gałęzi z kodem gotowym do wydania ustaw `server/VERSION` (np. `0.5.0`) i zaktualizuj `server/CHANGELOG.md`.
+   Workflow odrzuci tag niezgodny z `server/VERSION`.
+2. `git tag -a server-v0.5.0 -m "GardenControl Server 0.5.0" && git push origin server-v0.5.0`.
+3. `release-server.yml` wykonuje kolejno:
+   1. `scripts/test.sh --only server,server-e2e,frontend` w trybie ścisłym (test E2E z symulatorem zbudowanym
+      z kodu sterownika na tym samym tagu);
+   2. build obrazu, `scripts/ci/docker_smoke.sh` (wersja z `/api/health` = `server/VERSION`), skan podatności;
+   3. obraz `ghcr.io/bgga/gardencontrol-server:0.5.0` (bez tagu `latest`) z atestacją, SBOM i provenance;
+   4. `scripts/package_server_release.py`: `gardencontrol-server-<w>.tar.gz` (compose z obrazem z GHCR,
+      `.env.example`, konfiguracja Mosquitto, nakładka Traefik, `SERVER.md`, `INSTALL.md`) i `SHA256SUMS`, z atestacją;
+   5. wydanie „GardenControl Server X”: bez sufiksu zwykłe, z sufiksem (`0.5.0-rc.1`) *pre-release*; nigdy *Latest*.
+4. Opublikowanego (nie *pre-release*) wydania serwera nie da się nadpisać: workflow odmawia już na początku, zanim
+   wypchnie obraz. Poprawka = nowa wersja.
+5. Promote i raport HIL nie dotyczą serwera. Zgodność ze sterownikami wynika z `proto` i `caps`
+   ([PROTOCOL.md](PROTOCOL.md)), nie z numeru wersji.
+
 ## 5. Instalator ESP Web Tools (GitHub Pages)
 
-Strona instalatora jest opcjonalna: joby `pages` w *Release* i *Promote* działają tylko przy zmiennej repozytorium
+Strona instalatora jest opcjonalna: joby `pages` w *Release (firmware)* i *Promote* działają tylko przy zmiennej repozytorium
 `GC_PAGES=true` (Settings → Secrets and variables → Actions → Variables), ustawianej po włączeniu Pages
 (rozdz. 7). Bez niej wydanie powstaje bez strony instalatora. Stan 2026-12-13: Pages włączone przez właściciela (źródło GitHub
 Actions, `GC_PAGES=true`, w środowisku `github-pages` reguły `master` i tag `v*`).
@@ -157,7 +189,8 @@ GC_TEST_STRICT=1 scripts/test.sh     # jak CI: brak warunku wstępnego = błąd,
 scripts/lint.sh                      # analiza statyczna; GH_TOKEN=$(gh auth token) — także weryfikacja przypięć online
 scripts/security-scan.sh secrets|deps|image <obraz>
 scripts/setup-toolchain.sh && scripts/build.sh                  # firmware -> dist/<wersja>/
-python3 scripts/package_release.py --dist dist/<wersja>          # paczka wydania -> release/<wersja>/
+python3 scripts/package_release.py --dist dist/<wersja>          # paczka wydania firmware -> release/<wersja>/
+python3 scripts/package_server_release.py --image ghcr.io/bgga/gardencontrol-server   # paczka serwera -> release-server/<wersja>/
 python3 scripts/build_installer.py --out _site --release dist/<wersja>:local   # instalator lokalnie
 python3 scripts/ci/changed_areas.py --base origin/master          # które joby CI uruchomiłaby zmiana
 ```
@@ -173,14 +206,16 @@ python3 scripts/ci/changed_areas.py --base origin/master          # które joby 
 
    „Zatwierdzony merge”, czyli warunek publikacji obrazu, oznacza merge PR-u przy spełnionych regułach.
 2. **Środowiska:** utwórz `ghcr`, `release` i `stable-release`, każde z *Required reviewers* (właściciel).
-   `ghcr` i `release` mogą ograniczać wdrożenia do `master` i tagów `v*`. `github-pages` tworzy się automatycznie.
+   `ghcr` i `release` mogą ograniczać wdrożenia do `master` i tagów `v*` oraz `server-v*` (wydania serwera
+   używają środowiska `release`). `github-pages` tworzy się automatycznie.
 3. **Pages:** Settings → Pages → Source: *GitHub Actions*. W środowisku `github-pages` dopuść też tagi `v*`
    (*Deployment branches and tags*), bo przy wydaniu strona jest wdrażana z przebiegu tagu.
 
 **Kiedy co działa:** testy z `ci.yml` uruchamiają się od pierwszego pushu gałęzi. Ręczne workflowy
-(`workflow_dispatch`), czyli *Release* dla istniejącego tagu, *Promote release* i *Pages*, GitHub udostępnia
+(`workflow_dispatch`), czyli *Release (firmware)* i *Release (server)* dla istniejącego tagu, *Promote release* i *Pages*, GitHub udostępnia
 dopiero wtedy, gdy plik workflow jest na gałęzi domyślnej (`master`). Na `master` działa też publikacja obrazu
-`edge`. Workflow *Release* z pushu nowego tagu działa, jeśli otagowany commit zawiera `release.yml`.
+`edge`. Workflow wydania z pushu nowego tagu działa, jeśli otagowany commit zawiera jego plik (`release.yml`,
+`release-server.yml`).
 4. **Security:** włącz **Dependency graph** (bez niego job *Dependency review* na PR kończy się `Forbidden`
    i blokuje `ci-ok`), Private vulnerability reporting (używa go `SECURITY.md`), Dependabot alerts, Secret scanning + Push protection, Code scanning (CodeQL wysyła wyniki sam).
 5. **Actions → General:** *Workflow permissions: Read repository contents* (domyślne tylko do odczytu). Opcjonalnie

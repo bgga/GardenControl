@@ -193,6 +193,9 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 | 0.4.0 | tag `v0.4.0` | stabilna, zastąpiona przez 0.4.1 — bramka HIL zaliczona 2026-12-13 ([raport](docs/hil-reports/0.4.0.json)); panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” (obraz zbudowany przed raportem) |
 | 0.4.0-rc.1, 0.3.0-rc.1, 0.2.0 | tagi | wersje pośrednie z testów na płytce, zastąpione |
 
+Tabela dotyczy firmware. GardenControl Server ma od 0.5.0 osobne wersje i wydania (`server/VERSION`, tagi
+`server-vX.Y.Z`, [server/CHANGELOG.md](server/CHANGELOG.md), ADR-038); `master` zawiera serwer 0.5.0-dev.
+
 Bieżący stan, wyniki testów i ryzyka: [docs/STATUS.md](docs/STATUS.md). Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 Zmiany: [CHANGELOG.md](CHANGELOG.md).
 
