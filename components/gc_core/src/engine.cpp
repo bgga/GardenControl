@@ -50,6 +50,7 @@ void Engine::step(uint32_t max_wait_ms) {
         // STOP clears the queue: anything that could arm or start watering and was enqueued before the
         // last processed STOP is cancelled (alarms, acks, stops and config still go through).
         const bool actuating = c.type == CmdType::StartZone || c.type == CmdType::StartProgram ||
+                               c.type == CmdType::StartServiceTest ||
                                (c.type == CmdType::SetMode && c.mode != Mode::Disarmed);
         if (actuating && static_cast<int32_t>(gen - stopped_gen_) < 0) {
             r.err = Err::CancelledByStop;
@@ -68,6 +69,7 @@ void Engine::step(uint32_t max_wait_ms) {
         ctl_.scheduler().clear_dirty();
     }
     if (power_persist_ && ctl_.power_state_due(now)) power_persist_(ctl_.export_power_state(now, wt));
+    if (usage_persist_ && ctl_.usage().save_due(now)) usage_persist_(ctl_.usage().export_state(now));
     publish(now, wt, false);
 }
 

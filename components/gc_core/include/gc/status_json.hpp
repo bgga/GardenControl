@@ -33,6 +33,8 @@ Json zones_json(const StatusSnapshot& s, uint64_t now_ms);
 Json programs_json(const StatusSnapshot& s);
 Json alarms_json(const StatusSnapshot& s);
 Json alarm_json(const Alarm& a);
+// Usage counters (ADR-043): outputs in channel order, zones in configuration order; running time included.
+Json usage_json(const StatusSnapshot& s, uint64_t now_ms);
 Json event_json(const Event& e);
 
 }  // namespace gc

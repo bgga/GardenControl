@@ -40,8 +40,17 @@ constexpr uint32_t kDefaultResumeWindowMin = 60;
 constexpr uint32_t kMinResumeWindowMin = 5;
 constexpr uint32_t kHardResumeWindowMaxMin = 240;
 
+// Service-mode quick test (ADR-041): every enabled zone in turn, this long by default.
+constexpr uint32_t kDefaultServiceTestS = 10;
+
+// Cycle & Soak (ADR-042): a zone waters in cycles of at most cycle_s with at least soak_s between them.
+constexpr uint32_t kMinCycleS = 60;
+constexpr uint32_t kMinSoakS = 60;
+constexpr uint32_t kHardSoakMaxS = 14400;  // 4 h
+
 enum class Mode : uint8_t { Disarmed, Auto, Manual, Service, Fault };
-enum class Phase : uint8_t { Idle, PreOpen, Watering, Gap, PostClose };
+// Soak: a program run waits for the soak time of its zones (Cycle & Soak, ADR-042); everything is closed.
+enum class Phase : uint8_t { Idle, PreOpen, Watering, Gap, PostClose, Soak };
 enum class OutState : uint8_t { Off, On, Unknown };
 enum class Origin : uint8_t { Web, Mqtt, Schedule, Input, Console, System };
 enum class HalStatus : uint8_t { Ok, Error, Timeout, NotAvailable };
@@ -82,6 +91,8 @@ enum class Err : uint8_t {
     CancelledByStop,
     MustDisarm,   // the operation needs a disarmed controller (firmware update)
     Maintenance,  // firmware update in progress (docs/API.md "Aktualizacja firmware")
+    ServiceModeRequired,  // the quick test runs only in service mode (ADR-041)
+    NoZones,              // nothing to test: no enabled zone
 };
 
 const char* to_string(Mode m);

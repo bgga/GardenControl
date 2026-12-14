@@ -20,6 +20,7 @@ const char* to_string(Phase p) {
         case Phase::Watering: return "watering";
         case Phase::Gap: return "gap";
         case Phase::PostClose: return "postclose";
+        case Phase::Soak: return "soak";
     }
     return "unknown";
 }
@@ -99,6 +100,8 @@ const char* to_string(Err e) {
         case Err::CancelledByStop: return "cancelled_by_stop";
         case Err::MustDisarm: return "must_disarm";
         case Err::Maintenance: return "maintenance";
+        case Err::ServiceModeRequired: return "service_mode_required";
+        case Err::NoZones: return "no_zones";
     }
     return "unknown";
 }

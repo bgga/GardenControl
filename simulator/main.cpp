@@ -329,6 +329,10 @@ int main(int argc, char** argv) {
         std::string power;
         if (kv.get("pl_state", power) && !engine.controller().import_power_state(power))
             fprintf(stderr, "power-loss record unreadable - ignored\n");
+        // Usage counters (ADR-043): saved at most once a minute, like on the device.
+        std::string usage;
+        if (kv.get("op_counters", usage) && !engine.controller().usage().import_state(usage))
+            fprintf(stderr, "usage counters unreadable - starting from zero\n");
         engine.boot(cfg, bi);
     };
     std::thread mb_th;
@@ -341,6 +345,7 @@ int main(int argc, char** argv) {
     boot_engine("poweron");
     engine.set_schedule_persist([&kv](const std::string& s) { kv.set("sched_fired", s); });
     engine.set_power_persist([&kv](const std::string& s) { kv.set("pl_state", s); });
+    engine.set_usage_persist([&kv](const std::string& s) { kv.set("op_counters", s); });
 
     gc::HostRandom rng;
     gc::Auth auth(kv, rng);

@@ -18,6 +18,13 @@ struct RunItem {
     uint16_t program_id = 0;     // 0 = manual zone run
     uint32_t program_run = 0;    // groups steps of one program execution
     uint32_t duration_s = 0;
+    // Cycle & Soak (ADR-042): this item is cycle `cycle` of `cycles` of its program step; it may start only
+    // `soak_s` after the previous cycle of its zone ended. `interleave`: other zones of the run may water meanwhile.
+    uint8_t cycle = 0;           // 0 = not split
+    uint8_t cycles = 0;
+    uint32_t soak_s = 0;
+    bool interleave = false;
+    bool test = false;           // service-mode quick test (ADR-041): no pause before the next test item
 };
 
 struct PowerState {

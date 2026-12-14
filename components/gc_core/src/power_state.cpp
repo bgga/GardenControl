@@ -16,6 +16,12 @@ Json item_json(const RunItem& it) {
     jadd_int(o.get(), "r", it.program_run);
     jadd_int(o.get(), "o", static_cast<int>(it.origin));
     jadd_int(o.get(), "d", it.duration_s);
+    if (it.cycles > 1) {  // Cycle & Soak (ADR-042); absent in records of older firmware
+        jadd_int(o.get(), "c", it.cycle);
+        jadd_int(o.get(), "n", it.cycles);
+        jadd_int(o.get(), "s", it.soak_s);
+        jadd_bool(o.get(), "i", it.interleave);
+    }
     return o;
 }
 
@@ -27,8 +33,20 @@ bool item_from(const cJSON* o, RunItem& it, Errors& errs) {
     ok = jget_int(o, "r", 0, std::numeric_limits<uint32_t>::max(), r, errs, "", true) && ok;
     ok = jget_int(o, "o", 0, static_cast<int>(Origin::System), org, errs, "", true) && ok;
     ok = jget_int(o, "d", 1, kHardZoneMaxS, d, errs, "", true) && ok;
-    if (!ok) return false;
+    // Optional cycle fields: absent = not split; present but malformed = the record is rejected.
+    int64_t c = 0, n = 0, soak = 0;
+    bool il = false;
+    const size_t errs_before = errs.size();
+    jget_int(o, "c", 0, kMaxQueue, c, errs, "", false);
+    jget_int(o, "n", 0, kMaxQueue, n, errs, "", false);
+    jget_int(o, "s", 0, kHardSoakMaxS, soak, errs, "", false);
+    jget_bool(o, "i", il, errs, "", false);
+    if (!ok || errs.size() != errs_before || c > n) return false;
     it = RunItem{};
+    it.cycle = static_cast<uint8_t>(c);
+    it.cycles = static_cast<uint8_t>(n);
+    it.soak_s = static_cast<uint32_t>(soak);
+    it.interleave = il;
     it.zone_id = static_cast<uint16_t>(z);
     it.program_id = static_cast<uint16_t>(p);
     it.program_run = static_cast<uint32_t>(r);

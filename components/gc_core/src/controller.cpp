@@ -14,6 +14,11 @@ Controller::Controller(SafeOutputs& outputs, EventLog& log, uint8_t input_channe
     inv_ = outs_.inventory(input_channels);
     cfg_ = std::make_shared<Config>(default_config(inv_));
     parse_posix_tz(cfg_->time.tz_posix, tz_);
+    outs_.set_observer(&usage_);
+}
+
+Controller::~Controller() {
+    if (outs_.observer() == &usage_) outs_.set_observer(nullptr);
 }
 
 void Controller::log(EventType t, Origin o, uint16_t zone, uint16_t prog, uint32_t value, const std::string& code,
@@ -74,6 +79,15 @@ void Controller::boot(ConfigPtr cfg, const BootInfo& info, uint64_t now, const W
     rearm_pending_ = false;
     resume_pending_ = false;
     resumes_ = 0;
+    zone_end_ms_.clear();
+    started_run_ = 0;
+    test_total_ = 0;
+    {
+        std::vector<uint16_t> ids;
+        for (const Zone& z : cfg_->zones) ids.push_back(z.id);
+        usage_.prune(ids);
+    }
+    usage_.set_time(wt);
     boot_ms_ = now;
     power_written_ = false;  // the first engine step saves the state of this boot
     // A run that a reset interrupted: its start is in the history but nothing ended it (HIL-20).
@@ -190,6 +204,7 @@ void Controller::restore_step(uint64_t now, const WallTime& wt) {
     if (resume_.has_current) {
         RunItem it = resume_.current;
         it.duration_s = it.duration_s > resume_.elapsed_s ? it.duration_s - resume_.elapsed_s : 0;
+        it.soak_s = 0;  // the rest of a cycle that was watering: no soak in front of it
         if (it.duration_s >= kResumeMinS) items.push_back(it);
     }
     items.insert(items.end(), resume_.queue.begin(), resume_.queue.end());
@@ -224,6 +239,8 @@ void Controller::restore_step(uint64_t now, const WallTime& wt) {
             if (f == runs.end()) f = runs.emplace(it.program_run, next_program_run_++).first;
             it.program_run = f->second;
         }
+        // Cycle & Soak (ADR-042): when the previous cycle ended is unknown - a full soak from now.
+        if (it.soak_s) zone_end_ms_[it.zone_id] = now;
         queue_.push_back(it);
     }
     resume_pending_ = false;
@@ -275,10 +292,7 @@ std::string Controller::export_power_state(uint64_t now, const WallTime& wt) {
             s.current = current_;
             s.elapsed_s = s.watering && now > zone_started_ms_ ? static_cast<uint32_t>((now - zone_started_ms_) / 1000) : 0;
         }
-        if (current_.program_run != 0 &&
-            ((has_current_ && phase_ != Phase::Idle) ||
-             (phase_ == Phase::Gap && !queue_.empty() && queue_.front().program_run == current_.program_run)))
-            s.open_program = current_.program_id;
+        s.open_program = open_program();
         s.queue.assign(queue_.begin(), queue_.end());
     }
     power_written_ = true;
@@ -337,6 +351,9 @@ CommandResult Controller::handle(const Command& c, uint64_t now, const WallTime&
             break;
         case CmdType::ClearAlarm: clear_alarm(c.code, now, wt); break;
         case CmdType::SetMaintenance: r = set_maintenance(c.on, c.origin, now, wt); break;
+        case CmdType::StartServiceTest: r = start_service_test(c, now, wt); break;
+        case CmdType::StopServiceTest: r = stop_service_test(c.origin, now, wt); break;
+        case CmdType::ResetUsage: r = reset_usage(c, now, wt); break;
     }
     if (r.err == Err::Ok) {
         ++commands_ok_;
@@ -376,7 +393,7 @@ uint64_t Controller::projected_busy_ms(uint64_t now, uint64_t extra_ms, size_t e
         total += phase_deadline_ms_ > now ? phase_deadline_ms_ - now : 0;
     }
     const bool idle = !busy_ && !has_current_ && queue_.empty();
-    for (const auto& q : queue_) total += gap + q.duration_s * 1000ull;
+    for (const auto& q : queue_) total += (q.test ? 0 : gap) + q.duration_s * 1000ull;
     // From idle the first new item has no gap in front of it (same budget as program_run_seconds()).
     total += extra_ms + (idle && extra_items ? extra_items - 1 : extra_items) * gap;
     if (cfg_->master.enabled) total += (cfg_->master.lead_s + cfg_->master.lag_s) * 1000ull;
@@ -398,6 +415,7 @@ CommandResult Controller::start_zone(const Command& c, uint64_t now, const WallT
     }
     if (dur < 1 || dur > z->max_s) { r.err = Err::InvalidDuration; return r; }
     if (mode_ == Mode::Service && dur > cfg_->limits.service_max_s) { r.err = Err::InvalidDuration; return r; }
+    if (test_total_) { r.err = Err::Busy; return r; }  // quick test running (ADR-041)
     if (zone_active(z->id)) { r.err = Err::AlreadyActive; return r; }
     if (outs_.state(z->output) == OutState::Unknown) { r.err = Err::OutputUnknown; return r; }
     if (!outs_.output_healthy(z->output)) { r.err = Err::OutputUnavailable; return r; }
@@ -432,6 +450,7 @@ CommandResult Controller::start_program(uint16_t id, Origin origin, uint64_t now
     if (program_active(id)) { r.err = Err::AlreadyActive; return r; }
     std::vector<RunItem> items;
     uint64_t sum_ms = 0;
+    size_t steps = 0;
     for (const auto& st : p->steps) {
         const Zone* z = cfg_->zone(st.zone_id);
         if (!z || !z->enabled) {
@@ -447,12 +466,23 @@ CommandResult Controller::start_program(uint16_t id, Origin origin, uint64_t now
         if (static_cast<uint64_t>(st.duration_s) * static_cast<uint64_t>(cfg_->adjust_pct) > z->max_s * 100ull)
             log(EventType::Info, origin, st.zone_id, id, static_cast<uint32_t>(d), "step_clamped_max",
                 std::to_string(cfg_->adjust_pct) + "%", now, wt);
-        RunItem it;
-        it.origin = origin;
-        it.zone_id = z->id;
-        it.program_id = id;
-        it.duration_s = static_cast<uint32_t>(d);
-        items.push_back(it);
+        // Cycle & Soak (ADR-042): one queue item per cycle; cycles after the first wait for the soak time.
+        const uint32_t n = step_cycles(*z, static_cast<uint32_t>(d));
+        for (uint32_t k = 1; k <= n; ++k) {
+            RunItem it;
+            it.origin = origin;
+            it.zone_id = z->id;
+            it.program_id = id;
+            it.duration_s = cycle_seconds(static_cast<uint32_t>(d), n, k);
+            it.interleave = p->interleave;
+            if (n > 1) {
+                it.cycle = static_cast<uint8_t>(k);
+                it.cycles = static_cast<uint8_t>(n);
+                it.soak_s = k > 1 ? z->soak_s : 0;
+            }
+            items.push_back(it);
+        }
+        ++steps;
         sum_ms += d * 1000;
     }
     if (items.empty()) { r.err = Err::ProgramEmpty; return r; }
@@ -468,7 +498,8 @@ CommandResult Controller::start_program(uint16_t id, Origin origin, uint64_t now
         queue_.push_back(it);
     }
     log(EventType::ProgramQueued, origin, 0, id, static_cast<uint32_t>(sum_ms / 1000), "queued",
-        std::to_string(items.size()) + " steps", now, wt);
+        std::to_string(steps) + " steps" + (items.size() != steps ? " " + std::to_string(items.size()) + " cycles" : ""),
+        now, wt);
     r.value = prun;
     advance(now, wt);
     return r;
@@ -560,6 +591,84 @@ CommandResult Controller::set_maintenance(bool on, Origin origin, uint64_t now, 
     return r;
 }
 
+// Service-mode quick test (ADR-041): every enabled zone in configuration order, one after another without the
+// configured pause. Break-before-make stays: the next zone opens only after the previous OFF was confirmed.
+CommandResult Controller::start_service_test(const Command& c, uint64_t now, const WallTime& wt) {
+    CommandResult r;
+    if (mode_ == Mode::Fault) { r.err = Err::Fault; return r; }
+    if (!is_armed(mode_)) { r.err = Err::Disarmed; return r; }
+    if (mode_ != Mode::Service) { r.err = Err::ServiceModeRequired; return r; }
+    if (inputs_.function_active_or_unknown(InputFunction::Stop)) { r.err = Err::StopInputActive; return r; }
+    if (test_total_ || has_current_ || !queue_.empty() || phase_ != Phase::Idle) { r.err = Err::Busy; return r; }
+    const uint32_t dur = c.duration_s ? c.duration_s : kDefaultServiceTestS;
+    if (dur < 1 || dur > cfg_->limits.service_max_s) { r.err = Err::InvalidDuration; return r; }
+    std::vector<RunItem> items;
+    uint64_t sum_ms = 0;
+    for (const Zone& z : cfg_->zones) {
+        if (!z.enabled) continue;
+        if (outs_.state(z.output) == OutState::Unknown) { r.err = Err::OutputUnknown; return r; }
+        if (!outs_.output_healthy(z.output)) { r.err = Err::OutputUnavailable; return r; }
+        RunItem it;
+        it.origin = c.origin;
+        it.zone_id = z.id;
+        it.duration_s = std::min(dur, z.max_s);
+        it.test = true;
+        items.push_back(it);
+        sum_ms += it.duration_s * 1000ull;
+    }
+    if (items.empty()) { r.err = Err::NoZones; return r; }
+    if (items.size() > static_cast<size_t>(kMaxQueue)) { r.err = Err::QueueFull; return r; }
+    if (projected_busy_ms(now, sum_ms, 0) > cfg_->limits.cycle_max_s * 1000ull) { r.err = Err::CycleLimit; return r; }
+    for (RunItem& it : items) {
+        it.run_id = next_run_id_++;
+        queue_.push_back(it);
+    }
+    test_total_ = static_cast<uint8_t>(items.size());
+    test_duration_s_ = dur;
+    log(EventType::Info, c.origin, 0, 0, test_total_, "service_test_started", std::to_string(dur) + " s", now, wt);
+    r.value = test_total_;
+    advance(now, wt);
+    return r;
+}
+
+size_t Controller::test_items_left() const {
+    size_t n = has_current_ && current_.test ? 1 : 0;
+    for (const RunItem& q : queue_) n += q.test ? 1 : 0;
+    return n;
+}
+
+void Controller::end_test(const char* reason, uint64_t now, const WallTime& wt) {
+    if (!test_total_) return;
+    const uint32_t done = static_cast<uint32_t>(test_total_ - std::min<size_t>(test_total_, test_items_left()));
+    test_total_ = 0;
+    log(EventType::Info, Origin::System, 0, 0, done, "service_test_finished", reason, now, wt);
+    bump();
+}
+
+CommandResult Controller::stop_service_test(Origin origin, uint64_t now, const WallTime& wt) {
+    CommandResult r;
+    if (!test_total_) return r;  // nothing running: stopping is idempotent
+    end_test("stopped", now, wt);  // first: counts the zones done before anything is removed
+    queue_.erase(std::remove_if(queue_.begin(), queue_.end(), [](const RunItem& q) { return q.test; }), queue_.end());
+    if (has_current_ && current_.test) {
+        current_.origin = origin;
+        close_current(now, wt, "stopped");
+    }
+    advance(now, wt);
+    return r;
+}
+
+CommandResult Controller::reset_usage(const Command& c, uint64_t now, const WallTime& wt) {
+    CommandResult r;
+    UsageTarget t;
+    if (!parse_usage_target(c.code, t)) { r.err = Err::BadRequest; return r; }
+    if (!usage_.reset(t, c.detail, c.id, wt)) { r.err = Err::NotFound; return r; }
+    std::string what = c.code;
+    if (t == UsageTarget::Output) what += " " + c.detail;
+    log(EventType::Info, c.origin, t == UsageTarget::Zone ? c.id : 0, 0, 0, "usage_reset", what, now, wt);
+    return r;
+}
+
 CommandResult Controller::apply_config(const Command& c, uint64_t now, const WallTime& wt) {
     CommandResult r;
     if (!c.config) { r.err = Err::BadRequest; return r; }
@@ -587,6 +696,12 @@ CommandResult Controller::apply_config(const Command& c, uint64_t now, const Wal
         if (!z || it->second > z->max_s) it = manual_duration_.erase(it);
         else ++it;
     }
+    zone_end_ms_.clear();  // nothing queued (checked above): no soak can be pending
+    {
+        std::vector<uint16_t> ids;
+        for (const Zone& z : cfg_->zones) ids.push_back(z.id);
+        usage_.prune(ids);
+    }
     next_dirty_ = true;
     clear_alarm("config_invalid", now, wt);
     log(EventType::ConfigApplied, c.origin, 0, 0, cfg_->revision, "applied", "", now, wt);
@@ -595,6 +710,7 @@ CommandResult Controller::apply_config(const Command& c, uint64_t now, const Wal
 }
 
 void Controller::stop_all(Origin origin, const char* reason, uint64_t now, const WallTime& wt, uint64_t requested_ms) {
+    end_test("stop_all", now, wt);
     bool had_current = has_current_;
     RunItem cur = current_;
     uint32_t ran_s = (had_current && phase_ == Phase::Watering) ? static_cast<uint32_t>((now - zone_started_ms_) / 1000) : 0;
@@ -618,6 +734,7 @@ void Controller::stop_all(Origin origin, const char* reason, uint64_t now, const
 }
 
 void Controller::enter_fault(const std::string& code, const std::string& detail, uint64_t now, const WallTime& wt) {
+    end_test("fault", now, wt);
     raise(code, Severity::Critical, detail, now, wt);
     // Fault events are momentary: they stay latched until acknowledged, but are not a persisting condition.
     // Persisting conditions (output_unknown) are cleared only by successful recovery.
@@ -641,18 +758,26 @@ void Controller::enter_fault(const std::string& code, const std::string& detail,
     bump();
 }
 
-void Controller::after_zone(uint64_t now) {
+void Controller::after_zone(uint64_t now, bool prev_test) {
+    bump();
     if (!queue_.empty() && is_armed(mode_)) {
-        phase_ = Phase::Gap;
-        phase_deadline_ms_ = now + cfg_->limits.gap_s * 1000ull;
-    } else if (master_open_) {
+        uint64_t gap_ms = cfg_->limits.gap_s * 1000ull;
+        if (prev_test && queue_.front().test) gap_ms = 0;  // quick test: no pause (ADR-041)
+        uint64_t ready = 0;
+        if (pick_next(now + gap_ms, ready) >= 0) {
+            phase_ = Phase::Gap;
+            phase_deadline_ms_ = now + gap_ms;
+            return;
+        }
+        // Cycle & Soak (ADR-042): nothing may start by the end of the gap - close the master valve and soak.
+    }
+    if (master_open_) {
         phase_ = Phase::PostClose;
         phase_deadline_ms_ = now + cfg_->master.lag_s * 1000ull;
     } else {
-        phase_ = Phase::Idle;
+        phase_ = Phase::Idle;  // advance() moves on to the next item or into Phase::Soak
         busy_ = false;
     }
-    bump();
 }
 
 bool Controller::open_current(uint64_t now, const WallTime& wt) {
@@ -661,7 +786,7 @@ bool Controller::open_current(uint64_t now, const WallTime& wt) {
         log(EventType::ZoneStopped, current_.origin, current_.zone_id, current_.program_id, 0,
             !z || !z->enabled ? "skipped_unavailable" : "skipped_output_unavailable", "", now, wt);
         has_current_ = false;
-        after_zone(now);
+        after_zone(now, current_.test);
         return true;
     }
     Err e = outs_.turn_on(z->output, is_armed(mode_), now);
@@ -673,7 +798,10 @@ bool Controller::open_current(uint64_t now, const WallTime& wt) {
     zone_started_ms_ = now;
     deadline_ms_ = now + current_.duration_s * 1000ull;
     log(EventType::ZoneStarted, current_.origin, current_.zone_id, current_.program_id, current_.duration_s,
-        current_.program_id ? "program" : "manual", "", now, wt);
+        current_.test ? "test" : current_.program_id ? "program" : "manual",
+        current_.cycles > 1 ? "cycle " + std::to_string(current_.cycle) + "/" + std::to_string(current_.cycles)
+                            : std::string(),
+        now, wt);
     bump();
     return true;
 }
@@ -681,11 +809,13 @@ bool Controller::open_current(uint64_t now, const WallTime& wt) {
 void Controller::close_current(uint64_t now, const WallTime& wt, const char* reason) {
     if (!has_current_) return;
     const Zone* z = cfg_->zone(current_.zone_id);
-    uint32_t ran_s = phase_ == Phase::Watering ? static_cast<uint32_t>((now - zone_started_ms_) / 1000) : 0;
+    const bool watered = phase_ == Phase::Watering;
+    uint32_t ran_s = watered ? static_cast<uint32_t>((now - zone_started_ms_) / 1000) : 0;
     Err e = Err::Ok;
     if (z) e = outs_.turn_off(z->output, now);
     RunItem done = current_;
     has_current_ = false;
+    if (watered) zone_end_ms_[done.zone_id] = now;  // soak of the next cycle counts from here (ADR-042)
     log(EventType::ZoneStopped, done.origin, done.zone_id, done.program_id, ran_s, reason, "", now, wt);
     if (e != Err::Ok) {
         enter_fault("output_write_failed", (z ? z->output.str() : std::string("?")) + ":off", now, wt);
@@ -695,7 +825,55 @@ void Controller::close_current(uint64_t now, const WallTime& wt, const char* rea
         std::none_of(queue_.begin(), queue_.end(), [&](const RunItem& q) { return q.program_run == done.program_run; })) {
         log(EventType::ProgramFinished, done.origin, 0, done.program_id, 0, reason, "", now, wt);
     }
-    after_zone(now);
+    if (done.test && test_items_left() == 0) end_test(reason, now, wt);
+    after_zone(now, done.test);
+}
+
+uint64_t Controller::ready_at(const RunItem& it) const {
+    if (it.soak_s == 0) return 0;
+    auto e = zone_end_ms_.find(it.zone_id);
+    return e == zone_end_ms_.end() ? 0 : e->second + it.soak_s * 1000ull;
+}
+
+int Controller::pick_next(uint64_t now, uint64_t& ready) const {
+    ready = std::numeric_limits<uint64_t>::max();
+    if (queue_.empty()) return -1;
+    const RunItem& front = queue_.front();
+    // Interleaving looks at the whole program run at the front; runs are never mixed.
+    size_t n = 1;
+    if (front.program_run != 0 && front.interleave)
+        while (n < queue_.size() && queue_[n].program_run == front.program_run) ++n;
+    for (size_t i = 0; i < n; ++i) {
+        const RunItem& it = queue_[i];
+        bool blocked = false;  // an earlier cycle of the same zone goes first
+        for (size_t j = 0; j < i && !blocked; ++j) blocked = queue_[j].zone_id == it.zone_id;
+        if (blocked) continue;
+        const uint64_t at = ready_at(it);
+        if (at <= now) return static_cast<int>(i);
+        ready = std::min(ready, at);
+    }
+    return -1;
+}
+
+RunItem Controller::take_queued(int idx) {
+    auto it = queue_.begin() + idx;
+    RunItem r = *it;
+    queue_.erase(it);
+    return r;
+}
+
+void Controller::note_started(uint64_t now, const WallTime& wt) {
+    if (current_.program_id == 0 || current_.program_run == started_run_) return;
+    started_run_ = current_.program_run;
+    log(EventType::ProgramStarted, current_.origin, 0, current_.program_id, 0, "started", "", now, wt);
+}
+
+uint16_t Controller::open_program() const {
+    if (current_.program_run == 0 || current_.program_run != started_run_) return 0;
+    const bool open = (has_current_ && phase_ != Phase::Idle) ||
+                      std::any_of(queue_.begin(), queue_.end(),
+                                  [&](const RunItem& q) { return q.program_run == current_.program_run; });
+    return open ? current_.program_id : 0;
 }
 
 void Controller::advance(uint64_t now, const WallTime& wt) {
@@ -711,13 +889,19 @@ void Controller::advance(uint64_t now, const WallTime& wt) {
                     bump();
                     return;
                 }
-                current_ = queue_.front();
-                queue_.pop_front();
+                uint64_t ready = 0;
+                const int idx = pick_next(now, ready);
+                if (idx < 0) {  // Cycle & Soak: every zone of the run is still soaking (ADR-042)
+                    phase_ = Phase::Soak;
+                    phase_deadline_ms_ = ready;
+                    bump();
+                    return;
+                }
+                current_ = take_queued(idx);
                 has_current_ = true;
                 busy_ = true;
                 busy_since_ms_ = now;
-                if (current_.program_id != 0)
-                    log(EventType::ProgramStarted, current_.origin, 0, current_.program_id, 0, "started", "", now, wt);
+                note_started(now, wt);
                 {
                     const Zone* cz = cfg_->zone(current_.zone_id);
                     if (cz && cz->enabled && !outs_.output_healthy(cz->output)) {
@@ -757,8 +941,11 @@ void Controller::advance(uint64_t now, const WallTime& wt) {
             case Phase::Gap: {
                 if (now < phase_deadline_ms_) return;
                 if (!queue_.empty() && is_armed(mode_) && outs_.pending()) return;  // previous OFF unconfirmed
-                if (queue_.empty() || !is_armed(mode_)) {
-                    queue_.clear();
+                uint64_t ready = 0;
+                const int idx = !queue_.empty() && is_armed(mode_) ? pick_next(now, ready) : -1;
+                if (idx < 0) {
+                    // Queue emptied or disarmed meanwhile; or (Cycle & Soak) nothing may start yet: the items stay.
+                    if (!is_armed(mode_)) queue_.clear();
                     if (master_open_) {
                         phase_ = Phase::PostClose;
                         phase_deadline_ms_ = now + cfg_->master.lag_s * 1000ull;
@@ -769,12 +956,9 @@ void Controller::advance(uint64_t now, const WallTime& wt) {
                     bump();
                     continue;
                 }
-                uint32_t prev_run = current_.program_run;
-                current_ = queue_.front();
-                queue_.pop_front();
+                current_ = take_queued(idx);
                 has_current_ = true;
-                if (current_.program_id != 0 && current_.program_run != prev_run)
-                    log(EventType::ProgramStarted, current_.origin, 0, current_.program_id, 0, "started", "", now, wt);
+                note_started(now, wt);
                 if (!open_current(now, wt)) return;
                 continue;
             }
@@ -789,6 +973,12 @@ void Controller::advance(uint64_t now, const WallTime& wt) {
                 }
                 phase_ = Phase::Idle;
                 busy_ = false;
+                bump();
+                continue;
+            case Phase::Soak:
+                // Everything is closed; the busy period (cycle limit) has ended. STOP/disarm clear the queue.
+                if (!queue_.empty() && is_armed(mode_) && now < phase_deadline_ms_) return;
+                phase_ = Phase::Idle;
                 bump();
                 continue;
         }
@@ -941,8 +1131,10 @@ void Controller::tick(uint64_t now, const WallTime& wt) {
         bump();
     }
 
+    usage_.set_time(wt);
     if (rearm_pending_ || resume_pending_) restore_step(now, wt);
     advance(now, wt);
+    if (test_total_ && test_items_left() == 0) end_test("completed", now, wt);  // last test zone was skipped
     if (resumes_ && !busy_ && !has_current_ && queue_.empty()) resumes_ = 0;  // the resumed run has ended
     run_scheduler(now, wt);
 
@@ -987,6 +1179,9 @@ void Controller::fill(StatusSnapshot& s, uint64_t now, const WallTime& wt) const
     s.boot = boot_;
     s.rearm_pending = rearm_pending_;
     s.resume_pending = resume_pending_;
+    s.test_total = test_total_;
+    s.test_duration_s = test_duration_s_;
+    s.usage = usage_.snapshot();
     s.resume_until_utc = resume_pending_ && resume_.utc
                              ? resume_.utc + static_cast<int64_t>(cfg_->power_loss.resume_window_min) * 60
                              : 0;

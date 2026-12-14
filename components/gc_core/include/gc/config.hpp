@@ -31,6 +31,10 @@ struct Zone {
     bool enabled = true;
     uint32_t default_s = kDefaultZoneS;
     uint32_t max_s = kDefaultZoneMaxS;
+    // Cycle & Soak (ADR-042), program runs only: water at most cycle_s at a time (0 = off), then let it soak
+    // for at least soak_s before the next cycle of this zone.
+    uint32_t cycle_s = 0;
+    uint32_t soak_s = 0;
 };
 
 struct ProgramStep {
@@ -45,6 +49,7 @@ struct Program {
     std::vector<ProgramStep> steps;
     uint8_t weekdays = 0;                // bit0 = Monday .. bit6 = Sunday
     std::vector<uint16_t> start_minutes;  // minutes after local midnight, sorted, unique
+    bool interleave = true;               // Cycle & Soak: water other zones while one soaks (ADR-042)
 };
 
 struct Limits {
@@ -165,8 +170,15 @@ struct Inventory {
 Config default_config(const Inventory& inv);
 // Step duration after the percentage adjustment, clamped to the zone maximum (0 = step skipped).
 uint32_t adjusted_step_seconds(const Config& c, const Zone& z, uint32_t duration_s);
-// Worst-case busy time of one program run from idle (adjusted steps, gaps between them, master lead/lag).
+// Worst-case busy time of one program run from idle (adjusted steps split into their cycles, gaps between all
+// of them, master lead/lag). Soak waits are not deducted: with interleaving the run may never pause.
 uint64_t program_run_seconds(const Config& c, const Program& p);
+// Cycle & Soak (ADR-042): cycles a step of `duration_s` (already adjusted) takes on zone z (1 = not split), and
+// the length of cycle k (1-based) of n: equal parts, the first (duration_s % n) cycles one second longer.
+uint32_t step_cycles(const Zone& z, uint32_t duration_s);
+uint32_t cycle_seconds(uint32_t duration_s, uint32_t n, uint32_t k);
+// Queue items one run of the program takes (every cycle of every step that would run).
+size_t program_run_items(const Config& c, const Program& p);
 
 // Parse JSON text into a Config (structural checks). Returns false and fills errs on failure.
 bool config_from_json(const cJSON* root, Config& out, Errors& errs);

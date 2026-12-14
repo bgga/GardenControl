@@ -17,6 +17,7 @@
 #include "gc/safe_outputs.hpp"
 #include "gc/scheduler.hpp"
 #include "gc/tz.hpp"
+#include "gc/usage.hpp"
 
 namespace gc {
 
@@ -59,6 +60,10 @@ struct StatusSnapshot {
     bool rearm_pending = false;
     bool resume_pending = false;
     int64_t resume_until_utc = 0;  // latest resume (0 = time of the interruption unknown)
+    // Service-mode quick test (ADR-041): zones in the running test (0 = none) and its duration per zone.
+    uint8_t test_total = 0;
+    uint32_t test_duration_s = 0;
+    std::shared_ptr<const UsageSnapshot> usage;  // usage counters (ADR-043)
 };
 
 class Controller {
@@ -75,6 +80,9 @@ public:
     static constexpr uint32_t kResumeMinS = 10;             // shorter remainders of the interrupted zone are dropped
 
     Controller(SafeOutputs& outputs, EventLog& log, uint8_t input_channels);
+    ~Controller();
+    Controller(const Controller&) = delete;
+    Controller& operator=(const Controller&) = delete;
 
     void boot(ConfigPtr cfg, const BootInfo& info, uint64_t now_ms, const WallTime& wt);
     CommandResult handle(const Command& c, uint64_t now_ms, const WallTime& wt);
@@ -99,6 +107,9 @@ public:
     bool power_state_due(uint64_t now) const;
     std::string export_power_state(uint64_t now, const WallTime& wt);
 
+    // Usage counters (ADR-043): import the saved record before boot(), save export_state() when save_due().
+    UsageCounters& usage() { return usage_; }
+
 private:
     CommandResult start_zone(const Command& c, uint64_t now, const WallTime& wt);
     CommandResult start_program(uint16_t id, Origin origin, uint64_t now, const WallTime& wt, int64_t sched_utc);
@@ -107,11 +118,23 @@ private:
     CommandResult set_mode(Mode m, Origin origin, uint64_t now, const WallTime& wt);
     CommandResult apply_config(const Command& c, uint64_t now, const WallTime& wt);
     CommandResult set_maintenance(bool on, Origin origin, uint64_t now, const WallTime& wt);
+    CommandResult start_service_test(const Command& c, uint64_t now, const WallTime& wt);
+    CommandResult stop_service_test(Origin origin, uint64_t now, const WallTime& wt);
+    CommandResult reset_usage(const Command& c, uint64_t now, const WallTime& wt);
+    void end_test(const char* reason, uint64_t now, const WallTime& wt);
+    size_t test_items_left() const;
 
     void advance(uint64_t now, const WallTime& wt);
     bool open_current(uint64_t now, const WallTime& wt);
     void close_current(uint64_t now, const WallTime& wt, const char* reason);
-    void after_zone(uint64_t now);
+    void after_zone(uint64_t now, bool prev_test);
+    // Cycle & Soak (ADR-042): index into queue_ of the item that may start at `now` (-1 = none); `ready_at` = when
+    // the first waiting one may. Only the program run at the front of the queue is considered.
+    int pick_next(uint64_t now, uint64_t& ready_at) const;
+    uint64_t ready_at(const RunItem& it) const;
+    RunItem take_queued(int idx);
+    void note_started(uint64_t now, const WallTime& wt);  // program_started once per run
+    uint16_t open_program() const;
     void enter_fault(const std::string& code, const std::string& detail, uint64_t now, const WallTime& wt);
     void raise(const std::string& code, Severity sev, const std::string& detail, uint64_t now, const WallTime& wt,
                bool latch = false);
@@ -205,6 +228,12 @@ private:
     bool power_written_ = false;
     Mode rearm_mode_ = Mode::Disarmed;
     uint8_t resumes_ = 0;  // resumes of the run in progress
+
+    std::map<uint16_t, uint64_t> zone_end_ms_;  // Cycle & Soak: when each zone last stopped watering
+    uint32_t started_run_ = 0;                  // program run whose program_started is logged last
+    uint32_t test_duration_s_ = 0;
+    uint8_t test_total_ = 0;                    // zones in the running quick test (0 = none)
+    UsageCounters usage_;
 };
 
 }  // namespace gc

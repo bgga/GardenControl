@@ -326,3 +326,61 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   Rozbrojenie dociera do flash w ciągu około 100 ms; zanik zasilania w tym oknie może przywrócić poprzedni tryb.
   Przycisk RESET działa jak zanik zasilania, do zatrzymania służy STOP (rozbrojenie jest zapisywane). Niezależne
   odcięcie zasilania zaworów (ADR-031) pozostaje obowiązkowe.
+
+## ADR-041 — Szybki test sekcji w trybie serwisowym (2026-12-14)
+- Kontekst: sprawdzenie przekaźników i elektrozaworów wymagało ręcznego startu każdej sekcji z osobno ustawionym
+  czasem. Prośba właściciela 2026-12-14: jeden przycisk, każda sekcja po 10 s, bez przerwy między przełączeniami.
+- Decyzja:
+  - Polecenie `POST service/test` (`duration_s` 1–`limits.service_max_s`, domyślnie 10) i `POST service/test/stop`.
+    Tylko w trybie `service`, gdy nic nie podlewa i nie czeka w kolejce, przy zwolnionym wejściu STOP, ze znanym
+    stanem i sprawnym odczytem wyjść sekcji. Sterownik kolejkuje wszystkie włączone sekcje w kolejności konfiguracji,
+    każdą na `min(duration_s, max_s sekcji)`; sekcje wyłączone są pomijane. Obowiązuje limit cyklu.
+  - Między sekcjami testu nie ma przerwy `limits.gap_s` (prośba właściciela). Break-before-make zostaje: kolejna
+    sekcja włącza się dopiero po zapisie OFF poprzedniej potwierdzonym odczytem rejestru (przy wyjściach
+    asynchronicznych — po potwierdzeniu sterownika), nadal najwyżej jedna sekcja naraz. Zawór główny jak zwykle:
+    otwiera się przed pierwszą sekcją, zostaje otwarty między sekcjami testu i zamyka po ostatniej.
+  - Test kończy STOP (rozbraja) albo `service/test/stop` (tryb serwisowy zostaje). Zdarzenia `info`
+    `service_test_started` (liczba sekcji, czas) i `service_test_finished` (`completed` albo `stopped`);
+    `GET status` → `service_test` (`total`, `done`, `duration_s`) albo `null`.
+  - Przekaźniki bez przypisanej sekcji nie są testowane: firmware sterownika włącza tylko jawnie przypisane wyjścia
+    (SAFETY.md). Do nich służy obraz commissioning.
+- Konsekwencje: test z wodą otwiera po kolei wszystkie włączone sekcje — obowiązują zasady próby z wodą (SAFETY.md).
+  Zachowanie przekaźników przy przełączaniu bez przerwy na płytce: HIL-29 (UNVERIFIED_HARDWARE do wykonania).
+
+## ADR-042 — Cycle & Soak z przeplataniem sekcji (2026-12-14)
+- Kontekst: P1 (REQUIREMENTS) przewiduje Cycle & Soak — podlewanie w krótszych cyklach z przerwą na wsiąkanie, aby
+  woda nie spływała. Prośba właściciela 2026-12-14: z możliwością przeplatania sekcji.
+- Decyzja:
+  - Sekcja: `cycle_s` (0 = wyłączone, inaczej 60–`max_s`) i `soak_s` (minimalne wsiąkanie, 60–14400 przy włączonym
+    `cycle_s`). Program: `interleave` (domyślnie `true`). Starsze konfiguracje bez pól = bez Cycle & Soak.
+  - Dotyczy przebiegów programów (z harmonogramu i ręcznego startu programu). Ręczny start sekcji i test serwisowy
+    podlewają bez podziału — czas podaje użytkownik.
+  - Czas kroku po korekcie procentowej jest dzielony na `ceil(czas / cycle_s)` równych cykli (różnica najwyżej 1 s).
+    Każdy cykl to osobna pozycja kolejki; przebieg programu mieści się w kolejce (32 pozycje — walidacja
+    `too_many_cycles`).
+  - Wybór następnego cyklu dotyczy tylko przebiegu na początku kolejki (przebiegi się nie mieszają). Bez przeplatania:
+    kroki po kolei, kolejny cykl sekcji czeka do końca wsiąkania. Z przeplataniem: pierwsza w kolejności pozycja,
+    której sekcja skończyła wsiąkanie; cykle jednej sekcji zachowują kolejność. Wsiąkanie liczone zegarem
+    monotonicznym od końca poprzedniego cyklu tej sekcji (to minimum, może trwać dłużej).
+  - Gdy nic nie może podlewać, zawór główny się zamyka (`lag_s`), a sterownik przechodzi w nową fazę `soak` —
+    okres pracy (limit cyklu) kończy się i liczy od nowa przy następnym cyklu. Walidacja programu liczy jak dotąd
+    sumę podlewania z przerwami między wszystkimi cyklami i zaworem głównym (wsiąkanie nie zmniejsza budżetu).
+  - Po zaniku zasilania (ADR-040) cykle są wznawiane; sekcje z pozostałymi cyklami czekają pełne wsiąkanie od
+    wznowienia.
+- Konsekwencje: nowa wartość `phase` = `soak` w REST, MQTT i schemacie `state`; serwer pokazuje ją jako fazę.
+  Przebieg programu trwa dłużej niż suma kroków; dioda pokazuje podlewanie (przebieg w toku) także w czasie
+  wsiąkania.
+
+## ADR-043 — Liczniki eksploatacyjne przekaźników i zaworów (2026-12-14)
+- Kontekst: prośba właściciela 2026-12-14 — liczniki eksploatacyjne przekaźników i elektrozaworów (zużycie styków,
+  planowanie wymiany).
+- Decyzja:
+  - `SafeOutputs` zgłasza każde załączenie i wyłączenie przypisanego wyjścia (obserwator w wątku silnika). Liczone:
+    wyjście (przekaźnik) — załączenia i czas pracy; sekcja (zawór) — otwarcia i czas pracy; zawór główny osobno.
+    Czas dopisywany przy wyjściu ze stanu ON (także do UNKNOWN). Każdy licznik ma datę początku (pierwszy znany czas
+    albo zerowanie).
+  - Zapis w NVS (`op_counters`) przez zadanie serwisowe, najwyżej raz na 60 s po zmianie. Przy zaniku zasilania może
+    przepaść do 60 s zmian i czas pracy sekcji podlewającej w tej chwili.
+  - `GET usage`; `POST usage/reset` (cel `all`, `output`, `zone`, `master`) tylko sesją hasłem.
+  - To liczba poleceń firmware, nie pomiar styków ani przepływu. Obraz commissioning nie liczy.
+- Konsekwencje: bez progów zużycia i alarmów (backlog P2). Liczniki nie wpływają na sterowanie.

@@ -74,6 +74,8 @@ struct Net {
     bool sched_dirty = false;
     std::string power_pending;  // power-loss record (ADR-040), newest wins
     bool power_dirty = false;
+    std::string usage_pending;  // usage counters (ADR-043), newest wins
+    bool usage_dirty = false;
     std::atomic<bool> rtc_write{false};
     std::atomic<bool> sntp_synced{false};
 };
@@ -564,8 +566,8 @@ static void service_task(void*) {
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(100));
         {
-            std::string pending, power;
-            bool write = false, write_power = false;
+            std::string pending, power, usage;
+            bool write = false, write_power = false, write_usage = false;
             {
                 std::lock_guard<std::mutex> lk(s_net.persist_mu);
                 if (s_net.sched_dirty) {
@@ -578,10 +580,16 @@ static void service_task(void*) {
                     s_net.power_dirty = false;
                     write_power = true;
                 }
+                if (s_net.usage_dirty) {
+                    usage.swap(s_net.usage_pending);
+                    s_net.usage_dirty = false;
+                    write_usage = true;
+                }
             }
             // The power-loss record first: a disarm must reach flash before anything less important.
             if (write_power && !s_net.app->kv.set("pl_state", power)) ESP_LOGW(TAG, "power-loss record not saved");
             if (write) s_net.app->kv.set("sched_fired", pending);
+            if (write_usage && !s_net.app->kv.set("op_counters", usage)) ESP_LOGW(TAG, "usage counters not saved");
         }
         uint64_t now = mono_ms();
         if (s_net.rtc_write.exchange(false) || (s_net.sntp_synced && now - last_rtc > 6ull * 3600 * 1000)) {
@@ -614,6 +622,12 @@ void net_power_persist(const std::string& s) {
     std::lock_guard<std::mutex> lk(s_net.persist_mu);
     s_net.power_pending = s;
     s_net.power_dirty = true;
+}
+
+void net_usage_persist(const std::string& s) {
+    std::lock_guard<std::mutex> lk(s_net.persist_mu);
+    s_net.usage_pending = s;
+    s_net.usage_dirty = true;
 }
 
 void net_start(App& a) {

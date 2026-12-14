@@ -82,7 +82,15 @@ void SafeOutputs::configure(const Config& cfg) {
 // After OFF writes: a channel whose readback still shows ON is not off (write ACKed without switching,
 // stuck register). Unreadable drivers keep the write result; readback failures are handled by
 // verify_readback(). Returns false when any channel of `d` (or only `channel`) is still on.
-bool SafeOutputs::confirm_off(IOutputDriver* d, uint8_t channel) {
+void SafeOutputs::set_state(OutputChannelState& c, OutState s, uint64_t now_ms) {
+    const OutState old = c.state;
+    c.state = s;
+    if (!observer_ || old == s) return;
+    if (s == OutState::On) observer_->switched_on(c, now_ms);
+    else if (old == OutState::On) observer_->switched_off(c, now_ms > c.on_since_ms ? now_ms - c.on_since_ms : 0, now_ms);
+}
+
+bool SafeOutputs::confirm_off(IOutputDriver* d, uint8_t channel, uint64_t now_ms) {
     uint32_t mask = 0;
     if (d->read_back(mask) != HalStatus::Ok) return true;
     bool ok = true;
@@ -90,7 +98,7 @@ bool SafeOutputs::confirm_off(IOutputDriver* d, uint8_t channel) {
         if (c.ref.driver != d->id() || c.state != OutState::Off) continue;
         if (channel && c.ref.channel != channel) continue;
         if ((mask >> (c.ref.channel - 1)) & 1u) {
-            c.state = OutState::Unknown;
+            set_state(c, OutState::Unknown, now_ms);
             ok = false;
         }
     }
@@ -98,7 +106,6 @@ bool SafeOutputs::confirm_off(IOutputDriver* d, uint8_t channel) {
 }
 
 bool SafeOutputs::all_off(uint64_t now_ms) {
-    (void)now_ms;
     bool ok = true;
     for (IOutputDriver* d : drivers_) {
         HalStatus st = d->all_off();
@@ -106,21 +113,21 @@ bool SafeOutputs::all_off(uint64_t now_ms) {
         for (auto& c : ch_) {
             if (c.ref.driver != d->id()) continue;
             if (st == HalStatus::Ok) {
-                c.state = OutState::Off;
+                set_state(c, OutState::Off, now_ms);
                 any_written = true;
                 continue;
             }
             // Bulk write failed: try channel by channel; failures remain UNKNOWN. A timeout means the device
             // is unreachable - per-channel retries would only multiply the blocking time (e.g. Modbus).
             if (st != HalStatus::Timeout && d->set(c.ref.channel, false) == HalStatus::Ok) {
-                c.state = OutState::Off;
+                set_state(c, OutState::Off, now_ms);
                 any_written = true;
             } else {
-                c.state = OutState::Unknown;
+                set_state(c, OutState::Unknown, now_ms);
                 ok = false;
             }
         }
-        if (any_written && !confirm_off(d, 0)) ok = false;
+        if (any_written && !confirm_off(d, 0, now_ms)) ok = false;
     }
     master_idle_since_ms_ = 0;
     return ok;
@@ -143,27 +150,26 @@ Err SafeOutputs::turn_on(const OutputRef& ref, bool armed, uint64_t now_ms) {
     }
     HalStatus st = d->set(ref.channel, true);
     if (st == HalStatus::Ok) {
-        c->state = OutState::On;
         c->on_since_ms = now_ms;
+        set_state(*c, OutState::On, now_ms);
         return Err::Ok;
     }
     // Write failed: the latch may or may not have changed. Try to force it off.
-    c->state = d->set(ref.channel, false) == HalStatus::Ok ? OutState::Off : OutState::Unknown;
+    set_state(*c, d->set(ref.channel, false) == HalStatus::Ok ? OutState::Off : OutState::Unknown, now_ms);
     return Err::HalError;
 }
 
 Err SafeOutputs::turn_off(const OutputRef& ref, uint64_t now_ms) {
-    (void)now_ms;
     OutputChannelState* c = find(ref);
     IOutputDriver* d = driver(ref.driver);
     if (!c || !d) return Err::OutputUnavailable;
     for (int attempt = 0; attempt < 2; ++attempt) {
         if (d->set(ref.channel, false) == HalStatus::Ok) {
-            c->state = OutState::Off;
-            if (confirm_off(d, ref.channel)) return Err::Ok;
+            set_state(*c, OutState::Off, now_ms);
+            if (confirm_off(d, ref.channel, now_ms)) return Err::Ok;
         }
     }
-    c->state = OutState::Unknown;
+    set_state(*c, OutState::Unknown, now_ms);
     return Err::HalError;
 }
 
@@ -221,7 +227,7 @@ void SafeOutputs::verify_readback(uint64_t now_ms, std::vector<SupervisorViolati
             bool latched_on = (mask >> (c.ref.channel - 1)) & 1u;
             bool commanded_on = c.state == OutState::On;
             if (latched_on != commanded_on) {
-                c.state = OutState::Unknown;
+                set_state(c, OutState::Unknown, now_ms);
                 bool ok = turn_off(c.ref, now_ms) == Err::Ok;
                 out.push_back({c.ref, "readback_mismatch", ok});
             }
