@@ -1,5 +1,7 @@
 import json
 
+import httpx
+
 from conftest import adopt, wait_for
 from fake_device import TOKEN
 
@@ -17,6 +19,15 @@ def test_adopt_verifies_identity_and_token(admin, device):
     device.reachable = False
     assert adopt(c).json()["error"] == "device_unreachable"
     device.reachable = True
+    # An HTTP error of the controller is reported with its status (was a TypeError -> HTTP 500: "status" clashed
+    # with the ApiError parameter).
+    orig = device.handle
+    device.handle = lambda req: httpx.Response(503, json={"error": "busy"}) if req.url.path.endswith("/info") else orig(req)
+    app.state.ctx.manager.rest_transport = device.transport()
+    r = adopt(c)
+    assert r.status_code == 409 and r.json() == {"error": "device_info_failed", "status": 503}, r.text
+    device.handle = orig
+    app.state.ctx.manager.rest_transport = device.transport()
     r = adopt(c)
     assert r.status_code == 200, r.text
     d = r.json()["device"]

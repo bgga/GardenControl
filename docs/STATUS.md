@@ -621,4 +621,12 @@ Bez sprzętu:
 - CI: obszar `docker` (obraz `edge`) bez głównego `VERSION`; `docker_smoke.sh` porównuje z `server/VERSION`;
   `collect_releases.sh` liczy do limitu tylko tagi firmware.
 - Środowisko `release` nie ma reguł gałęzi/tagów (sprawdzone przez API), więc tagi `server-v*` mogą z niego korzystać.
-- Następny krok (zlecony): lista wydań firmware z repozytorium zamiast wpisywania tagu w Ustawienia → Firmware.
+- Lista wydań firmware w serwerze (gałąź `feat/server-fw-release-list`, ADR-039): `GET /api/firmware/releases`
+  (administrator; GitHub API, pamięć 10 min, odświeżenie co 30 s) i lista rozwijana w Ustawienia → Firmware z ręcznym
+  tagiem jako zapasem. Na demo (dwa symulatory, prawdziwe wydania `bgga/GardenControl`): 5 wydań od `v0.4.0-rc.1`
+  do `v0.4.3`, import `v0.4.1` z listy → obraz zweryfikowany (`1665649068d8…`), oznaczony „pobrane”, dostępny do
+  wysyłki; audyt 390 px bez przewijania w poziomie i błędów konsoli; PL i EN sprawdzone.
+- Znaleziony przy testach błąd: `ApiError(status, code, **extra)` z polem `status` w `extra` dawał `TypeError` (HTTP
+  500) — dotyczyło dodawania sterownika przy błędzie HTTP `/info` i importu przy błędzie HTTP GitHub. Parametry
+  `ApiError` są teraz positional-only; test regresji w `test_devices.py`.
+- Serwer: 79 testów (było 67).

@@ -271,3 +271,22 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Konsekwencje: wydania `v0.2.0`…`v0.4.3` zostają łączone (zawierają paczkę serwera). Ponowne uruchomienie
   `release.yml` dla starego tagu nie zbuduje już obrazu serwera. Serwer z `master` zgłasza `0.5.0-dev` zamiast `0.4.3`.
   Każde wydanie wymaga własnego tagu; wydanie obu części to dwa tagi.
+
+## ADR-039 — Lista wydań firmware w serwerze zamiast wpisywania tagu (2026-12-14)
+- Kontekst: w Ustawienia → Firmware administrator wpisywał tag wydania ręcznie. Właściciel chce wybierać wersję
+  z listy pobranej z repozytorium. ADR-034 dopuszczał połączenie wychodzące tylko po kliknięciu „Pobierz i sprawdź”.
+- Decyzja:
+  - `GET /api/firmware/releases` (tylko administrator) czyta `GET https://api.github.com/repos/<GC_RELEASES_REPO>/releases`
+    (50 najnowszych, bez tokenu, odpowiedź do 4 MiB) i zwraca wydania, które da się zaimportować: tag firmware
+    (`vX.Y.Z[-alpha|beta|rc.N]`, ta sama reguła co import), wersja od 0.4.0 (pierwsza z OTA), obraz sterownika
+    i `SHA256SUMS` wśród zasobów, bez szkiców i wydań serwera (`server-v*`, ADR-038). Do UI trafiają tylko liczby
+    i flagi (tag odbudowany z liczb, pre-release, data publikacji, „pobrane”), żaden tekst z GitHub.
+  - Lista jest pobierana, gdy administrator otworzy kartę (inni użytkownicy jej nie wywołują), i trzymana w pamięci
+    serwera 10 minut (błąd: 30 s). Przycisk odświeżania pyta GitHub najwyżej co 30 s. Limit API GitHub bez tokenu:
+    60 zapytań na godzinę z jednego adresu; przekroczenie → `releases_rate_limited`.
+  - Gdy listy nie da się pobrać, UI pokazuje błąd i pole na ręczny tag (poprzednie zachowanie). Import i jego
+    weryfikacja (`SHA256SUMS`, wersja, znacznik obrazu) bez zmian.
+- Konsekwencje: nowe połączenie wychodzące (`api.github.com`) przy otwarciu karty przez administratora, nie tylko po
+  kliknięciu; serwer bez Internetu działa jak dotąd (ręczny tag, ręczne wgranie `.bin`). Przy okazji poprawiony błąd
+  `ApiError`: szczegół `status` w błędzie (np. HTTP sterownika przy dodawaniu, GitHub przy imporcie) kończył się
+  błędem 500 zamiast czytelnego kodu.
