@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 ## [Unreleased] — 0.5.0
 
 ### Dodano
+- **Faza „Wsiąkanie (Cycle & Soak)”** sterownika (`phase` = `soak`, firmware z ADR-042) w pulpicie i widoku
+  sterownika; schemat `state` protokołu zna nową wartość. W tej fazie sterownik nic nie podlewa (stan jak bezczynny
+  dla wykrywania nieaktualnego MQTT), a ponowienie konfiguracji czeka do `idle` jak dotąd.
 - **Lista wydań firmware** w Ustawienia → Firmware zamiast wpisywania tagu (ADR-039): wydania firmware z repozytorium
   `GC_RELEASES_REPO` od 0.4.0 z obrazem sterownika, najnowsze na górze, z oznaczeniem stabilne/pre-release, datą
   i „pobrane”; przycisk odświeżania. Serwer pyta API GitHub najwyżej co 10 minut (odświeżenie: co 30 s), tylko dla

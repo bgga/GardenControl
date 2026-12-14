@@ -6,7 +6,7 @@
   "required": ["mode", "phase", "armed", "zone_id", "remaining_s", "alarm", "alarms", "uptime_s", "time_valid", "simulated"],
   "properties": {
     "mode": {"enum": ["disarmed", "auto", "manual", "service", "fault"]},
-    "phase": {"enum": ["idle", "preopen", "watering", "gap", "postclose"]},
+    "phase": {"enum": ["idle", "preopen", "watering", "gap", "postclose", "soak"]},
     "armed": {"type": "boolean"},
     "zone_id": {"type": "integer", "minimum": 0},
     "zone_name": {"type": "string"},
