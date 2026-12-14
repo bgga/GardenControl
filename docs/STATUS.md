@@ -598,3 +598,6 @@ Bez sprzętu:
   Symulator (Playwright): wysokość z 2198 px (1280) i 2800 px (390) do 800–1238 i 844–1473 px; przy przełączaniu
   podstron zapytania tylko `GET auth/tokens` (Tokeny) i `GET diagnostics` (Diagnostyka); utworzenie tokenu,
   `#system/ota` po odświeżeniu, powrót z Konfiguracji na ostatnią podstronę obu zakładek; brak błędów w konsoli.
+- CodeQL w PR #32 (`js/remote-property-injection`): nazwa zakładki z adresu była kluczem obiektu, więc `#constructor/x`
+  lub `#__proto__/x` zatrzymywały skrypt panelu przy starcie (sprawdzone w symulatorze: bez formularza logowania).
+  Poprawka: klucze tylko z `SUBPAGES`; po niej oba adresy otwierają Pulpit, `#system/diag` i `#config/zones` działają.

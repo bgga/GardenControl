@@ -958,6 +958,7 @@
   window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
   const [hashTab, hashSub] = location.hash.replace('#', '').split('/');  // "#programs", "#config/inputs"
   if (TABS.includes(hashTab)) S.tab = hashTab;
-  if (SUBPAGES[hashTab] && SUBPAGES[hashTab].includes(hashSub)) S.sub[hashTab] = hashSub;
+  // Keys come from SUBPAGES, never from the URL: "#constructor/x" must not reach Object.prototype.
+  for (const tab of Object.keys(SUBPAGES)) if (tab === hashTab && SUBPAGES[tab].includes(hashSub)) S.sub[tab] = hashSub;
   boot();
 })();
