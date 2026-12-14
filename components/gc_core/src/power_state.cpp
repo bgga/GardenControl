@@ -16,12 +16,13 @@ Json item_json(const RunItem& it) {
     jadd_int(o.get(), "r", it.program_run);
     jadd_int(o.get(), "o", static_cast<int>(it.origin));
     jadd_int(o.get(), "d", it.duration_s);
-    if (it.cycles > 1) {  // Cycle & Soak (ADR-042); absent in records of older firmware
+    // Cycle & Soak (ADR-042): optional keys, absent in records of older firmware (which ignores them).
+    if (it.cycles > 1) {
         jadd_int(o.get(), "c", it.cycle);
         jadd_int(o.get(), "n", it.cycles);
         jadd_int(o.get(), "s", it.soak_s);
-        jadd_bool(o.get(), "i", it.interleave);
     }
+    if (it.interleave) jadd_bool(o.get(), "i", true);
     return o;
 }
 

@@ -6,6 +6,13 @@ namespace gc {
 
 static uint32_t ceil_s(uint64_t ms) { return static_cast<uint32_t>((ms + 999) / 1000); }
 
+bool program_in_progress(const StatusSnapshot& s, uint16_t program_id) {
+    if (program_id == 0) return false;
+    if (s.has_current) return s.current.program_id == program_id;
+    const bool pause = s.phase == Phase::Gap || s.phase == Phase::PostClose || s.phase == Phase::Soak;
+    return pause && !s.queue.empty() && s.queue.front().program_id == program_id;
+}
+
 uint32_t remaining_s(const StatusSnapshot& s, uint64_t now_ms) {
     if (!s.has_current || s.phase != Phase::Watering) return s.has_current ? s.current.duration_s : 0;
     return s.deadline_ms > now_ms ? ceil_s(s.deadline_ms - now_ms) : 0;
@@ -348,7 +355,7 @@ Json programs_json(const StatusSnapshot& s) {
         for (const ProgramStep& st : p.steps) total += st.duration_s;
         jadd_int(x.get(), "steps", static_cast<int64_t>(p.steps.size()));
         jadd_int(x.get(), "total_s", total);
-        bool running = s.has_current && s.current.program_id == p.id;
+        bool running = program_in_progress(s, p.id);
         bool queued = false;
         for (const RunItem& it : s.queue) queued = queued || it.program_id == p.id;
         jadd_bool(x.get(), "running", running);

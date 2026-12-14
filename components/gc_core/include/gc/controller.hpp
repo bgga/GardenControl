@@ -156,49 +156,11 @@ private:
              const std::string& detail, uint64_t now, const WallTime& wt);
     void bump() { ++version_; }
 
-    SafeOutputs& outs_;
-    EventLog& log_;
-    uint8_t input_channels_;
-    Inventory inv_;
-    ConfigPtr cfg_;
-    PosixTz tz_;
-    Mode mode_ = Mode::Disarmed;
-    Phase phase_ = Phase::Idle;
-    std::deque<RunItem> queue_;
-    bool has_current_ = false;
-    RunItem current_;
-    uint64_t zone_started_ms_ = 0;
-    uint64_t deadline_ms_ = 0;
-    uint64_t phase_deadline_ms_ = 0;
-    uint64_t busy_since_ms_ = 0;
-    bool busy_ = false;
-    bool master_open_ = false;
-    uint32_t next_run_id_ = 1;
-    uint32_t next_program_run_ = 1;
-    uint32_t version_ = 1;
-    uint64_t last_readback_ms_ = 0;
-    uint64_t last_recovery_ms_ = 0;
-    uint64_t last_next_calc_ms_ = 0;
-    uint64_t maintenance_since_ms_ = 0;
-    bool next_dirty_ = true;
-    bool maintenance_ = false;
-    uint32_t last_stop_latency_ms_ = 0;
-    uint32_t commands_ok_ = 0;
-    uint32_t commands_rejected_ = 0;
-    bool readback_failing_ = false;
-    uint64_t readback_fail_since_ms_ = 0;
-    AlarmTable alarms_;
-    InputProcessor inputs_;
-    Scheduler sched_;
-    std::vector<std::pair<uint16_t, int64_t>> next_runs_;
-    std::map<uint16_t, uint32_t> manual_duration_;
-    BootInfo boot_;
+    // Member order: clang-tidy optin.performance.Padding (largest alignment first).
     struct Dedupe {
         std::string id;
         CommandResult result;
     };
-    std::deque<Dedupe> dedupe_;
-
     // Power-loss policy (ADR-040).
     struct PowerSig {
         Mode mode = Mode::Disarmed;
@@ -217,23 +179,61 @@ private:
         }
     };
     PowerSig power_sig() const;
-    PowerState prev_power_;
-    PowerState resume_;  // the interrupted run waiting for its resume decision
-    PowerSig power_written_sig_;
+
+    SafeOutputs& outs_;
+    EventLog& log_;
+    uint64_t zone_started_ms_ = 0;
+    uint64_t deadline_ms_ = 0;
+    uint64_t phase_deadline_ms_ = 0;
+    uint64_t busy_since_ms_ = 0;
+    uint64_t last_readback_ms_ = 0;
+    uint64_t last_recovery_ms_ = 0;
+    uint64_t last_next_calc_ms_ = 0;
+    uint64_t maintenance_since_ms_ = 0;
+    uint64_t readback_fail_since_ms_ = 0;
     uint64_t boot_ms_ = 0;
     uint64_t power_written_ms_ = 0;
+    ConfigPtr cfg_;
+    std::vector<std::pair<uint16_t, int64_t>> next_runs_;
+    Inventory inv_;
+    AlarmTable alarms_;
+    PowerSig power_written_sig_;
+    InputProcessor inputs_;
+    std::map<uint16_t, uint32_t> manual_duration_;
+    std::map<uint16_t, uint64_t> zone_end_ms_;  // Cycle & Soak: when each zone last stopped watering (ADR-042)
+    Scheduler sched_;
+    BootInfo boot_;
+    std::deque<RunItem> queue_;
+    std::deque<Dedupe> dedupe_;
+    PowerState prev_power_;
+    PowerState resume_;  // the interrupted run waiting for its resume decision
+    PosixTz tz_;
+    UsageCounters usage_;  // usage counters (ADR-043)
+    uint32_t next_run_id_ = 1;
+    uint32_t next_program_run_ = 1;
+    uint32_t version_ = 1;
+    uint32_t started_run_ = 0;  // program run whose program_started is logged last
+    uint32_t test_duration_s_ = 0;
+    uint32_t last_stop_latency_ms_ = 0;
+    uint32_t commands_ok_ = 0;
+    uint32_t commands_rejected_ = 0;
+    RunItem current_;
+    uint8_t input_channels_;
+    Mode mode_ = Mode::Disarmed;
+    Phase phase_ = Phase::Idle;
+    bool has_current_ = false;
+    bool busy_ = false;
+    bool master_open_ = false;
+    bool next_dirty_ = true;
+    bool maintenance_ = false;
+    bool readback_failing_ = false;
     bool have_prev_power_ = false;
     bool rearm_pending_ = false;
     bool resume_pending_ = false;
     bool power_written_ = false;
     Mode rearm_mode_ = Mode::Disarmed;
     uint8_t resumes_ = 0;  // resumes of the run in progress
-
-    std::map<uint16_t, uint64_t> zone_end_ms_;  // Cycle & Soak: when each zone last stopped watering
-    uint32_t started_run_ = 0;                  // program run whose program_started is logged last
-    uint32_t test_duration_s_ = 0;
-    uint8_t test_total_ = 0;                    // zones in the running quick test (0 = none)
-    UsageCounters usage_;
+    uint8_t test_total_ = 0;  // zones in the running quick test (0 = none, ADR-041)
 };
 
 }  // namespace gc

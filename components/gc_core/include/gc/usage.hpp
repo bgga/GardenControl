@@ -23,7 +23,7 @@ struct UsageCounter {
 };
 
 struct UsageSnapshot {
-    std::vector<std::pair<std::string, UsageCounter>> outputs;  // by output reference ("relay:3"), sorted
+    std::vector<std::pair<std::string, UsageCounter>> outputs;  // by output reference ("local:3"), sorted
     std::vector<std::pair<uint16_t, UsageCounter>> zones;       // by zone id, sorted
     bool has_master = false;
     UsageCounter master;

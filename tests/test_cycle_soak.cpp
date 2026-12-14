@@ -206,6 +206,11 @@ TEST("cycle&soak: interleaving waters the other zone while one soaks") {
     CHECK(r.on(1));
     run_to(r, t0, 395);  // the whole run took 390 s instead of 632 s
     CHECK_EQ(r.phys(), 0u);
+    {
+        StatusSnapshot done;
+        r.ctl->fill(done, r.clock.mono_ms(), r.clock.wall());
+        CHECK(!program_in_progress(done, 1));
+    }
     CHECK(r.ctl->phase() == Phase::Idle);
     CHECK_EQ(r.count_events(EventType::ProgramStarted), 1);
     CHECK_EQ(r.count_events(EventType::ProgramFinished, "completed"), 1);
@@ -319,6 +324,10 @@ TEST("cycle&soak: status shows the soak phase, its remaining time and the cycle 
     CHECK_EQ(cJSON_GetObjectItemCaseSensitive(first, "zone_id")->valueint, 1);
     CHECK_EQ(cJSON_GetObjectItemCaseSensitive(first, "cycle")->valueint, 2);
     CHECK_EQ(cJSON_GetObjectItemCaseSensitive(first, "cycles")->valueint, 3);
+    // The program counts as running while it soaks (REST programs, MQTT program state).
+    CHECK(program_in_progress(s, 1));
+    Json progs = programs_json(s);
+    CHECK(cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(progs.get(), 0), "running")));
     // Zone started events name the cycle.
     int named = 0;
     for (const Event& e : r.log.since(0, 100000))
@@ -346,6 +355,19 @@ TEST("cycle&soak: the power-loss record keeps the cycles; older records decode w
     CHECK_EQ(back.queue[0].cycles, 3);
     CHECK_EQ(back.queue[0].soak_s, 600u);
     CHECK(back.queue[0].interleave);
+    // An item of an interleaved program without cycles keeps its flag too (resume picks the same order).
+    PowerState plain;
+    RunItem pi;
+    pi.zone_id = 3;
+    pi.program_id = 1;
+    pi.program_run = 4;
+    pi.duration_s = 30;
+    pi.interleave = true;
+    plain.queue.push_back(pi);
+    PowerState plain_back;
+    REQUIRE(decode_power_state(encode_power_state(plain), plain_back));
+    CHECK(plain_back.queue[0].interleave);
+    CHECK_EQ(plain_back.queue[0].cycles, 0);
     PowerState old;
     REQUIRE(decode_power_state(
         R"({"v":1,"mode":"auto","rev":1,"utc":0,"resumes":0,"pending":false,"op":0,"q":[{"z":1,"p":1,"r":1,"o":2,"d":60}]})",
