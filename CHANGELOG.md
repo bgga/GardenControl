@@ -7,14 +7,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 ### Dodano
 - **Raport HIL 0.4.1** (`docs/hil-reports/0.4.1.json`): wyniki przeniesione z 0.4.0, obraz sterownika z wydania
   sprawdzony na płytce po nocy pracy i cyklu programu z harmonogramu; commissioning zamknięty decyzją właściciela.
+- **Raport HIL: pole `board_checked_images`** — które obrazy z wydania uruchomiono na płytce; bramka sprawdza jego
+  format.
 
 ### Zmieniono
+- **Promote:** notatki wydania stabilnego mówią, że obrazy sprawdzono na płytce, tylko gdy wynika to z raportu
+  (`board_checked_images`); wcześniej pisały to zawsze. Notatki `v0.4.1` poprawione ręcznie (commissioning nie
+  był uruchomiony na płytce).
+- **Dokumentacja:** 0.4.1 jako wydanie stabilne (README, FIRST_FLASH, SERVER, DEPLOYMENT, STATUS).
 - **Dokumentacja:** przegląd stanu po wydaniu 0.4.0 — README, STATUS, REQUIREMENTS, ROADMAP, SAFETY, HARDWARE, TESTING,
   FIRST_FLASH (pliki z wydania 0.4.0), DEPLOYMENT, SERVER, SECURITY (wspierane wersje), HYBRID_ARCHITECTURE.
 - **Instalator przeglądarkowy:** ostrzeżenie rozróżnia wydania stabilne (HIL zaliczony, bez prób z wodą) od
   pre-release `UNVERIFIED_HARDWARE`; wcześniej twierdziło, że firmware nie był testowany na płytce.
 
-## [0.4.1] — 2026-12-13 — pre-release, płytka zweryfikowana (HIL 0.4.0)
+## [0.4.1] — 2026-12-13 — wydanie stabilne (raport HIL 0.4.1, Promote 2026-12-14)
 
 Sterownik pokazuje status sprzętu z raportu HIL (ADR-037), Promote poprawia tytuł i notatki wydania stabilnego.
 Kod sterowania bez zmian względem 0.4.0. Ograniczenie HIL-04 obowiązuje dalej: niezależne odcięcie zasilania zaworów

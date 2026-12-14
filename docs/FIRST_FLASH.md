@@ -1,7 +1,7 @@
 # Pierwsze wgranie firmware na płytkę
 
 Instrukcja dla Waveshare ESP32-S3-ETH-8DI-8RO (bez PoE; napis na PCB „ESP32-S3-POE-ETH-8DI-8RO”, moduł PoE
-niewlutowany). Przykłady używają plików wydania stabilnego 0.4.0; dla innej wersji zamień numer w nazwach plików,
+niewlutowany). Przykłady używają plików wydania stabilnego 0.4.1; dla innej wersji zamień numer w nazwach plików,
 adresy są te same. Procedurę przeszła płytka 2026-12-12/13 z Windows 11 (wyniki:
 [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md), rozdz. 5; raport HIL `hil-reports/0.4.0.json`). Bez wiersza
 poleceń: [instalator przeglądarkowy](https://bgga.github.io/GardenControl/) (Chrome lub Edge). Pierwsze wgranie to obraz **commissioning**:
@@ -19,12 +19,12 @@ po zaliczeniu testów z [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md).
   do którego płytka jest fizycznie podłączona.
 - Zasilanie: przy pierwszym wgraniu tylko z USB-C. Nie podłączaj jednocześnie zasilacza 7–36 V do zacisków
   (producent nie opisuje pracy z dwoma źródłami naraz).
-- Pliki firmware: paczka `gardencontrol-firmware-0.4.0.zip` z [wydania GitHub](https://github.com/bgga/GardenControl/releases/tag/v0.4.0)
+- Pliki firmware: paczka `gardencontrol-firmware-0.4.1.zip` z [wydania GitHub](https://github.com/bgga/GardenControl/releases/tag/v0.4.1)
   (obraz `commissioning`, później `controller`, `SHA256SUMS`, `FLASHING.md`). Rozpakuj ją na komputerze z płytką;
-  powstanie katalog `gardencontrol-firmware-0.4.0`.
+  powstanie katalog `gardencontrol-firmware-0.4.1`.
 
-  Ten sam katalog zbudujesz sam z tagu: `git checkout v0.4.0 && scripts/setup-toolchain.sh && scripts/build.sh`
-  (wynik w `dist/0.4.0/`). Build jest odtwarzalny, więc obrazy wyjdą bajtowo takie same jak w wydaniu.
+  Ten sam katalog zbudujesz sam z tagu: `git checkout v0.4.1 && scripts/setup-toolchain.sh && scripts/build.sh`
+  (wynik w `dist/0.4.1/`). Build jest odtwarzalny, więc obrazy wyjdą bajtowo takie same jak w wydaniu.
 
 ## 2. esptool
 
@@ -62,7 +62,7 @@ esptool version
 W katalogu z plikami:
 
 ```bash
-cd gardencontrol-firmware-0.4.0
+cd gardencontrol-firmware-0.4.1
 sha256sum -c SHA256SUMS          # wszystkie linie: OK / DOBRZE
 ```
 
@@ -136,7 +136,7 @@ W katalogu z plikami (komenda z `FLASHING.md`):
 esptool --chip esp32s3 -p PORT -b 460800 --before default_reset --after hard_reset write_flash \
   --flash_mode dio --flash_size 16MB --flash_freq 80m \
   0x0 commissioning/bootloader.bin 0x8000 commissioning/partition-table.bin \
-  0x29000 commissioning/ota_data_initial.bin 0x30000 commissioning/gardencontrol-commissioning-0.4.0.bin
+  0x29000 commissioning/ota_data_initial.bin 0x30000 commissioning/gardencontrol-commissioning-0.4.1.bin
 ```
 
 Na końcu esptool pisze `Hash of data verified` dla każdego pliku i restartuje płytkę.
@@ -168,7 +168,7 @@ Po starcie zobaczysz `*** GardenControl COMMISSIONING firmware - DISARMED, no sc
 
 | Polecenie | Co sprawdza | Oczekiwane |
 |---|---|---|
-| `info` | wersja, układ, przyczyna resetu, peryferia | `GardenControl COMMISSIONING firmware 0.4.0`, `flash=16777216 bytes`; od 0.4.1 linia `status: board HIL validated (report 0.4.0)` |
+| `info` | wersja, układ, przyczyna resetu, peryferia | `GardenControl COMMISSIONING firmware 0.4.1`, `flash=16777216 bytes`; od 0.4.1 linia `status: board HIL validated (report 0.4.0)` |
 | `i2c_scan` | ekspander przekaźników i zegar | adresy `0x20` (TCA9554) i `0x51` (PCF85063) |
 | `relays` | stan wszystkich przekaźników | wszystkie **OFF** |
 | `di` | wejścia DI1–DI8 | stan wejść |

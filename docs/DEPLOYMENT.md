@@ -20,7 +20,7 @@ scripts/build.sh              # obrazy controller + commissioning, pakiet dist/<
 Skrypt niczego nie flashuje. Build jest odtwarzalny (`CONFIG_APP_REPRODUCIBLE_BUILD`): ten sam commit daje te same
 obrazy.
 
-Gotowe obrazy są też w wydaniach GitHub (najpierw *pre-release*, stabilne po raporcie HIL; pierwsze stabilne: 0.4.0)
+Gotowe obrazy są też w wydaniach GitHub (najpierw *pre-release*, stabilne po raporcie HIL; pierwsze stabilne: 0.4.0, obecnie 0.4.1)
 oraz w [instalatorze przeglądarkowym](https://bgga.github.io/GardenControl/) — [CI_CD.md](CI_CD.md).
 
 ## Symulator

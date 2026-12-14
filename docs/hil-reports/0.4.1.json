@@ -6,6 +6,7 @@
   "board": "Waveshare ESP32-S3-ETH-8DI-8RO (bez PoE; PCB „ESP32-S3-POE-ETH-8DI-8RO” bez modułu PoE, moduł ESP32-S3-WROOM-1U-N16R8, bez rewizji PCB)",
   "controller_app_sha256": "1665649068d8abeabcd4d9ba041807118d476189a6b3ab6b88dc7fb466c12827",
   "commissioning_app_sha256": "048b1663c2b150e611800e2a45558d99f8d4ffd5ef56bbbf8e18bbffa1378440",
+  "board_checked_images": ["controller"],
   "tests": {
     "HIL-01": "PASS",
     "HIL-02": "PASS",

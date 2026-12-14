@@ -5,7 +5,7 @@ historia, statystyki zużycia wody i kosztów, kalendarz, mapa ogrodu, alarmy, u
 na telefonie, po polsku i angielsku.
 
 Serwer jest **opcjonalny**: sterowniki pracują bez niego, a on nie omija ich zabezpieczeń
-([HYBRID_ARCHITECTURE.md](HYBRID_ARCHITECTURE.md), ADR-024). Wersja serwera jest wspólna z firmware (stabilna 0.4.0,
+([HYBRID_ARCHITECTURE.md](HYBRID_ARCHITECTURE.md), ADR-024). Wersja serwera jest wspólna z firmware (stabilna 0.4.1,
 obraz `ghcr.io/bgga/gardencontrol-server:<wersja>`). Status sprzętu sterownika wynika z jego raportu HIL — serwer go
 nie zmienia, tylko pokazuje.
 

@@ -1,11 +1,11 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-14 (sesja 15: raport HIL 0.4.1 po nocnej pracy sterownika; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-14 (sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
-- **Wydanie stabilne: 0.4.0** (tag `v0.4.0`, *Latest*, Promote 2026-12-13). Bramka HIL zaliczona: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
-- **0.4.1** (tag `v0.4.1`, pre-release, UNVERIFIED_HARDWARE do Promote): status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela; lokalnie `check_hil_report.py` PASS. Do zrobienia: PR z raportem, Promote.
+- **Wydanie stabilne: 0.4.1** (tag `v0.4.1`, *Latest*, Promote 2026-12-14); pierwsze stabilne 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
+- **0.4.1:** status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela (`board_checked_images`: `controller`).
 - **Na płytce:** sterownik z wydania 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
-- **Otwarte:** wdrożenie strony instalatora (GitHub Pages) z `v0.4.1` odrzucane przez GitHub („Deployment failed, try again later”, 3 próby 2026-12-13) — strona pokazuje 0.4.0; ponowić workflow *Pages (installer)*.
+- **Otwarte (do decyzji właściciela):** automatyczne uzbrojenie po zaniku zasilania; osobne wydania firmware i serwera w jednym repozytorium (sesja 15).
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -556,3 +556,15 @@ Bez sprzętu:
   po zaniku zasilania harmonogram nie ruszy bez ręcznego uzbrojenia (i czasu z SNTP). Możliwości: powiadomienie
   w Home Assistant o trybie innym niż `auto`; opcjonalne automatyczne uzbrojenie po zaniku zasilania (zmiana
   polityki bezpieczeństwa: ADR, testy, HIL). Do monitorowania: `internal_free` w kolejnych odczytach diagnostyki.
+- PR #28 scalony (`1e7c8b3`), CI na `master` zielone. Właściciel uruchomił Promote: `v0.4.1` stabilne (*Latest*),
+  strona instalatora wdrożona (problem z Pages z 2026-12-13 ustąpił).
+- Notatki wydania z `promote_notes.py` twierdziły zawsze, że oba obrazy sprawdzono na płytce — dla 0.4.1 nieprawda
+  (commissioning). Notatki `v0.4.1` poprawione ręcznie za zgodą właściciela; raport ma teraz opcjonalne pole
+  `board_checked_images`, a skrypt pisze tylko to, co z niego wynika (bramka sprawdza format pola).
+- Dokumentacja zaktualizowana do 0.4.1 jako wydania stabilnego (README, FIRST_FLASH, SERVER, DEPLOYMENT,
+  HARDWARE_VALIDATION, CHANGELOG).
+- Pytanie właściciela: podział repozytorium na firmware i serwer. Odpowiedź (bez zmian w repo): CI już uruchamia
+  joby według zmienionych ścieżek; sprzężone są tylko wydania (jeden `VERSION` i tag — poprawka serwera zmienia obraz
+  firmware i wymaga nowego raportu HIL). Propozycja: jedno repozytorium, osobne ścieżki wydań (własna wersja, tag
+  i workflow serwera, bez HIL); dwa repozytoria odradzane (schematy protokołu, testy E2E z symulatorem, dwa PR-y
+  przy zmianie protokołu). Decyzja właściciela później — najpierw ADR.
