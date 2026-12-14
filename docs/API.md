@@ -21,7 +21,7 @@ Odpowiedź błędu: `{"error":"<kod>","message":"<opcjonalnie>"}`; błędy walid
 | 403 | `not_allowed`, `session_required` (token API zamiast sesji hasła), `setup_closed` (okno kodu setup minęło — restart urządzenia daje nowy kod), `forbidden_host`, `forbidden_origin` |
 | 404 | `not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `disarmed`, `fault`, `busy` (także: poprzednie polecenie wyjścia zdalnego jeszcze niepotwierdzone), `zone_disabled`, `program_disabled`, `already_active`, `queue_full`, `cycle_limit`, `output_unavailable`, `output_unknown`, `alarms_pending`, `outputs_not_off`, `revision_conflict`, `stale_command`, `stop_input_active` (wejście STOP aktywne lub nieczytelne), `cancelled_by_stop` (polecenie było w kolejce, gdy przyszedł STOP — nie zostało wykonane), `must_disarm`, `maintenance` (od 0.4.0: aktualizacja firmware) |
+| 409 | `disarmed`, `fault`, `busy` (także: poprzednie polecenie wyjścia zdalnego jeszcze niepotwierdzone), `zone_disabled`, `program_disabled`, `already_active`, `queue_full`, `cycle_limit`, `output_unavailable`, `output_unknown`, `alarms_pending`, `outputs_not_off`, `revision_conflict`, `stale_command`, `stop_input_active` (wejście STOP aktywne lub nieczytelne), `cancelled_by_stop` (polecenie było w kolejce, gdy przyszedł STOP — nie zostało wykonane), `must_disarm`, `maintenance` (od 0.4.0: aktualizacja firmware), `service_mode_required` (od 0.5.0: szybki test tylko w trybie serwisowym), `no_zones` (od 0.5.0: brak włączonych sekcji do testu) |
 | 408 | `ota_timeout` (od 0.4.0) |
 | 413 | `payload_too_large` |
 | 415 | `unsupported_media_type` (brak `Content-Type: application/json`; przy aktualizacji firmware: `application/octet-stream`) |
@@ -33,7 +33,7 @@ Odpowiedź błędu: `{"error":"<kod>","message":"<opcjonalnie>"}`; błędy walid
 
 Kody `config_invalid_state` i `internal` istnieją w kodzie, ale żadna ścieżka API ich obecnie nie zwraca.
 
-Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `length`, `format`, `empty`, `json`, `unsupported`, `duplicate`, `too_many`, `too_large`, `unknown_ref` (nieistniejące wyjście, sekcja lub wejście), `less_than_zone_max`, `exceeds_cycle_limit` (suma czasów programu po korekcie `adjust_pct` + przerwy + wyprzedzenie/opóźnienie zaworu głównego > `cycle_max_s`), `remote_requires_local_master` (sekcja na wyjściu zdalnym Modbus wymaga włączonego zaworu głównego na wyjściu lokalnym).
+Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `length`, `format`, `empty`, `json`, `unsupported`, `duplicate`, `too_many`, `too_large`, `unknown_ref` (nieistniejące wyjście, sekcja lub wejście), `less_than_zone_max`, `exceeds_cycle_limit` (suma czasów programu po korekcie `adjust_pct` + przerwy + wyprzedzenie/opóźnienie zaworu głównego > `cycle_max_s`), `remote_requires_local_master` (sekcja na wyjściu zdalnym Modbus wymaga włączonego zaworu głównego na wyjściu lokalnym), `too_many_cycles` (od 0.5.0: przebieg programu z cyklami Cycle & Soak nie mieści się w kolejce 32 pozycji). Od 0.5.0 `exceeds_cycle_limit` liczy przerwę przed każdym cyklem.
 
 ## Bez uwierzytelnienia
 
@@ -60,17 +60,18 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 
 | Ścieżka | Zawartość |
 |---|---|
-| `GET status` | `device`, `boot_id` (od 0.3.0), `version` (licznik snapshotu), `mode` (`disarmed`/`auto`/`manual`/`service`/`fault`), `armed`, `maintenance` (od 0.4.0: trwa aktualizacja firmware — uzbrojenie i zmiana konfiguracji odrzucane), `phase` (`idle`/`preopen`/`watering`/`gap`/`postclose`), `revision`, `uptime_s`, `time{valid,utc,local,tz}`, `current` (aktywna sekcja z `remaining_s` lub `null`), `queue`, `outputs[]{ref,role,zone_id,state,simulated,confirmation}`, `inputs[]`, `alarms`, `alarms_blocking`, `next_runs[]{program_id,utc}`, `stats{last_stop_latency_ms,commands_ok,commands_rejected}`, `signals{led,color,blink,brightness_pct,buzzer,quiet,simulated}` (od 0.3.0, patrz „Sygnalizacja”), `boot{reset_reason,reset_abnormal,config_loaded,config_corrupt,rearm_pending,resume_pending,resume_until}` (trzy ostatnie od 0.5.0, patrz „Po zaniku zasilania”) |
+| `GET status` | `device`, `boot_id` (od 0.3.0), `version` (licznik snapshotu), `mode` (`disarmed`/`auto`/`manual`/`service`/`fault`), `armed`, `maintenance` (od 0.4.0: trwa aktualizacja firmware — uzbrojenie i zmiana konfiguracji odrzucane), `phase` (`idle`/`preopen`/`watering`/`gap`/`postclose`, od 0.5.0 `soak` — patrz „Cycle & Soak”), `revision`, `uptime_s`, `time{valid,utc,local,tz}`, `current` (aktywna sekcja z `remaining_s` lub `null`), `queue` (pozycje jak `current` bez czasu; od 0.5.0 `cycle`/`cycles` przy Cycle & Soak i `test:true` w szybkim teście), `service_test` (od 0.5.0: `{total,done,duration_s}` w trakcie szybkiego testu, inaczej `null`), `phase_remaining_s`, `outputs[]{ref,role,zone_id,state,simulated,confirmation}`, `inputs[]`, `alarms`, `alarms_blocking`, `next_runs[]{program_id,utc}`, `stats{last_stop_latency_ms,commands_ok,commands_rejected}`, `signals{led,color,blink,brightness_pct,buzzer,quiet,simulated}` (od 0.3.0, patrz „Sygnalizacja”), `boot{reset_reason,reset_abnormal,config_loaded,config_corrupt,rearm_pending,resume_pending,resume_until}` (trzy ostatnie od 0.5.0, patrz „Po zaniku zasilania”) |
 | `GET zones` | lista sekcji z `active`, `pending`, `queued`, `remaining_s`, `manual_duration_s`, `output_state` |
 | `GET programs` | programy z krokami, dniami, godzinami, `running`, `next_run` |
 | `GET alarms` | aktywne/zatrzaśnięte alarmy `{id,code,detail,severity,active,acked,latched,count,raised_utc}` (`latched` od v0.2.0) |
 | `GET history` | patrz niżej |
 | `GET diagnostics` | urządzenie, uptime, kolejka poleceń, sesje, przyczyna resetu, latencja STOP, pamięć, sieć, MQTT, historia (`persistent`, `capacity_events`, `oldest_seq`, `newest_seq`, `dropped`, `write_errors`, `torn_records`); sprzęt (`hardware`, m.in. `status_led_ok`, `buzzer_ok`, `signal_errors` od 0.3.0); w symulatorze sekcja `simulator` (m.in. `buzzer_beeps`) |
+| `GET usage` | od 0.5.0: liczniki eksploatacyjne, patrz „Liczniki eksploatacyjne” |
 | `GET config` | `{"revision":N,"config":{…},"secrets":{"mqtt_password_set":bool,"wifi_password_set":bool},"inventory":{"outputs":[{id,channels,simulated,remote}],"inputs":N},"hard_limits":{hard_zone_max_s,hard_cycle_max_s,hard_gap_max_s,hard_service_max_s,max_zones,max_programs,max_steps,max_start_times}}` — bez sekretów |
 
 `state` wyjścia: `off`, `on`, `unknown`. `confirmation`: `register_only` (urządzenie: odczyt rejestru ekspandera — **nie** jest potwierdzeniem styków), `simulated` (symulator).
 
-Format programu (`config.programs[]`): `{id,name,enabled,weekdays:[1-7] (1 = poniedziałek … 7 = niedziela),start_times:["HH:MM"],steps:[{zone_id,duration_s}]}` — dokładne pola i zakresy: `config_from_json` w `components/gc_core/src/config.cpp`. Wstrzymanie przez deszcz dotyczy wszystkich startów z harmonogramu (wejście z funkcją `rain`); przy nieczytelnym czujniku start jest pomijany (`rain_unknown`).
+Format programu (`config.programs[]`): `{id,name,enabled,weekdays:[1-7] (1 = poniedziałek … 7 = niedziela),start_times:["HH:MM"],steps:[{zone_id,duration_s}],interleave}` (`interleave` od 0.5.0, domyślnie `true`); sekcja (`config.zones[]`) od 0.5.0 ma też `cycle_s` i `soak_s` — dokładne pola i zakresy: `config_from_json` w `components/gc_core/src/config.cpp`. Wstrzymanie przez deszcz dotyczy wszystkich startów z harmonogramu (wejście z funkcją `rain`); przy nieczytelnym czujniku start jest pomijany (`rain_unknown`).
 
 ### Sygnalizacja (dioda RGB i brzęczyk, od 0.3.0)
 
@@ -113,6 +114,52 @@ requires_rearm`).
   `config_changed`, `fault`, `stop_input_active`, `stopped`, `time_unknown`, `expired`, `rain`, `too_many_restarts`)
   i `power_resumed` (`value` = opóźnienie w sekundach, `detail` = liczba kroków).
 
+### Cycle & Soak (od 0.5.0, ADR-042)
+
+- Sekcja: `cycle_s` — najdłuższy cykl podlewania (0 = wyłączone, inaczej 60 s … `max_s`), `soak_s` — minimalne
+  wsiąkanie między cyklami tej sekcji (0–14400 s; przy włączonym `cycle_s` co najmniej 60 s). Program: `interleave`
+  (domyślnie `true`). Brak pól (starsza konfiguracja) = bez Cycle & Soak.
+- Dotyczy przebiegów programów (harmonogram, `programs/{id}/start`), nie ręcznego startu sekcji ani szybkiego testu.
+  Czas kroku po korekcie `adjust_pct` jest dzielony na `ceil(czas / cycle_s)` równych cykli (pierwsze o 1 s dłuższe
+  przy reszcie); każdy cykl to pozycja kolejki (`queue[].cycle`, `queue[].cycles`).
+- Bez przeplatania kroki idą po kolei, a kolejny cykl czeka do końca wsiąkania. Z przeplataniem rusza pierwsza
+  pozycja przebiegu, której sekcja skończyła wsiąkanie (cykle jednej sekcji zachowują kolejność). Przebiegi się nie
+  mieszają: ręczny start zakolejkowany za programem czeka na jego koniec.
+- Gdy nic nie może podlewać: zawór główny zamyka się po `lag_s`, `phase` = `soak`, `phase_remaining_s` = czas do
+  najbliższego cyklu. W tej fazie `PUT config` i zmiana trybu na serwisowy dają `409 busy`; STOP czyści przebieg.
+- Historia: `zone_started` z `detail` `cycle K/N`, `program_queued` z `detail` `N steps M cycles`; jeden
+  `program_started` i jeden `program_finished` na przebieg.
+
+### Szybki test sekcji (od 0.5.0, ADR-041)
+
+- `POST service/test` `{"request_id":"…","duration_s":N?}` — tylko w trybie `service` (`409 service_mode_required`),
+  gdy nic nie podlewa ani nie czeka (`409 busy`); `duration_s` 1…`limits.service_max_s` (domyślnie 10;
+  `422 invalid_duration`). Każda włączona sekcja w kolejności konfiguracji na `min(duration_s, max_s)`, **bez**
+  przerwy `gap_s` między sekcjami testu; kolejna włącza się po potwierdzonym wyłączeniu poprzedniej (break-before-make),
+  zawór główny otwarty do końca. `409 no_zones` bez włączonych sekcji, `409 output_unknown`/`output_unavailable`
+  przy niepewnym wyjściu. Odpowiedź: `value` = liczba sekcji.
+- `POST service/test/stop` `{}` — kończy test, tryb serwisowy zostaje (bez testu: nic nie robi). STOP ALL też kończy
+  test (i rozbraja). W trakcie testu ręczny start sekcji → `409 busy`.
+- `GET status` → `service_test{total,done,duration_s}`; historia: `info` `service_test_started` (`value` = sekcje,
+  `detail` = czas), `zone_started` z kodem `test`, `info` `service_test_finished` (`value` = sekcje ukończone,
+  `detail` = `completed`, `stopped`, `stop_all` albo `fault`).
+
+### Liczniki eksploatacyjne (od 0.5.0, ADR-043)
+
+- `GET usage` → `{"outputs":[{ref,role,zone_id?,on,count,on_s,since_utc}],"zones":[{zone_id,name,configured,count,
+  on_s,since_utc}],"master":{configured,count,on_s,since_utc}|null,"restored":bool,"persistent":bool}`. `outputs` —
+  wszystkie kanały w kolejności (przekaźnik: `count` = załączenia); `zones` — sekcje z konfiguracji, potem usunięte
+  sekcje, które mają liczniki (`configured:false`; sekcja = zawór: `count` = otwarcia); `master` — zawór główny.
+  `on_s` obejmuje trwające załączenie; `since_utc` = początek liczenia (`null` = jeszcze nie liczono albo przed
+  ustaleniem czasu). `restored` — liczniki wczytane z NVS przy starcie, `persistent` — urządzenie je zapisuje.
+- Liczone są polecenia firmware (wejście w stan ON i czas do wyjścia z niego, także do UNKNOWN) — nie pomiar styków.
+  Sekcja przeniesiona na inne wyjście zachowuje swój licznik, przekaźnik swój.
+- Zapis w NVS (`op_counters`) najwyżej raz na 60 s po zmianie: po zaniku zasilania może brakować ostatniej minuty
+  i czasu trwającego podlewania.
+- `POST usage/reset` `{"target":"all"|"output"|"zone"|"master","ref":"local:1"?,"zone_id":N?}` — tylko sesja hasła
+  (`403 session_required` dla tokenu API); `404 not_found` dla licznika, którego nie ma; zdarzenie `info`
+  `usage_reset`.
+
 ### Sieć: Ethernet i Wi-Fi (od 0.4.0, ADR-033)
 
 Konfiguracja `config.network` (sekcja chroniona: tylko sesja hasła): dotychczasowe `hostname`, `dhcp`, `ip`, `netmask`,
@@ -145,6 +192,8 @@ zapisuje konfigurację i hasło, w diagnostyce `wifi{simulated:true}`.
 | `POST zones/{id}/duration` | `{"duration_s":N}` | domyślny czas ręczny (encja `number` w HA) |
 | `POST programs/{id}/start` | `{"request_id":"…"}` | |
 | `POST programs/{id}/stop` | `{}` | |
+| `POST service/test`, `POST service/test/stop` | `{"request_id":"…","duration_s":N?}`, `{}` | od 0.5.0: szybki test sekcji w trybie serwisowym, patrz „Szybki test sekcji” |
+| `POST usage/reset` | `{"target":"…"}` | od 0.5.0: zerowanie liczników, tylko sesja hasła, patrz „Liczniki eksploatacyjne” |
 | `POST auth/password` | `{"current":"…","new":"…"}` | unieważnia wszystkie sesje |
 | `PUT config` | `{"expected_revision":N,"config":{…}}` | walidacja atomowa; `409 revision_conflict`; `409 busy` w trakcie podlewania; zapis A/B z CRC |
 | `POST config/reset` | `{"confirm":"RESET","expected_revision":N}` | przywraca bezpieczną konfigurację domyślną (nie usuwa hasła administratora) |

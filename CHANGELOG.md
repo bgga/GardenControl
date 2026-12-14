@@ -7,6 +7,22 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+### Dodano
+- **Szybki test sekcji w trybie serwisowym** (ADR-041, prośba właściciela): jeden przycisk na pulpicie panelu włącza
+  po kolei każdą włączoną sekcję na ustawiony czas (domyślnie 10 s, najwyżej `limits.service_max_s`), bez przerwy
+  między sekcjami. Break-before-make zostaje (kolejna sekcja dopiero po potwierdzonym wyłączeniu poprzedniej), zawór
+  główny otwarty do końca testu. Przerwanie: „Przerwij test” (tryb serwisowy zostaje) albo STOP. REST:
+  `POST service/test`, `POST service/test/stop`, `GET status` → `service_test`. Na płytce niesprawdzone (HIL-29).
+- **Cycle & Soak z przeplataniem sekcji** (ADR-042, P1): sekcja ma `cycle_s` (najdłuższy cykl, 0 = wyłączone) i
+  `soak_s` (minimalne wsiąkanie), program `interleave` (domyślnie włączone). W programach czas sekcji jest dzielony
+  na równe cykle; z przeplataniem w czasie wsiąkania jednej sekcji podlewają inne, bez niego przebieg czeka. Nowa
+  faza `soak` (wszystko zamknięte, zawór główny też). Ręczny start sekcji i test serwisowy bez podziału. Cykle
+  przechodzą przez zanik zasilania (ADR-040). Panel: pola w Konfiguracja → Sekcje / Programy, odliczanie
+  wsiąkania na pulpicie, numer cyklu w kolejce.
+- **Liczniki eksploatacyjne** (ADR-043): załączenia i czas pracy każdego przekaźnika, otwarcia i czas pracy każdej
+  sekcji (zaworu) i zaworu głównego, z datą początku liczenia; zapis w NVS najwyżej raz na minutę. Panel: System →
+  Liczniki (zerowanie pojedynczo lub wszystkich, tylko sesją hasłem). REST: `GET usage`, `POST usage/reset`.
+
 ## [0.5.0-rc.1] — 2026-12-14 — pre-release, UNVERIFIED_HARDWARE
 
 Opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania po zaniku zasilania (ADR-040, domyślnie
