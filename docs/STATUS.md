@@ -589,3 +589,15 @@ Bez sprzętu:
   potrzebuje raportu HIL.
 - Właściciel zlecił wydanie: `VERSION` 0.4.2, sekcja `[0.4.2]` w CHANGELOG, wiersz w tabeli README. Tag `v0.4.2`
   po scaleniu PR z wersją; wydanie jest pre-release (`UNVERIFIED_HARDWARE` w tytule) do raportu HIL 0.4.2 i Promote.
+- Właściciel wgrał 0.4.2 przez panel: diagnostyka po 265 s — `fw_version` 0.4.2, `build` `elf:9076ba14d` = obraz
+  z wydania, `ota_0` bez `pending_verify` (zatwierdzone), `HIL_VALIDATED` z raportem 0.4.1, `internal_min_free`
+  106 KB, zero błędów I2C, historii i alokacji; `outbox_full: 3` to ponowienia przy połączeniu MQTT, bez strat.
+- Na prośbę właściciela zakładka System też ma podstrony (gałąź `feat/panel-system-subpages`): Ogólne (język,
+  hasło), Tokeny API, Aktualizacja firmware, Diagnostyka. Wspólny mechanizm z Konfiguracją (`SUBPAGES`,
+  `subTabs`). Budowana jest tylko bieżąca podstrona, więc tokeny i diagnostyka nie są pobierane bez potrzeby.
+  Symulator (Playwright): wysokość z 2198 px (1280) i 2800 px (390) do 800–1238 i 844–1473 px; przy przełączaniu
+  podstron zapytania tylko `GET auth/tokens` (Tokeny) i `GET diagnostics` (Diagnostyka); utworzenie tokenu,
+  `#system/ota` po odświeżeniu, powrót z Konfiguracji na ostatnią podstronę obu zakładek; brak błędów w konsoli.
+- CodeQL w PR #32 (`js/remote-property-injection`): nazwa zakładki z adresu była kluczem obiektu, więc `#constructor/x`
+  lub `#__proto__/x` zatrzymywały skrypt panelu przy starcie (sprawdzone w symulatorze: bez formularza logowania).
+  Poprawka: klucze tylko z `SUBPAGES`; po niej oba adresy otwierają Pulpit, `#system/diag` i `#config/zones` działają.

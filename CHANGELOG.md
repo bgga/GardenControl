@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+### Zmieniono
+- **Panel sterownika, zakładka System:** podzielona na podstrony jak Konfiguracja (Ogólne: język i hasło, Tokeny API,
+  Aktualizacja firmware, Diagnostyka: test diody i brzęczyka, diagnostyka, w symulatorze i obrazie testowym ich
+  panele). Tokeny i diagnostyka są pobierane z urządzenia dopiero po otwarciu ich podstrony. Adres
+  `#system/<podstrona>` otwiera podstronę.
+
 ## [0.4.2] — 2026-12-14 — pre-release, płytka zweryfikowana (HIL 0.4.1)
 
 Panel sterownika: zakładka Konfiguracja podzielona na podstrony. Kod sterowania, API i format konfiguracji bez zmian
