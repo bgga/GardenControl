@@ -90,7 +90,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-28 | Po zaniku zasilania: ponowne uzbrojenie i wznowienie (firmware 0.5.0, ADR-040) | obraz sterownika, bez zaworów, sekcja na K1; w panelu „Po zaniku zasilania”: obie opcje, limit 5 min. 1) `auto`, sekcja K1 na 5 min, po około 1 min odcięcie zasilania na 10 s; 2) to samo z przerwą 6 min; 3) przycisk RESET w trakcie sekcji; 4) restart z panelu (System) w trakcie sekcji; 5) STOP, potem odcięcie zasilania; 6) wejście STOP zwarte przy podaniu zasilania; 7) kabel LAN wyjęty przed podaniem zasilania (bez SNTP), włożony po 6 min; 8) spadek napięcia z zasilacza regulowanego (`brownout`, jak HIL-06) w trakcie sekcji; 9) opcje wyłączone — odcięcie zasilania w trakcie sekcji | 1, 3, 8: `auto` po starcie, K1 ponownie ON dopiero po ustaleniu czasu, na pozostały czas (+≤ 30 s), historia `interrupted`, `power_rearmed`, `power_resumed`; 2: `auto`, K1 OFF, `power_resume_skipped expired`; 4, 5, 9: rozbrojony, K1 OFF (9: `interrupted` w historii); 6: rozbrojony, K1 OFF; 7: `auto`, K1 OFF, `power_resume_skipped time_unknown`; przekaźniki nie klikają przy starcie | not-run | — |
 | HIL-29 | Szybki test sekcji i Cycle & Soak (firmware 0.5.0, ADR-041/042) | obraz sterownika, bez zaworów, sekcje na K1–K7, zawór główny na K8 (lead/lag 1 s). 1) tryb serwisowy → „Testuj wszystkie sekcje” 10 s; obserwować diody przekaźników i `GET status` → `service_test`; 2) w trakcie „Przerwij test”, potem znowu test i STOP; 3) program z dwiema sekcjami: `cycle_s` 60, `soak_s` 120, kroki 120 s i 60 s, z przeplataniem i bez; `GET history` po zakończeniu | 1: K8 ON, K1…K7 kolejno po 10 s, nigdy dwie sekcje naraz, kolejna włącza się w chwili wyłączenia poprzedniej (słychać dwa kliknięcia), K8 OFF 1 s po ostatniej; `service_test_finished completed`; 2: wszystko OFF, tryb serwisowy zostaje / po STOP rozbrojony; 3: cykle po 60 s, w fazie `soak` K8 OFF i żadna sekcja, z przeplataniem druga sekcja podlewa w czasie wsiąkania pierwszej; brak alarmów | not-run | — |
 | HIL-30 | Liczniki eksploatacyjne w NVS (firmware 0.5.0, ADR-043) | po HIL-29 System → Liczniki: zanotować załączenia K1 i K8; poczekać ponad minutę; restart z panelu, potem odcięcie zasilania na 10 s; zerowanie jednej sekcji i wszystkich; diagnostyka `nvs` po teście | liczniki po restarcie i zaniku zasilania takie jak przed (zmiany z ostatniej minuty mogą przepaść); daty „od”; zerowanie tylko sesją hasłem, zdarzenie `usage_reset`; brak błędów NVS | not-run | — |
-| HIL-31 | MQTT w czasie podlewania (firmware 0.5.0, ADR-044) | obraz sterownika, bez zaworów, serwer połączony przez MQTT (broker, którego używa serwer); program z co najmniej trzema krokami po 100 s; po zakończeniu `GET /api/v1/diagnostics` → `mqtt`; historia zdarzeń w serwerze | `mqtt.outbox_deleted: 0` i `publish_lost: 0`; zdarzenia `zone_*`/`program_*` w serwerze najwyżej kilka sekund po czasie sterownika (przed poprawką 25–30 s); po `program_finished` serwer od razu przestaje pokazywać „pracuje” | not-run | — |
+| HIL-31 | MQTT w czasie podlewania (firmware 0.5.0, ADR-044) | obraz sterownika, bez zaworów, serwer połączony przez MQTT (broker, którego używa serwer); program z co najmniej trzema krokami po 100 s; po zakończeniu `GET /api/v1/diagnostics` → `mqtt`; historia zdarzeń w serwerze | `mqtt.outbox_deleted: 0` i `publish_lost: 0`; zdarzenia `zone_*`/`program_*` w serwerze najwyżej kilka sekund po czasie sterownika (przed poprawką 25–30 s); po `program_finished` serwer od razu przestaje pokazywać „pracuje” | pass — 0.5.0-rc.3: program z harmonogramu, 8 kroków / 32 cykle Cycle & Soak z przeplataniem, 82 min; 67 zdarzeń, wszystkie przez MQTT (żadne przez REST), opóźnienie w serwerze 0–1 s (rc.1 tego ranka: 25–30 s); `outbox_deleted`, `publish_lost`, `outbox_full`, `publish_failures` = 0, `connects` 1; „pracuje” zniknęło po zakończeniu (rozdz. 5) | 2026-12-15 |
 
 Wyniki należy wpisywać wyłącznie po faktycznym pomiarze, z opisem metody i dowodem (log/zdjęcie).
 
@@ -526,3 +526,25 @@ dotyczą tylko raportowania statusu sprzętu (ADR-037); kod sterowania bez zmian
 - Raport bramki: `docs/hil-reports/0.4.1.json` — wyniki HIL-01…HIL-27 przeniesione z 0.4.0 z tymi samymi
   wyjątkami (HIL-04 ACCEPTED, HIL-13 poza zakresem); `check_hil_report.py` na pobranych zasobach: 26 testów PASS,
   HIL-04 ACCEPTED, obrazy zgodne z wydaniem.
+
+### MQTT w czasie podlewania — 0.5.0-rc.1 i 0.5.0-rc.3, 2026-12-15
+
+Zawory odłączone. Dowód: baza GardenControl Server (`events`, `received_at` − `utc` = opóźnienie od czasu sterownika
+do zapisu w serwerze; zdarzenie bez `boot_id` serwer dociągnął przez REST) i diagnostyka wklejona przez właściciela
+(adresy IP i MAC pominięte).
+
+**Przed poprawką (0.5.0-rc.1, `build` z wydania), program z harmonogramu 6 × 100 s:** każde zdarzenie programu
+w serwerze 25–30 s po czasie sterownika; trzy `zone_stopped` tylko przez REST; po `program_finished` serwer dalej
+pokazywał „Program 1 — pracuje” (utracony retained `B/program/1/state`). Przyczyna i poprawka: ADR-044.
+
+**HIL-31, po poprawce (0.5.0-rc.3, `build: elf:7e07ab192`, aktualizacja przez serwer, `ota_confirmed`):** program
+z harmonogramu, 8 kroków podzielonych na 32 cykle Cycle & Soak z przeplataniem (sekcje 1–8, cykle po 150 s,
+przerwy 5 s), 82 min. 67 zdarzeń programu (`program_queued` „8 steps 32 cycles” … `program_finished completed`),
+wszystkie przez MQTT, opóźnienie 0–1 s. Po zakończeniu plakietka „pracuje” zniknęła od razu. Diagnostyka po
+programie: `mqtt.connects` 1, `events_published` 73, `outbox_full`, `enqueue_failed`, `outbox_deleted`,
+`publish_lost`, `publish_failures`, `event_gaps` = 0; historia bez błędów zapisu, `heap_min_free` 8 353 200 B,
+`internal_min_free` 97 000 B. **Wynik: pass.**
+- Obserwacja dla HIL-29 (bez wpisu wyniku): na płytce cykle tej samej sekcji nie szły bezpośrednio po sobie
+  (sekcje 1/2, 3/4, … na zmianę), jeden `program_started` i `program_finished` na przebieg. Szybki test sekcji
+  i wsiąkanie z zamkniętym zaworem głównym — do sprawdzenia w HIL-29.
+
