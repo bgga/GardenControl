@@ -24,13 +24,18 @@ Baza: `B = <base_topic>/<device_id>` (np. `gardencontrol/gc-a1b2c3`).
 |---|---|---|---|
 | `B/availability` | publ. | tak | `online` po połączeniu i subskrypcji; LWT `offline` (QoS1, retain) |
 | `B/state` | publ. | tak | JSON: `mode`, `phase`, `armed`, `zone_id`, `zone_name`, `program_id`, `remaining_s`, `alarm`, `alarms`, `rain`, `next_run`, `uptime_s`, `time_valid`, `simulated`, `revision` (od 0.3.0) — co 1 s w trakcie pracy, co 60 s w spoczynku, natychmiast po zmianie |
-| `B/zone/<id>/state` | publ. | tak | `{"active":bool,"output_state":"off"\|"on"\|"unknown","remaining_s":N,"manual_duration_s":N}` |
-| `B/program/<id>/state` | publ. | tak | `{"running":bool,"next_run":…}` |
+| `B/zone/<id>/state` | publ. | tak | `{"active":bool,"output_state":"off"\|"on"\|"unknown","remaining_s":N,"manual_duration_s":N}` — po zmianie i (od 0.5.0) co 5 min bez zmiany |
+| `B/program/<id>/state` | publ. | tak | `{"running":bool,"next_run":…}` — po zmianie i (od 0.5.0) co 5 min bez zmiany |
 | `B/cmd_result` | publ. | nie | `{"command":"zone/1/start","result":"ok"\|kod błędu,"request_id":…}`; od 0.3.0 także `proto`, `boot_id`, `ts` i `request_id` dla STOP |
 | `B/meta` | publ. | tak | od 0.3.0: wersja protokołu serwer↔sterownik, `boot_id`, `config_revision`, `history_last_seq`, `caps` — `docs/PROTOCOL.md` |
 | `B/event` | publ. | nie | od 0.3.0: strumień zdarzeń historii (jak `GET history`) z `boot_id`; maks. 8 na cykl publikacji |
 | `B/cmd/#` | subskr. | — | polecenia (niżej) |
 | `homeassistant/status` | subskr. | — | `online` od HA → ponowna publikacja discovery i stanu |
+
+Utrata wiadomości (od 0.5.0, ADR-044): gdy esp-mqtt usunie z kolejki wiadomość, której nie zdążył wysłać (starszą
+niż 30 s), sterownik najwyżej raz na 10 s wysyła ponownie `B/state`, `B/meta` i stany wszystkich sekcji i programów.
+Diagnostyka: `mqtt.outbox_deleted` (usunięte przez esp-mqtt) i `mqtt.publish_lost` (zgłoszenia do mostka). Utracone
+zdarzenia `B/event` serwer i tak uzupełnia przez REST (`history?since=`).
 
 ## Polecenia (`B/cmd/...`)
 

@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-15 (sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-15 (sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, gałąź `fix/mqtt-outbox-latency`; sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne: 0.4.1** (tag `v0.4.1`, *Latest*, Promote 2026-12-14); pierwsze stabilne 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
 - **0.4.1:** status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela (`board_checked_images`: `controller`).
@@ -714,3 +714,31 @@ Bez sprzętu:
 - **Nie wykonano / dalej:** HIL-28…30 na płytce;
   GardenControl Server bez widoku liczników i bez przycisku testu (backlog); progi zużycia przekaźników i alarmy (P2);
   liczniki w Home Assistant (MQTT) — backlog.
+
+## Sesja 20 — MQTT w czasie podlewania: opóźnienie 25–30 s i utracony stan programu (2026-12-15, gałąź `fix/mqtt-outbox-latency`)
+
+- Zgłoszenie właściciela: serwer pokazywał „Program 1 — pracuje”, a sterownik (0.5.0-rc.1) był bezczynny.
+- Diagnoza (baza serwera, tylko odczyt): program z harmonogramu 06:20–06:30 zakończył się poprawnie
+  (`program_finished completed`). Każde zdarzenie programu dotarło przez MQTT 25–30 s po czasie sterownika, część
+  tylko przez REST (`history?since=`, bez `boot_id`). Przed startem programu opóźnienia nie było.
+- Przyczyna (ESP-IDF 5.5.6, `components/mqtt/esp-mqtt/mqtt_client.c`): zadanie esp-mqtt wysyła z outboxu jedną
+  wiadomość na przebieg pętli i czeka na dane z brokera do `MQTT_POLL_READ_TIMEOUT_MS` (1000 ms). QoS 0 nie budzi
+  pętli, więc około jednej wiadomości na sekundę, przy `B/state` i stanie aktywnej sekcji co sekundę w trakcie
+  podlewania. Wiadomości starsze niż 30 s (`OUTBOX_EXPIRED_TIMEOUT_MS`) esp-mqtt usuwa bez zgłoszenia. Utracone
+  `{"running":false}` zostało na brokerze (retained), bo mostek publikuje stan programu tylko po zmianie.
+- Poprawka (ADR-044): `CONFIG_MQTT_USE_CUSTOM_CONFIG=y`, `CONFIG_MQTT_POLL_READ_TIMEOUT_MS=20`,
+  `CONFIG_MQTT_REPORT_DELETED_MESSAGES=y` (sprawdzone w `build-esp/config/sdkconfig.h`; wygaśnięcie po 30 s bez
+  zmian); `MQTT_EVENT_DELETED` → diagnostyka `mqtt.outbox_deleted` i `MqttBridge::on_publish_lost()` (ponownie
+  stan, meta, sekcje i programy, najwyżej raz na 10 s); stany sekcji i programów co 5 min także bez zmiany;
+  `mqtt.publish_lost` w diagnostyce urządzenia i symulatora. Nowy HIL-31, wymagany od 0.5.0 (`SINCE`,
+  `checklist_drift()` pusta).
+- **Testy** (`gc-verify` na czystym drzewie, commit `436676e`): `gc_tests` 188 przypadków ×3 (Debug, ASan+UBSan,
+  TSan; wcześniej 186; nowe: utracony stan programu naprawiony odświeżaniem, zgłoszona utrata → ponowne wysłanie
+  z limitem), symulacje awarii ALL PASS, E2E MQTT PASS, serwer 79 passed, E2E serwera PASS, vitest 17, lint PASS
+  (pole `resend_pending_` w istniejącej luce wyrównania, `optin.performance.Padding`), build UI + CSP OK, firmware
+  0 ostrzeżeń. Obrazy: sterownik 1 228 496 B (61 % slotu wolne, +416 B), commissioning 880 736 B. Lokalny
+  `dist/0.5.0-rc.2/` nadpisany obrazem tej gałęzi; wydanie `v0.5.0-rc.2` na GitHubie bez zmian.
+- **Na płytce niesprawdzone (UNVERIFIED_HARDWARE, HIL-31).** Doraźnie nieaktualne „pracuje” znika po ponownym
+  połączeniu MQTT sterownika (np. restart lub aktualizacja), bo wtedy wysyła wszystkie stany od nowa.
+- **Nie wykonano / dalej:** push, PR i scalenie wymagają zgody właściciela; poprawka trafi na płytkę dopiero z
+  kolejnym pre-release (np. 0.5.0-rc.3), gdy właściciel o niego poprosi.

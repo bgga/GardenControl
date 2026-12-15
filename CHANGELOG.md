@@ -7,6 +7,13 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+### Poprawiono
+- **MQTT w czasie podlewania** (ADR-044): wiadomości ze sterownika docierały do brokera z opóźnieniem 25–30 s, a
+  część przepadała, bo kolejka esp-mqtt wysyłała około jednej wiadomości na sekundę i po cichu usuwała starsze niż
+  30 s. Skutek na płytce: serwer pokazywał program jako „pracuje” po jego zakończeniu. Teraz kolejka opróżnia się bez
+  opóźnień, usunięte wiadomości są zgłaszane (`mqtt.outbox_deleted`) i sterownik wysyła wtedy stan ponownie, a stany
+  sekcji i programów (retained) idą też co 5 min bez zmiany. Na płytce niesprawdzone (HIL-31).
+
 ## [0.5.0-rc.2] — 2026-12-15 — pre-release, UNVERIFIED_HARDWARE
 
 Szybki test sekcji w trybie serwisowym, Cycle & Soak z przeplataniem sekcji i liczniki eksploatacyjne (ADR-041…043,

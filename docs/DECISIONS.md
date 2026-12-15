@@ -387,3 +387,26 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   - `GET usage`; `POST usage/reset` (cel `all`, `output`, `zone`, `master`) tylko sesją hasłem.
   - To liczba poleceń firmware, nie pomiar styków ani przepływu. Obraz commissioning nie liczy.
 - Konsekwencje: bez progów zużycia i alarmów (backlog P2). Liczniki nie wpływają na sterowanie.
+
+## ADR-044 — Kolejka esp-mqtt: krótszy odczyt, zgłaszanie utraconych wiadomości, odświeżanie stanów (2026-12-15)
+- Kontekst: 2026-12-15 serwer pokazywał program jako „pracuje”, choć sterownik (0.5.0-rc.1) był bezczynny, a w
+  historii był `program_finished`. W bazie serwera każde zdarzenie programu dotarło przez MQTT 25–30 s po czasie
+  sterownika, część tylko przez REST (`history?since=`). Przyczyna w esp-mqtt (ESP-IDF 5.5.6, `mqtt_client.c`):
+  zadanie klienta wysyła z outboxu jedną wiadomość na przebieg pętli i czeka na dane z brokera do
+  `MQTT_POLL_READ_TIMEOUT_MS` (domyślnie 1000 ms). Wiadomości QoS 0 nie wywołują odpowiedzi brokera, więc
+  sterownik wysyłał około jednej na sekundę, a w trakcie podlewania mostek publikuje `B/state` i stan aktywnej
+  sekcji co sekundę. Outbox rósł, a wiadomości starsze niż `OUTBOX_EXPIRED_TIMEOUT_MS` (30 s) esp-mqtt usuwa bez
+  zgłoszenia. Mostek uznawał przekazaną wiadomość za wysłaną i publikuje stany sekcji i programów tylko po zmianie,
+  więc utracone `{"running":false}` zostało na brokerze (retained) do następnej zmiany.
+- Decyzja:
+  - `sdkconfig.defaults`: `CONFIG_MQTT_USE_CUSTOM_CONFIG=y` (pozostałe opcje z wartościami domyślnymi, takimi jak
+    bez niej), `CONFIG_MQTT_POLL_READ_TIMEOUT_MS=20` — kolejka opróżnia się kilkadziesiąt razy szybciej, zadanie
+    klienta budzi się co 20 ms (priorytet 4, poniżej silnika). `CONFIG_MQTT_REPORT_DELETED_MESSAGES=y`.
+  - `MQTT_EVENT_DELETED` → licznik `mqtt.outbox_deleted` w diagnostyce i `MqttBridge::on_publish_lost()`: przy
+    następnym cyklu, najwyżej raz na 10 s, ponownie `B/state`, `B/meta` i stany wszystkich sekcji i programów.
+  - Stany sekcji i programów są wysyłane ponownie co 5 min także bez zmiany (`kStateRefreshMs`), więc każda utracona
+    wartość retained naprawia się sama, niezależnie od przyczyny.
+  - Zdarzenia `B/event` bez zmian: utracone serwer uzupełnia przez REST po wykryciu luki numeracji.
+- Konsekwencje: kilkanaście dodatkowych wiadomości co 5 min. Poprawka obejmuje biblioteki z ESP-IDF; zachowanie na
+  płytce do potwierdzenia w HIL-31 (UNVERIFIED_HARDWARE). Wcześniejszy wynik HIL-16 (`outbox_full`, `publish_failures`
+  przy burzy zdarzeń) był objawem tej samej wolnej kolejki.
