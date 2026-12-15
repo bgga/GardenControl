@@ -7,6 +7,13 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.5.0-rc.2] — 2026-12-15 — pre-release, UNVERIFIED_HARDWARE
+
+Szybki test sekcji w trybie serwisowym, Cycle & Soak z przeplataniem sekcji i liczniki eksploatacyjne (ADR-041…043,
+decyzje potwierdzone przez właściciela 2026-12-15). Zawiera wszystko z 0.5.0-rc.1. Nowe testy płytki HIL-29 i HIL-30
+(obok HIL-28) są wymagane od 0.5.0, więc obraz zgłasza `UNVERIFIED_HARDWARE`, dopóki raport HIL ich nie obejmie.
+Ograniczenie HIL-04 obowiązuje dalej: niezależne odcięcie zasilania zaworów (`docs/SAFETY.md`).
+
 ### Dodano
 - **Szybki test sekcji w trybie serwisowym** (ADR-041, prośba właściciela): jeden przycisk na pulpicie panelu włącza
   po kolei każdą włączoną sekcję na ustawiony czas (domyślnie 10 s, najwyżej `limits.service_max_s`), bez przerwy

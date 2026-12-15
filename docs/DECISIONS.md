@@ -328,6 +328,7 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   odcięcie zasilania zaworów (ADR-031) pozostaje obowiązkowe.
 
 ## ADR-041 — Szybki test sekcji w trybie serwisowym (2026-12-14)
+- Status: przyjęte; decyzje szczegółowe potwierdzone przez właściciela 2026-12-15.
 - Kontekst: sprawdzenie przekaźników i elektrozaworów wymagało ręcznego startu każdej sekcji z osobno ustawionym
   czasem. Prośba właściciela 2026-12-14: jeden przycisk, każda sekcja po 10 s, bez przerwy między przełączeniami.
 - Decyzja:
@@ -348,6 +349,7 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   Zachowanie przekaźników przy przełączaniu bez przerwy na płytce: HIL-29 (UNVERIFIED_HARDWARE do wykonania).
 
 ## ADR-042 — Cycle & Soak z przeplataniem sekcji (2026-12-14)
+- Status: przyjęte; decyzje szczegółowe potwierdzone przez właściciela 2026-12-15.
 - Kontekst: P1 (REQUIREMENTS) przewiduje Cycle & Soak — podlewanie w krótszych cyklach z przerwą na wsiąkanie, aby
   woda nie spływała. Prośba właściciela 2026-12-14: z możliwością przeplatania sekcji.
 - Decyzja:
@@ -372,6 +374,7 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   wsiąkania.
 
 ## ADR-043 — Liczniki eksploatacyjne przekaźników i zaworów (2026-12-14)
+- Status: przyjęte; decyzje szczegółowe potwierdzone przez właściciela 2026-12-15.
 - Kontekst: prośba właściciela 2026-12-14 — liczniki eksploatacyjne przekaźników i elektrozaworów (zużycie styków,
   planowanie wymiany).
 - Decyzja:
