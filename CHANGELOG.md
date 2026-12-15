@@ -7,6 +7,13 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.5.0-rc.3] — 2026-12-15 — pre-release, UNVERIFIED_HARDWARE
+
+Poprawka MQTT w czasie podlewania (ADR-044): opóźnienia 25–30 s i utracone stany, przez które serwer pokazywał
+zakończony program jako „pracuje”. Zawiera wszystko z 0.5.0-rc.2. Nowy test płytki HIL-31 (obok HIL-28…30) jest
+wymagany od 0.5.0, więc obraz zgłasza `UNVERIFIED_HARDWARE`, dopóki raport HIL ich nie obejmie. Ograniczenie HIL-04
+obowiązuje dalej: niezależne odcięcie zasilania zaworów (`docs/SAFETY.md`).
+
 ### Poprawiono
 - **MQTT w czasie podlewania** (ADR-044): wiadomości ze sterownika docierały do brokera z opóźnieniem 25–30 s, a
   część przepadała, bo kolejka esp-mqtt wysyłała około jednej wiadomości na sekundę i po cichu usuwała starsze niż
