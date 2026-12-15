@@ -192,7 +192,8 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 
 | Wersja | Gdzie | Status |
 |---|---|---|
-| 0.5.0-rc.2 | tag `v0.5.0-rc.2`, *pre-release* | `UNVERIFIED_HARDWARE` — szybki test sekcji w trybie serwisowym, Cycle & Soak z przeplataniem sekcji, liczniki eksploatacyjne (ADR-041…043) oraz wszystko z 0.5.0-rc.1; testy HIL-28…30 nie były jeszcze wykonane, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
+| 0.5.0-rc.3 | tag `v0.5.0-rc.3`, *pre-release* | `UNVERIFIED_HARDWARE` — poprawka MQTT w czasie podlewania (ADR-044: opóźnienia i utracone stany, np. zakończony program widoczny jako „pracuje”) oraz wszystko z 0.5.0-rc.2; testy HIL-28…31 nie były jeszcze wykonane, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
+| 0.5.0-rc.2 | tag `v0.5.0-rc.2`, *pre-release* | zastąpiona przez 0.5.0-rc.3 — szybki test sekcji, Cycle & Soak z przeplataniem sekcji, liczniki eksploatacyjne (ADR-041…043) |
 | 0.5.0-rc.1 | tag `v0.5.0-rc.1`, *pre-release* | zastąpiona przez 0.5.0-rc.2 — opcjonalne uzbrojenie i wznowienie podlewania po zaniku zasilania (ADR-040, domyślnie wyłączone) |
 | 0.4.3 | tag `v0.4.3`, *pre-release* | `UNVERIFIED_HARDWARE` do własnego raportu HIL i Promote; względem 0.4.1 zmieniony tylko panel sterownika (podstrony konfiguracji i zakładki System); panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.4.1)” |
 | 0.4.2 | tag `v0.4.2`, *pre-release* | zastąpiona przez 0.4.3 — podstrony konfiguracji w panelu |
