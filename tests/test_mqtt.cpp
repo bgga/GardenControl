@@ -20,8 +20,15 @@ struct FakeTransport : IMqttTransport {
     std::mutex mu;
     std::vector<Pub> pubs;
     std::vector<std::string> subs;
+    // Accepts and then silently loses matching messages (esp-mqtt outbox expiry, ADR-044).
+    std::string lose_topic, lose_text;
+    int lose_left = 0;
     bool publish(const std::string& t, const std::string& p, int q, bool r) override {
         std::lock_guard<std::mutex> lk(mu);
+        if (lose_left > 0 && t == lose_topic && p.find(lose_text) != std::string::npos) {
+            --lose_left;
+            return true;
+        }
         pubs.push_back({t, p, q, r});
         return true;
     }
@@ -326,4 +333,62 @@ TEST("audit A-10: MQTT request ids follow the REST rule; an invalid STOP id is n
     CHECK_EQ(m.cmd("stop", "{\"request_id\":\"a b/x\"}"), std::string("ok"));
     CHECK_EQ(m.r.local.physical(), 0u);
     CHECK_EQ(gctest::jstr(m.t.last(m.base + "/cmd_result"), "request_id"), std::string(""));
+}
+
+TEST("mqtt ADR-044: a lost program state heals with the periodic re-send of retained states") {
+    MqttRig m;
+    const std::string topic = m.base + "/program/1/state";
+    REQUIRE(m.r.post("/api/v1/arm", "{\"mode\":\"manual\"}").status == 200);
+    REQUIRE(m.r.post("/api/v1/programs/1/start", "{\"request_id\":\"p44\"}").status == 200);
+    for (int i = 0; i < 5; ++i) {
+        m.r.advance(1000);
+        m.drain();
+    }
+    CHECK(m.t.last(topic).find("\"running\":true") != std::string::npos);
+    {
+        std::lock_guard<std::mutex> lk(m.t.mu);
+        m.t.lose_topic = topic;
+        m.t.lose_text = "\"running\":false";
+        m.t.lose_left = 1;
+    }
+    // Program: 60 s + gap + 120 s. Run past its end (well before kStateRefreshMs); the "running":false
+    // publish is lost on the way.
+    for (int i = 0; i < 40; ++i) {
+        m.r.advance(5000);
+        m.b.poll(m.r.clock.mono_ms());
+    }
+    auto s = m.r.snap();
+    REQUIRE(s->phase == Phase::Idle);
+    CHECK(m.t.lose_left == 0);
+    CHECK(m.t.last(topic).find("\"running\":true") != std::string::npos);  // stale, as on the board (rc.1)
+    // Within kStateRefreshMs (+ one idle state period) the unchanged state is sent again.
+    for (uint64_t t = 0; t <= MqttBridge::kStateRefreshMs + MqttBridge::kIdleStatePeriodMs; t += 30000) {
+        m.r.advance(30000);
+        m.b.poll(m.r.clock.mono_ms());
+    }
+    CHECK(m.t.last(topic).find("\"running\":false") != std::string::npos);
+}
+
+TEST("mqtt ADR-044: a loss reported by the transport re-sends state, zones and meta (rate limited)") {
+    MqttRig m;
+    const std::string zone = m.base + "/zone/1/state";
+    const std::string meta = m.base + "/meta";
+    size_t z0 = m.t.all(zone).size(), m0 = m.t.all(meta).size();
+    REQUIRE(z0 >= 1u);
+    m.drain();
+    CHECK(m.t.all(zone).size() == z0);  // unchanged state is not repeated
+    m.b.on_publish_lost();
+    m.b.poll(m.r.clock.mono_ms());
+    size_t z1 = m.t.all(zone).size();
+    CHECK(z1 == z0 + 1);
+    CHECK(m.t.all(meta).size() == m0 + 1);
+    CHECK_EQ(m.b.stats().publish_lost, 1u);
+    // A second loss right after: no new burst until kResendMinMs has passed.
+    m.b.on_publish_lost();
+    m.drain();
+    CHECK(m.t.all(zone).size() == z1);
+    m.r.advance(MqttBridge::kResendMinMs);
+    m.b.poll(m.r.clock.mono_ms());
+    CHECK(m.t.all(zone).size() == z1 + 1);
+    CHECK_EQ(m.b.stats().publish_lost, 2u);
 }

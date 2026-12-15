@@ -558,6 +558,7 @@ int main(int argc, char** argv) {
             gc::jadd_int(m, "rejected_rate", st.rejected_rate);
             gc::jadd_int(m, "events_published", st.events_published);
             gc::jadd_int(m, "event_gaps", st.event_gaps);
+            gc::jadd_int(m, "publish_lost", st.publish_lost);
             gc::jadd_str(m, "last_error", mqtt ? mqtt->last_error() : std::string());
         }
     };

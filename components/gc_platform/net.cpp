@@ -129,6 +129,7 @@ public:
     }
     std::atomic<uint32_t> outbox_full{0};
     std::atomic<uint32_t> enqueue_failed{0};
+    std::atomic<uint32_t> outbox_deleted{0};  // MQTT_EVENT_DELETED: dropped from the outbox before sending
     void clear() {
         std::lock_guard<std::mutex> lk(mu_);
         q_.clear();
@@ -200,6 +201,12 @@ static void mqtt_event(void*, esp_event_base_t, int32_t id, void* data) {
         case MQTT_EVENT_DISCONNECTED:
             ESP_LOGW(TAG, "mqtt disconnected");
             b->on_disconnected();
+            break;
+        case MQTT_EVENT_DELETED:
+            // esp-mqtt dropped a message that waited in the outbox longer than OUTBOX_EXPIRED_TIMEOUT_MS
+            // (CONFIG_MQTT_REPORT_DELETED_MESSAGES, ADR-044): the bridge re-sends its retained state.
+            s_transport.outbox_deleted.fetch_add(1);
+            b->on_publish_lost();
             break;
         case MQTT_EVENT_DATA:
             // Fragmented messages (larger than the buffer) are not commands we accept: drop them.
@@ -765,6 +772,8 @@ void net_start(App& a) {
             gc::jadd_int(q, "rejected_invalid", st.rejected_invalid);
             gc::jadd_int(q, "outbox_full", s_transport.outbox_full.load());
             gc::jadd_int(q, "enqueue_failed", s_transport.enqueue_failed.load());
+            gc::jadd_int(q, "outbox_deleted", s_transport.outbox_deleted.load());
+            gc::jadd_int(q, "publish_lost", st.publish_lost);
             gc::jadd_int(q, "rejected_rate", st.rejected_rate);
             gc::jadd_int(q, "publish_failures", st.publish_failures);
             gc::jadd_int(q, "events_published", st.events_published);

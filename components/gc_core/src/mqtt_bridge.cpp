@@ -106,12 +106,20 @@ void MqttBridge::on_connected(uint64_t now_ms) {
     published_version_ = 0;
     published_ms_ = 0;
     last_zone_state_.clear();
+    refreshed_ms_ = now_ms;
+    resend_pending_ = false;
 }
 
 void MqttBridge::on_disconnected() {
     std::lock_guard<std::mutex> lk(mu_);
     connected_ = false;
     stats_.connected = false;
+}
+
+void MqttBridge::on_publish_lost() {
+    std::lock_guard<std::mutex> lk(mu_);
+    ++stats_.publish_lost;
+    resend_pending_ = true;
 }
 
 void MqttBridge::on_message(const std::string& topic, const std::string& payload, bool retain, bool dup,
@@ -588,6 +596,21 @@ void MqttBridge::poll(uint64_t now_ms) {
     auto s = engine_.snapshot();
     if (!s) return;
     boot_id_ = s->boot.boot_id;
+    if (resend_pending_ && (resent_ms_ == 0 || now_ms - resent_ms_ >= kResendMinMs)) {
+        // A message never left the outbox: whatever it was, the broker may keep an outdated retained value.
+        resend_pending_ = false;
+        resent_ms_ = now_ms;
+        meta_revision_ = 0xFFFFFFFF;
+        published_ms_ = 0;
+        last_zone_state_.clear();
+        refreshed_ms_ = now_ms;
+    }
+    if (now_ms - refreshed_ms_ >= kStateRefreshMs) {
+        // Zone and program states are published only when they change. Re-send them now and then, so a value
+        // lost on the way (ADR-044) cannot stay on the broker for good (e.g. a program shown as running).
+        last_zone_state_.clear();
+        refreshed_ms_ = now_ms;
+    }
     const uint32_t rev = s->config ? s->config->revision : 0;
     if (rev != meta_revision_ || s->boot.boot_id != meta_boot_id_ || s->wall.valid != meta_time_valid_ ||
         now_ms - meta_ms_ >= kMetaPeriodMs)

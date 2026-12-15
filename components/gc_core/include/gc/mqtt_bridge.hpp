@@ -34,6 +34,7 @@ struct MqttStats {
     uint32_t publish_failures = 0;
     uint32_t events_published = 0;  // B/event (protocol 1)
     uint32_t event_gaps = 0;        // RAM event log overwritten before the events were published
+    uint32_t publish_lost = 0;      // transport reported messages dropped before sending (on_publish_lost)
     bool connected = false;
 };
 
@@ -46,6 +47,8 @@ public:
     static constexpr size_t kDiscoveryPerPoll = 8;        // bounds the MQTT outbox on the device
     static constexpr size_t kEventsPerPoll = 8;           // B/event messages per poll (outbox bound)
     static constexpr uint32_t kMetaPeriodMs = 600000;     // retained B/meta refresh
+    static constexpr uint32_t kStateRefreshMs = 300000;   // retained zone/program states re-sent unchanged
+    static constexpr uint32_t kResendMinMs = 10000;       // at most one forced re-send per 10 s after a loss
 
     // `log` (optional) feeds the B/event stream (docs/PROTOCOL.md); events are pulled from the RAM log in
     // poll(), never pushed from the engine thread.
@@ -62,6 +65,9 @@ public:
     void on_connected(uint64_t now_ms);
     void on_disconnected();
     void on_message(const std::string& topic, const std::string& payload, bool retain, bool dup, uint64_t now_ms);
+    // The transport dropped queued messages before sending them (esp-mqtt outbox expiry, ADR-044). Retained
+    // state, zone and program states and meta are re-sent on a later poll (rate limited by kResendMinMs).
+    void on_publish_lost();
     // Periodic: publishes state when the snapshot changed (rate limited) and refreshes discovery on config change.
     void poll(uint64_t now_ms);
 
@@ -100,6 +106,7 @@ private:
     MqttCfg cfg_;
     std::string base_;
     bool connected_ = false;
+    bool resend_pending_ = false;     // on_publish_lost() seen, re-send not done yet (fills padding)
     uint64_t subscribed_ms_ = 0;
     uint32_t published_version_ = 0;
     uint64_t published_ms_ = 0;
@@ -107,6 +114,8 @@ private:
     std::set<std::string> discovery_topics_;
     std::vector<std::pair<std::string, std::string>> discovery_queue_;  // pending retained configs
     std::map<std::string, std::string> last_zone_state_;
+    uint64_t refreshed_ms_ = 0;       // last time last_zone_state_ was cleared for a periodic re-send
+    uint64_t resent_ms_ = 0;          // last forced re-send after on_publish_lost()
     MqttStats stats_;
 };
 

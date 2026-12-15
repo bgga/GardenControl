@@ -47,6 +47,15 @@ CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 CONFIG_ETH_USE_SPI_ETHERNET=y
 CONFIG_ETH_SPI_ETHERNET_W5500=y
 
+# MQTT (esp-mqtt, ADR-044). The client task sends one queued message per loop pass, then waits for incoming data
+# up to MQTT_POLL_READ_TIMEOUT_MS. With the 1 s default the device sent about one QoS 0 message a second: while
+# watering (state every second) the outbox grew and messages older than 30 s were dropped. 20 ms lets the task
+# drain the queue; dropped messages are reported (MQTT_EVENT_DELETED) and make the bridge re-send its state.
+# The other custom options keep their defaults (same values as without MQTT_USE_CUSTOM_CONFIG).
+CONFIG_MQTT_USE_CUSTOM_CONFIG=y
+CONFIG_MQTT_POLL_READ_TIMEOUT_MS=20
+CONFIG_MQTT_REPORT_DELETED_MESSAGES=y
+
 # HTTP server: Bearer token header and JSON bodies
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
 CONFIG_HTTPD_MAX_URI_LEN=256
