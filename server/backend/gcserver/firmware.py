@@ -300,7 +300,7 @@ async def precheck(mgr, db: Database, device_id: str, image_id: int) -> tuple[di
 async def upload(mgr, data_dir: Path, device_id: str, spec: dict, user: dict | None) -> None:
     """Background job: sends the image; the controller answers only after validating and activating it."""
     job = {"state": "uploading", "version": spec["version"], "from_version": spec["from_version"],
-           "started": int(time.time()), "error": "", "detail": ""}
+           "image_id": spec["image_id"], "started": int(time.time()), "error": "", "detail": ""}
     mgr.fw_jobs[device_id] = job
     mgr.hub.publish("firmware_job", {"device_id": device_id, **job})
     rest = mgr.rest_client(device_id)

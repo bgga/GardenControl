@@ -320,3 +320,44 @@ def test_release_list_network_error(env):
         c = login(app, tc)
         r = c.get("/api/firmware/releases")
         assert r.status_code == 502 and r.json() == {"error": "releases_list_failed", "detail": "ConnectError"}
+
+
+def test_delete_image_removes_file_and_entry_but_not_while_it_is_being_sent(env, device):
+    make, _gh = env
+    app = make()
+    with TestClient(app, base_url=f"http://{HOST}") as tc:
+        c = login(app, tc)
+        assert adopt(c).status_code == 200
+        assert c.post("/api/firmware/import", json={"tag": TAG}).status_code == 200
+        img = c.get("/api/firmware").json()["images"][0]
+        path = app.state.ctx.settings.data_dir / "firmware" / app.state.ctx.db.one(
+            "SELECT filename FROM firmware_images WHERE id=?", (img["id"],))["filename"]
+        assert path.is_file()
+        # An upload of this image is running: the entry stays.
+        app.state.ctx.manager.fw_jobs["gc-fake01"] = {"state": "uploading", "version": img["version"],
+                                                      "image_id": img["id"]}
+        r = c.delete(f"/api/firmware/{img['id']}")
+        assert r.status_code == 409 and r.json()["error"] == "image_in_use"
+        app.state.ctx.manager.fw_jobs["gc-fake01"]["state"] = "done"
+        r = c.delete(f"/api/firmware/{img['id']}")
+        assert r.status_code == 200, r.text
+        assert not path.exists() and c.get("/api/firmware").json()["images"] == []
+        assert c.delete(f"/api/firmware/{img['id']}").status_code == 404
+        assert "firmware_deleted" in [a["action"] for a in c.get("/api/audit").json()["audit"]]
+        # The release can be imported again.
+        assert c.post("/api/firmware/import", json={"tag": TAG}).status_code == 200
+
+
+def test_upload_job_names_its_image(env, device):
+    make, _gh = env
+    app = make()
+    with TestClient(app, base_url=f"http://{HOST}") as tc:
+        c = login(app, tc)
+        assert adopt(c).status_code == 200
+        assert c.post("/api/firmware/import", json={"tag": TAG}).status_code == 200
+        image_id = c.get("/api/firmware").json()["images"][0]["id"]
+        device.caps.append("ota_v1")
+        device.firmware_token = True
+        assert c.post("/api/devices/gc-fake01/firmware", json={"image_id": image_id}).status_code == 202
+        assert wait_for(lambda: c.get("/api/firmware").json()["jobs"]["gc-fake01"]["state"] == "restarting")
+        assert c.get("/api/firmware").json()["jobs"]["gc-fake01"]["image_id"] == image_id

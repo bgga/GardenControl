@@ -14,6 +14,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
   `GC_RELEASES_REPO` od 0.4.0 z obrazem sterownika, najnowsze na górze, z oznaczeniem stabilne/pre-release, datą
   i „pobrane”; przycisk odświeżania. Serwer pyta API GitHub najwyżej co 10 minut (odświeżenie: co 30 s), tylko dla
   administratora. Bez dostępu do GitHub tag można wpisać ręcznie jak dotąd. Nowy endpoint `GET /api/firmware/releases`.
+- **Usuwanie pobranych obrazów firmware** (prośba właściciela): przycisk kosza w tabeli obrazów w Ustawienia →
+  Firmware (administrator, z potwierdzeniem). Usuwa plik i wpis z serwera, zapis `firmware_deleted` w dzienniku zmian;
+  w trakcie wysyłania tego obrazu do sterownika odmowa `409 image_in_use`. Endpoint `DELETE /api/firmware/{id}`
+  istniał wcześniej bez przycisku. Zadanie wysyłki (`jobs` w `GET /api/firmware`) podaje `image_id`.
 
 ### Poprawiono
 - Błąd HTTP sterownika przy dodawaniu (np. `/info` zwraca 503) albo GitHub przy imporcie obrazu kończył się błędem
@@ -21,6 +25,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
   `ApiError`).
 
 ### Zmieniono
+- **Domyślny wybór firmware: najnowsze wydanie stabilne** (prośba właściciela): w Ustawienia → Firmware zarówno lista
+  wydań do pobrania, jak i obraz do wysłania do sterownika domyślnie wskazują najnowsze wydanie stabilne (po Promote),
+  a nie najnowsze w ogóle; pre-release trzeba wybrać świadomie. Obrazy do wysłania są ułożone od najnowszej wersji
+  z oznaczeniem stabilne/pre-release. Na telefonie tabela obrazów pokazuje wersję, stan i przycisk usuwania.
 - **Własna wersja serwera:** `server/VERSION` (0.5.0-dev) zamiast wspólnego `VERSION` firmware. Obraz, `/api/health`
   i zakładka System pokazują wersję serwera. Wydanie serwera nie wymaga już nowego obrazu firmware ani raportu HIL.
 - **Wydania serwera:** tag `server-vX.Y.Z` → testy serwera, obraz z testem dymnym i skanem,

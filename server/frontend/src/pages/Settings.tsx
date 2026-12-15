@@ -1,7 +1,8 @@
-import { Download, RefreshCw, Upload } from "lucide-react";
+import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, setCsrf } from "@/lib/api";
 import { errorText } from "@/lib/commands";
+import { defaultImageId, defaultReleaseTag, newestFirst } from "@/lib/firmware";
 import { dateTime } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { useT, type Key, type Lang } from "@/lib/i18n";
@@ -335,7 +336,7 @@ function Backups() {
 
 type FwImage = { id: number; version: string; sha256: string; size: number; notes: string; uploaded_at: number; source: string; release_tag: string; verified: number; kind: string };
 type FwDevice = { device_id: string; name: string; fw_version: string; proto: number; simulated: number };
-type FwJob = { state: "uploading" | "restarting" | "done" | "failed"; version: string; from_version: string; started: number; finished?: number; error: string; detail: string };
+type FwJob = { state: "uploading" | "restarting" | "done" | "failed"; version: string; from_version: string; image_id?: number; started: number; finished?: number; error: string; detail: string };
 type FwRelease = { tag: string; version: string; prerelease: boolean; published_at: number; imported: boolean };
 type FwReleases = { repo: string; fetched_at: number; releases: FwRelease[] };
 
@@ -350,8 +351,11 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
   const [manualTag, setManualTag] = useState("");
   const [busy, setBusy] = useState(false);
   const [listBusy, setListBusy] = useState(false);
-  // Without a list (GitHub unreachable, rate limit) the tag can still be typed in.
-  const chosen = rel.data ? (releases.some((r) => r.tag === tag) ? tag : (releases[0]?.tag ?? "")) : manualTag.trim();
+  // Without a list (GitHub unreachable, rate limit) the tag can still be typed in. Default: the newest stable release.
+  const chosen = rel.data ? (releases.some((r) => r.tag === tag) ? tag : defaultReleaseTag(releases)) : manualTag.trim();
+  // Release flags known only from the list; null when it is unavailable.
+  const stableTags = rel.data ? new Set(releases.filter((r) => !r.prerelease).map((r) => r.tag)) : null;
+  const preTags = new Set(releases.filter((r) => r.prerelease).map((r) => r.tag));
   const [pick, setPick] = useState<Record<string, number>>({});
   const jobs = f.data?.jobs ?? {};
   const uploading = Object.values(jobs).some((j) => j.state === "uploading");
@@ -360,7 +364,25 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
     const id = setInterval(() => f.reload(), 2000);
     return () => clearInterval(id);
   }, [uploading]); // f.reload is stable for the hook lifetime
-  const verified = (f.data?.images ?? []).filter((i) => i.verified && i.kind === "controller");
+  const verified = newestFirst((f.data?.images ?? []).filter((i) => i.verified && i.kind === "controller"));
+  // Default image to send: the newest one from a stable release (a pre-release only when chosen on purpose).
+  const defaultImage = defaultImageId(verified, stableTags);
+  const picked = (deviceId: string) => (verified.some((i) => i.id === pick[deviceId]) ? pick[deviceId] : defaultImage);
+  const imageLabel = (i: FwImage) =>
+    [i.version, stableTags?.has(i.release_tag) ? t("set.fw_rel_stable") : preTags.has(i.release_tag) ? t("set.fw_rel_prerelease") : ""]
+      .filter(Boolean)
+      .join(" · ");
+  const remove = async (i: FwImage) => {
+    if (!window.confirm(t("set.fw_delete_confirm", { version: i.version }))) return;
+    try {
+      await api.del(`firmware/${i.id}`);
+      store.toast("ok", t("set.fw_deleted"));
+    } catch (e) {
+      store.toast("error", errorText(lang, e));
+    }
+    f.reload();
+    if (isAdmin) rel.reload();
+  };
   const upload = async (file: File) => {
     try {
       await api.upload("POST", `firmware?notes=${encodeURIComponent(file.name)}`, file, "application/octet-stream");
@@ -397,7 +419,7 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
       .filter(Boolean)
       .join(" · ");
   const send = async (d: FwDevice) => {
-    const imageId = pick[d.device_id] ?? verified[0]?.id;
+    const imageId = picked(d.device_id);
     const img = verified.find((i) => i.id === imageId);
     if (!img || !window.confirm(t("set.fw_send_confirm", { device: d.name, version: img.version }))) return;
     try {
@@ -498,11 +520,26 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
                   <TD>
                     {i.verified ? <Badge variant="success">{t("set.fw_verified")}</Badge> : <Badge variant="muted">{t("set.fw_unverified")}</Badge>}
                   </TD>
-                  <TD>{i.kind || "—"}</TD>
-                  <TD className="font-mono text-xs">{i.sha256.slice(0, 16)}…</TD>
-                  <TD>{(i.size / 1024).toFixed(0)} KiB</TD>
-                  <TD>{dateTime(i.uploaded_at, lang)}</TD>
-                  <TD className="text-xs text-muted-foreground">{i.release_tag || i.notes}</TD>
+                  {/* Phone width: version, status and delete only (the table would scroll the button away). */}
+                  <TD className="hidden sm:table-cell">{i.kind || "—"}</TD>
+                  <TD className="hidden font-mono text-xs sm:table-cell">{i.sha256.slice(0, 16)}…</TD>
+                  <TD className="hidden sm:table-cell">{(i.size / 1024).toFixed(0)} KiB</TD>
+                  <TD className="hidden sm:table-cell">{dateTime(i.uploaded_at, lang)}</TD>
+                  <TD className="hidden text-xs text-muted-foreground sm:table-cell">{i.release_tag || i.notes}</TD>
+                  {isAdmin && (
+                    <TD className="w-10 text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => remove(i)}
+                        disabled={Object.values(jobs).some((j) => j.state === "uploading" && j.image_id === i.id)}
+                        aria-label={`${t("set.fw_delete")} ${i.version}`}
+                        title={t("set.fw_delete")}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </TD>
+                  )}
                 </TR>
               ))}
             </TBody>
@@ -527,14 +564,14 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
                 {isAdmin && verified.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Select
-                      value={String(pick[d.device_id] ?? verified[0].id)}
+                      value={String(picked(d.device_id))}
                       onChange={(e) => setPick({ ...pick, [d.device_id]: Number(e.target.value) })}
                       className="w-full sm:w-56"
                       aria-label={t("set.fw_image")}
                     >
                       {verified.map((i) => (
                         <option key={i.id} value={i.id}>
-                          {i.version}
+                          {imageLabel(i)}
                         </option>
                       ))}
                     </Select>
