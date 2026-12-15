@@ -9,7 +9,7 @@ Ostatnia aktualizacja: 2026-12-15 (sesja 21: serwer — domyślnie najnowszy sta
   i Promote; obraz zgłasza `HIL_VALIDATED` z raportem 0.4.1 (ADR-037). Decyzja właściciela: pre-release do wgrania
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz na jakiś czas, gdy przez kilka dni
   nic nowego nie dojdzie.
-- **Na płytce:** pre-release `v0.5.0-rc.1` (wgrany przez właściciela 2026-12-14 wieczorem, „działa”; HIL-28 odłożony, bez wydania stabilnego). Wcześniej 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
+- **Na płytce:** pre-release `v0.5.0-rc.3` (wgrany przez właściciela z serwera 2026-12-15, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
 - **Wersje:** firmware — `VERSION` (0.5.0-rc.3), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0-dev), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
@@ -765,3 +765,9 @@ Bez sprzętu:
   audyt 9 stron przy 390 px bez przewijania w poziomie i błędów konsoli; zrzuty 390 i 1280 px w `.playwright-mcp/`.
 - **Nie wykonano / dalej:** push, PR, scalenie i przebudowa serwera w LAN wymagają zgody właściciela. Pomiar MQTT
   (HIL-31) po pierwszym podlewaniu na rc.3: opóźnienie zdarzeń w bazie serwera i `mqtt.outbox_deleted`.
+- **Wysyłka i płytka:** PR #42 scalony (`43b04a6`), CI na `master` zielone, obraz `edge` z atestacją `43b04a6`; serwer
+  w LAN przebudowany z `master` (zdrowy, 0.5.0-dev, MQTT połączone, zasoby zgodne z lokalnym buildem).
+- **HIL-31 pass** (0.5.0-rc.3 na płytce): program 8 kroków / 32 cykle Cycle & Soak, 67 zdarzeń przez MQTT
+  z opóźnieniem 0–1 s (rano na rc.1: 25–30 s), `outbox_deleted`/`publish_lost` = 0, „pracuje” znika po
+  zakończeniu. Szczegóły: `HARDWARE_VALIDATION.md` rozdz. 5. HIL-28, 29, 30 nadal niewykonane.
+
