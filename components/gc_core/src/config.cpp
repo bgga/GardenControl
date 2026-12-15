@@ -52,6 +52,27 @@ uint32_t adjusted_step_seconds(const Config& c, const Zone& z, uint32_t duration
     return static_cast<uint32_t>(d > z.max_s ? z.max_s : d);
 }
 
+uint32_t step_cycles(const Zone& z, uint32_t duration_s) {
+    if (z.cycle_s == 0 || duration_s <= z.cycle_s) return 1;
+    return (duration_s + z.cycle_s - 1) / z.cycle_s;
+}
+
+uint32_t cycle_seconds(uint32_t duration_s, uint32_t n, uint32_t k) {
+    if (n <= 1) return duration_s;
+    return duration_s / n + (k <= duration_s % n ? 1 : 0);
+}
+
+size_t program_run_items(const Config& c, const Program& p) {
+    size_t n = 0;
+    for (const auto& st : p.steps) {
+        const Zone* z = c.zone(st.zone_id);
+        if (!z || !z->enabled) continue;
+        uint32_t d = adjusted_step_seconds(c, *z, st.duration_s);
+        if (d >= 1) n += step_cycles(*z, d);
+    }
+    return n;
+}
+
 uint64_t program_run_seconds(const Config& c, const Program& p) {
     uint64_t total = 0;
     size_t n = 0;
@@ -61,7 +82,7 @@ uint64_t program_run_seconds(const Config& c, const Program& p) {
         uint32_t d = adjusted_step_seconds(c, *z, st.duration_s);
         if (d < 1) continue;
         total += d;
-        ++n;
+        n += step_cycles(*z, d);
     }
     if (n > 1) total += static_cast<uint64_t>(n - 1) * c.limits.gap_s;
     if (n && c.master.enabled) total += static_cast<uint64_t>(c.master.lead_s) + c.master.lag_s;
@@ -298,6 +319,8 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
             jget_bool(zj, "enabled", z.enabled, errs, p, false);
             if (jget_int(zj, "default_s", 1, kHardZoneMaxS, v, errs, p, false)) z.default_s = uint32_t(v);
             if (jget_int(zj, "max_s", 1, kHardZoneMaxS, v, errs, p, false)) z.max_s = uint32_t(v);
+            if (jget_int(zj, "cycle_s", 0, kHardZoneMaxS, v, errs, p, false)) z.cycle_s = uint32_t(v);
+            if (jget_int(zj, "soak_s", 0, kHardSoakMaxS, v, errs, p, false)) z.soak_s = uint32_t(v);
             c.zones.push_back(z);
         }
     }
@@ -316,6 +339,7 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
             if (jget_int(pj, "id", 1, kMaxId, v, errs, p, true)) pr.id = uint16_t(v);
             jget_str(pj, "name", kMaxNameLen, pr.name, errs, p, true, false);
             jget_bool(pj, "enabled", pr.enabled, errs, p, false);
+            jget_bool(pj, "interleave", pr.interleave, errs, p, false);
             const cJSON* steps = cJSON_GetObjectItemCaseSensitive(pj, "steps");
             if (!steps || !cJSON_IsArray(steps)) errs.push_back({p + ".steps", steps ? "type" : "required"});
             else {
@@ -498,6 +522,8 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
         else if (!used_outputs.insert(z.output.str()).second) errs.push_back({p + ".output", "duplicate"});
         if (z.max_s < 1 || z.max_s > L.zone_max_s) errs.push_back({p + ".max_s", "range"});
         if (z.default_s < 1 || z.default_s > z.max_s) errs.push_back({p + ".default_s", "range"});
+        if (z.cycle_s != 0 && (z.cycle_s < kMinCycleS || z.cycle_s > z.max_s)) errs.push_back({p + ".cycle_s", "range"});
+        if (z.soak_s > kHardSoakMaxS || (z.cycle_s != 0 && z.soak_s < kMinSoakS)) errs.push_back({p + ".soak_s", "range"});
     }
 
     std::set<uint16_t> prog_ids;
@@ -534,6 +560,9 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
         // Same budget as the runtime check (adjusted durations, gaps, master lead/lag): a program that
         // validates can actually run.
         if (refs_ok && program_run_seconds(c, pr) > L.cycle_max_s) errs.push_back({p + ".steps", "exceeds_cycle_limit"});
+        // Every cycle is a queue item (ADR-042): a run that does not fit the queue could never start.
+        if (refs_ok && program_run_items(c, pr) > static_cast<size_t>(kMaxQueue))
+            errs.push_back({p + ".steps", "too_many_cycles"});
     }
 
     std::set<uint8_t> in_ch;
@@ -616,6 +645,8 @@ Json config_to_json(const Config& c) {
         jadd_bool(o, "enabled", z.enabled);
         jadd_int(o, "default_s", z.default_s);
         jadd_int(o, "max_s", z.max_s);
+        jadd_int(o, "cycle_s", z.cycle_s);
+        jadd_int(o, "soak_s", z.soak_s);
         cJSON_AddItemToArray(zs, o);
     }
 
@@ -625,6 +656,7 @@ Json config_to_json(const Config& c) {
         jadd_int(o, "id", p.id);
         jadd_str(o, "name", p.name);
         jadd_bool(o, "enabled", p.enabled);
+        jadd_bool(o, "interleave", p.interleave);
         cJSON* steps = cJSON_AddArrayToObject(o, "steps");
         for (const auto& st : p.steps) {
             cJSON* so = cJSON_CreateObject();

@@ -24,6 +24,9 @@ constexpr int kLinkProto = 1;
 // Adds "proto" and "caps" (link capabilities) to a JSON object (GET info, MQTT meta).
 void add_link_info(cJSON* o);
 
+// A run of the program is under way: its zone is opening or watering, or the run pauses between its zones
+// (gap, master lag, Cycle & Soak wait) with its next item at the front of the queue.
+bool program_in_progress(const StatusSnapshot& s, uint16_t program_id);
 // Remaining seconds (rounded up) of the current zone; 0 if none.
 uint32_t remaining_s(const StatusSnapshot& s, uint64_t now_ms);
 
@@ -33,6 +36,8 @@ Json zones_json(const StatusSnapshot& s, uint64_t now_ms);
 Json programs_json(const StatusSnapshot& s);
 Json alarms_json(const StatusSnapshot& s);
 Json alarm_json(const Alarm& a);
+// Usage counters (ADR-043): outputs in channel order, zones in configuration order; running time included.
+Json usage_json(const StatusSnapshot& s, uint64_t now_ms);
 Json event_json(const Event& e);
 
 }  // namespace gc

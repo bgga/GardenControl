@@ -29,6 +29,9 @@ enum class CmdType : uint8_t {
     ReportAlarm,
     ClearAlarm,
     SetMaintenance,  // on: firmware update lock (requires disarmed, idle, outputs off); off: release
+    StartServiceTest,  // service mode: every enabled zone for duration_s, no pause between them (ADR-041)
+    StopServiceTest,
+    ResetUsage,        // usage counters (ADR-043): code = target, detail = output ref, id = zone id
 };
 
 const char* to_string(CmdType t);

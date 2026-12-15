@@ -6,6 +6,13 @@ namespace gc {
 
 static uint32_t ceil_s(uint64_t ms) { return static_cast<uint32_t>((ms + 999) / 1000); }
 
+bool program_in_progress(const StatusSnapshot& s, uint16_t program_id) {
+    if (program_id == 0) return false;
+    if (s.has_current) return s.current.program_id == program_id;
+    const bool pause = s.phase == Phase::Gap || s.phase == Phase::PostClose || s.phase == Phase::Soak;
+    return pause && !s.queue.empty() && s.queue.front().program_id == program_id;
+}
+
 uint32_t remaining_s(const StatusSnapshot& s, uint64_t now_ms) {
     if (!s.has_current || s.phase != Phase::Watering) return s.has_current ? s.current.duration_s : 0;
     return s.deadline_ms > now_ms ? ceil_s(s.deadline_ms - now_ms) : 0;
@@ -82,6 +89,11 @@ static Json run_item_json(const RunItem& r, const Config* cfg) {
     jadd_int(o.get(), "program_id", r.program_id);
     jadd_str(o.get(), "origin", to_string(r.origin));
     jadd_int(o.get(), "duration_s", r.duration_s);
+    if (r.cycles > 1) {  // Cycle & Soak (ADR-042)
+        jadd_int(o.get(), "cycle", r.cycle);
+        jadd_int(o.get(), "cycles", r.cycles);
+    }
+    if (r.test) jadd_bool(o.get(), "test", true);  // service-mode quick test (ADR-041)
     return o;
 }
 
@@ -127,6 +139,18 @@ Json status_json(const StatusSnapshot& s, uint64_t now_ms, const DeviceInfo& d) 
     Json q = Json::array();
     for (const RunItem& it : s.queue) cJSON_AddItemToArray(q.get(), run_item_json(it, cfg).release());
     cJSON_AddItemToObject(r, "queue", q.release());
+
+    if (s.test_total) {
+        uint32_t left = s.has_current && s.current.test ? 1 : 0;
+        for (const RunItem& it : s.queue) left += it.test ? 1 : 0;
+        Json st = Json::object();
+        jadd_int(st.get(), "total", s.test_total);
+        jadd_int(st.get(), "done", s.test_total > left ? s.test_total - left : 0);
+        jadd_int(st.get(), "duration_s", s.test_duration_s);
+        cJSON_AddItemToObject(r, "service_test", st.release());
+    } else {
+        jadd_null(r, "service_test");
+    }
 
     Json outs = Json::array();
     for (const OutputChannelState& c : s.outputs) {
@@ -204,6 +228,87 @@ Json status_json(const StatusSnapshot& s, uint64_t now_ms, const DeviceInfo& d) 
     return o;
 }
 
+static Json usage_counter_json(const UsageCounter* c, uint64_t live_ms) {
+    Json o = Json::object();
+    jadd_int(o.get(), "count", c ? c->count : 0);
+    jadd_int(o.get(), "on_s", static_cast<int64_t>(((c ? c->on_ms : 0) + live_ms) / 1000));
+    if (c && c->since_utc) jadd_int(o.get(), "since_utc", c->since_utc);
+    else jadd_null(o.get(), "since_utc");
+    return o;
+}
+
+Json usage_json(const StatusSnapshot& s, uint64_t now_ms) {
+    Json o = Json::object();
+    cJSON* r = o.get();
+    const UsageSnapshot* u = s.usage.get();
+    const Config* cfg = s.config.get();
+    auto live = [&](const OutputChannelState& c) -> uint64_t {
+        return c.state == OutState::On && now_ms > c.on_since_ms ? now_ms - c.on_since_ms : 0;
+    };
+    // Outputs in channel order; the one switched on now includes its running time.
+    Json outs = Json::array();
+    for (const OutputChannelState& c : s.outputs) {
+        const std::string ref = c.ref.str();
+        const UsageCounter* uc = nullptr;
+        if (u)
+            for (const auto& e : u->outputs)
+                if (e.first == ref) uc = &e.second;
+        Json x = usage_counter_json(uc, live(c));
+        jadd_str(x.get(), "ref", ref);
+        jadd_str(x.get(), "role", role_str(c.role));
+        if (c.zone_id) jadd_int(x.get(), "zone_id", c.zone_id);
+        jadd_bool(x.get(), "on", c.state == OutState::On);
+        cJSON_AddItemToArray(outs.get(), x.release());
+    }
+    cJSON_AddItemToObject(r, "outputs", outs.release());
+    // Zones: configured ones in configuration order, then deleted zones that still have counters.
+    auto zone_live = [&](uint16_t id) -> uint64_t {
+        for (const OutputChannelState& c : s.outputs)
+            if (c.role == OutRole::Zone && c.zone_id == id) return live(c);
+        return 0;
+    };
+    auto zone_counter = [&](uint16_t id) -> const UsageCounter* {
+        if (u)
+            for (const auto& e : u->zones)
+                if (e.first == id) return &e.second;
+        return nullptr;
+    };
+    Json zs = Json::array();
+    if (cfg) {
+        for (const Zone& z : cfg->zones) {
+            Json x = usage_counter_json(zone_counter(z.id), zone_live(z.id));
+            jadd_int(x.get(), "zone_id", z.id);
+            jadd_str(x.get(), "name", z.name);
+            jadd_bool(x.get(), "configured", true);
+            cJSON_AddItemToArray(zs.get(), x.release());
+        }
+    }
+    if (u) {
+        for (const auto& e : u->zones) {
+            if (cfg && cfg->zone(e.first)) continue;
+            Json x = usage_counter_json(&e.second, 0);
+            jadd_int(x.get(), "zone_id", e.first);
+            jadd_str(x.get(), "name", "");
+            jadd_bool(x.get(), "configured", false);
+            cJSON_AddItemToArray(zs.get(), x.release());
+        }
+    }
+    cJSON_AddItemToObject(r, "zones", zs.release());
+    const bool master_cfg = cfg && cfg->master.enabled;
+    if (master_cfg || (u && u->has_master)) {
+        uint64_t ml = 0;
+        for (const OutputChannelState& c : s.outputs)
+            if (c.role == OutRole::Master) ml = live(c);
+        Json m = usage_counter_json(u && u->has_master ? &u->master : nullptr, ml);
+        jadd_bool(m.get(), "configured", master_cfg);
+        cJSON_AddItemToObject(r, "master", m.release());
+    } else {
+        jadd_null(r, "master");
+    }
+    jadd_bool(r, "restored", u && u->restored);
+    return o;
+}
+
 Json zones_json(const StatusSnapshot& s, uint64_t now_ms) {
     Json arr = Json::array();
     const Config* cfg = s.config.get();
@@ -250,7 +355,7 @@ Json programs_json(const StatusSnapshot& s) {
         for (const ProgramStep& st : p.steps) total += st.duration_s;
         jadd_int(x.get(), "steps", static_cast<int64_t>(p.steps.size()));
         jadd_int(x.get(), "total_s", total);
-        bool running = s.has_current && s.current.program_id == p.id;
+        bool running = program_in_progress(s, p.id);
         bool queued = false;
         for (const RunItem& it : s.queue) queued = queued || it.program_id == p.id;
         jadd_bool(x.get(), "running", running);

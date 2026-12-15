@@ -66,6 +66,12 @@
       return fmtCache.f.format(d);
     } catch (e) { return d.toLocaleString(); }
   }
+  function fmtDate(utc) {
+    if (!utc) return '—';
+    try {
+      return new Intl.DateTimeFormat(S.lang === 'en' ? 'en-GB' : 'pl-PL', { timeZone: tzName(), dateStyle: 'medium' }).format(new Date(utc * 1000));
+    } catch (e) { return new Date(utc * 1000).toLocaleDateString(); }
+  }
   let toastTimer = null;
   function toast(msg, bad) {
     const el = $('toast');
@@ -146,7 +152,7 @@
       if (gen !== S.pollGen) return;
       await poll();
       if (gen !== S.pollGen) return;
-      const busy = S.status && S.status.phase && S.status.phase !== 'idle';
+      const busy = S.status && S.status.phase && S.status.phase !== 'idle' && S.status.phase !== 'soak';
       S.timer = setTimeout(loop, busy ? 1000 : 3000);
     };
     loop();
@@ -220,6 +226,18 @@
     const el = (Date.now() - S.statusAt) / 1000;
     return st.phase === 'watering' ? Math.max(0, st.current.remaining_s - el) : st.current.remaining_s;
   }
+  // Cycle & Soak (ADR-042): time until the next cycle may start while the run soaks.
+  function soakLeft() {
+    const st = S.status;
+    if (!st || st.current || st.phase !== 'soak') return 0;
+    return Math.max(0, st.phase_remaining_s - (Date.now() - S.statusAt) / 1000);
+  }
+  // "Zone 1 (cycle 2/3)", "Zone 1 (test)"
+  function itemLabel(it) {
+    const name = it.zone_name || ('#' + it.zone_id);
+    if (it.cycles > 1) return name + ' (' + t('dash.cycle', { c: it.cycle, n: it.cycles }) + ')';
+    return it.test ? name + ' (' + t('dash.test_item') + ')' : name;
+  }
   function viewDash(main) {
     const grid = h('div', { class: 'grid' });
     // State card
@@ -228,6 +246,7 @@
     let stVersion = null, remEl = null, barEl = null;
     // Countdown between polls: text and bar only, buttons stay in place (no lost taps).
     const tickState = () => {
+      if (remEl && S.status && S.status.phase === 'soak' && !S.status.current) { remEl.textContent = fmtDur(soakLeft()); return; }
       const z = S.status && S.status.current;
       if (!z || !remEl) return;
       const rem = remainingNow();
@@ -252,17 +271,21 @@
         bar.style.width = pct.toFixed(1) + '%';
         barEl = bar;
         remEl = h('div', { class: 'big', text: fmtDur(rem) });
-        stBody.append(h('div', { class: 'row between' }, h('strong', { text: z.zone_name || ('#' + z.zone_id) }),
+        stBody.append(h('div', { class: 'row between' }, h('strong', { text: itemLabel(z) }),
           h('span', { class: 'muted', text: t('phase.' + st.phase) })),
         remEl, h('div', { class: 'progress' }, bar),
         h('div', { class: 'row' }, h('button', { class: 'btn', text: t('zone.stop'), onclick: () =>
           cmd('POST', 'zones/' + z.zone_id + '/stop', {}) })));
+      } else if (st.phase === 'soak') {
+        remEl = h('div', { class: 'big', text: fmtDur(soakLeft()) });
+        stBody.append(h('div', { class: 'row between' }, h('strong', { text: t('dash.soak_wait') }),
+          h('span', { class: 'muted', text: t('phase.soak') })), remEl);
       } else {
         stBody.append(h('p', { text: t('dash.idle') }));
       }
       if (st.queue && st.queue.length) {
         stBody.append(h('h3', { text: t('dash.queue') }), h('ol', null, st.queue.map((q) =>
-          h('li', { text: (q.zone_name || '#' + q.zone_id) + ' — ' + fmtDur(q.duration_s) }))));
+          h('li', { text: itemLabel(q) + ' — ' + fmtDur(q.duration_s) }))));
       }
       const dl = h('dl', { class: 'kv' });
       dl.append(h('dt', { text: t('dash.time') }), h('dd', { text: st.time.valid ? fmtTime(st.time.utc) : t('dash.time_invalid') }));
@@ -294,6 +317,32 @@
       } });
       modeBody.append(btn('manual', 'arm.manual'), btn('auto', 'arm.auto'), btn('service', 'arm.service'),
         h('button', { class: 'btn danger' + (m === 'disarmed' ? ' sel' : ''), text: t('arm.disarm'), onclick: () => cmd('POST', 'disarm', {}) }));
+    };
+    // Quick test of every enabled zone (service mode, ADR-041). Built once: polls only update text and buttons,
+    // so the duration field keeps what is being typed.
+    const testDur = h('input', { type: 'number', min: 1, step: 1, value: String(S.testDur || 10), 'aria-label': t('test.seconds'),
+      oninput: () => { S.testDur = Math.round(Number(testDur.value)) || 10; } });
+    const testInfo = h('p', { class: 'small' });
+    const testStart = h('button', { class: 'btn primary', text: t('test.start'), onclick: () =>
+      cmd('POST', 'service/test', { duration_s: Math.round(Number(testDur.value)) || 10, request_id: reqId() }, t('test.started')) });
+    const testStop = h('button', { class: 'btn', text: t('test.stop'), onclick: () => cmd('POST', 'service/test/stop', {}) });
+    const testCard = h('section', { class: 'card', hidden: true }, h('h2', { text: t('test.title') }),
+      h('p', { class: 'muted small', text: t('test.note') }),
+      h('div', { class: 'row' }, h('label', { class: 'cb' }, testDur, t('test.seconds')), testStart, testStop), testInfo);
+    const upTest = () => {
+      const st = S.status;
+      testCard.hidden = !(st && st.mode === 'service');
+      if (testCard.hidden) return;
+      const run = st.service_test;
+      const max = S.cfg ? S.cfg.limits.service_max_s : 600;
+      testDur.max = String(max);
+      testDur.disabled = !!run;
+      testStop.hidden = !run;
+      testStart.disabled = !!run || !!st.current || (st.queue || []).length > 0 || st.phase !== 'idle';
+      const n = S.cfg ? S.cfg.zones.filter((z) => z.enabled).length : 0;
+      testInfo.textContent = run
+        ? t('test.progress', { cur: Math.min(run.done + 1, run.total), total: run.total, s: run.duration_s })
+        : t('test.plan', { n, s: Math.round(Number(testDur.value)) || 10 });
     };
     // Alarms
     const alBody = h('div');
@@ -352,14 +401,14 @@
       }
       ioBody.append(ins);
     };
-    grid.append(stateCard, modeCard, alCard, nrCard, ioCard);
+    grid.append(stateCard, modeCard, testCard, alCard, nrCard, ioCard);
     main.append(grid);
-    S.updaters.push(upState, upMode, upAlarms, upNext, upIo);
+    S.updaters.push(upState, upMode, upTest, upAlarms, upNext, upIo);
     let lastSec = -1;
     clearInterval(S.dashTick);  // exactly one countdown timer, whatever the number of re-renders
     S.dashTick = setInterval(() => {
       if (S.tab !== 'dash') { clearInterval(S.dashTick); S.dashTick = null; return; }
-      const sec = Math.floor(remainingNow());
+      const sec = Math.floor(remainingNow() + soakLeft());
       if (sec !== lastSec) { lastSec = sec; tickState(); }
     }, 250);
   }
@@ -505,7 +554,7 @@
 
   // ---------------------------------------------------------------- subpages
   // Long tabs are split into subpages with a second row of tabs, so one long list does not push the rest out of reach.
-  const SUBPAGES = { config: ['general', 'zones', 'programs', 'inputs', 'net', 'signals'], system: ['general', 'tokens', 'ota', 'diag'] };
+  const SUBPAGES = { config: ['general', 'zones', 'programs', 'inputs', 'net', 'signals'], system: ['general', 'usage', 'tokens', 'ota', 'diag'] };
   const SUB_LABEL = { config: 'cfg.sub.', system: 'sys.sub.' };
   function showSub(tab, pg) {
     S.sub[tab] = pg;
@@ -683,12 +732,15 @@
         F(t('cfg.output'), h('select', { onchange: (e) => { z.output = strRef(e.target.value); markDirty(); } }, outputOptions(refStr(z.output)))),
         F(t('cfg.default_s'), bindNum(z, 'default_s', { min: 1 })),
         F(t('cfg.max_s'), bindNum(z, 'max_s', { min: 1 })),
+        F(t('cfg.cycle_s'), bindNum(z, 'cycle_s', { min: 0, max: z.max_s })),
+        F(t('cfg.soak_s'), bindNum(z, 'soak_s', { min: 0, max: 14400 })),
         bindBool(z, 'enabled', t('cfg.enabled')))));
     });
+    zones.append(h('p', { class: 'muted small', text: t('cfg.cycle_note') }));
     zones.append(h('button', { class: 'btn', text: t('cfg.add_zone'), onclick: () => {
       const id = c.zones.reduce((m, z) => Math.max(m, z.id), 0) + 1;
       c.zones.push({ id, name: (S.lang === 'en' ? 'Zone ' : 'Sekcja ') + id, description: '', type: 'sprinkler', output: null,
-        enabled: true, default_s: 600, max_s: Math.min(1800, c.limits.zone_max_s) });
+        enabled: true, default_s: 600, max_s: Math.min(1800, c.limits.zone_max_s), cycle_s: 0, soak_s: 0 });
       markDirty(); rerender();
     } }));
 
@@ -713,14 +765,14 @@
       programs.append(h('div', { class: 'sub' }, h('div', { class: 'row between' }, h('strong', { text: '#' + p.id }),
         h('button', { class: 'btn danger', text: t('cfg.remove'), onclick: () => { c.programs.splice(i, 1); markDirty(); rerender(); } })),
       h('div', { class: 'fields' }, F(t('cfg.name'), bindText(p, 'name', { maxlength: 32 })), bindBool(p, 'enabled', t('cfg.enabled')),
-        F(t('cfg.start_times'), times)),
+        F(t('cfg.start_times'), times), bindBool(p, 'interleave', t('cfg.interleave'))),
       h('h3', { text: t('cfg.weekdays') }), wd, h('h3', { text: t('cfg.steps') }), steps,
       h('button', { class: 'btn', text: t('cfg.add_step'), disabled: !c.zones.length, onclick: () => {
         p.steps.push({ zone_id: c.zones[0].id, duration_s: 600 }); markDirty(); rerender(); } })));
     });
     programs.append(h('button', { class: 'btn', text: t('cfg.add_program'), onclick: () => {
       const id = c.programs.reduce((m, p) => Math.max(m, p.id), 0) + 1;
-      c.programs.push({ id, name: 'Program ' + id, enabled: false, steps: [], weekdays: [1, 2, 3, 4, 5, 6, 7], start_times: ['06:00'] });
+      c.programs.push({ id, name: 'Program ' + id, enabled: false, steps: [], weekdays: [1, 2, 3, 4, 5, 6, 7], start_times: ['06:00'], interleave: true });
       markDirty(); rerender();
     } }));
 
@@ -800,8 +852,64 @@
         h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: t('sys.diag') }),
           h('button', { class: 'btn', text: t('sys.refresh'), onclick: load })), pre)];
     };
-    const pages = { general, tokens: tokensPanel, ota: otaPanel, diag };
+    const pages = { general, usage: usagePanel, tokens: tokensPanel, ota: otaPanel, diag };
     main.append(subTabs('system'), ...[(pages[S.sub.system] || general)()].flat().filter(Boolean));
+  }
+
+  // Usage counters (ADR-043): what the firmware switched (switch-ons, ON time), not a measurement of the contacts.
+  // Zeroing needs the local password session (the device refuses API tokens).
+  function usagePanel() {
+    const body = h('div');
+    const hours = (s) => (s < 3600 ? fmtDur(s) : (s / 3600).toFixed(1) + ' h');
+    const num = (v) => h('td', { class: 'num', text: v });
+    const reset = (what, payload) => h('button', { class: 'btn', text: t('usage.reset'), onclick: async () => {
+      if (!confirm(t('usage.reset_confirm', { what }))) return;
+      const r = await cmd('POST', 'usage/reset', payload, t('usage.reset_done'));
+      if (r.ok) load();
+    } });
+    const table = (cols, rows) => h('div', { class: 'scroll-x' }, h('table', null,
+      h('thead', null, h('tr', null, cols.map(([k, cls]) => h('th', { class: cls || null, text: k ? t(k) : '' })))), h('tbody', null, rows)));
+    const load = async () => {
+      const r = await api('GET', 'usage');
+      clear(body);
+      if (!r.ok) { body.append(h('p', { class: 'errors', text: errText(r) })); return; }
+      const u = r.data;
+      // Name cell: the name, then "since" (and what a relay drives) in a second, smaller line: four columns fit a phone.
+      const nameCell = (name, extra) => h('td', null, h('div', { text: name }), h('div', { class: 'small muted', text: extra }));
+      const sinceTxt = (utc) => t('usage.since') + ' ' + fmtDate(utc);
+      const valves = u.zones.map((z) => {
+        const name = z.configured ? z.name : t('usage.deleted', { id: z.zone_id });
+        return h('tr', null, nameCell(name, sinceTxt(z.since_utc)), num(String(z.count)), num(hours(z.on_s)),
+          h('td', { class: 'num' }, z.count || z.on_s ? reset(name, { target: 'zone', zone_id: z.zone_id }) : null));
+      });
+      if (u.master) {
+        valves.push(h('tr', null, nameCell(t('usage.master'), sinceTxt(u.master.since_utc)), num(String(u.master.count)),
+          num(hours(u.master.on_s)),
+          h('td', { class: 'num' }, u.master.count || u.master.on_s ? reset(t('usage.master'), { target: 'master' }) : null)));
+      }
+      const zoneName = (id) => { const z = S.cfg && S.cfg.zones.find((x) => x.id === id); return z ? z.name : '#' + id; };
+      const relays = u.outputs.map((o) => h('tr', null,
+        nameCell(o.ref + (o.on ? ' · ' + t('usage.on_now') : ''), [o.role === 'zone' ? zoneName(o.zone_id) : t('role.' + o.role),
+          o.count || o.on_s ? sinceTxt(o.since_utc) : ''].filter((x) => x && x !== '—').join(' · ')),
+        num(String(o.count)), num(hours(o.on_s)),
+        h('td', { class: 'num' }, o.count || o.on_s ? reset(o.ref, { target: 'output', ref: o.ref }) : null)));
+      body.append(h('h3', { text: t('usage.valves') }),
+        valves.length ? table([['usage.name'], ['usage.opens', 'num'], ['usage.on_time', 'num'], ['']], valves)
+          : h('p', { class: 'muted', text: t('dash.none') }),
+        h('h3', { text: t('usage.relays') }),
+        table([['usage.output'], ['usage.switches', 'num'], ['usage.on_time', 'num'], ['']], relays));
+      if (!u.persistent) body.append(h('p', { class: 'errors', text: t('usage.not_persistent') }));
+    };
+    load();
+    return h('section', { class: 'card' },
+      h('div', { class: 'row between' }, h('h2', { text: t('usage.title') }), h('div', { class: 'row' },
+        h('button', { class: 'btn', text: t('sys.refresh'), onclick: load }),
+        h('button', { class: 'btn danger', text: t('usage.reset_all'), onclick: async () => {
+          if (!confirm(t('usage.reset_confirm', { what: t('usage.all') }))) return;
+          const r = await cmd('POST', 'usage/reset', { target: 'all' }, t('usage.reset_done'));
+          if (r.ok) load();
+        } }))),
+      h('p', { class: 'muted small', text: t('usage.note') }), body);
   }
 
   // Firmware update (docs/API.md "Aktualizacja firmware"): local session only, disarmed controller. The browser

@@ -7,7 +7,7 @@ export type Channel = "up" | "down" | "unused";
 
 export interface DeviceState {
   mode?: "disarmed" | "auto" | "manual" | "service" | "fault";
-  phase?: "idle" | "preopen" | "watering" | "gap" | "postclose";
+  phase?: "idle" | "preopen" | "watering" | "gap" | "postclose" | "soak";
   armed?: boolean;
   zone_id?: number;
   zone_name?: string;

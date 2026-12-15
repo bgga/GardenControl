@@ -17,6 +17,7 @@
 #include "gc/safe_outputs.hpp"
 #include "gc/scheduler.hpp"
 #include "gc/tz.hpp"
+#include "gc/usage.hpp"
 
 namespace gc {
 
@@ -59,6 +60,10 @@ struct StatusSnapshot {
     bool rearm_pending = false;
     bool resume_pending = false;
     int64_t resume_until_utc = 0;  // latest resume (0 = time of the interruption unknown)
+    // Service-mode quick test (ADR-041): zones in the running test (0 = none) and its duration per zone.
+    uint8_t test_total = 0;
+    uint32_t test_duration_s = 0;
+    std::shared_ptr<const UsageSnapshot> usage;  // usage counters (ADR-043)
 };
 
 class Controller {
@@ -75,6 +80,9 @@ public:
     static constexpr uint32_t kResumeMinS = 10;             // shorter remainders of the interrupted zone are dropped
 
     Controller(SafeOutputs& outputs, EventLog& log, uint8_t input_channels);
+    ~Controller();
+    Controller(const Controller&) = delete;
+    Controller& operator=(const Controller&) = delete;
 
     void boot(ConfigPtr cfg, const BootInfo& info, uint64_t now_ms, const WallTime& wt);
     CommandResult handle(const Command& c, uint64_t now_ms, const WallTime& wt);
@@ -99,6 +107,9 @@ public:
     bool power_state_due(uint64_t now) const;
     std::string export_power_state(uint64_t now, const WallTime& wt);
 
+    // Usage counters (ADR-043): import the saved record before boot(), save export_state() when save_due().
+    UsageCounters& usage() { return usage_; }
+
 private:
     CommandResult start_zone(const Command& c, uint64_t now, const WallTime& wt);
     CommandResult start_program(uint16_t id, Origin origin, uint64_t now, const WallTime& wt, int64_t sched_utc);
@@ -107,11 +118,23 @@ private:
     CommandResult set_mode(Mode m, Origin origin, uint64_t now, const WallTime& wt);
     CommandResult apply_config(const Command& c, uint64_t now, const WallTime& wt);
     CommandResult set_maintenance(bool on, Origin origin, uint64_t now, const WallTime& wt);
+    CommandResult start_service_test(const Command& c, uint64_t now, const WallTime& wt);
+    CommandResult stop_service_test(Origin origin, uint64_t now, const WallTime& wt);
+    CommandResult reset_usage(const Command& c, uint64_t now, const WallTime& wt);
+    void end_test(const char* reason, uint64_t now, const WallTime& wt);
+    size_t test_items_left() const;
 
     void advance(uint64_t now, const WallTime& wt);
     bool open_current(uint64_t now, const WallTime& wt);
     void close_current(uint64_t now, const WallTime& wt, const char* reason);
-    void after_zone(uint64_t now);
+    void after_zone(uint64_t now, bool prev_test);
+    // Cycle & Soak (ADR-042): index into queue_ of the item that may start at `now` (-1 = none); `ready_at` = when
+    // the first waiting one may. Only the program run at the front of the queue is considered.
+    int pick_next(uint64_t now, uint64_t& ready_at) const;
+    uint64_t ready_at(const RunItem& it) const;
+    RunItem take_queued(int idx);
+    void note_started(uint64_t now, const WallTime& wt);  // program_started once per run
+    uint16_t open_program() const;
     void enter_fault(const std::string& code, const std::string& detail, uint64_t now, const WallTime& wt);
     void raise(const std::string& code, Severity sev, const std::string& detail, uint64_t now, const WallTime& wt,
                bool latch = false);
@@ -133,49 +156,11 @@ private:
              const std::string& detail, uint64_t now, const WallTime& wt);
     void bump() { ++version_; }
 
-    SafeOutputs& outs_;
-    EventLog& log_;
-    uint8_t input_channels_;
-    Inventory inv_;
-    ConfigPtr cfg_;
-    PosixTz tz_;
-    Mode mode_ = Mode::Disarmed;
-    Phase phase_ = Phase::Idle;
-    std::deque<RunItem> queue_;
-    bool has_current_ = false;
-    RunItem current_;
-    uint64_t zone_started_ms_ = 0;
-    uint64_t deadline_ms_ = 0;
-    uint64_t phase_deadline_ms_ = 0;
-    uint64_t busy_since_ms_ = 0;
-    bool busy_ = false;
-    bool master_open_ = false;
-    uint32_t next_run_id_ = 1;
-    uint32_t next_program_run_ = 1;
-    uint32_t version_ = 1;
-    uint64_t last_readback_ms_ = 0;
-    uint64_t last_recovery_ms_ = 0;
-    uint64_t last_next_calc_ms_ = 0;
-    uint64_t maintenance_since_ms_ = 0;
-    bool next_dirty_ = true;
-    bool maintenance_ = false;
-    uint32_t last_stop_latency_ms_ = 0;
-    uint32_t commands_ok_ = 0;
-    uint32_t commands_rejected_ = 0;
-    bool readback_failing_ = false;
-    uint64_t readback_fail_since_ms_ = 0;
-    AlarmTable alarms_;
-    InputProcessor inputs_;
-    Scheduler sched_;
-    std::vector<std::pair<uint16_t, int64_t>> next_runs_;
-    std::map<uint16_t, uint32_t> manual_duration_;
-    BootInfo boot_;
+    // Member order: clang-tidy optin.performance.Padding (largest alignment first).
     struct Dedupe {
         std::string id;
         CommandResult result;
     };
-    std::deque<Dedupe> dedupe_;
-
     // Power-loss policy (ADR-040).
     struct PowerSig {
         Mode mode = Mode::Disarmed;
@@ -194,17 +179,61 @@ private:
         }
     };
     PowerSig power_sig() const;
-    PowerState prev_power_;
-    PowerState resume_;  // the interrupted run waiting for its resume decision
-    PowerSig power_written_sig_;
+
+    SafeOutputs& outs_;
+    EventLog& log_;
+    uint64_t zone_started_ms_ = 0;
+    uint64_t deadline_ms_ = 0;
+    uint64_t phase_deadline_ms_ = 0;
+    uint64_t busy_since_ms_ = 0;
+    uint64_t last_readback_ms_ = 0;
+    uint64_t last_recovery_ms_ = 0;
+    uint64_t last_next_calc_ms_ = 0;
+    uint64_t maintenance_since_ms_ = 0;
+    uint64_t readback_fail_since_ms_ = 0;
     uint64_t boot_ms_ = 0;
     uint64_t power_written_ms_ = 0;
+    ConfigPtr cfg_;
+    std::vector<std::pair<uint16_t, int64_t>> next_runs_;
+    Inventory inv_;
+    AlarmTable alarms_;
+    PowerSig power_written_sig_;
+    InputProcessor inputs_;
+    std::map<uint16_t, uint32_t> manual_duration_;
+    std::map<uint16_t, uint64_t> zone_end_ms_;  // Cycle & Soak: when each zone last stopped watering (ADR-042)
+    Scheduler sched_;
+    BootInfo boot_;
+    std::deque<RunItem> queue_;
+    std::deque<Dedupe> dedupe_;
+    PowerState prev_power_;
+    PowerState resume_;  // the interrupted run waiting for its resume decision
+    PosixTz tz_;
+    UsageCounters usage_;  // usage counters (ADR-043)
+    uint32_t next_run_id_ = 1;
+    uint32_t next_program_run_ = 1;
+    uint32_t version_ = 1;
+    uint32_t started_run_ = 0;  // program run whose program_started is logged last
+    uint32_t test_duration_s_ = 0;
+    uint32_t last_stop_latency_ms_ = 0;
+    uint32_t commands_ok_ = 0;
+    uint32_t commands_rejected_ = 0;
+    RunItem current_;
+    uint8_t input_channels_;
+    Mode mode_ = Mode::Disarmed;
+    Phase phase_ = Phase::Idle;
+    bool has_current_ = false;
+    bool busy_ = false;
+    bool master_open_ = false;
+    bool next_dirty_ = true;
+    bool maintenance_ = false;
+    bool readback_failing_ = false;
     bool have_prev_power_ = false;
     bool rearm_pending_ = false;
     bool resume_pending_ = false;
     bool power_written_ = false;
     Mode rearm_mode_ = Mode::Disarmed;
     uint8_t resumes_ = 0;  // resumes of the run in progress
+    uint8_t test_total_ = 0;  // zones in the running quick test (0 = none, ADR-041)
 };
 
 }  // namespace gc

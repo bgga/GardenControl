@@ -93,6 +93,8 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .out.unknown { background: var(--bad); color: #fff; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th.num, td.num { text-align: right; white-space: nowrap; }
+.scroll-x { overflow-x: auto; }
 pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; background: var(--bg); padding: 10px;
   border-radius: 8px; max-height: 60vh; overflow: auto; }
 .errors { border: 1px solid var(--bad); color: var(--bad); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }

@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-14 (sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-14 (sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, na gałęzi `feat/service-test-cycle-soak-usage`; sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne: 0.4.1** (tag `v0.4.1`, *Latest*, Promote 2026-12-14); pierwsze stabilne 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
 - **0.4.1:** status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela (`board_checked_images`: `controller`).
@@ -9,7 +9,7 @@ Ostatnia aktualizacja: 2026-12-14 (sesja 18: uzbrojenie i wznowienie po zaniku z
   i Promote; obraz zgłasza `HIL_VALIDATED` z raportem 0.4.1 (ADR-037). Decyzja właściciela: pre-release do wgrania
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz na jakiś czas, gdy przez kilka dni
   nic nowego nie dojdzie.
-- **Na płytce:** sterownik z wydania 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
+- **Na płytce:** pre-release `v0.5.0-rc.1` (wgrany przez właściciela 2026-12-14 wieczorem, „działa”; HIL-28 odłożony, bez wydania stabilnego). Wcześniej 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
 - **Wersje:** firmware — `VERSION` (0.5.0-rc.1), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0-dev), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
@@ -666,3 +666,45 @@ Bez sprzętu:
 - PR #36 scalony (`66598c0`), CI na `master` zielone. Właściciel zlecił pre-release: `VERSION` 0.5.0-rc.1, sekcja
   `[0.5.0-rc.1]` w CHANGELOG, wiersz w tabeli README; tag `v0.5.0-rc.1` po scaleniu PR z wersją. Do wgrania przez
   panel i przejścia HIL-28 na płytce; opcje włącza się w Konfiguracja → Ogólne → „Po zaniku zasilania”.
+
+## Sesja 19 — szybki test sekcji, Cycle & Soak, liczniki eksploatacyjne (2026-12-14, gałąź `feat/service-test-cycle-soak-usage`)
+
+- Prośby właściciela 2026-12-14 („do opracowania przez noc”): szybki test przekaźników i zaworów w trybie
+  serwisowym (każda sekcja 10 s, bez przerwy), Cycle & Soak z możliwością przeplatania sekcji, liczniki
+  eksploatacyjne przekaźników i elektrozaworów. Decyzje i założenia: ADR-041, ADR-042, ADR-043 (podjęte samodzielnie
+  jako odwracalne, do potwierdzenia przez właściciela — lista niżej).
+- **Szybki test (ADR-041):** `POST service/test` (`duration_s` 1–`service_max_s`, domyślnie 10), `service/test/stop`,
+  `GET status` → `service_test{total,done,duration_s}`. Wszystkie włączone sekcje w kolejności konfiguracji, bez
+  `gap_s`, break-before-make bez zmian (OFF potwierdzony odczytem, potem ON następnej), zawór główny otwarty do końca.
+  Panel: karta „Szybki test sekcji” na pulpicie w trybie serwisowym.
+- **Cycle & Soak (ADR-042):** `zones[].cycle_s` (0 = wył., 60…`max_s`), `zones[].soak_s` (60…14400), `programs[].interleave`
+  (domyślnie `true`). Krok dzielony na równe cykle (osobne pozycje kolejki, przebieg ≤ 32 — `too_many_cycles`),
+  wybór cyklu tylko w przebiegu z początku kolejki, nowa faza `soak` (wszystko zamknięte, okres pracy się kończy).
+  Cykle w rekordzie `pl_state` (pola opcjonalne, stare rekordy czytane jak dotąd), po wznowieniu pełne wsiąkanie.
+  `program_started`/`program_finished` raz na przebieg; program „w toku” (REST `programs`, MQTT) także w czasie
+  wsiąkania. Panel: pola w Konfiguracja → Sekcje / Programy, odliczanie wsiąkania na pulpicie, numer cyklu.
+  Serwer: faza `soak` w typach i PL/EN, schemat `state`.
+- **Liczniki (ADR-043):** obserwator `SafeOutputs` (każda zmiana stanu kanału przez `set_state`), `gc/usage.hpp`:
+  przekaźnik (załączenia, czas), sekcja (otwarcia, czas), zawór główny; data początku; NVS `op_counters` przez
+  zadanie serwisowe najwyżej co 60 s; `GET usage`, `POST usage/reset` (tylko sesja hasłem). Panel: System → Liczniki.
+- **Symulator przez REST** (port testowy, katalog tymczasowy): test 4 sekcji × 3 s — sekcje kolejno bez przerwy,
+  K8 (zawór główny) do końca, `service_test_finished completed`; program z sekcją 1 (120 s, cykl 60 s, wsiąkanie
+  120 s) i sekcją 2 (30 s), przeplatanie: cykl 1 (0–61 s), sekcja 2 (63–93 s), `soak` z zamkniętym zaworem
+  głównym do 181 s, cykl 2 (182–242 s), jeden `program_started` i `program_finished`; zła konfiguracja (`cycle_s` 30)
+  → `422` z polami; test w trybie ręcznym → `409 service_mode_required`. Playwright 390 px: karta testu z postępem,
+  odliczanie wsiąkania, pola Cycle & Soak, podstrona Liczniki bez przewijania w poziomie, konsola bez błędów.
+- **Bramka HIL:** nowe HIL-29 (szybki test, Cycle & Soak na płytce) i HIL-30 (liczniki w NVS po restarcie i zaniku
+  zasilania), wymagane od 0.5.0 (`SINCE`, `checklist_drift()` pusta). **Niewykonane — UNVERIFIED_HARDWARE.**
+- **Testy** (`gc-verify` na czystym drzewie, commit `2dad347`): `gc_tests` 186 przypadków ×3 (Debug, ASan+UBSan,
+  TSan; wcześniej 162), symulacje awarii ALL PASS, E2E MQTT PASS, serwer 79 passed, E2E serwera PASS, vitest 17,
+  lint PASS (po przestawieniu pól `Controller` dla `optin.performance.Padding`), build UI + CSP OK, firmware
+  0 ostrzeżeń. Obrazy: sterownik 1 228 080 B (61 % slotu wolne, +17 KB), commissioning 880 736 B.
+  Lokalny `dist/0.5.0-rc.1/` nadpisany obrazem tej gałęzi (`VERSION` bez zmian, jak między poprzednimi wydaniami);
+  artefakty wydania `v0.5.0-rc.1` na GitHubie bez zmian.
+- **Decyzje do potwierdzenia przez właściciela:** test pomija sekcje wyłączone i nie dotyka przekaźników bez sekcji;
+  bez przerwy tylko między sekcjami testu, zawór główny otwarty przez cały test; Cycle & Soak tylko w programach
+  (nie ręczny start sekcji ani test); przeplatanie domyślnie włączone; w czasie wsiąkania zawór główny zamknięty;
+  cykle równe; zerowanie liczników tylko sesją hasłem; zapis liczników najwyżej co minutę.
+- **Nie wykonano / dalej:** brak pushu i PR (każdy push i scalenie wymaga zgody właściciela); HIL-29/30 na płytce;
+  GardenControl Server bez widoku liczników i bez przycisku testu (backlog); progi zużycia przekaźników i alarmy (P2);
+  liczniki w Home Assistant (MQTT) — backlog.

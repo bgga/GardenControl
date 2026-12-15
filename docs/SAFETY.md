@@ -46,6 +46,16 @@
   samo nic nie włącza i nie nadrabia harmonogramu. Wznowienie tylko przy znanym czasie (RTC z baterią albo SNTP)
   i w limicie od przerwania; reguła deszczu jak w harmonogramie. Testy: `tests/test_power_loss.cpp`; na płytce
   HIL-28 (jeszcze nie wykonany — UNVERIFIED_HARDWARE).
+- **Szybki test sekcji (od 0.5.0, ADR-041):** tylko w trybie serwisowym (świadome uzbrojenie), na czas
+  ≤ `limits.service_max_s`. Jedyny przypadek bez przerwy `gap_s` między sekcjami — break-before-make zostaje: kolejna
+  sekcja dopiero po zapisie OFF poprzedniej potwierdzonym odczytem rejestru, nigdy dwie sekcje naraz, limit cyklu
+  i nadzór wyjść jak zawsze. Z wodą test otwiera po kolei wszystkie włączone sekcje — jak próba z wodą. Na płytce
+  HIL-29 (UNVERIFIED_HARDWARE).
+- **Cycle & Soak (od 0.5.0, ADR-042):** w czasie wsiąkania wszystkie wyjścia, także zawór główny, są zamknięte
+  (faza `soak`); limit cyklu liczy każdy nieprzerwany okres pracy, a walidacja programu — sumę wszystkich cykli
+  z przerwami, bez odliczania wsiąkania. STOP, rozbrojenie i FAULT czyszczą przebieg jak zawsze.
+- **Liczniki eksploatacyjne (od 0.5.0, ADR-043)** są tylko informacją: nie wpływają na sterowanie i nie są
+  pomiarem styków.
 - Wszystkie powyższe zachowania mają testy regresji na hoście (`tests/test_audit_regressions.cpp`). Na płytce (bez obciążeń, `HARDWARE_VALIDATION.md` rozdz. 5) sprawdzone: wejście STOP (HIL-19), pomijanie harmonogramu przy deszczu (HIL-09), UNKNOWN i alarm przy awarii I2C (HIL-07), start rozbrojony z wyłączonymi wyjściami po resecie, watchdogu, panice i zaniku zasilania (HIL-05, HIL-06, HIL-20), sygnalizacja (HIL-15, HIL-24, HIL-25). Modbus RTU poza zakresem wersji stabilnej (ADR-035), obrazy wydania bez niego.
 
 ## Serwer centralny (architektura hybrydowa, ADR-024)

@@ -49,12 +49,16 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   eksperymentalne i poza zakresem wersji stabilnej (ADR-035): obrazy wydania są budowane bez niego, a na urządzeniu
   Modbus tylko monitoruje.
 - **Programy:** kroki, dni tygodnia, wiele godzin startu, korekta procentowa; poprawna obsługa zmiany czasu (DST)
-  bez nadrabiania pominiętych startów.
+  bez nadrabiania pominiętych startów. Od 0.5.0 Cycle & Soak: podlewanie w krótszych cyklach z przerwą na
+  wsiąkanie, z opcjonalnym przeplataniem sekcji (ADR-042).
 - **Tryby pracy:** rozbrojony, automatyczny, ręczny, serwis oraz zatrzask awarii. Po każdym starcie sterownik
   jest rozbrojony, a wszystkie wyjścia wyłączone. Opcjonalnie (od 0.5.0, domyślnie wyłączone) po zaniku zasilania
   wraca do poprzedniego trybu i dokańcza przerwane podlewanie, jeżeli przerwa była krótka (ADR-040).
 - **Zabezpieczenia:** jedna sekcja naraz, przerwa między zaworami, twardy limit czasu włączenia, priorytetowy STOP
   (także przyciskiem), czujnik deszczu.
+- **Serwis i eksploatacja** (od 0.5.0): szybki test wszystkich sekcji jednym przyciskiem w trybie serwisowym
+  (po 10 s, bez przerw, ADR-041); liczniki załączeń i czasu pracy przekaźników, zaworów i zaworu głównego
+  (ADR-043).
 - **Interfejsy:** lokalny panel WWW (PL/EN), REST API v1 z tokenami API, MQTT z automatycznym wykrywaniem
   w Home Assistant.
 - **Dane, czas i sieć:** historia zdarzeń w pamięci flash, RTC i SNTP, Ethernet W5500; od 0.4.0 także Wi-Fi

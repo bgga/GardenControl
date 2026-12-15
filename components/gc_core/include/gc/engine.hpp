@@ -25,6 +25,9 @@ public:
     void set_schedule_persist(std::function<void(const std::string&)> fn) { persist_ = std::move(fn); }
     // Persist the power-loss record (ADR-040): mode and watering progress. Same rules as above.
     void set_power_persist(std::function<void(const std::string&)> fn) { power_persist_ = std::move(fn); }
+    // Persist the usage counters (ADR-043), at most once a minute after a change. Same rules as above.
+    void set_usage_persist(std::function<void(const std::string&)> fn) { usage_persist_ = std::move(fn); }
+    bool usage_persistent() const { return static_cast<bool>(usage_persist_); }  // set before the engine runs
 
     // Any thread ----------------------------------------------------------------
     CommandBus& bus() { return bus_; }
@@ -46,6 +49,7 @@ private:
     uint64_t published_ms_ = 0;
     std::function<void(const std::string&)> persist_;
     std::function<void(const std::string&)> power_persist_;
+    std::function<void(const std::string&)> usage_persist_;
 };
 
 }  // namespace gc

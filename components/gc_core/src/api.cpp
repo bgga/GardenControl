@@ -654,6 +654,11 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         if (n == 1 && seg[0] == "history") return history(r);
         if (n == 1 && seg[0] == "diagnostics") return diagnostics(now);
         if (n == 1 && seg[0] == "config") return get_config();
+        if (n == 1 && seg[0] == "usage") {  // usage counters (ADR-043)
+            Json j = usage_json(*engine_.snapshot(), now);
+            jadd_bool(j.get(), "persistent", engine_.usage_persistent());
+            return ok_json(std::move(j));
+        }
         return error(404, "not_found");
     }
 
@@ -728,6 +733,41 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         Json o = Json::object();
         jadd_bool(o.get(), "ok", true);
         return ok_json(std::move(o));
+    }
+    if (n >= 2 && seg[0] == "service" && seg[1] == "test") {
+        // Quick test of every enabled zone in service mode (ADR-041).
+        if (n == 3 && seg[2] == "stop") {
+            c.type = CmdType::StopServiceTest;
+            return command(c);
+        }
+        if (n != 2) return error(404, "not_found");
+        if (!jget_str(body.get(), "request_id", 40, c.request_id, errs, "", true) || !valid_request_id(c.request_id))
+            return error(400, "request_id_required");
+        if (cJSON_GetObjectItemCaseSensitive(body.get(), "duration_s")) {
+            int64_t d = 0;
+            if (!jget_int(body.get(), "duration_s", 1, kHardServiceMaxS, d, errs, "", true))
+                return error(422, "invalid_duration");
+            c.duration_s = static_cast<uint32_t>(d);
+        }
+        c.type = CmdType::StartServiceTest;
+        return command(c);
+    }
+    if (n == 2 && seg[0] == "usage" && seg[1] == "reset") {
+        // Usage counters (ADR-043): maintenance records, so only a local password session may zero them.
+        if (principal(r, now) != Principal::Session) return error(403, "session_required", "local admin session required");
+        UsageTarget target;
+        if (!jget_str(body.get(), "target", 16, c.code, errs, "", true) || !parse_usage_target(c.code, target))
+            return error(400, "bad_request", "target: all, output, zone or master");
+        if (target == UsageTarget::Output &&
+            (!jget_str(body.get(), "ref", 24, c.detail, errs, "", true, false) || has_control_chars(c.detail)))
+            return error(400, "bad_request", "ref");
+        if (target == UsageTarget::Zone) {
+            int64_t id = 0;
+            if (!jget_int(body.get(), "zone_id", 1, kMaxId, id, errs, "", true)) return error(400, "bad_request", "zone_id");
+            c.id = static_cast<uint16_t>(id);
+        }
+        c.type = CmdType::ResetUsage;
+        return command(c);
     }
     if (n == 1 && (seg[0] == "arm" || seg[0] == "disarm")) {
         c.type = CmdType::SetMode;

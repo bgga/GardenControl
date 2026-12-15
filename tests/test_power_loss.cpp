@@ -539,3 +539,34 @@ TEST("config: power_loss is off by default, range-checked, and resume requires r
     CHECK_EQ(errs[0].path, std::string("power_loss.resume"));
     CHECK_EQ(errs[0].code, std::string("requires_rearm"));
 }
+
+TEST("power loss: Cycle & Soak cycles are resumed; a zone with cycles left waits a full soak (ADR-042)") {
+    std::string nvs;
+    Config cfg = pl_config(true, true);
+    for (int i : {0, 1}) {
+        cfg.zones[i].cycle_s = 60;
+        cfg.zones[i].soak_s = 120;
+    }
+    cfg.programs[0].steps = {{1, 150}, {2, 120}};
+    cfg.programs[0].interleave = false;
+    {
+        Device d(nvs, cfg, "poweron", kT0);
+        CHECK(d.arm(Mode::Auto).err == Err::Ok);
+        CHECK(d.start_program(1).err == Err::Ok);
+        d.run_s(60);  // zone 1 cycle 1 done at 50 s; the run soaks
+        CHECK(d.snap()->phase == Phase::Soak);
+        CHECK_EQ(d.local.physical(), 0u);
+    }
+    Device d(nvs, cfg, "poweron", kT0 + 70);
+    d.run_s(15);
+    CHECK(d.has(EventType::Info, "power_resumed"));
+    CHECK(d.snap()->mode == Mode::Auto);
+    CHECK(d.snap()->phase == Phase::Soak);
+    CHECK_EQ(d.snap()->queue.size(), 4u);
+    d.run_s(100);  // 115 s after boot: the full soak (120 s from the resume) is not over
+    CHECK_EQ(d.local.physical(), 0u);
+    d.run_s(20);
+    CHECK(d.local.physical() & 1u);
+    CHECK_EQ(d.snap()->current.cycle, 2);
+    CHECK_EQ(d.snap()->current.cycles, 3);
+}

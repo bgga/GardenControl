@@ -28,6 +28,16 @@ struct OutputChannelState {
     bool simulated = false;
 };
 
+// Told about every switching of a channel (usage counters, ADR-043). Called from the owner thread inside
+// SafeOutputs calls; must not call back into SafeOutputs. `on_ms` = how long the channel was ON; the channel
+// still carries the role and zone it was switched on with.
+class OutputObserver {
+public:
+    virtual ~OutputObserver() = default;
+    virtual void switched_on(const OutputChannelState& c, uint64_t now_ms) = 0;
+    virtual void switched_off(const OutputChannelState& c, uint64_t on_ms, uint64_t now_ms) = 0;
+};
+
 struct SupervisorViolation {
     OutputRef ref;
     const char* code;  // "on_too_long", "master_without_zone", "unassigned_on", "readback_mismatch"
@@ -67,9 +77,13 @@ public:
     bool any_unknown() const;
     bool any_zone_on() const;
     const std::vector<OutputChannelState>& channels() const { return ch_; }
+    void set_observer(OutputObserver* o) { observer_ = o; }
+    OutputObserver* observer() const { return observer_; }
 
 private:
-    bool confirm_off(IOutputDriver* d, uint8_t channel);
+    // Every change of a channel's state goes through here, so leaving ON is always reported once.
+    void set_state(OutputChannelState& c, OutState s, uint64_t now_ms);
+    bool confirm_off(IOutputDriver* d, uint8_t channel, uint64_t now_ms);
     OutputChannelState* find(const OutputRef& ref);
     const OutputChannelState* find(const OutputRef& ref) const;
     IOutputDriver* driver(const std::string& id) const;
@@ -80,6 +94,7 @@ private:
     std::vector<OutputChannelState> ch_;
     uint64_t master_idle_since_ms_ = 0;
     uint32_t master_idle_max_ms_ = kMasterIdleMaxMs;
+    OutputObserver* observer_ = nullptr;
 };
 
 }  // namespace gc

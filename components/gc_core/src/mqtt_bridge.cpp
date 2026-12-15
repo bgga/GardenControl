@@ -529,7 +529,7 @@ void MqttBridge::publish_state(const StatusSnapshot& s, uint64_t now_ms) {
     }
     for (const Program& p : c->programs) {
         Json x = Json::object();
-        jadd_bool(x.get(), "running", s.has_current && s.current.program_id == p.id);
+        jadd_bool(x.get(), "running", program_in_progress(s, p.id));  // also while it soaks (ADR-042)
         int64_t pn = 0;
         for (const auto& n : s.next_runs) {
             if (n.first == p.id) pn = n.second;
