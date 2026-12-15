@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-15 (sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-15 (sesja 21: serwer — domyślnie najnowszy stabilny firmware, usuwanie obrazów, gałąź `feat/server-firmware-defaults-delete`; sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne: 0.4.1** (tag `v0.4.1`, *Latest*, Promote 2026-12-14); pierwsze stabilne 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
 - **0.4.1:** status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela (`board_checked_images`: `controller`).
@@ -747,3 +747,21 @@ Bez sprzętu:
   README; tag `v0.5.0-rc.3` po scaleniu PR z wersją.
 - **Dalej:** właściciel wgrywa rc.3 przez serwer i testuje; HIL-31 (opóźnienie zdarzeń w bazie serwera,
   `mqtt.outbox_deleted`), HIL-28…30 na płytce.
+
+## Sesja 21 — serwer: domyślnie najnowszy stabilny firmware, usuwanie obrazów (2026-12-15, gałąź `feat/server-firmware-defaults-delete`)
+
+- Właściciel wgrał `v0.5.0-rc.3` przez serwer (sterownik zgłasza `0.5.0-rc.3`). Prośby: w zakładce wgrywania
+  firmware domyślnie najnowsza stabilna wersja; pobrane obrazy do usunięcia.
+- Ustawienia → Firmware: lista wydań do pobrania i obraz do wysłania domyślnie wskazują najnowsze wydanie stabilne
+  (nie pre-release; oznaczenie z listy wydań GitHub, bez listy — najnowszy obraz). Obrazy do wysłania od najnowszej
+  wersji, z oznaczeniem stabilne/pre-release (`server/frontend/src/lib/firmware.ts`, kolejność wersji jak
+  `firmware.version_key`). Przycisk kosza przy obrazie (administrator, potwierdzenie); `DELETE /api/firmware/{id}`
+  odrzuca obraz w trakcie wysyłania (`409 image_in_use`), zadanie wysyłki podaje `image_id`. Na telefonie tabela
+  obrazów: wersja, stan, kosz.
+- **Testy** (`gc-verify`, commit `d0f483f`): serwer 81 passed (wcześniej 79; nowe: usuwanie z odmową w trakcie
+  wysyłki, `image_id` zadania), E2E MQTT i serwera PASS, vitest 20 (wcześniej 17; kolejność wersji, domyślne wydanie
+  i obraz), typecheck, ruff, build UI + CSP OK. Izolowane demo (`gc-ui-check`): domyślnie `v0.4.1 · stabilne` przy
+  pobieraniu i wysyłaniu mimo pobranego `0.5.0-rc.3`, usunięcie obrazu z potwierdzeniem, flaga „pobrane” znika;
+  audyt 9 stron przy 390 px bez przewijania w poziomie i błędów konsoli; zrzuty 390 i 1280 px w `.playwright-mcp/`.
+- **Nie wykonano / dalej:** push, PR, scalenie i przebudowa serwera w LAN wymagają zgody właściciela. Pomiar MQTT
+  (HIL-31) po pierwszym podlewaniu na rc.3: opóźnienie zdarzeń w bazie serwera i `mqtt.outbox_deleted`.

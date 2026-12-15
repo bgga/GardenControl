@@ -112,7 +112,7 @@ Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TL
 
 1. W panelu sterownika (System → Tokeny API) utwórz token z zaznaczonym „Pozwól temu tokenowi aktualizować firmware”
    i podłącz nim sterownik w serwerze (Sterowniki → Dodaj sterownik; dla już dodanego sterownika dodaj go ponownie z nowym tokenem). Istniejącemu tokenowi nie da się dodać uprawnienia.
-2. Ustawienia → Firmware → „Pobierz z wydania GitHub”: wybierz wydanie z listy i kliknij „Pobierz i sprawdź”. Lista
+2. Ustawienia → Firmware → „Pobierz z wydania GitHub”: wybierz wydanie z listy (domyślnie najnowsze stabilne) i kliknij „Pobierz i sprawdź”. Lista
    (`GET /api/firmware/releases`, tylko administrator, ADR-039) zawiera wydania firmware z `GC_RELEASES_REPO` od 0.4.0
    z obrazem sterownika, najnowsze na górze, z oznaczeniem stabilne/pre-release i „pobrane”. Wydania serwera
    (`server-v*`) i szkice są pomijane. Serwer pyta API GitHub (`api.github.com`, bez tokenu: limit 60 zapytań na godzinę)
@@ -120,9 +120,15 @@ Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TL
    GitHub), tag (`vX.Y.Z` albo `vX.Y.Z-alpha|beta|rc.N`) można wpisać ręcznie. Serwer pobiera `gardencontrol-controller-<wersja>.bin` i `SHA256SUMS` z `https://github.com/<GC_RELEASES_REPO>/releases/download/<tag>/`
    i zapisuje obraz jako **zweryfikowany** tylko przy zgodnej sumie, wersji i znaczniku obrazu sterownika. Atestacji
    pochodzenia (Sigstore) serwer nie sprawdza.
-3. Przy sterowniku wybierz obraz i „Wyślij do sterownika”. Serwer sprawdza `caps` (`ota_v1`), stan (rozbrojony,
+3. Przy sterowniku wybierz obraz i „Wyślij do sterownika”. Domyślnie wybrany jest najnowszy obraz z wydania
+   stabilnego (po Promote); pre-release trzeba wybrać świadomie. Bez listy wydań (brak dostępu do GitHub) serwer nie
+   zna oznaczenia stabilne/pre-release i proponuje najnowszy obraz. Serwer sprawdza `caps` (`ota_v1`), stan (rozbrojony,
    bezczynny) i wysyła obraz z `X-Image-SHA256`. Sterownik sprawdza wszystko ponownie, restartuje się i po 60 s
    potwierdza nową wersję albo wraca do poprzedniej. Ręcznie wgranych obrazów (`.bin` z dysku) serwer nie wysyła.
+4. Niepotrzebny obraz usuwa przycisk kosza w tabeli obrazów (`DELETE /api/firmware/{id}`, administrator, wpis
+   `firmware_deleted` w dzienniku zmian). Usuwa plik i wpis z serwera; firmware wgranego w sterowniki to nie zmienia.
+   W trakcie wysyłania obrazu do sterownika usunięcie jest odrzucane (`409 image_in_use`). Wydanie można potem pobrać
+   ponownie.
 
 ## 9. Bez Dockera (rozwój, testy)
 

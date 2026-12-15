@@ -914,10 +914,14 @@ async def firmware_upload(request: Request, notes: str = "", u: dict = Depends(a
 
 @router.delete("/firmware/{image_id}")
 async def firmware_delete(image_id: int, request: Request, u: dict = Depends(admin)):
+    """Removes an image from the registry and the data directory (Settings -> Firmware). Refused while the image is
+    being sent to a controller; firmware already installed on controllers is not affected."""
     c = ctx(request)
     r = c.db.one("SELECT * FROM firmware_images WHERE id=?", (image_id,))
     if r is None:
         raise ApiError(404, "not_found")
+    if any(j.get("state") == "uploading" and j.get("image_id") == image_id for j in c.manager.fw_jobs.values()):
+        raise ApiError(409, "image_in_use")
     (c.settings.data_dir / "firmware" / r["filename"]).unlink(missing_ok=True)
     c.db.x("DELETE FROM firmware_images WHERE id=?", (image_id,))
     c.db.audit("firmware_deleted", u, "", r["version"])
