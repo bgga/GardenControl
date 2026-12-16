@@ -192,7 +192,8 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 
 | Wersja | Gdzie | Status |
 |---|---|---|
-| 0.5.0-rc.3 | tag `v0.5.0-rc.3`, *pre-release* | `UNVERIFIED_HARDWARE` — poprawka MQTT w czasie podlewania (ADR-044: opóźnienia i utracone stany, np. zakończony program widoczny jako „pracuje”) oraz wszystko z 0.5.0-rc.2; testy HIL-28…31 nie były jeszcze wykonane, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
+| 0.5.0-rc.4 | tag `v0.5.0-rc.4`, *pre-release* | `UNVERIFIED_HARDWARE` — przycisk uzbrojenia na wejściu cyfrowym i osobny kolor diody dla każdego trybu (ADR-045) oraz wszystko z 0.5.0-rc.3; testy HIL-28…30 i HIL-32 nie były jeszcze wykonane, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
+| 0.5.0-rc.3 | tag `v0.5.0-rc.3`, *pre-release* | zastąpiona przez 0.5.0-rc.4 — poprawka MQTT w czasie podlewania (ADR-044: opóźnienia i utracone stany, np. zakończony program widoczny jako „pracuje”), HIL-31 pass |
 | 0.5.0-rc.2 | tag `v0.5.0-rc.2`, *pre-release* | zastąpiona przez 0.5.0-rc.3 — szybki test sekcji, Cycle & Soak z przeplataniem sekcji, liczniki eksploatacyjne (ADR-041…043) |
 | 0.5.0-rc.1 | tag `v0.5.0-rc.1`, *pre-release* | zastąpiona przez 0.5.0-rc.2 — opcjonalne uzbrojenie i wznowienie podlewania po zaniku zasilania (ADR-040, domyślnie wyłączone) |
 | 0.4.3 | tag `v0.4.3`, *pre-release* | `UNVERIFIED_HARDWARE` do własnego raportu HIL i Promote; względem 0.4.1 zmieniony tylko panel sterownika (podstrony konfiguracji i zakładki System); panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.4.1)” |

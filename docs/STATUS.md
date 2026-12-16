@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-15 (sesja 21: serwer — domyślnie najnowszy stabilny firmware, usuwanie obrazów, gałąź `feat/server-firmware-defaults-delete`; sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-16 (sesja 22: przycisk uzbrojenia i kolory diody dla trybów, ADR-045, wydanie `v0.5.0-rc.4` (pre-release); sesja 21: serwer — domyślnie najnowszy stabilny firmware, usuwanie obrazów, gałąź `feat/server-firmware-defaults-delete`; sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne: 0.4.1** (tag `v0.4.1`, *Latest*, Promote 2026-12-14); pierwsze stabilne 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
 - **0.4.1:** status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela (`board_checked_images`: `controller`).
@@ -10,7 +10,7 @@ Ostatnia aktualizacja: 2026-12-15 (sesja 21: serwer — domyślnie najnowszy sta
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz na jakiś czas, gdy przez kilka dni
   nic nowego nie dojdzie.
 - **Na płytce:** pre-release `v0.5.0-rc.3` (wgrany przez właściciela z serwera 2026-12-15, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
-- **Wersje:** firmware — `VERSION` (0.5.0-rc.3), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0-dev), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
+- **Wersje:** firmware — `VERSION` (0.5.0-rc.4), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0-dev), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
   na płytce niesprawdzone — HIL-28 wymagany od 0.5.0. Pre-release `v0.5.0-rc.1` (obraz zgłasza
@@ -18,7 +18,9 @@ Ostatnia aktualizacja: 2026-12-15 (sesja 21: serwer — domyślnie najnowszy sta
 - **Szybki test, Cycle & Soak, liczniki (sesja 19, ADR-041…043):** decyzje potwierdzone przez właściciela
   2026-12-15. Pre-release `v0.5.0-rc.2` (obraz zgłasza `UNVERIFIED_HARDWARE`: HIL-28…30 niewykonane).
 - **MQTT w czasie podlewania (sesja 20, ADR-044):** opóźnienia 25–30 s i utracone stany (serwer pokazywał zakończony
-  program jako „pracuje”). Poprawka w pre-release `v0.5.0-rc.3`; na płytce do sprawdzenia w HIL-31.
+  program jako „pracuje”). Poprawka w pre-release `v0.5.0-rc.3`; na płytce HIL-31 pass.
+- **Przycisk uzbrojenia i kolory trybów (sesja 22, ADR-045):** pre-release `v0.5.0-rc.4`; na płytce do sprawdzenia
+  w HIL-32.
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -772,7 +774,7 @@ Bez sprzętu:
   zakończeniu. Szczegóły: `HARDWARE_VALIDATION.md` rozdz. 5. HIL-28, 29, 30 nadal niewykonane.
 
 
-## Sesja 22 — przycisk uzbrojenia i kolory diody dla trybów (2026-12-16, gałąź `feat/arm-button-led-colors`)
+## Sesja 22 — przycisk uzbrojenia i kolory diody dla trybów (2026-12-16, wydanie `v0.5.0-rc.4`)
 
 - Prośba właściciela: uzbrajanie sterownika przyciskiem na wejściu, tak jak STOP, z potwierdzeniem diodą i brzęczykiem;
   osobny kolor diody dla każdego stanu, żeby stan był widoczny bez telefonu i komputera.
@@ -791,4 +793,6 @@ Bez sprzętu:
   uzbrojenie, odmowa przy wciśniętym STOP, odrzucenie styku NC; panel 390 px bez przewijania w poziomie. Lokalny
   `dist/0.5.0-rc.3/` nadpisany obrazem tej gałęzi; wydanie `v0.5.0-rc.3` na GitHubie bez zmian.
 - **Na płytce niesprawdzone (UNVERIFIED_HARDWARE):** nowy HIL-32, wymagany od 0.5.0 (`SINCE`, `checklist_drift()` pusta).
-- **Nie wykonano / dalej:** push, PR i pre-release wymagają zgody właściciela. HIL-28, 29, 30, 32 na płytce.
+- **Wysyłka:** właściciel zatwierdził push, PR, scalenie i pre-release. Wersja w tym samym PR: `VERSION` 0.5.0-rc.4,
+  sekcja `[0.5.0-rc.4]` w CHANGELOG, wiersz w tabeli README; tag `v0.5.0-rc.4` po scaleniu.
+- **Dalej:** właściciel wgrywa rc.4 przez serwer i testuje; HIL-28, 29, 30, 32 na płytce.

@@ -7,6 +7,13 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.5.0-rc.4] — 2026-12-16 — pre-release, UNVERIFIED_HARDWARE
+
+Uzbrajanie przyciskiem na wejściu cyfrowym i osobny kolor diody dla każdego trybu (ADR-045). Zawiera wszystko
+z 0.5.0-rc.3. Nowy test płytki HIL-32 (obok HIL-28…31) jest wymagany od 0.5.0, więc obraz zgłasza `UNVERIFIED_HARDWARE`,
+dopóki raport HIL ich nie obejmie. Ograniczenie HIL-04 obowiązuje dalej: niezależne odcięcie zasilania zaworów
+(`docs/SAFETY.md`).
+
 ### Dodano
 - **Przycisk uzbrojenia** (ADR-045, prośba właściciela): nowa funkcja wejścia cyfrowego `arm`. Przytrzymanie przez 1 s
   uzbraja sterownik do trybu automatycznego na tych samych warunkach co z panelu. Potwierdzenie: dioda zielona szybko
