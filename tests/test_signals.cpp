@@ -1,4 +1,5 @@
 // Local signalling (status LED + buzzer): configuration, planner priorities/patterns, runner glue and API.
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -198,11 +199,11 @@ TEST("signals: LED states follow the controller, highest priority first") {
     CHECK(p.led(10) == scale({0, 255, 0}, 15));
 
     p.update(20, idle(Mode::Disarmed));
-    CHECK_EQ(st(p, 20), std::string("standby"));
+    CHECK_EQ(st(p, 20), std::string("disarmed"));
     p.update(30, idle(Mode::Manual));
-    CHECK_EQ(st(p, 30), std::string("standby"));
+    CHECK_EQ(st(p, 30), std::string("manual_idle"));
     p.update(40, idle(Mode::Service));
-    CHECK_EQ(st(p, 40), std::string("standby"));
+    CHECK_EQ(st(p, 40), std::string("service_idle"));
 
     SignalInput w = idle(Mode::Auto);
     w.warning = true;
@@ -232,6 +233,19 @@ TEST("signals: LED states follow the controller, highest priority first") {
     CHECK_EQ(st(p, 5000), std::string("stop"));
     CHECK(p.led(5300) == scale({255, 0, 0}, 15));  // steady red
     CHECK_EQ(st(p, 5000 + SignalPlanner::kStopShowMs), std::string("fault"));
+}
+
+TEST("signals: every mode has its own colour, also at night brightness") {
+    const LedState shown[] = {LedState::Disarmed, LedState::ManualIdle, LedState::ServiceIdle,
+                              LedState::AutoIdle, LedState::Watering,   LedState::Fault};
+    for (uint8_t pct : {uint8_t{3}, uint8_t{15}, uint8_t{100}})
+        for (size_t i = 0; i < std::size(shown); ++i)
+            for (size_t k = i + 1; k < std::size(shown); ++k)
+                CHECK(scale(led_base_color(shown[i]), pct) != scale(led_base_color(shown[k]), pct));
+    // Red is the only colour shared by several states; they differ by the blink pattern.
+    CHECK(led_base_color(LedState::Warning) == led_base_color(LedState::Fault));
+    CHECK(led_blink(LedState::Warning) != led_blink(LedState::Fault));
+    CHECK(led_blink(LedState::Stop) == Blink::None);
 }
 
 TEST("signals: LED disabled, night brightness and the test sequence") {
@@ -420,7 +434,7 @@ TEST("signals: runner follows the engine, confirms STOP and writes outputs only 
     Recorder rec;
     SignalRunner run(rec, 2700);
     run.step(clock.mono_ms(), e.snapshot(), log);  // boot events are history, not news
-    CHECK_EQ(std::string(to_string(run.status().state)), "standby");
+    CHECK_EQ(std::string(to_string(run.status().state)), "disarmed");
     CHECK_EQ(rec.tones.size(), 1u);  // initial "silent"
     CHECK_EQ(rec.tones[0], 0);
     size_t leds = rec.leds.size();

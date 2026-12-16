@@ -410,3 +410,33 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Konsekwencje: kilkanaście dodatkowych wiadomości co 5 min. Poprawka obejmuje biblioteki z ESP-IDF; zachowanie na
   płytce do potwierdzenia w HIL-31 (UNVERIFIED_HARDWARE). Wcześniejszy wynik HIL-16 (`outbox_full`, `publish_failures`
   przy burzy zdarzeń) był objawem tej samej wolnej kolejki.
+
+## ADR-045 — Przycisk uzbrojenia na wejściu cyfrowym i osobny kolor diody dla każdego trybu (2026-12-16)
+- Kontekst: prośba właściciela 2026-12-16 — uzbrojenie sterownika przyciskiem, tak jak STOP, z potwierdzeniem diodą
+  i brzęczykiem, oraz stan sterownika czytelny bez telefonu i komputera. Dotąd dioda pokazywała tryby rozbrojony,
+  ręczny i serwis jednym kolorem (żółty, `standby`).
+- Decyzja, przycisk:
+  - Nowa funkcja wejścia `arm` (obok `rain` i `stop`), ta sama sekcja `inputs` chroniona przed tokenem API. Uzbraja
+    zawsze do trybu automatycznego: tryb ręczny i serwis wymagają panelu, więc przy samym sterowniku nic nie dają.
+  - Przytrzymanie 1 s (`Controller::kArmHoldMs`, po filtrze wejścia), bo uzbrojenie ma być świadome (SAFETY.md),
+    a krótki impuls (dotknięcie, zakłócenie na długim przewodzie) nie może włączyć harmonogramu. STOP działa nadal
+    od razu po filtrze.
+  - Te same warunki co uzbrojenie z panelu (`set_mode`). Tylko świeże wciśnięcie: zmiana ze znanego stanu zwolnionego,
+    jedna próba na wciśnięcie. STOP, zmiana konfiguracji i błąd odczytu anulują przytrzymanie.
+  - Tylko styk NO (`arm_requires_no`): przy NC przerwany przewód wyglądałby jak wciśnięcie. Dla STOP jest odwrotnie —
+    tam przerwany przewód NC zatrzymuje pracę.
+  - Przycisk nie rozbraja przy drugim wciśnięciu i nie potwierdza alarmów. Rozbraja STOP.
+- Decyzja, sygnalizacja (ADR-030 bez zmian: tylko informacyjna, poza ścieżką bezpieczeństwa):
+  - Kolory trybów co 60° na kole barw: rozbrojony żółty, ręczny fioletowy (`#ff00ff`), serwis turkusowy (`#00ffff`),
+    automat zielony, podlewanie niebieski (`#0000ff`, dotąd `#0050ff` — za blisko turkusowego). Czerwony zostaje
+    wspólny dla „podejdź i sprawdź”, rozróżniany miganiem: ostrzeżenie wolno, awaria szybko, STOP ciągły 2 s.
+  - `standby` w `GET status` zastąpiły `disarmed`, `manual_idle`, `service_idle`. Pole czyta tylko panel sterownika,
+    wgrywany razem z firmware; serwer i MQTT go nie używają.
+  - Wynik przycisku przez 2 s: `armed` (zielona, szybkie miganie; dźwięk krótki i długi) albo `arm_refused` (czerwona,
+    szybkie miganie; dwa długie). Także w ciszy nocnej, bo ktoś stoi przy sterowniku. Wyłącznik `signals.beep_arm`.
+    Uzbrojenie z panelu lub MQTT nie ma tego sygnału — widać zmianę koloru.
+- Konsekwencje: ostrzeżenie i podlewanie zasłaniają kolor trybu (priorytety bez zmian). Konfiguracji z funkcją `arm`
+  nie przyjmie firmware do 0.5.0-rc.3 włącznie: po powrocie do takiej wersji sterownik wystartuje rozbrojony
+  z konfiguracją domyślną (bez sekcji, programów i MQTT), a zapis w panelu nadpisze poprzednią. Przed cofnięciem
+  wersji ustaw funkcję wejścia na „brak”. Kolory i przycisk na płytce: HIL-32
+  (UNVERIFIED_HARDWARE).

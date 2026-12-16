@@ -69,6 +69,7 @@ void Controller::boot(ConfigPtr cfg, const BootInfo& info, uint64_t now, const W
     if (!parse_posix_tz(cfg_->time.tz_posix, tz_)) parse_posix_tz("UTC0", tz_);
     outs_.configure(*cfg_);
     inputs_.configure(cfg_->inputs, input_channels_, now);
+    arm_press_ch_ = 0;
     mode_ = Mode::Disarmed;
     phase_ = Phase::Idle;
     queue_.clear();
@@ -691,6 +692,7 @@ CommandResult Controller::apply_config(const Command& c, uint64_t now, const Wal
     tz_ = tz;
     outs_.configure(*cfg_);
     inputs_.configure(cfg_->inputs, input_channels_, now);
+    arm_press_ch_ = 0;
     for (auto it = manual_duration_.begin(); it != manual_duration_.end();) {
         const Zone* z = cfg_->zone(it->first);
         if (!z || it->second > z->max_s) it = manual_duration_.erase(it);
@@ -711,6 +713,7 @@ CommandResult Controller::apply_config(const Command& c, uint64_t now, const Wal
 
 void Controller::stop_all(Origin origin, const char* reason, uint64_t now, const WallTime& wt, uint64_t requested_ms) {
     end_test("stop_all", now, wt);
+    arm_press_ch_ = 0;  // STOP also cancels an arm button being held: arming needs a new press
     bool had_current = has_current_;
     RunItem cur = current_;
     uint32_t ran_s = (had_current && phase_ == Phase::Watering) ? static_cast<uint32_t>((now - zone_started_ms_) / 1000) : 0;
@@ -1083,12 +1086,32 @@ void Controller::update_inputs(uint32_t raw_mask, bool ok, uint64_t now, const W
             wt);
         const InputState& s = inputs_.states()[c.channel - 1];
         if (c.active && s.enabled && s.function == InputFunction::Stop) stop = true;
+        if (c.active && s.enabled && s.function == InputFunction::Arm) {
+            arm_press_ch_ = c.channel;
+            arm_press_ms_ = now;
+        }
     }
     // A STOP input that is active - or unreadable - while armed or watering always stops, also when it
     // became active without an edge (assigned while already pressed, first valid sample after an error).
     if (!stop && (is_armed(mode_) || busy_) && inputs_.function_active_or_unknown(InputFunction::Stop)) stop = true;
     if (stop) stop_all(Origin::Input, "input_stop", now, wt);  // always: also re-asserts outputs off
+    arm_button_step(now, wt);
     if (!changes.empty()) bump();
+}
+
+// Arm button (ADR-045). Only a fresh press counts: a change from a known released state, held for kArmHoldMs. A button
+// already active at boot, after a read error or when the function is assigned never arms. One attempt per press.
+void Controller::arm_button_step(uint64_t now, const WallTime& wt) {
+    if (!arm_press_ch_) return;
+    const InputState& s = inputs_.states()[arm_press_ch_ - 1];
+    if (!s.valid || !s.active) { arm_press_ch_ = 0; return; }  // released too early, or unreadable
+    if (now - arm_press_ms_ < kArmHoldMs) return;
+    arm_press_ch_ = 0;
+    const bool already = mode_ == Mode::Auto;
+    const CommandResult r = set_mode(Mode::Auto, Origin::Input, now, wt);
+    // The signal runner confirms or refuses from these events (signals.cpp), so every attempt logs exactly one.
+    if (r.err != Err::Ok) log(EventType::CommandRejected, Origin::Input, 0, 0, 0, to_string(r.err), "arm_button", now, wt);
+    else if (already) log(EventType::Info, Origin::Input, 0, 0, 0, "arm_button", "already_armed", now, wt);
 }
 
 void Controller::tick(uint64_t now, const WallTime& wt) {

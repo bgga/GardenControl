@@ -55,7 +55,7 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   jest rozbrojony, a wszystkie wyjścia wyłączone. Opcjonalnie (od 0.5.0, domyślnie wyłączone) po zaniku zasilania
   wraca do poprzedniego trybu i dokańcza przerwane podlewanie, jeżeli przerwa była krótka (ADR-040).
 - **Zabezpieczenia:** jedna sekcja naraz, przerwa między zaworami, twardy limit czasu włączenia, priorytetowy STOP
-  (także przyciskiem), czujnik deszczu.
+  (także przyciskiem), czujnik deszczu. Od 0.5.0 także przycisk uzbrojenia (przytrzymanie 1 s, ADR-045).
 - **Serwis i eksploatacja** (od 0.5.0): szybki test wszystkich sekcji jednym przyciskiem w trybie serwisowym
   (po 10 s, bez przerw, ADR-041); liczniki załączeń i czasu pracy przekaźników, zaworów i zaworu głównego
   (ADR-043).
@@ -66,9 +66,9 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - **Aktualizacja firmware z panelu albo z GardenControl Server** (od 0.4.0): tylko przy rozbrojonym sterowniku,
   z kontrolą obrazu i powrotem do poprzedniej wersji, jeśli nowa nie działa poprawnie. Serwer wysyła tylko obrazy
   z wydań GitHub zgodne z ich SHA256SUMS i tylko tokenem z uprawnieniem nadanym w panelu. Bez podpisu obrazów.
-- **Sygnalizacja na płytce:** dioda RGB pokazuje stan (gotowy, automat, podlewanie, awaria, STOP), opcjonalnie
-  płynnie pulsuje; brzęczyk potwierdza STOP i alarmuje o awarii; jasność, cisza nocna i test z panelu. Tylko
-  informacyjnie.
+- **Sygnalizacja na płytce:** dioda RGB pokazuje stan (osobny kolor dla trybu rozbrojonego, ręcznego, serwisowego
+  i automatu, podlewanie, awaria, STOP), opcjonalnie płynnie pulsuje; brzęczyk potwierdza STOP i uzbrojenie przyciskiem
+  oraz alarmuje o awarii; jasność, cisza nocna i test z panelu. Tylko informacyjnie.
 - **Status sprzętu w panelu** (od 0.4.1): „SPRZĘT ZWERYFIKOWANY (HIL 0.4.0)”, gdy build obejmuje zaliczony raport
   HIL (ADR-037).
 - **Obraz `commissioning`** do testów płytki na stole: przekaźniki, wejścia, RTC, Ethernet, dioda i brzęczyk,
@@ -120,7 +120,7 @@ flowchart LR
   subgraph site[Ogród]
     ctrl["Sterownik ESP32-S3<br/>harmonogramy, zabezpieczenia,<br/>panel WWW, REST, MQTT"]
     valves[[Elektrozawory]]
-    inputs[[Czujnik deszczu, przycisk STOP]]
+    inputs[[Czujnik deszczu, przyciski STOP i uzbrojenia]]
   end
   broker[(Broker MQTT)]
   ha[Home Assistant]
@@ -192,7 +192,8 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 
 | Wersja | Gdzie | Status |
 |---|---|---|
-| 0.5.0-rc.3 | tag `v0.5.0-rc.3`, *pre-release* | `UNVERIFIED_HARDWARE` — poprawka MQTT w czasie podlewania (ADR-044: opóźnienia i utracone stany, np. zakończony program widoczny jako „pracuje”) oraz wszystko z 0.5.0-rc.2; testy HIL-28…31 nie były jeszcze wykonane, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
+| 0.5.0-rc.4 | tag `v0.5.0-rc.4`, *pre-release* | `UNVERIFIED_HARDWARE` — przycisk uzbrojenia na wejściu cyfrowym i osobny kolor diody dla każdego trybu (ADR-045) oraz wszystko z 0.5.0-rc.3; testy HIL-28…30 i HIL-32 nie były jeszcze wykonane, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
+| 0.5.0-rc.3 | tag `v0.5.0-rc.3`, *pre-release* | zastąpiona przez 0.5.0-rc.4 — poprawka MQTT w czasie podlewania (ADR-044: opóźnienia i utracone stany, np. zakończony program widoczny jako „pracuje”), HIL-31 pass |
 | 0.5.0-rc.2 | tag `v0.5.0-rc.2`, *pre-release* | zastąpiona przez 0.5.0-rc.3 — szybki test sekcji, Cycle & Soak z przeplataniem sekcji, liczniki eksploatacyjne (ADR-041…043) |
 | 0.5.0-rc.1 | tag `v0.5.0-rc.1`, *pre-release* | zastąpiona przez 0.5.0-rc.2 — opcjonalne uzbrojenie i wznowienie podlewania po zaniku zasilania (ADR-040, domyślnie wyłączone) |
 | 0.4.3 | tag `v0.4.3`, *pre-release* | `UNVERIFIED_HARDWARE` do własnego raportu HIL i Promote; względem 0.4.1 zmieniony tylko panel sterownika (podstrony konfiguracji i zakładki System); panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.4.1)” |

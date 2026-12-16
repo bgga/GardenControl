@@ -79,17 +79,33 @@ Tylko informacyjna (ADR-030): nie steruje wyjściami i nie zastępuje alarmów. 
 
 | Pole | Znaczenie |
 |---|---|
-| `led` | `boot`, `standby` (żółta: rozbrojony / ręczny / serwis, bezczynny), `auto_idle` (zielona), `watering` (niebieska: trwa sekwencja zaworów), `warning` (czerwona, wolne miganie: niepotwierdzone ostrzeżenie), `fault` (czerwona, szybkie miganie: FAULT lub niepotwierdzony alarm krytyczny), `stop` (czerwona przez 2 s po STOP ALL), `test`, `off` (dioda wyłączona) |
+| `led` | `boot`, `disarmed` (żółta), `manual_idle` (fioletowa: tryb ręczny, bezczynny), `service_idle` (turkusowa: serwis, bezczynny) — do 0.5.0-rc.3 te trzy stany były jednym `standby` (żółta); `auto_idle` (zielona), `watering` (niebieska: trwa sekwencja zaworów), `warning` (czerwona, wolne miganie: niepotwierdzone ostrzeżenie), `fault` (czerwona, szybkie miganie: FAULT lub niepotwierdzony alarm krytyczny), `stop` (czerwona przez 2 s po STOP ALL), `armed` (zielona, szybkie miganie przez 2 s: uzbrojono przyciskiem) i `arm_refused` (czerwona, szybkie miganie przez 2 s: przycisk, odmowa uzbrojenia), `test`, `off` (dioda wyłączona) |
 | `color` | kolor stanu w pełnej skali, `#rrggbb` |
-| `blink` | `none`, `slow` (1 s / 1 s), `fast` (250 ms / 250 ms), `breathe` (od 0.4.0: płynna pulsacja 20–100 % jasności, okres 4 s; tylko `standby`, `auto_idle`, `watering` przy `led_breathe`, nie w ciszy nocnej) |
+| `blink` | `none`, `slow` (1 s / 1 s), `fast` (250 ms / 250 ms), `breathe` (od 0.4.0: płynna pulsacja 20–100 % jasności, okres 4 s; tylko `disarmed`, `manual_idle`, `service_idle`, `auto_idle`, `watering` przy `led_breathe`, nie w ciszy nocnej) |
 | `brightness_pct` | jasność w tej chwili (w ciszy nocnej `led_night_pct`; test co najmniej 20 %) |
 | `buzzer` | czy brzęczyk w tej chwili gra |
 | `quiet` | trwa cisza nocna (wymaga ważnego czasu) |
 | `simulated` | `true` w symulatorze |
 
-Konfiguracja (`config.signals`, brak sekcji = wartości domyślne): `{led_enabled:true, led_brightness_pct:15 (1–100), led_night_pct:3 (0–100, 0 = zgaszona w nocy), led_breathe:false (od 0.4.0: pulsacja w stanach spokojnych), buzzer_enabled:true, beep_stop:true, beep_fault:true, beep_watering:false, quiet_enabled:true, quiet_start:"22:00", quiet_end:"07:00"}`. Przy włączonej ciszy początek i koniec muszą się różnić (`signals.quiet_end: same_as_start`). Sekcja nie jest chroniona przed tokenem API (nie wpływa na bezpieczeństwo).
+Konfiguracja (`config.signals`, brak sekcji = wartości domyślne): `{led_enabled:true, led_brightness_pct:15 (1–100), led_night_pct:3 (0–100, 0 = zgaszona w nocy), led_breathe:false (od 0.4.0: pulsacja w stanach spokojnych), buzzer_enabled:true, beep_stop:true, beep_arm:true (przycisk uzbrojenia), beep_fault:true, beep_watering:false, quiet_enabled:true, quiet_start:"22:00", quiet_end:"07:00"}`. Przy włączonej ciszy początek i koniec muszą się różnić (`signals.quiet_end: same_as_start`). Sekcja nie jest chroniona przed tokenem API (nie wpływa na bezpieczeństwo).
 
-Sygnały dźwiękowe: potwierdzenie STOP ALL (400 ms, także w ciszy nocnej; nie dla zatrzymań wewnętrznych `system`), nowy niepotwierdzony alarm krytyczny (3 × 150 ms, powtarzane co 10 min do potwierdzenia; potwierdzenie wycisza), start (2 × 80 ms) i koniec (80 ms) podlewania, gdy `beep_watering`. Cisza nocna wycisza alarmy i sygnały podlewania oraz przyciemnia diodę.
+Sygnały dźwiękowe: potwierdzenie STOP ALL (400 ms, także w ciszy nocnej; nie dla zatrzymań wewnętrznych `system`), przycisk uzbrojenia (uzbrojono: 100 ms i 400 ms, odmowa: 2 × 400 ms, także w ciszy nocnej), nowy niepotwierdzony alarm krytyczny (3 × 150 ms, powtarzane co 10 min do potwierdzenia; potwierdzenie wycisza), start (2 × 80 ms) i koniec (80 ms) podlewania, gdy `beep_watering`. Cisza nocna wycisza alarmy i sygnały podlewania oraz przyciemnia diodę.
+
+### Wejścia cyfrowe i przycisk uzbrojenia (`arm` od 0.5.0, ADR-045)
+
+`config.inputs[]` (sekcja chroniona: tylko sesja hasła): `{channel,name,enabled,invert,debounce_ms (0–10000),function}`;
+`function`: `none`, `rain` (czujnik deszczu), `stop` (przycisk STOP), `arm` (przycisk uzbrojenia).
+
+- `arm`: przytrzymanie przez 1 s (po filtrze `debounce_ms`) przełącza sterownik w tryb `auto`, na tych samych
+  warunkach co `POST arm` (brak FAULT i blokujących alarmów, wejście STOP zwolnione, wyjścia potwierdzone OFF, brak
+  aktualizacji firmware). Z trybu ręcznego przechodzi bez przerywania podlewania; w serwisie odmawia w trakcie pracy
+  sekcji. Jedna próba na wciśnięcie. Przycisk nie potwierdza alarmów i nie rozbraja — do tego służy STOP.
+- Liczy się tylko wciśnięcie ze znanego stanu zwolnionego: przycisk aktywny przy starcie, po błędzie odczytu albo
+  w chwili przypisania funkcji nie uzbraja. STOP (wejście, panel, MQTT) anuluje trwające przytrzymanie.
+- Tylko styk NO: `invert:true` przy `arm` → `inputs[i].invert: arm_requires_no` (przerwany przewód styku NC wyglądałby
+  jak wciśnięcie).
+- Historia (źródło `input`): `mode_changed`/`auto`, `info`/`arm_button` (`already_armed`) albo `command_rejected`
+  z kodem przyczyny i `detail` = `arm_button`. Sygnalizacja: patrz wyżej (`armed`, `arm_refused`).
 
 ### Po zaniku zasilania (od 0.5.0, ADR-040)
 

@@ -25,6 +25,7 @@ const char* to_string(InputFunction f) {
         case InputFunction::None: return "none";
         case InputFunction::Rain: return "rain";
         case InputFunction::Stop: return "stop";
+        case InputFunction::Arm: return "arm";
     }
     return "none";
 }
@@ -286,6 +287,7 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
         jget_bool(sg, "led_breathe", S.led_breathe, errs, "signals", false);
         jget_bool(sg, "buzzer_enabled", S.buzzer_enabled, errs, "signals", false);
         jget_bool(sg, "beep_stop", S.beep_stop, errs, "signals", false);
+        jget_bool(sg, "beep_arm", S.beep_arm, errs, "signals", false);
         jget_bool(sg, "beep_fault", S.beep_fault, errs, "signals", false);
         jget_bool(sg, "beep_watering", S.beep_watering, errs, "signals", false);
         jget_bool(sg, "quiet_enabled", S.quiet_enabled, errs, "signals", false);
@@ -412,6 +414,7 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
                 if (s == "none") in.function = InputFunction::None;
                 else if (s == "rain") in.function = InputFunction::Rain;
                 else if (s == "stop") in.function = InputFunction::Stop;
+                else if (s == "arm") in.function = InputFunction::Arm;
                 else errs.push_back({p + ".function", "unsupported"});
             }
             c.inputs.push_back(in);
@@ -572,6 +575,8 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
         if (in.channel < 1 || in.channel > inv.inputs) errs.push_back({p + ".channel", "unknown_ref"});
         if (!in_ch.insert(in.channel).second) errs.push_back({p + ".channel", "duplicate"});
         if (in.debounce_ms > 10000) errs.push_back({p + ".debounce_ms", "range"});
+        // With an inverted (NC) contact a broken wire would read as a pressed button and arm the controller.
+        if (in.function == InputFunction::Arm && in.invert) errs.push_back({p + ".invert", "arm_requires_no"});
     }
     return errs.size() == before;
 }
@@ -691,6 +696,7 @@ Json config_to_json(const Config& c) {
     jadd_bool(sg, "led_breathe", c.signals.led_breathe);
     jadd_bool(sg, "buzzer_enabled", c.signals.buzzer_enabled);
     jadd_bool(sg, "beep_stop", c.signals.beep_stop);
+    jadd_bool(sg, "beep_arm", c.signals.beep_arm);
     jadd_bool(sg, "beep_fault", c.signals.beep_fault);
     jadd_bool(sg, "beep_watering", c.signals.beep_watering);
     jadd_bool(sg, "quiet_enabled", c.signals.quiet_enabled);

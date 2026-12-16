@@ -33,6 +33,13 @@
 ## Realizacja w firmware (od v0.2.0; na płytce sprawdzone w 0.4.0)
 - **STOP a kolejka poleceń:** STOP anuluje wszystkie starty i zmiany trybu, które czekały w kolejce przed nim (`cancelled_by_stop`); polecenie, na które klient przestał czekać (timeout), nie wykona się później.
 - **Wejście STOP:** aktywne **albo nieczytelne** wejście STOP zatrzymuje pracę także w trakcie podlewania i blokuje starty (`stop_input_active`).
+- **Przycisk uzbrojenia (od 0.5.0, ADR-045):** wejście z funkcją `arm`, domyślnie nieprzypisane; przypisać je można
+  tylko sesją hasłem. Uzbraja do trybu automatycznego dopiero po przytrzymaniu 1 s i tylko na warunkach uzbrojenia
+  z panelu; nie potwierdza alarmów i nie wychodzi z FAULT. Nie uzbraja przycisk zablokowany, zwarty przy starcie, po
+  błędzie odczytu wejść ani przypisany w stanie wciśniętym. Styk NC jest odrzucany (przerwany przewód = wciśnięcie).
+  STOP ma pierwszeństwo i anuluje trwające przytrzymanie. Kto ma dostęp do przycisku, może włączyć harmonogram —
+  umieść go tam, gdzie nie sięgną osoby postronne. Testy: `tests/test_arm_button.cpp`; na płytce HIL-32 (jeszcze nie
+  wykonany — UNVERIFIED_HARDWARE).
 - **Czujnik deszczu:** nieczytelny czujnik deszczu = start z harmonogramu pomijany (`rain_unknown`); start ręczny pozostaje możliwy.
 - **Potwierdzenie OFF:** po zapisie OFF wykonywany jest odczyt zwrotny; kanał, który nadal jest ON, przechodzi w UNKNOWN (alarm). Zapis OFF i `all_off` są ponawiane raz po błędzie I2C.
 - **Reset ekspandera:** samoczynny reset ekspandera wykryty przy odczycie daje alarm `output_driver_reset`; sekcja, która powinna być włączona, przechodzi w FAULT (niezgodność odczytu).
@@ -40,7 +47,7 @@
 - **Zawór główny:** nadzór zaworu głównego bez sekcji liczy czas tylko, gdy zawór jest włączony i żadna sekcja nie pracuje.
 - **Wyjścia zdalne (Modbus RTU):** w v0.2.0 tylko monitor (odczyt), zapis zablokowany w kodzie (`kOutputsLocked`), domyślnie wyłączony. Sekcja na wyjściu zdalnym wymaga włączonego zaworu głównego na wyjściu **lokalnym** (walidacja). Kolejna sekcja startuje dopiero po potwierdzeniu odczytem stanu poprzedniego polecenia zdalnego.
 - **Czas RTC:** PCF85063 uznawany za ważny tylko ze znacznikiem GardenControl, przy działającym oscylatorze i poprawnym BCD — inaczej brak harmonogramu do synchronizacji SNTP.
-- **Sygnalizacja (dioda RGB, brzęczyk, od 0.3.0):** tylko informacyjna (ADR-030). Zadanie o najniższym priorytecie czyta migawkę stanu i dziennik zdarzeń, nie steruje wyjściami i nie może opóźnić STOP. Kolor diody nie jest potwierdzeniem stanu zaworów — tak jak odczyt rejestru. Cisza nocna nie wycisza potwierdzenia STOP. Po resecie MCU dioda jest gaszona zaraz po wyłączeniu przekaźników (WS2812 pamięta ostatni kolor).
+- **Sygnalizacja (dioda RGB, brzęczyk, od 0.3.0):** tylko informacyjna (ADR-030). Zadanie o najniższym priorytecie czyta migawkę stanu i dziennik zdarzeń, nie steruje wyjściami i nie może opóźnić STOP. Kolor diody nie jest potwierdzeniem stanu zaworów — tak jak odczyt rejestru. Cisza nocna nie wycisza potwierdzenia STOP ani przycisku uzbrojenia. Po resecie MCU dioda jest gaszona zaraz po wyłączeniu przekaźników (WS2812 pamięta ostatni kolor).
 - **Po zaniku zasilania (od 0.5.0, ADR-040):** opcje `power_loss.rearm`/`resume` domyślnie wyłączone i zmieniane
   tylko sesją hasłem w panelu. Uzbrojenie przechodzi te same warunki co ręczne i czeka na ustabilizowane wejścia;
   samo nic nie włącza i nie nadrabia harmonogramu. Wznowienie tylko przy znanym czasie (RTC z baterią albo SNTP)

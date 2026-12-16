@@ -9,7 +9,7 @@ po spełnieniu warunków sprawdzanych przez `scripts/ci/check_hil_report.py`:
 - wszystkie testy wymagane dla wersji z wynikiem `PASS`: HIL-01…HIL-20, a od 0.3.0 (także `0.3.0-dev`) również
   HIL-21…HIL-25 (protokół `proto` 1, tokeny API, obciążenie serwerem, dioda stanu i brzęczyk), od 0.4.0 także HIL-26 i HIL-27,
   a od 0.5.0 HIL-28 (uzbrojenie i wznowienie po zaniku zasilania), HIL-29 (szybki test sekcji, Cycle & Soak), HIL-30
-  (liczniki eksploatacyjne) i HIL-31 (MQTT w czasie podlewania)
+  (liczniki eksploatacyjne), HIL-31 (MQTT w czasie podlewania) i HIL-32 (przycisk uzbrojenia, kolory trybów)
   (aktualizacja firmware, Wi-Fi i PSRAM); każdy inny wymieniony
   test też musi mieć `PASS`.
 - wyjątki (ADR-035): HIL-04 może mieć `ACCEPTED` (przyjęte ograniczenie sprzętu z warunkiem niezależnego odcięcia
