@@ -11,12 +11,16 @@ const char* to_string(LedState s) {
     switch (s) {
         case LedState::Off: return "off";
         case LedState::Boot: return "boot";
-        case LedState::Standby: return "standby";
+        case LedState::Disarmed: return "disarmed";
+        case LedState::ManualIdle: return "manual_idle";
+        case LedState::ServiceIdle: return "service_idle";
         case LedState::AutoIdle: return "auto_idle";
         case LedState::Watering: return "watering";
         case LedState::Warning: return "warning";
         case LedState::Fault: return "fault";
         case LedState::Stop: return "stop";
+        case LedState::Armed: return "armed";
+        case LedState::ArmRefused: return "arm_refused";
         case LedState::Test: return "test";
     }
     return "off";
@@ -32,15 +36,21 @@ const char* to_string(Blink b) {
     return "none";
 }
 
+// One hue per mode, 60 degrees apart, so they can be told apart without the panel; red always means "look here".
 Rgb led_base_color(LedState s) {
     switch (s) {
         case LedState::Off: return {0, 0, 0};
         case LedState::Boot: return {255, 255, 255};
-        case LedState::Standby: return {255, 170, 0};   // yellow: disarmed / manual / service, idle
-        case LedState::AutoIdle: return {0, 255, 0};     // green: automatic, idle
-        case LedState::Watering: return {0, 80, 255};    // blue: water flowing (valve sequence active)
+        case LedState::Disarmed: return {255, 170, 0};     // yellow
+        case LedState::ManualIdle: return {255, 0, 255};   // magenta
+        case LedState::ServiceIdle: return {0, 255, 255};  // cyan
+        case LedState::AutoIdle:  // green: automatic, idle
+        case LedState::Armed:     // green, fast blink (led_blink)
+            return {0, 255, 0};
+        case LedState::Watering: return {0, 0, 255};     // blue: water flowing (valve sequence active)
         case LedState::Warning:  // red, slow blink (led_blink)
         case LedState::Fault:    // red, fast blink
+        case LedState::ArmRefused:  // red, fast blink
         case LedState::Stop:     // red, steady
             return {255, 0, 0};
         case LedState::Test: return {255, 255, 255};     // the test cycles R, G, B, W
@@ -49,7 +59,7 @@ Rgb led_base_color(LedState s) {
 }
 
 Blink led_blink(LedState s) {
-    if (s == LedState::Fault) return Blink::Fast;
+    if (s == LedState::Fault || s == LedState::Armed || s == LedState::ArmRefused) return Blink::Fast;
     if (s == LedState::Warning) return Blink::Slow;
     return Blink::None;
 }
@@ -116,8 +126,15 @@ void SignalPlanner::update(uint64_t now, const SignalInput& in) {
 }
 
 void SignalPlanner::on_stop(uint64_t now) {
-    stop_until_ = now + kStopShowMs;
+    flash_ = LedState::Stop;
+    flash_until_ = now + kStopShowMs;
     if (cfg_.buzzer_enabled && cfg_.beep_stop) add(Pattern::Stop, now);  // also during quiet hours
+}
+
+void SignalPlanner::on_arm_button(uint64_t now, bool armed) {
+    flash_ = armed ? LedState::Armed : LedState::ArmRefused;
+    flash_until_ = now + kArmShowMs;
+    if (cfg_.buzzer_enabled && cfg_.beep_arm) add(armed ? Pattern::Armed : Pattern::ArmRefused, now);  // also at night
 }
 
 void SignalPlanner::start_test(uint64_t now) {
@@ -129,6 +146,8 @@ void SignalPlanner::start_test(uint64_t now) {
 void SignalPlanner::add(Pattern p, uint64_t now) {
     // {on, off, on, off, ...} in ms
     static const uint32_t kStop[] = {400};
+    static const uint32_t kArmed[] = {100, 100, 400};    // short, long
+    static const uint32_t kRefused[] = {400, 200, 400};  // long, long
     static const uint32_t kFault[] = {150, 120, 150, 120, 150};
     static const uint32_t kStart[] = {80, 100, 80};
     static const uint32_t kEnd[] = {80};
@@ -137,6 +156,8 @@ void SignalPlanner::add(Pattern p, uint64_t now) {
     size_t n = 1;
     switch (p) {
         case Pattern::Stop: seq = kStop; n = 1; break;
+        case Pattern::Armed: seq = kArmed; n = 3; break;
+        case Pattern::ArmRefused: seq = kRefused; n = 3; break;
         case Pattern::Fault: seq = kFault; n = 5; break;
         case Pattern::WaterStart: seq = kStart; n = 3; break;
         case Pattern::WaterEnd: seq = kEnd; n = 1; break;
@@ -165,12 +186,18 @@ LedState SignalPlanner::led_state(uint64_t now) const {
     if (now < test_until_) return LedState::Test;
     if (!in_.valid) return cfg_.led_enabled ? LedState::Boot : LedState::Off;
     if (!cfg_.led_enabled) return LedState::Off;
-    if (now < stop_until_) return LedState::Stop;
+    if (now < flash_until_) return flash_;
     if (in_.fault) return LedState::Fault;
     if (in_.phase != Phase::Idle) return LedState::Watering;
     if (in_.warning) return LedState::Warning;
-    if (in_.mode == Mode::Auto) return LedState::AutoIdle;
-    return LedState::Standby;
+    switch (in_.mode) {
+        case Mode::Auto: return LedState::AutoIdle;
+        case Mode::Manual: return LedState::ManualIdle;
+        case Mode::Service: return LedState::ServiceIdle;
+        case Mode::Disarmed:
+        case Mode::Fault: break;  // FAULT is shown above (in_.fault)
+    }
+    return LedState::Disarmed;
 }
 
 uint8_t SignalPlanner::led_pct(uint64_t now) const {
@@ -183,9 +210,9 @@ uint8_t SignalPlanner::led_pct(uint64_t now) const {
 Blink SignalPlanner::blink(uint64_t now) const {
     LedState s = led_state(now);
     Blink b = led_blink(s);
-    if (b == Blink::None && cfg_.led_breathe && !quiet_ &&
-        (s == LedState::Standby || s == LedState::AutoIdle || s == LedState::Watering))
-        return Blink::Breathe;
+    const bool calm = s == LedState::Disarmed || s == LedState::ManualIdle || s == LedState::ServiceIdle ||
+                      s == LedState::AutoIdle || s == LedState::Watering;
+    if (calm && cfg_.led_breathe && !quiet_) return Blink::Breathe;
     return b;
 }
 
@@ -231,6 +258,15 @@ Rgb SignalPlanner::led(uint64_t now) const {
 
 // ---- runner ----------------------------------------------------------------------------------------------------
 
+// Result of an arm button press (Controller::arm_button_step): true / false in `armed`, or not such an event.
+static bool arm_button_result(const Event& e, bool& armed) {
+    if (e.origin != Origin::Input) return false;
+    armed = e.type != EventType::CommandRejected;
+    return (e.type == EventType::ModeChanged && e.code == to_string(Mode::Auto)) ||
+           (e.type == EventType::Info && e.code == "arm_button") ||
+           (e.type == EventType::CommandRejected && e.detail == "arm_button");
+}
+
 void SignalRunner::step(uint64_t now, const std::shared_ptr<const StatusSnapshot>& snap, const EventLog& log) {
     if (!started_) {
         last_seq_ = log.last_seq();  // react to new events only, not to the history replayed at boot
@@ -248,7 +284,9 @@ void SignalRunner::step(uint64_t now, const std::shared_ptr<const StatusSnapshot
         std::vector<Event> ev = log.since(last_seq_, kBatch);
         for (const Event& e : ev) {
             last_seq_ = e.seq;
+            bool armed = false;
             if (e.type == EventType::StopAll && e.origin != Origin::System) planner_.on_stop(now);
+            else if (arm_button_result(e, armed)) planner_.on_arm_button(now, armed);
         }
         if (ev.size() < kBatch) break;
     }

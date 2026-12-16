@@ -24,8 +24,9 @@ BASE = [f"HIL-{i:02d}" for i in range(1, 21)]
 SINCE = {
     (0, 3, 0): ["HIL-21", "HIL-22", "HIL-23", "HIL-24", "HIL-25"],
     (0, 4, 0): ["HIL-26", "HIL-27"],
-    # ADR-040: re-arm and resume after a power loss; ADR-041/042: quick test, Cycle & Soak; ADR-043: usage counters
-    (0, 5, 0): ["HIL-28", "HIL-29", "HIL-30", "HIL-31"],
+    # ADR-040: re-arm and resume after a power loss; ADR-041/042: quick test, Cycle & Soak; ADR-043: usage counters;
+    # ADR-045: arm button and mode colours
+    (0, 5, 0): ["HIL-28", "HIL-29", "HIL-30", "HIL-31", "HIL-32"],
 }
 # Owner decision 2026-12-13 (ADR-035): Modbus RTU is outside the stable scope from 0.4.0. Release images are built
 # without CONFIG_GC_MODBUS_ENABLE, which the gate checks in the released sdkconfig.

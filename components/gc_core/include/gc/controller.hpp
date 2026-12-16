@@ -74,6 +74,7 @@ public:
     // A maintenance lock left behind by an aborted update is released after this time.
     static constexpr uint32_t kMaintenanceMaxMs = 10 * 60 * 1000;
     // Power-loss policy (ADR-040).
+    static constexpr uint32_t kArmHoldMs = 1000;  // arm button: hold time after debouncing (ADR-045)
     static constexpr uint32_t kRestoreInputWaitMs = 12000;  // re-arming waits for debounced inputs (max 10 s)
     static constexpr uint32_t kPowerCheckpointMs = 30000;   // watering progress saved this often
     static constexpr uint8_t kMaxPowerResumes = 3;          // per run: a reset loop must not keep watering
@@ -148,6 +149,7 @@ private:
     void restore_step(uint64_t now, const WallTime& wt);
     void skip_resume(const char* why, uint32_t value, uint64_t now, const WallTime& wt);
     void cancel_restore(const char* why, uint64_t now, const WallTime& wt);
+    void arm_button_step(uint64_t now, const WallTime& wt);
 
     bool zone_active(uint16_t zone_id) const;
     bool program_active(uint16_t program_id) const;
@@ -193,6 +195,7 @@ private:
     uint64_t readback_fail_since_ms_ = 0;
     uint64_t boot_ms_ = 0;
     uint64_t power_written_ms_ = 0;
+    uint64_t arm_press_ms_ = 0;
     ConfigPtr cfg_;
     std::vector<std::pair<uint16_t, int64_t>> next_runs_;
     Inventory inv_;
@@ -233,6 +236,7 @@ private:
     bool power_written_ = false;
     Mode rearm_mode_ = Mode::Disarmed;
     uint8_t resumes_ = 0;  // resumes of the run in progress
+    uint8_t arm_press_ch_ = 0;  // arm button being held (0 = none or already handled, ADR-045)
     uint8_t test_total_ = 0;  // zones in the running quick test (0 = none, ADR-041)
 };
 

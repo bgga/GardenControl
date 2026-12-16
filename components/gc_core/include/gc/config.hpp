@@ -17,7 +17,8 @@ constexpr uint32_t kSchemaVersion = 1;
 
 enum class ZoneType : uint8_t { Sprinkler, Drip, Other };
 // Stop: a (debounced) activation triggers STOP ALL; arming is refused while it is active or unreadable.
-enum class InputFunction : uint8_t { None, Rain, Stop };
+// Arm: holding the button (kArmHoldMs) arms the automatic mode, with the checks of a panel arm (ADR-045).
+enum class InputFunction : uint8_t { None, Rain, Stop, Arm };
 
 const char* to_string(ZoneType t);
 const char* to_string(InputFunction f);
@@ -114,6 +115,7 @@ struct SignalsCfg {
     bool led_breathe = false;          // calm states (standby, automatic, watering) pulse slowly instead of steady
     bool buzzer_enabled = true;
     bool beep_stop = true;             // confirm STOP ALL (also during quiet hours: somebody is there)
+    bool beep_arm = true;              // arm button: armed or refused (also during quiet hours, as above)
     bool beep_fault = true;            // FAULT / unacknowledged critical alarm (muted during quiet hours)
     bool beep_watering = false;        // start/end of watering (muted during quiet hours)
     bool quiet_enabled = true;

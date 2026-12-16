@@ -55,7 +55,7 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   jest rozbrojony, a wszystkie wyjścia wyłączone. Opcjonalnie (od 0.5.0, domyślnie wyłączone) po zaniku zasilania
   wraca do poprzedniego trybu i dokańcza przerwane podlewanie, jeżeli przerwa była krótka (ADR-040).
 - **Zabezpieczenia:** jedna sekcja naraz, przerwa między zaworami, twardy limit czasu włączenia, priorytetowy STOP
-  (także przyciskiem), czujnik deszczu.
+  (także przyciskiem), czujnik deszczu. Od 0.5.0 także przycisk uzbrojenia (przytrzymanie 1 s, ADR-045).
 - **Serwis i eksploatacja** (od 0.5.0): szybki test wszystkich sekcji jednym przyciskiem w trybie serwisowym
   (po 10 s, bez przerw, ADR-041); liczniki załączeń i czasu pracy przekaźników, zaworów i zaworu głównego
   (ADR-043).
@@ -66,9 +66,9 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - **Aktualizacja firmware z panelu albo z GardenControl Server** (od 0.4.0): tylko przy rozbrojonym sterowniku,
   z kontrolą obrazu i powrotem do poprzedniej wersji, jeśli nowa nie działa poprawnie. Serwer wysyła tylko obrazy
   z wydań GitHub zgodne z ich SHA256SUMS i tylko tokenem z uprawnieniem nadanym w panelu. Bez podpisu obrazów.
-- **Sygnalizacja na płytce:** dioda RGB pokazuje stan (gotowy, automat, podlewanie, awaria, STOP), opcjonalnie
-  płynnie pulsuje; brzęczyk potwierdza STOP i alarmuje o awarii; jasność, cisza nocna i test z panelu. Tylko
-  informacyjnie.
+- **Sygnalizacja na płytce:** dioda RGB pokazuje stan (osobny kolor dla trybu rozbrojonego, ręcznego, serwisowego
+  i automatu, podlewanie, awaria, STOP), opcjonalnie płynnie pulsuje; brzęczyk potwierdza STOP i uzbrojenie przyciskiem
+  oraz alarmuje o awarii; jasność, cisza nocna i test z panelu. Tylko informacyjnie.
 - **Status sprzętu w panelu** (od 0.4.1): „SPRZĘT ZWERYFIKOWANY (HIL 0.4.0)”, gdy build obejmuje zaliczony raport
   HIL (ADR-037).
 - **Obraz `commissioning`** do testów płytki na stole: przekaźniki, wejścia, RTC, Ethernet, dioda i brzęczyk,
@@ -120,7 +120,7 @@ flowchart LR
   subgraph site[Ogród]
     ctrl["Sterownik ESP32-S3<br/>harmonogramy, zabezpieczenia,<br/>panel WWW, REST, MQTT"]
     valves[[Elektrozawory]]
-    inputs[[Czujnik deszczu, przycisk STOP]]
+    inputs[[Czujnik deszczu, przyciski STOP i uzbrojenia]]
   end
   broker[(Broker MQTT)]
   ha[Home Assistant]

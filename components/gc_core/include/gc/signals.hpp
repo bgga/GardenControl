@@ -24,9 +24,12 @@ struct Rgb {
     bool operator!=(const Rgb& o) const { return !(*this == o); }
 };
 
-// What the LED shows, highest priority first: Test > Boot > Stop > Fault > Watering > Warning > AutoIdle > Standby.
+// What the LED shows, highest priority first: Test > Boot > Stop / Armed / ArmRefused (2 s, the newest) > Fault >
+// Watering > Warning > the idle mode (Disarmed, ManualIdle, ServiceIdle, AutoIdle).
 // Off = LED disabled in the configuration (a test still lights it).
-enum class LedState : uint8_t { Off, Boot, Standby, AutoIdle, Watering, Warning, Fault, Stop, Test };
+enum class LedState : uint8_t {
+    Off, Boot, Disarmed, ManualIdle, ServiceIdle, AutoIdle, Watering, Warning, Fault, Stop, Armed, ArmRefused, Test
+};
 enum class Blink : uint8_t { None, Slow, Fast, Breathe };
 const char* to_string(LedState s);
 const char* to_string(Blink b);
@@ -63,6 +66,7 @@ bool in_quiet_window(int minute, uint16_t start_min, uint16_t end_min);
 class SignalPlanner {
 public:
     static constexpr uint32_t kStopShowMs = 2000;            // red after STOP ALL
+    static constexpr uint32_t kArmShowMs = 2000;             // arm button: green (armed) or red (refused), fast blink
     static constexpr uint32_t kFaultRepeatMs = 10 * 60 * 1000;  // until acknowledged
     static constexpr uint32_t kTestStepMs = 600;             // red, green, blue, white
     static constexpr uint32_t kTestMs = 4 * kTestStepMs;
@@ -72,13 +76,14 @@ public:
     static constexpr uint32_t kBreathePeriodMs = 4000;      // dim -> bright -> dim
     static constexpr uint32_t kBreatheFloorPermille = 200;  // darkest point, share of the configured brightness
 
-    enum class Pattern : uint8_t { Stop, Fault, WaterStart, WaterEnd, Test };
+    enum class Pattern : uint8_t { Stop, Armed, ArmRefused, Fault, WaterStart, WaterEnd, Test };
 
     void configure(const SignalsCfg& c) { cfg_ = c; }
     const SignalsCfg& config() const { return cfg_; }
     // Feed the latest controller state; detects edges (new critical alarm, watering start/end) and queues tones.
     void update(uint64_t now, const SignalInput& in);
     void on_stop(uint64_t now);     // STOP ALL accepted (not from the system itself)
+    void on_arm_button(uint64_t now, bool armed);  // arm button held: armed (or already armed) / refused
     void start_test(uint64_t now);  // explicit user action: ignores "enabled" flags and quiet hours
 
     LedState led_state(uint64_t now) const;
@@ -103,12 +108,13 @@ private:
     SignalsCfg cfg_;
     SignalInput in_;
     bool quiet_ = false;
+    LedState flash_ = LedState::Stop;  // shown until flash_until_: Stop, Armed or ArmRefused
     bool have_prev_ = false;
     bool prev_crit_ = false;
     bool prev_busy_ = false;
     bool fault_due_set_ = false;
     uint64_t fault_due_ = 0;
-    uint64_t stop_until_ = 0;
+    uint64_t flash_until_ = 0;
     uint64_t test_start_ = 0;
     uint64_t test_until_ = 0;
     std::deque<Tone> tones_;

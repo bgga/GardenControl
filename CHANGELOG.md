@@ -7,6 +7,27 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+### Dodano
+- **Przycisk uzbrojenia** (ADR-045, prośba właściciela): nowa funkcja wejścia cyfrowego `arm`. Przytrzymanie przez 1 s
+  uzbraja sterownik do trybu automatycznego na tych samych warunkach co z panelu. Potwierdzenie: dioda zielona szybko
+  miga przez 2 s i dźwięk krótki + długi; odmowa: dioda czerwona szybko miga i dwa długie dźwięki (wyłącznik
+  `signals.beep_arm`). Tylko styk NO; przycisk zablokowany albo zwarty przy starcie nie uzbraja. Na płytce niesprawdzone
+  (HIL-32, wymagany od 0.5.0).
+
+### Zmieniono
+- **Dioda: osobny kolor dla każdego trybu** (ADR-045): rozbrojony żółta, ręczny fioletowa, serwis turkusowa, automat
+  zielona, podlewanie niebieska (czystszy odcień). Ostrzeżenie, awaria i STOP nadal czerwone, rozróżniane miganiem.
+  `GET status` → `signals.led`: zamiast `standby` wartości `disarmed`, `manual_idle`, `service_idle`. Opis kolorów
+  w panelu: Konfiguracja → Sygnalizacja.
+
+### Poprawiono
+- Panel: opis diody i brzęczyka na pulpicie zostawał nieaktualny (np. „czerwona — STOP” po zgaśnięciu), aż do następnej
+  zmiany stanu sterownika.
+
+### Uwaga
+- Firmware do 0.5.0-rc.3 włącznie nie przyjmie konfiguracji z funkcją `arm` i wystartuje z domyślną (bez sekcji,
+  programów i MQTT). Przed powrotem do starszej wersji ustaw funkcję tego wejścia na „brak” albo zrób eksport JSON.
+
 ## [0.5.0-rc.3] — 2026-12-15 — pre-release, UNVERIFIED_HARDWARE
 
 Poprawka MQTT w czasie podlewania (ADR-044): opóźnienia 25–30 s i utracone stany, przez które serwer pokazywał

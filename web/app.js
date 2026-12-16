@@ -255,7 +255,9 @@
     };
     const upState = () => {
       const st = S.status;
-      const ver = st ? st.version + '|' + st.time.valid : null;
+      // The LED and the buzzer change after the snapshot they follow (own task), so its version does not cover them.
+      const sv = st && st.signals ? [st.signals.led, st.signals.color, st.signals.buzzer, st.signals.quiet].join() : '';
+      const ver = st ? st.version + '|' + st.time.valid + '|' + sv : null;
       if (ver !== null && ver === stVersion) { tickState(); return; }
       stVersion = ver;
       remEl = barEl = null;
@@ -707,11 +709,14 @@
     const timeInput = (obj, key) => h('input', { type: 'time', value: obj[key] || '', oninput: (e) => { obj[key] = e.target.value; markDirty(); } });
     const signals = h('section', { class: 'card' }, h('h2', { text: t('cfg.signals') }),
       h('p', { class: 'muted small', text: t('cfg.signals_note') }),
+      h('details', { class: 'small' }, h('summary', { text: t('cfg.led_legend') }), h('ul', null, ['disarmed', 'manual_idle', 'service_idle',
+        'auto_idle', 'watering', 'warning', 'fault', 'stop', 'armed', 'arm_refused'].map((k) => h('li', { text: t('led.' + k) })))),
       h('div', { class: 'checks' },
         bindBool(c.signals, 'led_enabled', t('cfg.led_enabled')),
         bindBool(c.signals, 'led_breathe', t('cfg.led_breathe')),
         bindBool(c.signals, 'buzzer_enabled', t('cfg.buzzer_enabled')),
         bindBool(c.signals, 'beep_stop', t('cfg.beep_stop')),
+        bindBool(c.signals, 'beep_arm', t('cfg.beep_arm')),
         bindBool(c.signals, 'beep_fault', t('cfg.beep_fault')),
         bindBool(c.signals, 'beep_watering', t('cfg.beep_watering')),
         bindBool(c.signals, 'quiet_enabled', t('cfg.quiet_enabled'))),
@@ -776,11 +781,12 @@
       markDirty(); rerender();
     } }));
 
-    const inputs = h('section', { class: 'card' }, h('h2', { text: t('cfg.inputs') }));
+    const inputs = h('section', { class: 'card' }, h('h2', { text: t('cfg.inputs') }),
+      h('p', { class: 'muted small', text: t('cfg.inputs_note') }));
     for (const inp of c.inputs) {
       inputs.append(h('div', { class: 'sub' }, h('strong', { text: 'DI' + inp.channel }), h('div', { class: 'fields' },
         F(t('cfg.name'), bindText(inp, 'name', { maxlength: 32 })),
-        F(t('cfg.function'), bindSelect(inp, 'function', [['none', t('fn.none')], ['rain', t('fn.rain')], ['stop', t('fn.stop')]])),
+        F(t('cfg.function'), bindSelect(inp, 'function', [['none', t('fn.none')], ['rain', t('fn.rain')], ['stop', t('fn.stop')], ['arm', t('fn.arm')]])),
         F(t('cfg.debounce'), bindNum(inp, 'debounce_ms', { min: 0, max: 5000 })),
         bindBool(inp, 'invert', t('cfg.invert')), bindBool(inp, 'enabled', t('cfg.enabled')))));
     }
