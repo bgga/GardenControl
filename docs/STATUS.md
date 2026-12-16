@@ -19,8 +19,8 @@ Ostatnia aktualizacja: 2026-12-16 (sesja 23: aktualizacja firmware przy włączo
   2026-12-15. Pre-release `v0.5.0-rc.2` (obraz zgłasza `UNVERIFIED_HARDWARE`: HIL-28…30 niewykonane).
 - **MQTT w czasie podlewania (sesja 20, ADR-044):** opóźnienia 25–30 s i utracone stany (serwer pokazywał zakończony
   program jako „pracuje”). Poprawka w pre-release `v0.5.0-rc.3`; na płytce HIL-31 pass.
-- **Przycisk uzbrojenia i kolory trybów (sesja 22, ADR-045):** pre-release `v0.5.0-rc.4`; na płytce do sprawdzenia
-  w HIL-32.
+- **Przycisk uzbrojenia i kolory trybów (sesja 22, ADR-045):** pre-release `v0.5.0-rc.4`; na płytce HIL-32 pass
+  (2026-12-17).
 
 ## Fazy sesji 1
 | Faza | Zakres | Stan |
@@ -816,6 +816,5 @@ Bez sprzętu:
 - **Wysyłka:** właściciel zatwierdził push, PR, scalenie i pre-release; PR #45 scalony (`60e9359`), wydanie
   `v0.5.0-rc.5` opublikowane.
 - **Na płytce (2026-12-17):** rc.5 wgrane; ponowna wysyłka z serwera przy połączonym MQTT przeszła w 10 s bez
-  `task_wdt`. HIL-32 częściowo: przycisk, sygnał
-  uzbrojenia i kolory trybów potwierdzone przez właściciela. **Dalej:** HIL-32 kroki 3, 4 i kolor podlewania, HIL-33
-  z panelu, HIL-28, 29, 30.
+  `task_wdt`. HIL-32 pass (historia zdarzeń
+  i obserwacja właściciela). **Dalej:** HIL-33 z panelu, HIL-28, 29, 30.
