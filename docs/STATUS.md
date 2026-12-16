@@ -796,3 +796,21 @@ Bez sprzętu:
 - **Wysyłka:** właściciel zatwierdził push, PR, scalenie i pre-release. Wersja w tym samym PR: `VERSION` 0.5.0-rc.4,
   sekcja `[0.5.0-rc.4]` w CHANGELOG, wiersz w tabeli README; tag `v0.5.0-rc.4` po scaleniu.
 - **Dalej:** właściciel wgrywa rc.4 przez serwer i testuje; HIL-28, 29, 30, 32 na płytce.
+
+## Sesja 23 — aktualizacja firmware przy włączonym MQTT (2026-12-16, wydanie `v0.5.0-rc.5`)
+
+- Zgłoszenie właściciela: `v0.5.0-rc.4` się nie wgrywa; sterownik `reset_abnormal task_wdt`, serwer
+  `device_unreachable`. Z historii zdarzeń: 4 próby przy połączonym MQTT (3 z serwera, 1 z panelu) kończyły się
+  resetem po 5–6 s od `ota_started`; po wyłączeniu MQTT ta sama droga (panel) przeszła w 9 s. Zawodził firmware
+  odbierający (rc.3), obraz rc.4 nie zdążył wystartować.
+- Przyczyna i poprawka: ADR-046 — regresja po ADR-044 (częstsze budzenie MQTT przy małym zapasie czasu w odbiorniku).
+  Odbiornik robi przerwę 20 ms co najwyżej co 100 ms zapisu. Zrzutu awarii (`coredump`) nie odczytano; wniosek
+  z porównania prób i z kodu ESP-IDF.
+- Dlaczego nie wykryto wcześniej: HIL-26 (aktualizacja) wykonano na 0.4.0, przed zmianą MQTT w rc.3, a host nie
+  odtwarza obciążenia rdzeni. Nowy HIL-33, wymagany od 0.5.0 (`SINCE`, `checklist_drift()` pusta).
+- Diagnostyka rc.3 po 36 h 46 min bez błędów i obserwacje przycisku z historii: `HARDWARE_VALIDATION.md` rozdz. 5.
+- **Testy** (`gc-verify` na czystym drzewie, commit `5fed8ab`): `gc_tests` 198 przypadków ×3 (Debug, ASan+UBSan, TSan;
+  wcześniej 197; nowy test nie przechodzi bez poprawki), symulacje awarii ALL PASS, E2E MQTT i serwera PASS, serwer
+  81 passed, vitest 20, lint PASS, firmware 0 ostrzeżeń.
+- **Na płytce niesprawdzone (UNVERIFIED_HARDWARE):** HIL-33. Aktualizacja z rc.3 i rc.4 wymaga jeszcze wyłączenia MQTT.
+- **Wysyłka:** właściciel zatwierdził push, PR, scalenie i pre-release; tag `v0.5.0-rc.5` po scaleniu. **Dalej:** HIL-28, 29, 30, 32, 33.
