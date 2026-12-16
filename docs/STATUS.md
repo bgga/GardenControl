@@ -771,3 +771,24 @@ Bez sprzętu:
   z opóźnieniem 0–1 s (rano na rc.1: 25–30 s), `outbox_deleted`/`publish_lost` = 0, „pracuje” znika po
   zakończeniu. Szczegóły: `HARDWARE_VALIDATION.md` rozdz. 5. HIL-28, 29, 30 nadal niewykonane.
 
+
+## Sesja 22 — przycisk uzbrojenia i kolory diody dla trybów (2026-12-16, gałąź `feat/arm-button-led-colors`)
+
+- Prośba właściciela: uzbrajanie sterownika przyciskiem na wejściu, tak jak STOP, z potwierdzeniem diodą i brzęczykiem;
+  osobny kolor diody dla każdego stanu, żeby stan był widoczny bez telefonu i komputera.
+- Wejście z funkcją `arm` (ADR-045): przytrzymanie 1 s → tryb automatyczny na warunkach uzbrojenia z panelu. Tylko
+  świeże wciśnięcie, STOP anuluje przytrzymanie, tylko styk NO. Potwierdzenie `armed` (zielona, szybkie miganie 2 s,
+  dźwięk krótki i długi), odmowa `arm_refused` (czerwona, szybkie miganie, dwa długie), także w ciszy nocnej;
+  wyłącznik `signals.beep_arm`.
+- Dioda: rozbrojony żółta, ręczny fioletowa, serwis turkusowa, automat zielona, podlewanie niebieska (`#0000ff`);
+  ostrzeżenie, awaria i STOP czerwone, rozróżniane miganiem. `signals.led`: `disarmed`/`manual_idle`/`service_idle`
+  zamiast `standby`. Lista kolorów w panelu: Konfiguracja → Sygnalizacja.
+- Przy okazji poprawiony wcześniejszy błąd panelu: opis diody na pulpicie zostawał nieaktualny (np. „czerwona — STOP”).
+- **Testy** (`gc-verify` na czystym drzewie, commit `1eaf477`): `gc_tests` 197 przypadków ×3 (Debug, ASan+UBSan, TSan;
+  wcześniej 188; nowe: 8 w `test_arm_button.cpp`, kolory trybów), symulacje awarii ALL PASS, E2E MQTT PASS, serwer
+  81 passed, E2E serwera PASS, vitest 20, lint PASS, build UI + CSP OK, firmware 0 ostrzeżeń. Obrazy: sterownik
+  1 230 128 B (61 % slotu wolne, +1632 B), commissioning 880 736 B. Symulator przez REST: krótkie wciśnięcie,
+  uzbrojenie, odmowa przy wciśniętym STOP, odrzucenie styku NC; panel 390 px bez przewijania w poziomie. Lokalny
+  `dist/0.5.0-rc.3/` nadpisany obrazem tej gałęzi; wydanie `v0.5.0-rc.3` na GitHubie bez zmian.
+- **Na płytce niesprawdzone (UNVERIFIED_HARDWARE):** nowy HIL-32, wymagany od 0.5.0 (`SINCE`, `checklist_drift()` pusta).
+- **Nie wykonano / dalej:** push, PR i pre-release wymagają zgody właściciela. HIL-28, 29, 30, 32 na płytce.
