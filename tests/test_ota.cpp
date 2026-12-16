@@ -1,4 +1,5 @@
 // Firmware update (OTA, ADR-032): image kind scanner, health verdict, maintenance lock and the upload flow.
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -37,13 +38,29 @@ struct FakeOta {
     bool fail_finish = false;
     int restarts = 0;
     bool restart_result = true;
+    // Flash timing (ADR-046): every write blocks for write_ms; the longest run of writes without a pause is kept.
+    FakeClock* clock = nullptr;
+    uint32_t write_ms = 0;
+    uint64_t burst_ms = 0, longest_burst_ms = 0;
+    uint32_t shortest_pause_ms = UINT32_MAX;
 };
 
 class FakeWriter : public OtaWriter {
 public:
     explicit FakeWriter(FakeOta& s) : s_(s) {}
     bool begin(size_t size, std::string&) override { s_.begun = size; return true; }
-    bool write(const uint8_t*, size_t n, std::string&) override { s_.written += n; return true; }
+    bool write(const uint8_t*, size_t n, std::string&) override {
+        s_.written += n;
+        if (s_.clock) s_.clock->advance_ms(s_.write_ms);
+        s_.burst_ms += s_.write_ms;
+        s_.longest_burst_ms = std::max(s_.longest_burst_ms, s_.burst_ms);
+        return true;
+    }
+    void pause(uint32_t ms) override {
+        if (s_.clock) s_.clock->advance_ms(ms);
+        s_.shortest_pause_ms = std::min(s_.shortest_pause_ms, ms);
+        s_.burst_ms = 0;
+    }
     bool finish(std::string& version, std::string& err) override {
         if (s_.fail_finish) { err = "image_hash"; return false; }
         s_.finished = true;
@@ -160,6 +177,20 @@ TEST("ota: upload accepts a controller image, verifies SHA-256, activates and sc
         if (e.code == "ota_applied" && e.detail == "9.9.9-test") applied = true;
     }
     CHECK(started && applied);
+}
+
+TEST("ota: the flash writes are paced, so the idle tasks feed the watchdog during an upload (ADR-046)") {
+    FakeOta s;
+    s.write_ms = 30;  // erase and program one 4 KB sector, as measured on the board (1.2 MB in 9 s)
+    EngineRig r(base_config(), true, 512, with_ota(s));
+    s.clock = &r.clock;
+    std::string img = image(kCtrlMarker, 1230128);
+    const uint64_t t0 = r.clock.mono_ms();
+    REQUIRE(upload(r, img, sha_hex(img)).status == 200);
+    CHECK_EQ(s.written, img.size());
+    CHECK(s.longest_burst_ms <= ApiRouter::kOtaMaxBurstMs + s.write_ms);
+    CHECK(s.shortest_pause_ms >= 10 && s.shortest_pause_ms <= 1000);
+    CHECK(r.clock.mono_ms() - t0 < 15000);  // the pauses must not make the upload much longer
 }
 
 TEST("ota: wrong kind, bad checksum or invalid image are refused and release the lock") {

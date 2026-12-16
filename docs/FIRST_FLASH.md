@@ -179,7 +179,7 @@ Po starcie zobaczysz `*** GardenControl COMMISSIONING firmware - DISARMED, no sc
 | `wifi_scan` (z anteną na U.FL) | radio Wi-Fi i antena (od 0.4.0, HIL-27) | lista sieci z RSSI; Twoja sieć powyżej −70 dBm. Tylko skanowanie, bez łączenia |
 | `info` → linia `psram` | PSRAM (od 0.4.0, HIL-27) | `psram size=` około 8 MB |
 
-Dalej postępuj według checklisty [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) (HIL-03…HIL-20; dla firmware 0.3.0 także HIL-21…HIL-25, dla 0.4.0 HIL-26 i HIL-27, dla 0.5.0 HIL-28…HIL-32), np.
+Dalej postępuj według checklisty [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) (HIL-03…HIL-20; dla firmware 0.3.0 także HIL-21…HIL-25, dla 0.4.0 HIL-26 i HIL-27, dla 0.5.0 HIL-28…HIL-33), np.
 `relay_pulse 1 1000 CONFIRM` (przekaźnik 1 na sekundę) z miernikiem na stykach COM–NO. Wyniki zapisuj tylko
 z faktycznych pomiarów. Te same testy może poprowadzić Claude Code według
 [development/PROMPT_HARDWARE.md](development/PROMPT_HARDWARE.md). Płytka musi być wtedy podłączona przez USB do

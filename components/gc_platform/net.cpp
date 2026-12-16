@@ -417,6 +417,7 @@ public:
         if (open_) esp_ota_abort(h_);
         open_ = false;
     }
+    void pause(uint32_t ms) override { vTaskDelay(pdMS_TO_TICKS(ms)); }
 
 private:
     const esp_partition_t* part_ = nullptr;
