@@ -440,3 +440,21 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   z konfiguracją domyślną (bez sekcji, programów i MQTT), a zapis w panelu nadpisze poprzednią. Przed cofnięciem
   wersji ustaw funkcję wejścia na „brak”. Kolory i przycisk na płytce: HIL-32
   (UNVERIFIED_HARDWARE).
+
+## ADR-046 — Przerwy w zapisie flash podczas aktualizacji firmware (2026-12-16)
+- Kontekst: aktualizacja z 0.5.0-rc.3 do rc.4 cztery razy skończyła się resetem `task_wdt` po około 5 s (trzy razy
+  z serwera, raz z panelu). Minutę później, po wyłączeniu MQTT, ten sam obraz tą samą drogą (panel) przeszedł w 9 s.
+  Wcześniejsze aktualizacje, odbierane przez firmware do 0.5.0-rc.1, też trwały 9 s i się udawały. Konfiguracja builda
+  rc.3 różni się od rc.1 tylko opcjami MQTT z ADR-044 (`CONFIG_MQTT_POLL_READ_TIMEOUT_MS` 20 zamiast 1000).
+- Przyczyna (wniosek z kodu i powyższego porównania, bez odczytu zrzutu awarii): każde kasowanie i zapis flash
+  zatrzymuje oba rdzenie (`spi_flash_disable_interrupts_caches_and_other_cpu`), a kasowanie pojedynczego sektora nie
+  oddaje procesora. Odbiornik zapisywał obraz bez przerw, około 30 ms na sektor 4 KB, więc między operacjami zostawały
+  krótkie luki. Częstsze budzenie zadania MQTT wypełniło je razem z pozostałymi zadaniami okresowymi, zadanie
+  bezczynności nie dostawało czasu i po 5 s watchdog resetował układ. Zapas był mały już wcześniej.
+- Decyzja: odbiornik (`ApiRouter::ota_upload`) najrzadziej co 100 ms robi przerwę 20 ms (`OtaWriter::pause`, na
+  urządzeniu `vTaskDelay`). Nie zmieniamy opcji MQTT ani nie wyłączamy watchdoga: pierwsze przywróciłoby opóźnienia
+  z ADR-044, drugie ukryłoby prawdziwe zawieszenia.
+- Konsekwencje: wysyłanie dłuższe o około 2 s. Poprawka działa w firmware, który **odbiera** obraz: aktualizacja
+  z 0.5.0-rc.3 i rc.4 wymaga jeszcze wyłączenia MQTT na czas wysyłania. Nieudana próba nie uszkadza działającej wersji,
+  ale sterownik startuje po niej rozbrojony. Test hosta sprawdza najdłuższy ciąg zapisów; zachowanie na płytce: HIL-33
+  (UNVERIFIED_HARDWARE).

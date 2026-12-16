@@ -7,6 +7,21 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.5.0-rc.5] — 2026-12-16 — pre-release, UNVERIFIED_HARDWARE
+
+Poprawka aktualizacji firmware przy włączonym MQTT (ADR-046). Zawiera wszystko z 0.5.0-rc.4. Nowy test płytki HIL-33
+(obok HIL-28…32) jest wymagany od 0.5.0, więc obraz zgłasza `UNVERIFIED_HARDWARE`, dopóki raport HIL ich nie obejmie.
+Ograniczenie HIL-04 obowiązuje dalej: niezależne odcięcie zasilania zaworów (`docs/SAFETY.md`).
+
+**Aktualizacja z 0.5.0-rc.3 lub rc.4:** na czas wysyłania wyłącz MQTT w panelu sterownika (Konfiguracja → Sieć i MQTT),
+potem włącz je z powrotem i uzbrój sterownik. Błąd jest w wersji, która odbiera obraz, więc od rc.5 nie będzie to
+potrzebne.
+
+### Poprawiono
+- **Aktualizacja firmware przy połączonym MQTT** (ADR-046): 0.5.0-rc.3 i rc.4 resetowały się (`task_wdt`) po około 5 s
+  wysyłania obrazu, z panelu i z serwera. Działająca wersja zostawała, ale sterownik startował rozbrojony. Odbiornik robi
+  teraz krótkie przerwy w zapisie pamięci flash. Na płytce niesprawdzone (HIL-33).
+
 ## [0.5.0-rc.4] — 2026-12-16 — pre-release, UNVERIFIED_HARDWARE
 
 Uzbrajanie przyciskiem na wejściu cyfrowym i osobny kolor diody dla każdego trybu (ADR-045). Zawiera wszystko

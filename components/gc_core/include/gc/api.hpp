@@ -45,6 +45,8 @@ public:
     // Selects the new image for the next boot (on trial until it confirms itself).
     virtual bool activate(std::string& err) = 0;
     virtual void abort() = 0;
+    // Leaves the flash and the CPU alone for ms, so that every other task, the idle tasks included, gets time.
+    virtual void pause(uint32_t ms) { (void)ms; }
 };
 
 struct ApiHooks {
@@ -96,6 +98,9 @@ public:
     static constexpr const char* kOtaPath = "/api/v1/ota";
     static constexpr size_t kMaxOtaBody = 4 * 1024 * 1024;
     static constexpr uint32_t kOtaTimeoutMs = 180000;
+    // Pacing of the flash writes (ADR-046): a pause at least this often, for this long.
+    static constexpr uint32_t kOtaMaxBurstMs = 100;
+    static constexpr uint32_t kOtaPauseMs = 20;
     HttpResponse ota_upload(const HttpRequest& r, size_t content_len, const BodyReader& read);
 
     static int http_status(Err e);

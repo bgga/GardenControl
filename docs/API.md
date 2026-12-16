@@ -248,6 +248,9 @@ Odpowiedź polecenia: `{"ok":true,…}` lub błąd z tabeli powyżej.
   jest zdrowa albo zrestartuje się wcześniej, bootloader wraca do poprzedniej wersji (`ota_rollback`).
 - **W trakcie** (kilka sekund na 1 MB) jedyny wątek serwera WWW jest zajęty: panel i REST nie odpowiadają. STOP z wejścia
   DI i z MQTT działa.
+- **0.5.0-rc.3 i rc.4:** przy połączonym MQTT sterownik resetuje się (`task_wdt`) po około 5 s wysyłania i wraca do
+  działającej wersji, rozbrojony; serwer pokazuje wtedy `device_unreachable`. Na czas aktualizacji z tych wersji wyłącz
+  MQTT (ADR-046, poprawione od 0.5.0-rc.5).
 - Zdarzenia (`type: info`): `maintenance_on`, `ota_started`, `ota_failed` (`detail`: kod), `ota_applied` (`detail`: wersja),
   `maintenance_off`, po restarcie `ota_confirmed` / `ota_rollback`.
 - `GET diagnostics` → `ota{image, running_partition, running_version, pending_verify, next_partition, max_image_bytes,

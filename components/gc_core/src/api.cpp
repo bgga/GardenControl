@@ -224,8 +224,17 @@ HttpResponse ApiRouter::ota_upload(const HttpRequest& r, size_t content_len, con
     size_t got = 0;
     int idle = 0;
     const uint64_t deadline = engine_.clock().mono_ms() + kOtaTimeoutMs;
+    uint64_t paused_at = engine_.clock().mono_ms();
     while (got < content_len) {
-        if (engine_.clock().mono_ms() > deadline) return fail(408, "ota_timeout", "");
+        const uint64_t t = engine_.clock().mono_ms();
+        if (t > deadline) return fail(408, "ota_timeout", "");
+        // Every flash erase and write stops both cores. Back to back they leave gaps so short that the periodic tasks
+        // can use them up; the idle tasks then never run and the task watchdog resets the device (0.5.0-rc.3 with MQTT
+        // connected, ADR-046). Regular pauses guarantee them time.
+        if (t - paused_at >= kOtaMaxBurstMs) {
+            w->pause(kOtaPauseMs);
+            paused_at = engine_.clock().mono_ms();
+        }
         int n = read(buf, std::min(sizeof buf, content_len - got));
         if (n == 0 && ++idle < 3) continue;
         if (n <= 0) return fail(400, "ota_incomplete", std::to_string(got) + "/" + std::to_string(content_len));

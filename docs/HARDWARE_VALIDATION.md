@@ -92,6 +92,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-30 | Liczniki eksploatacyjne w NVS (firmware 0.5.0, ADR-043) | po HIL-29 System → Liczniki: zanotować załączenia K1 i K8; poczekać ponad minutę; restart z panelu, potem odcięcie zasilania na 10 s; zerowanie jednej sekcji i wszystkich; diagnostyka `nvs` po teście | liczniki po restarcie i zaniku zasilania takie jak przed (zmiany z ostatniej minuty mogą przepaść); daty „od”; zerowanie tylko sesją hasłem, zdarzenie `usage_reset`; brak błędów NVS | not-run | — |
 | HIL-31 | MQTT w czasie podlewania (firmware 0.5.0, ADR-044) | obraz sterownika, bez zaworów, serwer połączony przez MQTT (broker, którego używa serwer); program z co najmniej trzema krokami po 100 s; po zakończeniu `GET /api/v1/diagnostics` → `mqtt`; historia zdarzeń w serwerze | `mqtt.outbox_deleted: 0` i `publish_lost: 0`; zdarzenia `zone_*`/`program_*` w serwerze najwyżej kilka sekund po czasie sterownika (przed poprawką 25–30 s); po `program_finished` serwer od razu przestaje pokazywać „pracuje” | pass — 0.5.0-rc.3: program z harmonogramu, 8 kroków / 32 cykle Cycle & Soak z przeplataniem, 82 min; 67 zdarzeń, wszystkie przez MQTT (żadne przez REST), opóźnienie w serwerze 0–1 s (rc.1 tego ranka: 25–30 s); `outbox_deleted`, `publish_lost`, `outbox_full`, `publish_failures` = 0, `connects` 1; „pracuje” zniknęło po zakończeniu (rozdz. 5) | 2026-12-15 |
 | HIL-32 | Przycisk uzbrojenia i kolory trybów (firmware 0.5.0, ADR-045) | obraz sterownika, bez zaworów; przycisk NO (albo zwora) DI2–DGND z funkcją „przycisk uzbrojenia”, DI1 = STOP. 1) krótkie wciśnięcie; 2) przytrzymanie ponad 1 s; 3) ponowne przytrzymanie w automacie; 4) STOP, potem przytrzymanie przycisku przy wciśniętym STOP; 5) przycisk zwarty przed podaniem zasilania i trzymany 10 s; 6) przytrzymanie w ciszy nocnej; 7) tryby z panelu: rozbrojony, ręczny, serwis, automat, podlewanie (K1) — zapisać **widziany** kolor, także przy jasności nocnej; porównać z `GET status` → `signals`, `GET history` | 1, 5: bez zmian; 2: `auto`, dioda zielona szybko miga 2 s, dźwięk krótki i długi; 3: to samo potwierdzenie, `info arm_button`; 4: odmowa — czerwona szybko miga 2 s, dwa długie dźwięki, `command_rejected stop_input_active`; 6: dźwięk słychać; 7: żółta, fioletowa, turkusowa, zielona, niebieska — każdą da się odróżnić z kilku metrów | not-run | — |
+| HIL-33 | Aktualizacja firmware przy połączonym MQTT (firmware 0.5.0, ADR-046) | obraz sterownika z poprawką (od 0.5.0-rc.5) już na płytce, MQTT włączone i połączone (`GET diagnostics` → `mqtt.connected: true`), sterownik rozbrojony, bez zaworów. Wysłać obraz z wydania (może być ta sama wersja): 1) z panelu; 2) z GardenControl Server; `GET history` po każdej próbie | oba razy `ota_started` → `ota_applied` po kilkunastu sekundach, restart `sw`, `ota_confirmed` po 60 s; żadnego `reset_abnormal task_wdt`; MQTT łączy się ponownie | not-run | — |
 
 Wyniki należy wpisywać wyłącznie po faktycznym pomiarze, z opisem metody i dowodem (log/zdjęcie).
 
@@ -549,3 +550,19 @@ programie: `mqtt.connects` 1, `events_published` 73, `outbox_full`, `enqueue_fai
   (sekcje 1/2, 3/4, … na zmianę), jeden `program_started` i `program_finished` na przebieg. Szybki test sekcji
   i wsiąkanie z zamkniętym zaworem głównym — do sprawdzenia w HIL-29.
 
+### Dłuższa praca rc.3, aktualizacja do rc.4 — 2026-12-16
+
+**0.5.0-rc.3, praca ciągła 36 h 46 min** (diagnostyka od właściciela, w tym czasie trzy programy z harmonogramu):
+restart tylko po aktualizacji; `tca9554_errors`, `signal_errors`, `alloc_failures` = 0; historia bez błędów zapisu;
+MQTT: `connects` 1, `events_published` 424, `outbox_deleted`, `publish_lost`, `publish_failures`, `event_gaps` = 0;
+Ethernet i Wi-Fi bez ponownych połączeń. `internal_min_free` 96 576 B wobec 97 000 B po pierwszym programie dzień
+wcześniej, więc bez śladu wycieku.
+
+**Aktualizacja 0.5.0-rc.3 → rc.4, MQTT połączone:** 4 próby (22:50, 22:51, 22:53 z serwera, 23:00 z panelu), za każdym
+razem `ota_started`, po 5–6 s reset `task_wdt`, start rc.3 rozbrojony, wyjścia wyłączone. Serwer pokazywał
+`device_unreachable`. **MQTT wyłączone, 23:01, panel:** `ota_started` → `ota_applied` 9 s, restart `sw`, `ota_confirmed`
+po 60 s. Przyczyna i poprawka: ADR-046, sprawdzenie w HIL-33.
+
+**Obserwacja dla HIL-32 (bez wpisu wyniku), 0.5.0-rc.4, z historii zdarzeń:** przycisk uzbrojenia na DI8, STOP na DI1.
+Sześć krótkich wciśnięć (poniżej 1 s) bez zmiany trybu, przytrzymanie → `mode_changed auto` (źródło `input`) po 1 s;
+STOP rozbraja za każdym razem. Dioda, dźwięki, odmowa i pozostałe punkty czekają na opis właściciela.
