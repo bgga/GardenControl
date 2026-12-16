@@ -9,7 +9,7 @@ Ostatnia aktualizacja: 2026-12-16 (sesja 23: aktualizacja firmware przy włączo
   i Promote; obraz zgłasza `HIL_VALIDATED` z raportem 0.4.1 (ADR-037). Decyzja właściciela: pre-release do wgrania
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz na jakiś czas, gdy przez kilka dni
   nic nowego nie dojdzie.
-- **Na płytce:** pre-release `v0.5.0-rc.4` (wgrany przez właściciela z panelu 2026-12-16, dopiero po wyłączeniu MQTT — ADR-046). Wcześniej `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
+- **Na płytce:** pre-release `v0.5.0-rc.5` (wgrany przez właściciela z serwera 2026-12-17; aktualizacja przy połączonym MQTT działa — HIL-33, część z serwera). Wcześniej `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
 - **Wersje:** firmware — `VERSION` (0.5.0-rc.5), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0-dev), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
@@ -812,5 +812,8 @@ Bez sprzętu:
 - **Testy** (`gc-verify` na czystym drzewie, commit `5fed8ab`): `gc_tests` 198 przypadków ×3 (Debug, ASan+UBSan, TSan;
   wcześniej 197; nowy test nie przechodzi bez poprawki), symulacje awarii ALL PASS, E2E MQTT i serwera PASS, serwer
   81 passed, vitest 20, lint PASS, firmware 0 ostrzeżeń.
-- **Na płytce niesprawdzone (UNVERIFIED_HARDWARE):** HIL-33. Aktualizacja z rc.3 i rc.4 wymaga jeszcze wyłączenia MQTT.
-- **Wysyłka:** właściciel zatwierdził push, PR, scalenie i pre-release; tag `v0.5.0-rc.5` po scaleniu. **Dalej:** HIL-28, 29, 30, 32, 33.
+- Aktualizacja z rc.3 i rc.4 wymaga wyłączenia MQTT na czas wysyłania.
+- **Wysyłka:** właściciel zatwierdził push, PR, scalenie i pre-release; PR #45 scalony (`60e9359`), wydanie
+  `v0.5.0-rc.5` opublikowane.
+- **Na płytce (2026-12-17):** rc.5 wgrane; ponowna wysyłka z serwera przy połączonym MQTT przeszła w 10 s bez
+  `task_wdt`. **Dalej:** HIL-33 z panelu, opis dźwięków i kolorów (HIL-32), HIL-28, 29, 30.
