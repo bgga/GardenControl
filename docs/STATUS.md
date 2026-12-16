@@ -816,4 +816,6 @@ Bez sprzętu:
 - **Wysyłka:** właściciel zatwierdził push, PR, scalenie i pre-release; PR #45 scalony (`60e9359`), wydanie
   `v0.5.0-rc.5` opublikowane.
 - **Na płytce (2026-12-17):** rc.5 wgrane; ponowna wysyłka z serwera przy połączonym MQTT przeszła w 10 s bez
-  `task_wdt`. **Dalej:** HIL-33 z panelu, opis dźwięków i kolorów (HIL-32), HIL-28, 29, 30.
+  `task_wdt`. HIL-32 częściowo: przycisk, sygnał
+  uzbrojenia i kolory trybów potwierdzone przez właściciela. **Dalej:** HIL-32 kroki 3, 4 i kolor podlewania, HIL-33
+  z panelu, HIL-28, 29, 30.
