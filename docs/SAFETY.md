@@ -38,8 +38,8 @@
   z panelu; nie potwierdza alarmów i nie wychodzi z FAULT. Nie uzbraja przycisk zablokowany, zwarty przy starcie, po
   błędzie odczytu wejść ani przypisany w stanie wciśniętym. Styk NC jest odrzucany (przerwany przewód = wciśnięcie).
   STOP ma pierwszeństwo i anuluje trwające przytrzymanie. Kto ma dostęp do przycisku, może włączyć harmonogram —
-  umieść go tam, gdzie nie sięgną osoby postronne. Testy: `tests/test_arm_button.cpp`; na płytce HIL-32 (jeszcze nie
-  wykonany — UNVERIFIED_HARDWARE).
+  umieść go tam, gdzie nie sięgną osoby postronne. Testy: `tests/test_arm_button.cpp`; na płytce HIL-32 pass
+  (2026-12-17).
 - **Czujnik deszczu:** nieczytelny czujnik deszczu = start z harmonogramu pomijany (`rain_unknown`); start ręczny pozostaje możliwy.
 - **Potwierdzenie OFF:** po zapisie OFF wykonywany jest odczyt zwrotny; kanał, który nadal jest ON, przechodzi w UNKNOWN (alarm). Zapis OFF i `all_off` są ponawiane raz po błędzie I2C.
 - **Reset ekspandera:** samoczynny reset ekspandera wykryty przy odczycie daje alarm `output_driver_reset`; sekcja, która powinna być włączona, przechodzi w FAULT (niezgodność odczytu).
