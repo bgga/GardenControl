@@ -4,7 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 (`server/VERSION`) i wydania (tagi `server-vX.Y.Z`, `.github/workflows/release-server.yml`), niezależne od firmware
 (ADR-038). Zmiany serwera do 0.4.3 włącznie są w [CHANGELOG.md](../CHANGELOG.md) (wydania łączone z firmware).
 
-## [Unreleased] — 0.5.0
+## [Unreleased]
+
+## [0.5.0-rc.1] — 2026-12-17 — pre-release
 
 ### Dodano
 - **Faza „Wsiąkanie (Cycle & Soak)”** sterownika (`phase` = `soak`, firmware z ADR-042) w pulpicie i widoku
@@ -22,6 +24,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
   w trakcie wysyłania tego obrazu do sterownika odmowa `409 image_in_use`. Endpoint `DELETE /api/firmware/{id}`
   istniał wcześniej bez przycisku. Zadanie wysyłki (`jobs` w `GET /api/firmware`) podaje `image_id`.
 
+### Zmieniono
+- **Widok sterownika czytelny na pierwszy rzut oka** (prośba właściciela):
+  - *Konfiguracja*: kafelki (najbliższy start, włączone programy i sekcje, korekta w tym miesiącu), programy osobno
+    z godzinami, dniami, łącznym czasem i listą kroków, sekcje w tabeli z cyklem i wsiąkaniem, korekta miesięczna jako
+    paski. Gdy sterownik nie jest w trybie automatycznym, kafelek mówi, że harmonogram nie działa. Edytor ma części
+    Programy, Sekcje i Korekty i zastępuje podgląd na czas zmian; projekt zmian jest osobną kartą u góry.
+  - *Dane sekcji*: jedna tabela i jeden przycisk zapisu dla wszystkich zmienionych sekcji, informacja, ile sekcji ma
+    podany wydatek. Nieustawiony kolor nie jest już zapisywany jako domyślny.
+  - *Polecenia*: zdania z nazwą sekcji lub programu i czasem zamiast nazw technicznych, wynik i powód odmowy słowami,
+    podział na dni. Powiadomienia o poleceniach używają tych samych opisów.
+
 ### Poprawiono
 - Czas zaplanowanego przebiegu w kalendarzu nie liczył przerw między cyklami Cycle & Soak (ADR-042).
 - Błąd HTTP sterownika przy dodawaniu (np. `/info` zwraca 503) albo GitHub przy imporcie obrazu kończył się błędem
@@ -33,7 +46,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
   wydań do pobrania, jak i obraz do wysłania do sterownika domyślnie wskazują najnowsze wydanie stabilne (po Promote),
   a nie najnowsze w ogóle; pre-release trzeba wybrać świadomie. Obrazy do wysłania są ułożone od najnowszej wersji
   z oznaczeniem stabilne/pre-release. Na telefonie tabela obrazów pokazuje wersję, stan i przycisk usuwania.
-- **Własna wersja serwera:** `server/VERSION` (0.5.0-dev) zamiast wspólnego `VERSION` firmware. Obraz, `/api/health`
+- **Własna wersja serwera:** `server/VERSION` (początkowo 0.5.0-dev) zamiast wspólnego `VERSION` firmware. Obraz, `/api/health`
   i zakładka System pokazują wersję serwera. Wydanie serwera nie wymaga już nowego obrazu firmware ani raportu HIL.
 - **Wydania serwera:** tag `server-vX.Y.Z` → testy serwera, obraz z testem dymnym i skanem,
   `ghcr.io/<owner>/gardencontrol-server:<wersja>` z atestacją, paczka `gardencontrol-server-<wersja>.tar.gz`

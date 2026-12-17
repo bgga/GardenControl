@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duration, minutes, money, number } from "../format";
+import { dayText, duration, durationText, minutes, money, number } from "../format";
 
 describe("format", () => {
   it("formats durations", () => {
@@ -22,5 +22,23 @@ describe("format", () => {
   it("shows minutes with a decimal only for short runs", () => {
     expect(minutes(90, "en")).toBe("1.5");
     expect(minutes(1800, "en")).toBe("30");
+  });
+});
+
+describe("durationText", () => {
+  it("uses only the units that are needed", () => {
+    expect([0, 45, 100, 600, 4800, 3605].map(durationText)).toEqual(["0 s", "45 s", "1 min 40 s", "10 min", "1 h 20 min", "1 h 5 s"]);
+    expect(durationText(undefined)).toBe("—");
+  });
+});
+
+describe("dayText", () => {
+  it("names today, tomorrow and yesterday by calendar day, other days by date", () => {
+    const now = new Date(2026, 11, 17, 23, 50);
+    expect(dayText(new Date(2026, 11, 17, 0, 5), "pl", now)).toBe("dzisiaj");
+    expect(dayText(new Date(2026, 11, 18, 0, 5), "pl", now)).toBe("jutro");
+    expect(dayText(new Date(2026, 11, 16, 12, 0), "en", now)).toBe("yesterday");
+    expect(dayText(new Date(2026, 11, 24, 12, 0), "pl", now)).toContain("24 grudnia");
+    expect(dayText(new Date(2027, 4, 1, 12, 0), "en", now)).toContain("2027");
   });
 });

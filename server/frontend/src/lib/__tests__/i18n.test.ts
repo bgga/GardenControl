@@ -47,6 +47,14 @@ describe("i18n", () => {
     expect(missing).toEqual([]);
   });
 
+  it("names every command the backend accepts", () => {
+    const protocol = Object.entries(backendSources).find(([p]) => p.endsWith("/protocol.py"))?.[1] ?? "";
+    const table = protocol.slice(protocol.indexOf("\nCOMMANDS = {"), protocol.indexOf("\nMODES = "));
+    const commands = [...table.matchAll(/^\s+"([a-z_]+)": \(/gm)].map((m) => m[1]);
+    expect(commands.length).toBeGreaterThan(5);
+    expect(commands.filter((c) => !keysOf(plPart).has(`cmd.name.${c}`))).toEqual([]);
+  });
+
   it("substitutes variables and falls back to raw codes", () => {
     expect(translate("en", "cmd.sent" as Key, { cmd: "stop", status: "ok" })).not.toContain("{cmd}");
     expect(tr("pl", "mode", "no-such-mode")).toBe("no-such-mode");

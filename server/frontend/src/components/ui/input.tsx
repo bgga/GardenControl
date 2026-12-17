@@ -7,6 +7,15 @@ const field =
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => (
   <input className={cn(field, "h-10", p.type === "color" && "p-1", className)} {...p} />
 );
+/** Number input with its unit inside the field. The unit is decorative: name the field (and unit) with aria-label. */
+export const UnitInput = ({ unit, className, wrapperClassName, ...p }: InputHTMLAttributes<HTMLInputElement> & { unit: string; wrapperClassName?: string }) => (
+  <div className={cn("relative", wrapperClassName)}>
+    <Input type="number" className={cn(unit.length > 2 ? "pr-11" : "pr-8", className)} {...p} />
+    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground" aria-hidden>
+      {unit}
+    </span>
+  </div>
+);
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => (
   <textarea className={cn(field, "min-h-20", className)} {...p} />
 );

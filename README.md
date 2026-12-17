@@ -193,7 +193,7 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 
 | Wersja | Gdzie | Status |
 |---|---|---|
-| 0.5.0-rc.6 | tag `v0.5.0-rc.6`, *pre-release* | `UNVERIFIED_HARDWARE` — reguły dni podlewania, okres w roku, korekta miesięczna i sekcji (ADR-047/048) oraz wszystko z 0.5.0-rc.5; HIL-28…30 i część HIL-33 nie były jeszcze wykonane, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
+| 0.5.0-rc.6 | tag `v0.5.0-rc.6`, *pre-release* | `UNVERIFIED_HARDWARE` — reguły dni podlewania, okres w roku, korekta miesięczna i sekcji (ADR-047/048) oraz wszystko z 0.5.0-rc.5; HIL-28…30 nie były jeszcze wykonane, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
 | 0.5.0-rc.5 | tag `v0.5.0-rc.5`, *pre-release* | zastąpiona przez 0.5.0-rc.6 — poprawka aktualizacji firmware przy włączonym MQTT (ADR-046); na płytce HIL-31 i HIL-32 pass, HIL-33 częściowo (z serwera) |
 | 0.5.0-rc.4 | tag `v0.5.0-rc.4`, *pre-release* | zastąpiona przez 0.5.0-rc.5 — przycisk uzbrojenia i osobny kolor diody dla każdego trybu (ADR-045). **Aktualizacja z tej wersji wymaga wyłączenia MQTT na czas wysyłania** |
 | 0.5.0-rc.3 | tag `v0.5.0-rc.3`, *pre-release* | zastąpiona przez 0.5.0-rc.4 — poprawka MQTT w czasie podlewania (ADR-044), HIL-31 pass. **Aktualizacja z tej wersji wymaga wyłączenia MQTT na czas wysyłania** |
@@ -206,7 +206,7 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 | 0.4.0-rc.1, 0.3.0-rc.1, 0.2.0 | tagi | wersje pośrednie z testów na płytce, zastąpione |
 
 Tabela dotyczy firmware. GardenControl Server ma od 0.5.0 osobne wersje i wydania (`server/VERSION`, tagi
-`server-vX.Y.Z`, [server/CHANGELOG.md](server/CHANGELOG.md), ADR-038); `master` zawiera serwer 0.5.0-dev.
+`server-vX.Y.Z`, [server/CHANGELOG.md](server/CHANGELOG.md), ADR-038); `master` zawiera serwer 0.5.0-rc.1.
 
 Bieżący stan, wyniki testów i ryzyka: [docs/STATUS.md](docs/STATUS.md). Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 Zmiany: [CHANGELOG.md](CHANGELOG.md).

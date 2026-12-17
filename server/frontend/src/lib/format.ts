@@ -8,6 +8,14 @@ export function duration(s: number | null | undefined): string {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
+/** Planned time in words: "10 min", "1 min 40 s", "1 h 20 min" (the same units in PL and EN). */
+export function durationText(s: number | null | undefined): string {
+  if (s === null || s === undefined) return "—";
+  const v = Math.max(0, Math.round(s));
+  const parts = [[Math.floor(v / 3600), "h"], [Math.floor((v % 3600) / 60), "min"], [v % 60, "s"]] as const;
+  return parts.filter(([n]) => n > 0).map(([n, u]) => `${n} ${u}`).join(" ") || "0 s";
+}
+
 export function minutes(s: number, lang: Lang = "pl"): string {
   return number(s / 60, lang, s < 600 ? 1 : 0);
 }
@@ -23,6 +31,16 @@ export function time(utc: number, lang: Lang): string {
   return new Intl.DateTimeFormat(lang === "pl" ? "pl-PL" : "en-GB", { hour: "2-digit", minute: "2-digit" }).format(
     new Date(utc * 1000),
   );
+}
+
+/** Day heading: "dzisiaj", "jutro", "wczoraj", otherwise the weekday with the date. */
+export function dayText(date: Date, lang: Lang, now = new Date()): string {
+  const midnight = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const diff = Math.round((midnight(date) - midnight(now)) / 86400000);
+  if (Math.abs(diff) <= 1) return new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(diff, "day");
+  return date.toLocaleDateString(lang === "pl" ? "pl-PL" : "en-GB", {
+    weekday: "short", day: "numeric", month: "long", ...(date.getFullYear() !== now.getFullYear() && { year: "numeric" }),
+  });
 }
 
 export function relative(utc: number | null | undefined, lang: Lang): string {
