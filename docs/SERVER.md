@@ -101,7 +101,7 @@ Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TL
 | Polecenia z potwierdzeniem, STOP wszystkimi kanałami, brak ponowień startu | zaimplementowane, testy |
 | Konfiguracja sekcji i programów (projekt → sterownik), konflikty; reguły dni, okres w roku i korekty (firmware od 0.5.0-rc.6) | zaimplementowane, testy |
 | Historia, cykle, statystyki, koszty (z wydatkiem sekcji), kalendarz | zaimplementowane, testy |
-| Mapa ogrodu (obraz + obszary sekcji) | zaimplementowane, ręcznie sprawdzone |
+| Mapa ogrodu: plan z obszarami sekcji, stan, ostatnie i następne podlewanie, ilość wody; tylko informacja, bez sterowania | zaimplementowane, testy |
 | Alarmy (sterownika i serwera), powiadomienia w aplikacji + webhook | zaimplementowane, testy |
 | Pogoda Open-Meteo | opcjonalne, domyślnie wyłączone; tylko propozycja korekty |
 | Rejestr obrazów firmware i aktualizacja OTA | od 0.4.0 (ADR-034): lista wydań firmware z repozytorium (od serwera 0.5.0, ADR-039), pobranie obrazu z wydania GitHub i sprawdzenie z SHA256SUMS, wysłanie do sterownika ≥ 0.4.0 (rozbrojonego, token z uprawnieniem `firmware`), stan w Ustawienia → Firmware; testy; sprawdzone na płytce (HIL-26, wysyłka `v0.4.0-rc.1`) |

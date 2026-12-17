@@ -39,6 +39,7 @@ class FakeDevice:
         self.mode = "disarmed"
         self.current: dict | None = None
         self.alarms: list[dict] = []
+        self.next_runs: list[dict] = []
         self.reachable = True
         self.busy = False
         self.requests: list[tuple[str, str, dict | None]] = []
@@ -161,7 +162,8 @@ class FakeDevice:
                 "uptime_s": 10, "time": {"valid": True}, "current": self.current, "queue": [],
                 "outputs": [{"ref": "local:1", "role": "zone", "zone_id": 1,
                              "state": "on" if self.current and self.current["zone_id"] == 1 else "off"}],
-                "alarms": self.alarms, "rain": {"configured": False, "active": False}, "next_runs": []}
+                "alarms": self.alarms, "rain": {"configured": False, "active": False},
+                "next_runs": self.next_runs}
 
     @staticmethod
     def _j(obj: dict, status: int = 200) -> httpx.Response:

@@ -55,6 +55,7 @@ Skala: tytuł strony `text-2xl` / `md:text-[1.75rem]` bold, tytuł karty `text-b
 - Czas trwania podlewania podaje się w **minutach** (przelicznik na sekundy, ograniczony do `max_s` sekcji). Pasek postępu pojawia się tylko wtedy, gdy znany jest planowany czas (start z tego serwera). Panel go nie zgaduje.
 - Plany i ustawienia podają czas słowami (`durationText`: „1 min 40 s”), odliczanie zegarem (`duration`: „1:40”). Edytor konfiguracji przyjmuje sekundy, bo tak zapisuje je sterownik, i pokazuje obok czas słowami.
 - Widok sterownika (`pages/device/*`): najpierw odpowiedź (kafelki), potem szczegóły. Jeden wiersz lub kolumna na jedną rzecz, bez sklejania wielu wartości w plakietki. Kody poleceń i powodów zawsze słowami (`commandLabel`, `commandReason`); nieznany kod zostaje w oryginale.
+- Mapa ogrodu (`pages/map/*`) tylko informuje i nie wysyła poleceń. Plan obsługuje wskaźnik, a lista obok daje to samo z klawiatury i czytnika ekranu. Stan sterownika bez łączności nigdy nie jest pokazywany jako aktualny (`liveState`).
 - Bez emoji w roli ikon, tylko ikony SVG z `lucide-react`.
 
 ## Weryfikacja

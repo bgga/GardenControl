@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-17 (sesja 25: czytelny widok sterownika w serwerze; sesja 24: dni podlewania, okres w roku, korekta miesięczna i sekcji, ADR-047/048, wersja `0.5.0-rc.6`; sesja 23: aktualizacja firmware przy włączonym MQTT, ADR-046, wersja `0.5.0-rc.5`; sesja 22: przycisk uzbrojenia i kolory diody dla trybów, ADR-045, wydanie `v0.5.0-rc.4` (pre-release); sesja 21: serwer — domyślnie najnowszy stabilny firmware, usuwanie obrazów, gałąź `feat/server-firmware-defaults-delete`; sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-17 (sesja 26: mapa ogrodu z informacjami, serwer 0.5.0-rc.2; sesja 25: czytelny widok sterownika w serwerze; sesja 24: dni podlewania, okres w roku, korekta miesięczna i sekcji, ADR-047/048, wersja `0.5.0-rc.6`; sesja 23: aktualizacja firmware przy włączonym MQTT, ADR-046, wersja `0.5.0-rc.5`; sesja 22: przycisk uzbrojenia i kolory diody dla trybów, ADR-045, wydanie `v0.5.0-rc.4` (pre-release); sesja 21: serwer — domyślnie najnowszy stabilny firmware, usuwanie obrazów, gałąź `feat/server-firmware-defaults-delete`; sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne: 0.4.1** (tag `v0.4.1`, *Latest*, Promote 2026-12-14); pierwsze stabilne 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
 - **0.4.1:** status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela (`board_checked_images`: `controller`).
@@ -10,7 +10,7 @@ Ostatnia aktualizacja: 2026-12-17 (sesja 25: czytelny widok sterownika w serwerz
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz na jakiś czas, gdy przez kilka dni
   nic nowego nie dojdzie.
 - **Na płytce:** pre-release `v0.5.0-rc.6` (wgrany przez właściciela z panelu 2026-12-17 przy połączonym MQTT — HIL-33 pass). Wcześniej `v0.5.0-rc.5` (2026-12-17, z serwera), `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
-- **Wersje:** firmware — `VERSION` (0.5.0-rc.6), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0-rc.1), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
+- **Wersje:** firmware — `VERSION` (0.5.0-rc.6), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0-rc.2), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
   na płytce niesprawdzone — HIL-28 wymagany od 0.5.0. Pre-release `v0.5.0-rc.1` (obraz zgłasza
@@ -856,6 +856,17 @@ Bez sprzętu:
   bez zmian, zapis danych sekcji; 360–1280 px bez przewijania w poziomie, tryb jasny i ciemny, PL i EN, konsola bez
   błędów.
 - **Wersja serwera:** `server/VERSION` 0.5.0-dev → 0.5.0-rc.1 (przypomnienie właściciela o osobnym wersjonowaniu,
-  ADR-038). `VERSION` firmware bez zmian (0.5.0-rc.6). Tag `server-v0.5.0-rc.1` i wydanie: za zgodą właściciela.
-- **Dalej:** push, PR, scalenie i przebudowa serwera w LAN (zgoda właściciela 2026-12-17). Na płytce: HIL-29, HIL-30,
-  HIL-28.
+  ADR-038). `VERSION` firmware bez zmian (0.5.0-rc.6). Wydanie `server-v0.5.0-rc.1` (pre-release) opublikowane.
+- PR #48 scalony (`fe1a185`), serwer w LAN przebudowany.
+
+## Sesja 26 — mapa ogrodu z informacjami (2026-12-17, gałąź `feat/server-garden-map`, serwer 0.5.0-rc.2)
+
+- Decyzja właściciela: mapa interaktywna, ale tylko z informacjami, bez uruchamiania. Zmiany: `server/CHANGELOG.md`.
+- Następny start podaje sterownik (`next_run` programu), serwer dobiera tylko sekcję i czas po korekcie. Ostatnie
+  podlewanie to suma z dnia w strefie sterownika, bo Cycle & Soak dzieli jedno podlewanie na kilka przebiegów.
+- Przy okazji: terminy programów sterownika połączonego tylko przez REST (wcześniej znikały).
+- **Testy:** `gc-verify`: serwer 87 passed (wcześniej 83), E2E MQTT i serwera PASS, vitest 43 (wcześniej 33), lint, build UI
+  i CSP — PASS.
+- Izolowane demo z planem: wybór na planie i na liście, sekcja w kształcie L, rysowanie z cofnięciem punktu, telefon
+  390 px, tryb ciemny; zero poleceń wysłanych z mapy, konsola bez błędów.
+- **Dalej:** push, PR, scalenie, serwer w LAN i tag za zgodą właściciela. Na płytce: HIL-29, HIL-30, HIL-28.

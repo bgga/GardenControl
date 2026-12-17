@@ -114,21 +114,25 @@ def runs_on(prog: dict, d: date) -> bool:
     return d.isoweekday() in {int(x) for x in prog.get("weekdays", [])}
 
 
+def step_seconds(cfg: dict, zone: dict, duration_s: int, month: int) -> int:
+    """Mirror of adjusted_step_seconds() in the controller core: global x month x zone, clamped to max_s (ADR-048)."""
+    monthly = cfg.get("adjust_monthly") or {}
+    adj = max(int(cfg.get("adjust_pct", 100)), 0) * (int(monthly["pct"][month - 1]) if monthly.get("enabled") else 100)
+    return min((duration_s * adj * int(zone.get("adjust_pct", 100)) + 500_000) // 1_000_000, int(zone.get("max_s", 0) or 0))
+
+
 def program_seconds(cfg: dict, prog: dict, month: int) -> int:
     """Planned length of a run that starts in `month`: steps adjusted as in adjusted_step_seconds() of the controller
     core (global x month x zone, clamped; ADR-048), a gap before every further cycle, master valve. Soak waits are
     not included."""
     zones = {int(z["id"]): z for z in cfg.get("zones", []) if isinstance(z, dict) and "id" in z}
-    monthly = cfg.get("adjust_monthly") or {}
-    adj = max(int(cfg.get("adjust_pct", 100)), 0) * (int(monthly["pct"][month - 1]) if monthly.get("enabled") else 100)
     gap = int((cfg.get("limits") or {}).get("gap_s", 0))
     total, n = 0, 0
     for st in prog.get("steps", []):
         z = zones.get(int(st.get("zone_id", 0)))
         if not z or not z.get("enabled", True):
             continue
-        sec = min((int(st.get("duration_s", 0)) * adj * int(z.get("adjust_pct", 100)) + 500_000) // 1_000_000,
-                  int(z.get("max_s", 0) or 0))
+        sec = step_seconds(cfg, z, int(st.get("duration_s", 0)), month)
         if sec <= 0:
             continue
         total += sec
@@ -140,6 +144,53 @@ def program_seconds(cfg: dict, prog: dict, month: int) -> int:
     if m.get("enabled") and n:
         total += int(m.get("lead_s", 0)) + int(m.get("lag_s", 0))
     return total
+
+
+def zone_history(db: Database, device_id: str, tz, now_ts: int) -> dict[int, dict]:
+    """Per zone: end of the last watering, seconds watered on that day (local to the controller) and in the last
+    7 days. A day, not a single run: Cycle & Soak splits one watering into several runs."""
+    out: dict[int, dict] = {}
+    for r in db.q("""SELECT zone_id, MAX(ended_utc) AS last FROM runs WHERE device_id=? AND actual_s>0
+                     AND ended_utc IS NOT NULL GROUP BY zone_id""", (device_id,)):
+        try:
+            day = datetime.fromtimestamp(r["last"], tz).replace(hour=0, minute=0, second=0, microsecond=0)
+        except (OverflowError, OSError, ValueError):  # rows stored before ingestion clamped timestamps
+            continue
+        day_start = int(day.timestamp())
+        s = db.one("""SELECT SUM(CASE WHEN ended_utc>=? THEN actual_s ELSE 0 END) AS day_s,
+                             SUM(CASE WHEN ended_utc>=? THEN actual_s ELSE 0 END) AS week_s
+                      FROM runs WHERE device_id=? AND zone_id=? AND ended_utc>=?""",
+                   (day_start, now_ts - 7 * 86400, device_id, r["zone_id"], min(day_start, now_ts - 7 * 86400)))
+        out[int(r["zone_id"])] = {"last_utc": r["last"], "last_day_s": s["day_s"] or 0, "week_s": s["week_s"] or 0}
+    return out
+
+
+def zone_next(cfg: dict, next_runs: dict[int, str | None]) -> dict[int, dict]:
+    """Per zone: the nearest scheduled start of an enabled program that waters it. `next_runs` are the starts reported
+    by the controller (program id -> ISO time); the server does not work them out on its own. A zone that is in an
+    enabled program whose start is unknown has `utc` null; a zone in no enabled program is missing."""
+    tz = tz_or_utc((cfg.get("time") or {}).get("tz_name"))
+    zones = {int(z["id"]): z for z in cfg.get("zones", []) if isinstance(z, dict) and "id" in z}
+    out: dict[int, dict] = {}
+    for prog in cfg.get("programs", []):
+        if not prog.get("enabled"):
+            continue
+        utc = None
+        try:
+            utc = int(datetime.fromisoformat(str(next_runs.get(int(prog["id"])))).timestamp())
+        except ValueError:
+            pass
+        month = (datetime.fromtimestamp(utc, tz) if utc else datetime.now(tz)).month
+        for st in prog.get("steps", []):
+            z = zones.get(int(st.get("zone_id", 0)))
+            if not z or not z.get("enabled", True):
+                continue
+            sec = step_seconds(cfg, z, int(st.get("duration_s", 0)), month)
+            cur = out.get(int(z["id"]))
+            if sec <= 0 or (cur and cur["utc"] and (utc is None or cur["utc"] <= utc)):
+                continue
+            out[int(z["id"])] = {"utc": utc, "program": str(prog.get("name", "")), "seconds": sec}
+    return out
 
 
 def calendar(db: Database, t_from: int, t_to: int, device_id: str | None) -> dict:

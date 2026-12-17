@@ -6,6 +6,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+## [0.5.0-rc.2] — 2026-12-17 — pre-release
+
+### Zmieniono
+- **Mapa ogrodu pokazuje informacje o sekcjach** (prośba właściciela; celowo bez sterowania). Sekcję wybiera się na
+  planie albo na liście obok: stan i pozostały czas, ostatnie podlewanie i suma z tego dnia, następne podlewanie
+  (program i czas po korekcie), ostatnie 7 dni. Przy podanym wydatku i powierzchni także litry i l/m².
+  Drugi widok koloruje plan według tego, jak dawno sekcja była podlewana.
+- Sekcja sterownika bez łączności jest opisana „brak łączności”, a nieznany stan wyjścia „stan wyjścia nieznany”:
+  mapa nie pokazuje wtedy ostatniego stanu jako aktualnego.
+- Rysowanie obszarów: osobny tryb „Edytuj plan”, widoczne rogi, cofanie punktu, oznaczenie sekcji już narysowanych.
+  Etykiety nie są zniekształcone na planach innych niż kwadratowe i mieszczą się w sekcjach o kształcie litery L.
+- `GET /api/map` podaje dla sekcji także `enabled`, `flow_lpm`, `area_m2`, `history` i `next`.
+
+### Poprawiono
+- Sterownik połączony tylko przez REST nie miał na serwerze listy programów ani ich terminów (został tylko najbliższy
+  start). Teraz są takie same jak przez MQTT.
+
 ## [0.5.0-rc.1] — 2026-12-17 — pre-release
 
 ### Dodano

@@ -43,6 +43,11 @@ export function dayText(date: Date, lang: Lang, now = new Date()): string {
   });
 }
 
+/** "dzisiaj, 10:29" - the day in words with the time. */
+export function dayTime(utc: number, lang: Lang): string {
+  return `${dayText(new Date(utc * 1000), lang)}, ${time(utc, lang)}`;
+}
+
 export function relative(utc: number | null | undefined, lang: Lang): string {
   if (!utc) return "—";
   const d = utc - Date.now() / 1000;

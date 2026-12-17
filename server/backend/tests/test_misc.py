@@ -156,6 +156,48 @@ def test_firmware_registry(admin):
     assert lst["images"][0]["verified"] == 0 and lst["images"][0]["source"] == "upload"
 
 
+def test_zone_history_sums_the_last_day_and_the_week(tmp_path):
+    db = Database(tmp_path / "t.sqlite")
+    tz = ZoneInfo("Europe/Warsaw")
+    at = lambda *a: int(datetime(*a, tzinfo=tz).timestamp())  # noqa: E731
+    runs = [(1, at(2026, 12, 17, 0, 10), 100), (1, at(2026, 12, 17, 10, 5), 200),  # two cycles of the last day
+            (1, at(2026, 12, 16, 23, 50), 400),  # the local day before, the same UTC day as 00:10
+            (1, at(2026, 12, 1, 8, 0), 900),  # older than a week
+            (2, at(2026, 11, 1, 8, 0), 300), (3, at(2026, 12, 17, 9, 0), 0)]  # zone 3 never really watered
+    for i, (zone, ended, secs) in enumerate(runs):
+        db.x("INSERT INTO runs(device_id,stop_seq,zone_id,ended_utc,actual_s) VALUES('gc-a',?,?,?,?)", (i, zone, ended, secs))
+    h = stats.zone_history(db, "gc-a", tz, at(2026, 12, 17, 12, 0))
+    assert h == {1: {"last_utc": at(2026, 12, 17, 10, 5), "last_day_s": 300, "week_s": 700},
+                 2: {"last_utc": at(2026, 11, 1, 8, 0), "last_day_s": 300, "week_s": 0}}
+
+
+def test_zone_next_takes_the_nearest_reported_start():
+    cfg = {"adjust_pct": 100, "adjust_monthly": {"enabled": True, "pct": [100] * 11 + [50]}, "time": {"tz_name": "Europe/Warsaw"},
+           "zones": [{"id": i, "max_s": 1800, "enabled": i != 3} for i in (1, 2, 3, 4)],
+           "programs": [
+               {"id": 1, "name": "Late", "enabled": True, "steps": [{"zone_id": 1, "duration_s": 600}, {"zone_id": 3, "duration_s": 600}]},
+               {"id": 2, "name": "Soon", "enabled": True, "steps": [{"zone_id": 1, "duration_s": 100}]},
+               {"id": 3, "name": "Off", "enabled": False, "steps": [{"zone_id": 4, "duration_s": 100}]},
+               {"id": 4, "name": "Unknown", "enabled": True, "steps": [{"zone_id": 1, "duration_s": 60}, {"zone_id": 2, "duration_s": 60}]}]}
+    # Program 1 starts at 23:30 UTC on 31 December, which is January for the controller.
+    nxt = stats.zone_next(cfg, {1: "2026-12-31T23:30:00Z", 2: "2026-12-18T05:20:00Z", 4: None})
+    assert nxt == {1: {"utc": 1797571200, "program": "Soon", "seconds": 50}, 2: {"utc": None, "program": "Unknown", "seconds": nxt[2]["seconds"]}}
+    only = stats.zone_next(cfg, {1: "2026-12-31T23:30:00Z"})
+    assert only[1]["program"] == "Late" and only[1]["seconds"] == 600
+
+
+def test_map_lists_zone_information(admin):
+    app, c = admin
+    db = app.state.ctx.db
+    cfg = {"zones": [{"id": 1, "name": "Lawn", "max_s": 600, "enabled": True}], "programs": []}
+    db.x("INSERT INTO devices(device_id,name,adopted,first_seen,reported_config) VALUES('gc-a','A',1,0,?)", (json.dumps(cfg),))
+    db.x("INSERT INTO zone_meta(device_id,zone_id,flow_lpm,area_m2) VALUES('gc-a',1,12.5,40)")
+    db.x("INSERT INTO devices(device_id,name,adopted,first_seen,reported_config) VALUES('gc-b','B',1,0,NULL)")
+    zones = c.get("/api/map").json()["zones"]
+    assert zones == [{"device_id": "gc-a", "zone_id": 1, "name": "Lawn", "enabled": True, "color": None, "flow_lpm": 12.5,
+                      "area_m2": 40.0, "history": None, "next": None, "map_points": None}]
+
+
 def test_map_upload_rejects_svg_and_mismatch(admin):
     app, c = admin
     png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100

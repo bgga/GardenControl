@@ -753,13 +753,22 @@ async def map_meta(request: Request, _u: dict = Depends(viewer)):
     c = ctx(request)
     r = c.db.one("SELECT image_type, updated_at, length(image) AS size FROM garden_map WHERE id=1")
     zones = []
-    for d in c.db.q("SELECT device_id FROM devices WHERE adopted=1"):
+    for d in c.db.q("SELECT device_id, reported_config FROM devices WHERE adopted=1"):
         names = c.manager.zone_names(d["device_id"])
+        try:
+            cfg = json.loads(d["reported_config"] or "{}")
+        except ValueError:
+            cfg = {}
+        rt = c.manager.rt.get(d["device_id"])
+        nxt = stats.zone_next(cfg, {pid: p.get("next_run") for pid, p in rt.programs.items()} if rt else {})
+        past = stats.zone_history(c.db, d["device_id"], stats.tz_or_utc((cfg.get("time") or {}).get("tz_name")), now())
         meta = {m["zone_id"]: m for m in c.db.q("SELECT * FROM zone_meta WHERE device_id=?", (d["device_id"],))}
         for zid in sorted(set(names) | set(meta)):
             m = meta.get(zid)
             zones.append({"device_id": d["device_id"], "zone_id": zid, "name": names.get(zid, {}).get("name", f"#{zid}"),
-                          "color": m["color"] if m else None,
+                          "enabled": names.get(zid, {}).get("enabled", True),
+                          "color": m["color"] if m else None, "flow_lpm": m["flow_lpm"] if m else None,
+                          "area_m2": m["area_m2"] if m else None, "history": past.get(zid), "next": nxt.get(zid),
                           "map_points": json.loads(m["map_points"]) if m and m["map_points"] else None})
     return {"has_image": bool(r and r["size"]), "image_type": r["image_type"] if r else "",
             "updated_at": r["updated_at"] if r else None, "zones": zones}
