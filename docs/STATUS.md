@@ -10,7 +10,7 @@ Ostatnia aktualizacja: 2026-12-17 (sesja 25: czytelny widok sterownika w serwerz
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz na jakiś czas, gdy przez kilka dni
   nic nowego nie dojdzie.
 - **Na płytce:** pre-release `v0.5.0-rc.6` (wgrany przez właściciela z panelu 2026-12-17 przy połączonym MQTT — HIL-33 pass). Wcześniej `v0.5.0-rc.5` (2026-12-17, z serwera), `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
-- **Wersje:** firmware — `VERSION` (0.5.0-rc.6), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0-dev), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
+- **Wersje:** firmware — `VERSION` (0.5.0-rc.6), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0-rc.1), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
   na płytce niesprawdzone — HIL-28 wymagany od 0.5.0. Pre-release `v0.5.0-rc.1` (obraz zgłasza
@@ -844,15 +844,18 @@ Bez sprzętu:
 - **Dalej:** na płytce HIL-29, HIL-30, HIL-28, a przy okazji program z korektą miesięczną. Potem wydanie 0.5.0
   z raportem HIL i Promote.
 
-## Sesja 25 — czytelny widok sterownika w serwerze (2026-12-17, gałąź `feat/server-device-view`, serwer 0.5.0-dev)
+## Sesja 25 — czytelny widok sterownika w serwerze (2026-12-17, gałąź `feat/server-device-view`, serwer 0.5.0-rc.1)
 
 - Prośba właściciela: zakładka Konfiguracja była zbitym tekstem, Dane sekcji i Polecenia też mało czytelne. Zmiany:
   `server/CHANGELOG.md` → „Zmieniono”. Tylko interfejs serwera; API, protokół i firmware bez zmian.
 - `pages/Device.tsx` podzielony: zakładki w `pages/device/` (`ConfigTab`, `ConfigEditor`, `ZoneMetaTab`, `CommandsTab`).
   Czas programu z korektą liczony jak `adjusted_step_seconds()` w firmware, z miesiącem w strefie sterownika.
-- **Testy:** `gc-verify`: vitest 33 (wcześniej 24), typecheck, linki w dokumentacji, build UI i CSP — PASS.
-  Backend i rdzeń bez zmian, więc bez ponownego uruchamiania.
+- **Testy:** `gc-verify`: vitest 33 (wcześniej 24), typecheck, linki w dokumentacji, build UI i CSP — PASS;
+  po zmianie wersji także serwer 83 passed i E2E serwera PASS. Rdzeń firmware bez zmian.
 - Izolowane demo (dwa symulatory, 8 sekcji, 3 programy): projekt → sterownik, pola spoza edytora (cykl, przeplatanie)
   bez zmian, zapis danych sekcji; 360–1280 px bez przewijania w poziomie, tryb jasny i ciemny, PL i EN, konsola bez
   błędów.
-- **Dalej:** push, PR i przebudowa serwera w LAN za zgodą właściciela. Na płytce bez zmian: HIL-29, HIL-30, HIL-28.
+- **Wersja serwera:** `server/VERSION` 0.5.0-dev → 0.5.0-rc.1 (przypomnienie właściciela o osobnym wersjonowaniu,
+  ADR-038). `VERSION` firmware bez zmian (0.5.0-rc.6). Tag `server-v0.5.0-rc.1` i wydanie: za zgodą właściciela.
+- **Dalej:** push, PR, scalenie i przebudowa serwera w LAN (zgoda właściciela 2026-12-17). Na płytce: HIL-29, HIL-30,
+  HIL-28.
