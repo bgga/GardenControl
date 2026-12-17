@@ -7,6 +7,25 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.5.0-rc.6] — 2026-12-17 — pre-release, UNVERIFIED_HARDWARE
+
+Bogatszy harmonogram i korekty czasu podlewania. Zawiera wszystko z 0.5.0-rc.5. Testy płytki HIL-28…30 i część HIL-33
+nie są jeszcze wykonane, więc obraz zgłasza `UNVERIFIED_HARDWARE`. Ograniczenie HIL-04 obowiązuje dalej: niezależne
+odcięcie zasilania zaworów (`docs/SAFETY.md`). Istniejąca konfiguracja działa bez zmian.
+
+### Dodano
+- **Dni podlewania programu** (ADR-047): wybrane dni tygodnia jak dotąd, co N dni (2–30) od wybranej daty, dni
+  nieparzyste albo parzyste.
+- **Program tylko w części roku** (ADR-047), np. od 1 maja do 30 września, co roku; okres może przechodzić przez Nowy
+  Rok. Start ręczny działa przez cały rok. Najbliższy start widać do roku naprzód.
+- **Korekta miesięczna i korekta sekcji** (ADR-048): tabela 12 procentów (domyślnie wyłączona) i procent przy każdej
+  sekcji. Mnożą się z korektą globalną; maksymalny czas sekcji zawsze obowiązuje. Dotyczą programów, nie ręcznego startu
+  sekcji. Karta programu pokazuje czas „dziś z korektą”.
+
+### Zmieniono
+- Walidacja limitu cyklu i liczby cykli programu liczy miesiąc z najwyższą korektą.
+- „Korekta sezonowa” w panelu nazywa się teraz „Korekta globalna” i ma własną kartę w Konfiguracja → Ogólne.
+
 ## [0.5.0-rc.5] — 2026-12-16 — pre-release, UNVERIFIED_HARDWARE
 
 Poprawka aktualizacji firmware przy włączonym MQTT (ADR-046). Zawiera wszystko z 0.5.0-rc.4. Nowy test płytki HIL-33

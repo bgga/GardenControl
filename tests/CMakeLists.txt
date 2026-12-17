@@ -5,6 +5,8 @@ add_executable(gc_tests
     test_safe_outputs.cpp
     test_controller.cpp
     test_scheduler.cpp
+    test_schedule_rules.cpp
+    test_adjust.cpp
     test_engine.cpp
     test_storage.cpp
     test_api.cpp

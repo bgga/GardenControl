@@ -458,3 +458,38 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   z 0.5.0-rc.3 i rc.4 wymaga jeszcze wyłączenia MQTT na czas wysyłania. Nieudana próba nie uszkadza działającej wersji,
   ale sterownik startuje po niej rozbrojony. Test hosta sprawdza najdłuższy ciąg zapisów; zachowanie na płytce: HIL-33
   (UNVERIFIED_HARDWARE).
+
+## ADR-047 — Reguły dni podlewania i okres w roku (2026-12-17)
+- Kontekst: decyzja właściciela 2026-12-17 — przed stabilnym 0.5.0 dodać bogatszy harmonogram. Dotąd program
+  startował tylko w wybrane dni tygodnia, przez cały rok.
+- Decyzja:
+  - Pole programu `day_rule`: `weekdays` (domyślnie), `interval` (co `interval_days` = 2–30 dni od `interval_start`),
+    `odd`, `even` (dzień miesiąca). Reguły się wykluczają: połączenie „co 3 dni” z dniami tygodnia dawałoby po cichu
+    rzadsze podlewanie, niż sugeruje ustawienie.
+  - Odstęp liczy się od daty, nie od ostatniego podlewania: rytm nie zależy od restartów, pominięć i ręcznych
+    startów, a najbliższy termin da się policzyć z samej konfiguracji (tak liczy go też kalendarz serwera).
+  - Po 31. dniu następuje 1., więc `odd` daje wtedy dwa dni z rzędu. Bez wyjątku, panel to opisuje.
+  - `season_from`/`season_to` (`MM-DD`, oba końce włącznie, co roku): harmonogram działa tylko w tym okresie; początek
+    późniejszy niż koniec oznacza okres przez Nowy Rok. Oba puste = cały rok. Start ręczny działa zawsze.
+  - Decyduje lokalna data planowanego startu. Reszta bez zmian: brak nadrabiania, deduplikacja, DST (ADR-009).
+  - `next_run` szuka do 366 dni naprzód (dotąd 8), poza okresem przeskakuje od razu do jego początku.
+- Konsekwencje: `schema_version` bez zmian, brak pól = dotychczasowe zachowanie. Firmware do 0.5.0-rc.5 ignoruje nowe
+  pola: po powrocie do takiej wersji program startuje według zapisanych dni tygodnia, przez cały rok. Testy:
+  `tests/test_schedule_rules.cpp`, `test_misc.py` (te same przypadki w kalendarzu serwera).
+
+## ADR-048 — Korekta miesięczna i korekta sekcji (2026-12-17)
+- Kontekst: decyzja właściciela 2026-12-17, jak ADR-047. Dotąd był jeden procent (`adjust_pct`) dla całej
+  konfiguracji, zmieniany ręcznie.
+- Decyzja:
+  - `adjust_monthly` `{enabled,pct[12]}` (domyślnie wyłączone) i `zones[].adjust_pct` (domyślnie 100), każda 0–200%.
+    Korekty mnożą się: globalna × miesiąc × sekcja. Globalna zostaje szybkim pokrętłem (susza, propozycja pogodowa
+    serwera), tabela opisuje typowy rok, sekcja — różnice w ogrodzie.
+  - Jedno zaokrąglenie na końcu, potem ograniczenie do `max_s` sekcji. Żadna korekta nie omija limitów.
+  - Liczy się lokalny miesiąc startu przebiegu, dla całego przebiegu. Bez zegara (ręczny start programu) miesiąc = 100%
+    i wpis `adjust_month_unknown` w historii.
+  - Tylko programy; ręczny start sekcji i szybki test podlewają podany czas, jak dotąd.
+  - Walidacja limitu cyklu i liczby cykli liczy miesiąc z najwyższym procentem: program, który przechodzi walidację
+    w grudniu, nie może zostać pominięty w lipcu. Okres programu (ADR-047) nie zawęża miesięcy, bo program można
+    uruchomić ręcznie o każdej porze roku.
+- Konsekwencje: `step_skipped_adjust` i `step_clamped_max` podają w `detail` korektę łączną. Firmware do 0.5.0-rc.5
+  ignoruje nowe pola (zostaje korekta globalna). Testy: `tests/test_adjust.cpp`, `test_misc.py`.

@@ -93,13 +93,18 @@ export interface ServerAlarm {
 export interface Zone {
   id: number; name: string; description?: string; type: "sprinkler" | "drip" | "other";
   output: { driver: string; channel: number }; enabled: boolean; default_s: number; max_s: number;
+  adjust_pct?: number; // firmware from 0.5.0-rc.6 (ADR-048)
 }
 export interface Program {
   id: number; name: string; enabled: boolean; weekdays: number[]; start_times: string[];
   steps: { zone_id: number; duration_s: number }[];
+  // Firmware from 0.5.0-rc.6 (ADR-047); older controllers report only weekdays.
+  day_rule?: DayRule; interval_days?: number; interval_start?: string; season_from?: string; season_to?: string;
 }
+export type DayRule = "weekdays" | "interval" | "odd" | "even";
 export interface ControllerConfig {
   revision?: number; device_name?: string; language?: string; adjust_pct: number;
+  adjust_monthly?: { enabled: boolean; pct: number[] };
   zones: Zone[]; programs: Program[];
   limits?: { zone_max_s: number; cycle_max_s: number; gap_s: number; service_max_s: number };
   [k: string]: unknown;

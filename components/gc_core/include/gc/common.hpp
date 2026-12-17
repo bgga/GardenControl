@@ -48,6 +48,11 @@ constexpr uint32_t kMinCycleS = 60;
 constexpr uint32_t kMinSoakS = 60;
 constexpr uint32_t kHardSoakMaxS = 14400;  // 4 h
 
+// Watering-day rules (ADR-047) and watering time adjustment (ADR-048).
+constexpr int kMinIntervalDays = 2;
+constexpr int kMaxIntervalDays = 30;
+constexpr int kMaxAdjustPct = 200;
+
 enum class Mode : uint8_t { Disarmed, Auto, Manual, Service, Fault };
 // Soak: a program run waits for the soak time of its zones (Cycle & Soak, ADR-042); everything is closed.
 enum class Phase : uint8_t { Idle, PreOpen, Watering, Gap, PostClose, Soak };

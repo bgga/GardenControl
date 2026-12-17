@@ -34,7 +34,13 @@ public:
 
     void evaluate(const Config& cfg, const PosixTz& tz, const WallTime& now, std::vector<DueOccurrence>& due,
                   std::vector<ScheduleNote>& notes);
-    // Earliest future start of a program (strictly after now). False if none within 8 days.
+    // How far next_run() looks ahead: a season that starts later this year or next year is still found.
+    static constexpr int64_t kNextRunDays = 366;
+
+    // Watering-day rule and season of a program (ADR-047) for a local date (day = days since epoch of y-m-d).
+    static bool in_season(const Program& p, int month, int dom);
+    static bool runs_on(const Program& p, int64_t day, int month, int dom);
+    // Earliest future start of a program (strictly after now). False if none within kNextRunDays.
     static bool next_run(const Program& p, const PosixTz& tz, int64_t now_utc, int64_t& out);
 
     // Dedupe persistence (opaque text, bounded).

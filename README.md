@@ -50,7 +50,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   Modbus tylko monitoruje.
 - **Programy:** kroki, dni tygodnia, wiele godzin startu, korekta procentowa; poprawna obsługa zmiany czasu (DST)
   bez nadrabiania pominiętych startów. Od 0.5.0 Cycle & Soak: podlewanie w krótszych cyklach z przerwą na
-  wsiąkanie, z opcjonalnym przeplataniem sekcji (ADR-042).
+  wsiąkanie, z opcjonalnym przeplataniem sekcji (ADR-042); podlewanie co N dni, w dni parzyste lub nieparzyste
+  i tylko w wybranej części roku (ADR-047); korekta miesięczna i osobna dla sekcji (ADR-048).
 - **Tryby pracy:** rozbrojony, automatyczny, ręczny, serwis oraz zatrzask awarii. Po każdym starcie sterownik
   jest rozbrojony, a wszystkie wyjścia wyłączone. Opcjonalnie (od 0.5.0, domyślnie wyłączone) po zaniku zasilania
   wraca do poprzedniego trybu i dokańcza przerwane podlewanie, jeżeli przerwa była krótka (ADR-040).
@@ -192,7 +193,8 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 
 | Wersja | Gdzie | Status |
 |---|---|---|
-| 0.5.0-rc.5 | tag `v0.5.0-rc.5`, *pre-release* | `UNVERIFIED_HARDWARE` — poprawka aktualizacji firmware przy włączonym MQTT (ADR-046) oraz wszystko z 0.5.0-rc.4; na płytce HIL-31 i HIL-32 pass, HIL-33 częściowo (z serwera); HIL-28…30 nie były jeszcze wykonane, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
+| 0.5.0-rc.6 | tag `v0.5.0-rc.6`, *pre-release* | `UNVERIFIED_HARDWARE` — reguły dni podlewania, okres w roku, korekta miesięczna i sekcji (ADR-047/048) oraz wszystko z 0.5.0-rc.5; HIL-28…30 i część HIL-33 nie były jeszcze wykonane, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
+| 0.5.0-rc.5 | tag `v0.5.0-rc.5`, *pre-release* | zastąpiona przez 0.5.0-rc.6 — poprawka aktualizacji firmware przy włączonym MQTT (ADR-046); na płytce HIL-31 i HIL-32 pass, HIL-33 częściowo (z serwera) |
 | 0.5.0-rc.4 | tag `v0.5.0-rc.4`, *pre-release* | zastąpiona przez 0.5.0-rc.5 — przycisk uzbrojenia i osobny kolor diody dla każdego trybu (ADR-045). **Aktualizacja z tej wersji wymaga wyłączenia MQTT na czas wysyłania** |
 | 0.5.0-rc.3 | tag `v0.5.0-rc.3`, *pre-release* | zastąpiona przez 0.5.0-rc.4 — poprawka MQTT w czasie podlewania (ADR-044), HIL-31 pass. **Aktualizacja z tej wersji wymaga wyłączenia MQTT na czas wysyłania** |
 | 0.5.0-rc.2 | tag `v0.5.0-rc.2`, *pre-release* | zastąpiona przez 0.5.0-rc.3 — szybki test sekcji, Cycle & Soak z przeplataniem sekcji, liczniki eksploatacyjne (ADR-041…043) |

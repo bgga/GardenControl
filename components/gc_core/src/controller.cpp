@@ -452,21 +452,24 @@ CommandResult Controller::start_program(uint16_t id, Origin origin, uint64_t now
     std::vector<RunItem> items;
     uint64_t sum_ms = 0;
     size_t steps = 0;
+    const int month = wt.valid ? to_local(tz_, wt.utc).month : 0;  // of the start, for the whole run (ADR-048)
+    if (month == 0 && cfg_->adjust_monthly.enabled)
+        log(EventType::Info, origin, 0, id, 0, "adjust_month_unknown", "100%", now, wt);
     for (const auto& st : p->steps) {
         const Zone* z = cfg_->zone(st.zone_id);
         if (!z || !z->enabled) {
             log(EventType::Info, origin, st.zone_id, id, 0, "step_skipped_zone_disabled", "", now, wt);
             continue;
         }
-        uint64_t d = adjusted_step_seconds(*cfg_, *z, st.duration_s);
+        uint64_t d = adjusted_step_seconds(*cfg_, *z, st.duration_s, month);
+        const uint64_t ppm = adjust_ppm(*cfg_, *z, month);
+        const std::string pct = std::to_string((ppm + 5000) / 10000) + "%";
         if (d < 1) {
-            log(EventType::Info, origin, st.zone_id, id, st.duration_s, "step_skipped_adjust",
-                std::to_string(cfg_->adjust_pct) + "%", now, wt);
+            log(EventType::Info, origin, st.zone_id, id, st.duration_s, "step_skipped_adjust", pct, now, wt);
             continue;
         }
-        if (static_cast<uint64_t>(st.duration_s) * static_cast<uint64_t>(cfg_->adjust_pct) > z->max_s * 100ull)
-            log(EventType::Info, origin, st.zone_id, id, static_cast<uint32_t>(d), "step_clamped_max",
-                std::to_string(cfg_->adjust_pct) + "%", now, wt);
+        if (st.duration_s * ppm > z->max_s * 1000000ull)
+            log(EventType::Info, origin, st.zone_id, id, static_cast<uint32_t>(d), "step_clamped_max", pct, now, wt);
         // Cycle & Soak (ADR-042): one queue item per cycle; cycles after the first wait for the soak time.
         const uint32_t n = step_cycles(*z, static_cast<uint32_t>(d));
         for (uint32_t k = 1; k <= n; ++k) {
