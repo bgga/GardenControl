@@ -41,8 +41,8 @@ Skala: tytuł strony `text-2xl` / `md:text-[1.75rem]` bold, tytuł karty `text-b
 
 ## Komponenty
 
-- `components/ui/*` to prymitywy w stylu shadcn: `Button` (warianty `default`, `water`, `destructive`, `outline`, `ghost`; wysokość 40 px, `lg` 48 px), `Card` (`rounded-2xl`, `min-w-0`, żeby szerokie tabele przewijały się w karcie), `Badge` (pigułki), `Tabs` (kontrolka segmentowa, strzałki ←/→), `Dialog` (natywny `<dialog>`), `Alert`, `Input`/`Select`, `Table`.
-- `components/Kit.tsx` to klocki stron: `PageHeader`, `StatCard`, `StatusDot` (opcjonalnie pulsująca), `IconTile`, `EmptyState`, `Progress`.
+- `components/ui/*` to prymitywy w stylu shadcn: `Button` (warianty `default`, `water`, `destructive`, `outline`, `ghost`; wysokość 40 px, `lg` 48 px), `Card` (`rounded-2xl`, `min-w-0`, żeby szerokie tabele przewijały się w karcie), `Badge` (pigułki), `Tabs` (kontrolka segmentowa, strzałki ←/→), `Dialog` (natywny `<dialog>`), `Alert`, `Input`/`Select`/`UnitInput` (jednostka w polu), `Table`.
+- `components/Kit.tsx` to klocki stron: `PageHeader`, `StatCard` (`wrapSub` dla podpisu, którego nie wolno uciąć), `StatusDot` (opcjonalnie pulsująca), `IconTile`, `EmptyState`, `Progress`.
 - `components/Layout.tsx` to szkielet aplikacji.
   - Desktop: boczne menu w trzech grupach (Przegląd / Dane / System), stopka z użytkownikiem i przełącznikami motywu, języka i wylogowania.
   - Telefon: dolny pasek z 4 głównymi pozycjami i „Więcej”, które otwiera arkusz z resztą stron i ustawieniami.
@@ -53,6 +53,8 @@ Skala: tytuł strony `text-2xl` / `md:text-[1.75rem]` bold, tytuł karty `text-b
 - Widoczny pierścień fokusu (`focus-visible`). Przyciski z samą ikoną mają `aria-label` i `title`.
 - Animacje trwają 150–300 ms i dotyczą tylko `transform`, koloru i cienia. Pulsowanie kropki „na żywo” wyłącza `prefers-reduced-motion`.
 - Czas trwania podlewania podaje się w **minutach** (przelicznik na sekundy, ograniczony do `max_s` sekcji). Pasek postępu pojawia się tylko wtedy, gdy znany jest planowany czas (start z tego serwera). Panel go nie zgaduje.
+- Plany i ustawienia podają czas słowami (`durationText`: „1 min 40 s”), odliczanie zegarem (`duration`: „1:40”). Edytor konfiguracji przyjmuje sekundy, bo tak zapisuje je sterownik, i pokazuje obok czas słowami.
+- Widok sterownika (`pages/device/*`): najpierw odpowiedź (kafelki), potem szczegóły. Jeden wiersz lub kolumna na jedną rzecz, bez sklejania wielu wartości w plakietki. Kody poleceń i powodów zawsze słowami (`commandLabel`, `commandReason`); nieznany kod zostaje w oryginale.
 - Bez emoji w roli ikon, tylko ikony SVG z `lucide-react`.
 
 ## Weryfikacja

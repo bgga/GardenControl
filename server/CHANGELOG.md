@@ -22,6 +22,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
   w trakcie wysyłania tego obrazu do sterownika odmowa `409 image_in_use`. Endpoint `DELETE /api/firmware/{id}`
   istniał wcześniej bez przycisku. Zadanie wysyłki (`jobs` w `GET /api/firmware`) podaje `image_id`.
 
+### Zmieniono
+- **Widok sterownika czytelny na pierwszy rzut oka** (prośba właściciela):
+  - *Konfiguracja*: kafelki (najbliższy start, włączone programy i sekcje, korekta w tym miesiącu), programy osobno
+    z godzinami, dniami, łącznym czasem i listą kroków, sekcje w tabeli z cyklem i wsiąkaniem, korekta miesięczna jako
+    paski. Gdy sterownik nie jest w trybie automatycznym, kafelek mówi, że harmonogram nie działa. Edytor ma części
+    Programy, Sekcje i Korekty i zastępuje podgląd na czas zmian; projekt zmian jest osobną kartą u góry.
+  - *Dane sekcji*: jedna tabela i jeden przycisk zapisu dla wszystkich zmienionych sekcji, informacja, ile sekcji ma
+    podany wydatek. Nieustawiony kolor nie jest już zapisywany jako domyślny.
+  - *Polecenia*: zdania z nazwą sekcji lub programu i czasem zamiast nazw technicznych, wynik i powód odmowy słowami,
+    podział na dni. Powiadomienia o poleceniach używają tych samych opisów.
+
 ### Poprawiono
 - Czas zaplanowanego przebiegu w kalendarzu nie liczył przerw między cyklami Cycle & Soak (ADR-042).
 - Błąd HTTP sterownika przy dodawaniu (np. `/info` zwraca 503) albo GitHub przy imporcie obrazu kończył się błędem

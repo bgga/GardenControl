@@ -48,8 +48,8 @@ export function PageHeader({ title, description, actions, children }: {
   );
 }
 
-export function StatCard({ icon, tone = "primary", label, value, sub, className }: {
-  icon: LucideIcon; tone?: Tone; label: string; value: React.ReactNode; sub?: React.ReactNode; className?: string;
+export function StatCard({ icon, tone = "primary", label, value, sub, wrapSub, className }: {
+  icon: LucideIcon; tone?: Tone; label: string; value: React.ReactNode; sub?: React.ReactNode; wrapSub?: boolean; className?: string;
 }) {
   return (
     <Card className={cn("flex items-center gap-3 p-3.5 sm:gap-3.5 sm:p-4", className)}>
@@ -57,7 +57,7 @@ export function StatCard({ icon, tone = "primary", label, value, sub, className 
       <div className="min-w-0">
         <div className="text-xs font-medium leading-tight text-muted-foreground">{label}</div>
         <div className="truncate text-xl font-bold tabular-nums leading-tight">{value}</div>
-        {sub && <div className="truncate text-xs text-muted-foreground">{sub}</div>}
+        {sub && <div className={cn("text-xs text-muted-foreground", wrapSub ? "leading-snug" : "truncate")}>{sub}</div>}
       </div>
     </Card>
   );
