@@ -13,6 +13,10 @@
   załączony do odzyskania magistrali** (ekspander trzyma ostatni stan i nie da się go wyłączyć programowo). Po
   powrocie I2C wyjścia są wyłączane, a wznowienie wymaga potwierdzenia alarmów. To kolejny powód niezależnego
   odcięcia zasilania zaworów.
+- **Potwierdzone na płytce (HIL-28, 2026-12-17):** po płytkim spadku napięcia (`brownout`) przekaźniki, które
+  pracowały przed spadkiem, włączają się na chwilę przy powrocie napięcia, zanim firmware wyłączy wyjścia — także gdy
+  wznawianie jest wyłączone, bo dzieje się to przed startem programu. Zawór może dostać krótki impuls (czasu nie
+  zmierzono). Firmware tego nie usunie; obejmuje to ten sam wymóg niezależnego odcięcia zasilania zaworów (ADR-050).
 - Pierwsze uruchomienie, błąd konfiguracji, reset, awaria krytyczna, aktualizacja: rozbrojony. Uzbrojenie jest świadomą operacją po przejściu commissioning. Domyślna polityka: nie uzbrajaj po restarcie i nie wznawiaj przerwanego cyklu. Zmiana tej polityki tylko po odrębnej walidacji.
 - **Wyjątek z wyboru właściciela (ADR-040, od 0.5.0, domyślnie wyłączony):** po zaniku lub spadku zasilania
   (`poweron`, `brownout`) sterownik może wrócić do trybu `auto`/`manual` sprzed resetu i dokończyć przerwane
@@ -20,7 +24,7 @@
   Nigdy po panice, watchdogu, restarcie programowym, aktualizacji, z FAULT, z trybu serwisowego, po rozbrojeniu
   (STOP), przy innej konfiguracji, przy aktywnym lub nieczytelnym wejściu STOP; najwyżej 3 wznowienia jednego
   przebiegu. Przycisk RESET na płytce ESP32-S3 zgłasza się jak zanik zasilania — do zatrzymania służy STOP.
-  Walidacja na płytce: HIL-28.
+  Walidacja na płytce: HIL-28 pass (2026-12-17).
 - Maksymalnie jedna sekcja na raz (master valve wyjątek); break-before-make; brak duplikatów mapowania. Każdy start z ważnym, skończonym czasem, limit per zone i globalny limit; proponowane konserwatywne wartości początkowe 15 min domyślnie, 30 min twardy limit sekcji, 120 min limit cyklu, 2 s przerwa, wszystkie konfigurowalne w jawnych bezpiecznych granicach. Nie resetuj deadline przez powtórzone żądanie.
 - Deadline oparty o czas monotoniczny; zegar RTC/SNTP tylko dla harmonogramu. Błędny czas = brak automatycznych startów. Skok czasu, DST, restart nie mogą powtórzyć cyklu ani wydłużyć otwarcia. Nie uruchamiaj przeterminowanych harmonogramów po długim przestoju.
 - STOP ma najwyższy priorytet, czyści kolejkę i domyślnie rozbraja; alarm krytyczny zatrzymuje wszystkie sekcje, zamyka master, blokuje dalsze starty. Potwierdzenie alarmu nie uruchamia systemu. Testuj latencję STOP przy obciążeniu; cel software <= 250 ms dla lokalnego wyjścia w normalnych warunkach, nie obietnica bezpieczeństwa przy awarii busa. Nie oznaczaj unknown jako OFF.
