@@ -9,7 +9,7 @@ Ostatnia aktualizacja: 2026-12-17 (sesja 24: dni podlewania, okres w roku, korek
   i Promote; obraz zgłasza `HIL_VALIDATED` z raportem 0.4.1 (ADR-037). Decyzja właściciela: pre-release do wgrania
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz na jakiś czas, gdy przez kilka dni
   nic nowego nie dojdzie.
-- **Na płytce:** pre-release `v0.5.0-rc.5` (wgrany przez właściciela z serwera 2026-12-17; aktualizacja przy połączonym MQTT działa — HIL-33, część z serwera). Wcześniej `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
+- **Na płytce:** pre-release `v0.5.0-rc.6` (wgrany przez właściciela z panelu 2026-12-17 przy połączonym MQTT — HIL-33 pass). Wcześniej `v0.5.0-rc.5` (2026-12-17, z serwera), `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
 - **Wersje:** firmware — `VERSION` (0.5.0-rc.6), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0-dev), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
@@ -838,6 +838,8 @@ Bez sprzętu:
 - Symulator i izolowane demo: projekt z serwera → sterownik, te same terminy w kalendarzu i `next_runs`; przebieg
   w grudniu przy 50 % miesiąca i 120 % sekcji: 600 s → 360 s. Panel i serwer przy 390 px bez przewijania w poziomie.
 - **Na płytce niesprawdzone (UNVERIFIED_HARDWARE).** Bez nowego testu HIL: to logika rdzenia, bez nowego sprzętu.
-- **Dalej:** push, PR i pre-release `v0.5.0-rc.6` za zgodą właściciela, aktualizacja serwera w LAN (bez niej kalendarz
-  nie zna nowych reguł); na płytce HIL-33 z panelu, HIL-29, HIL-30, HIL-28, a przy okazji program z korektą miesięczną.
-  Potem wydanie 0.5.0 z raportem HIL i Promote.
+- PR #47 scalony (`45dac39`), pre-release `v0.5.0-rc.6` opublikowany, serwer w LAN przebudowany z tego commita.
+- **HIL-33 pass:** rc.6 wysłany z panelu przy połączonym MQTT, przyjęty w 11 s, bez `task_wdt` (historia zdarzeń
+  serwera).
+- **Dalej:** na płytce HIL-29, HIL-30, HIL-28, a przy okazji program z korektą miesięczną. Potem wydanie 0.5.0
+  z raportem HIL i Promote.
