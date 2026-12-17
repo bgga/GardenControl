@@ -7,6 +7,21 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.5.0-rc.7] — 2026-12-17 — pre-release, UNVERIFIED_HARDWARE
+
+Panel sterownika w stylu GardenControl Server. Zawiera wszystko z 0.5.0-rc.6. Sterowanie, API, konfiguracja i protokół
+bez zmian. HIL-31…33 pass na wcześniejszych wersjach 0.5.0-rc; HIL-28…30 nie są jeszcze wykonane, więc obraz zgłasza
+`UNVERIFIED_HARDWARE`. Ograniczenie HIL-04 obowiązuje dalej: niezależne odcięcie zasilania zaworów (`docs/SAFETY.md`).
+
+### Zmieniono
+- **Wygląd panelu zbliżony do serwera** (prośba właściciela, ADR-049): te same kolory, karty, przyciski, przełączniki,
+  plakietki i ikony, także w trybie ciemnym. Menu z boku na szerokim ekranie i na dole w telefonie; STOP jest zawsze
+  widoczny u góry.
+- Pulpit: niebieskie pole z odliczaniem w czasie podlewania, karty ułożone w kolumny. Programy: godziny, dni tygodnia
+  i czas osobno. Historia: kolor rodzaju zdarzenia, na telefonie dwa wiersze zamiast czterech wąskich kolumn.
+- Planowane czasy słowami („1 min 40 s”), jak w serwerze; odliczanie nadal zegarem.
+- Panel po kompresji: około 41 KB (wcześniej 36 KB). Bez nowych zależności, czcionek i wykresów.
+
 ## [0.5.0-rc.6] — 2026-12-17 — pre-release, UNVERIFIED_HARDWARE
 
 Bogatszy harmonogram i korekty czasu podlewania. Zawiera wszystko z 0.5.0-rc.5. Testy płytki HIL-28…30 i część HIL-33
