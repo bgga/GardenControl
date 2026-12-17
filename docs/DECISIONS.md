@@ -346,7 +346,7 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   - Przekaźniki bez przypisanej sekcji nie są testowane: firmware sterownika włącza tylko jawnie przypisane wyjścia
     (SAFETY.md). Do nich służy obraz commissioning.
 - Konsekwencje: test z wodą otwiera po kolei wszystkie włączone sekcje — obowiązują zasady próby z wodą (SAFETY.md).
-  Zachowanie przekaźników przy przełączaniu bez przerwy na płytce: HIL-29 (UNVERIFIED_HARDWARE do wykonania).
+  Zachowanie przekaźników przy przełączaniu bez przerwy na płytce: HIL-29 pass (2026-12-17).
 
 ## ADR-042 — Cycle & Soak z przeplataniem sekcji (2026-12-14)
 - Status: przyjęte; decyzje szczegółowe potwierdzone przez właściciela 2026-12-15.
@@ -509,3 +509,18 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   awaryjny ma być mały i prosty.
 - Konsekwencje: pliki panelu po kompresji 36 → 41 KB, obraz większy o tyle samo. Liczba i częstotliwość zapytań do
   sterownika bez zmian.
+
+## ADR-050 — HIL-28: impuls przekaźnika po spadku napięcia jako przyjęte ograniczenie, zmieniony zakres prób (2026-12-17)
+- Kontekst: w próbie 8 (`brownout`) przekaźniki pracujące przed spadkiem włączyły się na chwilę przy powrocie napięcia,
+  zanim firmware wyłączył wyjścia; inne się nie włączyły (obserwacja właściciela, czasu nie zmierzono). HIL-28 wymagał,
+  żeby przekaźniki nie klikały przy starcie. Prawdopodobna przyczyna jest ta sama co w ADR-031: TCA9554 nie ma linii
+  resetu i przy płytkim spadku pamięta ostatnie polecenie.
+- Decyzja właściciela:
+  - HIL-28 dostaje `PASS` z opisanym ograniczeniem. Warunek: niezależne odcięcie zasilania zaworów (ADR-031), które
+    i tak jest wymagane przed podłączeniem zaworów. Ograniczenie opisane w `SAFETY.md`.
+  - Próba 3 (przycisk RESET) pominięta w 0.5.0: płytka jest w obudowie, a firmware widzi RESET jako `poweron`, tak jak
+    zanik zasilania z próby 1.
+  - Próba 4 (restart z panelu w trakcie sekcji) usunięta: panel nie ma przycisku restartu, a aktualizacja wymaga
+    rozbrojenia. Brak uzbrojenia po `sw` sprawdza `tests/test_power_loss.cpp`.
+- Konsekwencje: impuls występuje także przy wyłączonym wznawianiu. Raport HIL i noty wydania 0.5.0 muszą wymienić to
+  ograniczenie. Tekst panelu „Po restarcie z panelu…” w sekcji „Po zaniku zasilania” do poprawy po 0.5.0.
