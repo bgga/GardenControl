@@ -30,6 +30,16 @@ const char* to_string(InputFunction f) {
     return "none";
 }
 
+const char* to_string(DayRule r) {
+    switch (r) {
+        case DayRule::Weekdays: return "weekdays";
+        case DayRule::Interval: return "interval";
+        case DayRule::Odd: return "odd";
+        case DayRule::Even: return "even";
+    }
+    return "weekdays";
+}
+
 const Zone* Config::zone(uint16_t id) const {
     for (const auto& z : zones)
         if (z.id == id) return &z;
@@ -48,8 +58,21 @@ bool Inventory::has_output(const OutputRef& r) const {
     return false;
 }
 
-uint32_t adjusted_step_seconds(const Config& c, const Zone& z, uint32_t duration_s) {
-    uint64_t d = (static_cast<uint64_t>(duration_s) * static_cast<uint64_t>(c.adjust_pct < 0 ? 0 : c.adjust_pct) + 50) / 100;
+uint32_t adjust_ppm(const Config& c, const Zone& z, int month) {
+    const auto pct = [](int32_t v) { return static_cast<uint32_t>(std::clamp<int32_t>(v, 0, kMaxAdjustPct)); };
+    const bool monthly = c.adjust_monthly.enabled && month >= 1 && month <= 12;
+    return pct(c.adjust_pct) * pct(z.adjust_pct) *
+           (monthly ? pct(c.adjust_monthly.pct[static_cast<size_t>(month - 1)]) : 100u);
+}
+
+int highest_adjust_month(const Config& c) {
+    if (!c.adjust_monthly.enabled) return 0;
+    const auto& t = c.adjust_monthly.pct;
+    return static_cast<int>(std::max_element(t.begin(), t.end()) - t.begin()) + 1;
+}
+
+uint32_t adjusted_step_seconds(const Config& c, const Zone& z, uint32_t duration_s, int month) {
+    const uint64_t d = (static_cast<uint64_t>(duration_s) * adjust_ppm(c, z, month) + 500000) / 1000000;
     return static_cast<uint32_t>(d > z.max_s ? z.max_s : d);
 }
 
@@ -64,23 +87,25 @@ uint32_t cycle_seconds(uint32_t duration_s, uint32_t n, uint32_t k) {
 }
 
 size_t program_run_items(const Config& c, const Program& p) {
+    const int month = highest_adjust_month(c);
     size_t n = 0;
     for (const auto& st : p.steps) {
         const Zone* z = c.zone(st.zone_id);
         if (!z || !z->enabled) continue;
-        uint32_t d = adjusted_step_seconds(c, *z, st.duration_s);
+        uint32_t d = adjusted_step_seconds(c, *z, st.duration_s, month);
         if (d >= 1) n += step_cycles(*z, d);
     }
     return n;
 }
 
 uint64_t program_run_seconds(const Config& c, const Program& p) {
+    const int month = highest_adjust_month(c);
     uint64_t total = 0;
     size_t n = 0;
     for (const auto& st : p.steps) {
         const Zone* z = c.zone(st.zone_id);
         if (!z || !z->enabled) continue;
-        uint32_t d = adjusted_step_seconds(c, *z, st.duration_s);
+        uint32_t d = adjusted_step_seconds(c, *z, st.duration_s, month);
         if (d < 1) continue;
         total += d;
         n += step_cycles(*z, d);
@@ -150,6 +175,49 @@ bool parse_hhmm(const std::string& s, uint16_t& minutes) {
 std::string hhmm(uint16_t minutes) {
     char buf[8];
     std::snprintf(buf, sizeof buf, "%02u:%02u", static_cast<unsigned>(minutes / 60), static_cast<unsigned>(minutes % 60));
+    return buf;
+}
+
+// "MM-DD" at s[at]; 29 February is accepted (in other years the season then starts or ends at the month change).
+bool parse_month_day(const std::string& s, size_t at, uint16_t& md) {
+    static constexpr int kDays[] = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (s.size() != at + 5 || s[at + 2] != '-') return false;
+    for (size_t i : {at, at + 1, at + 3, at + 4})
+        if (!std::isdigit(static_cast<unsigned char>(s[i]))) return false;
+    const int m = (s[at] - '0') * 10 + (s[at + 1] - '0');
+    const int d = (s[at + 3] - '0') * 10 + (s[at + 4] - '0');
+    if (m < 1 || m > 12 || d < 1 || d > kDays[m - 1]) return false;
+    md = static_cast<uint16_t>(m * 100 + d);
+    return true;
+}
+
+std::string month_day(uint16_t md) {
+    if (md == 0) return "";
+    char buf[8];
+    std::snprintf(buf, sizeof buf, "%02u-%02u", static_cast<unsigned>(md / 100 % 100), static_cast<unsigned>(md % 100));
+    return buf;
+}
+
+// "20YY-MM-DD" as days since epoch (never 0, which means "not set").
+bool parse_date(const std::string& s, int32_t& day) {
+    uint16_t md = 0;
+    if (s.size() != 10 || s[0] != '2' || s[1] != '0' || s[4] != '-' || !parse_month_day(s, 5, md)) return false;
+    if (!std::isdigit(static_cast<unsigned char>(s[2])) || !std::isdigit(static_cast<unsigned char>(s[3]))) return false;
+    const int year = 2000 + (s[2] - '0') * 10 + (s[3] - '0');
+    const int64_t n = days_from_civil(year, md / 100, md % 100);
+    int y = 0, m = 0, d = 0;
+    civil_from_days(n, y, m, d);
+    if (m != md / 100) return false;  // 29 February in a common year
+    day = static_cast<int32_t>(n);
+    return true;
+}
+
+std::string date_string(int32_t day) {
+    if (day == 0) return "";
+    int y = 0, m = 0, d = 0;
+    civil_from_days(day, y, m, d);
+    char buf[16];
+    std::snprintf(buf, sizeof buf, "%04d-%02d-%02d", y, m, d);
     return buf;
 }
 
@@ -229,7 +297,24 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
         if (s != "pl" && s != "en") errs.push_back({"language", "unsupported"});
         else c.language = s;
     }
-    if (jget_int(root, "adjust_pct", 0, 200, v, errs, "", false)) c.adjust_pct = static_cast<int32_t>(v);
+    if (jget_int(root, "adjust_pct", 0, kMaxAdjustPct, v, errs, "", false)) c.adjust_pct = static_cast<int32_t>(v);
+    if (const cJSON* am = section(root, "adjust_monthly", errs)) {
+        jget_bool(am, "enabled", c.adjust_monthly.enabled, errs, "adjust_monthly", false);
+        const cJSON* t = cJSON_GetObjectItemCaseSensitive(am, "pct");
+        if (t && !cJSON_IsArray(t)) errs.push_back({"adjust_monthly.pct", "type"});
+        else if (t && cJSON_GetArraySize(t) != 12) errs.push_back({"adjust_monthly.pct", "length"});
+        else if (t) {
+            size_t i = 0;
+            const cJSON* e;
+            cJSON_ArrayForEach(e, t) {
+                if (!cJSON_IsNumber(e) || e->valuedouble < 0 || e->valuedouble > kMaxAdjustPct ||
+                    e->valuedouble != static_cast<int>(e->valuedouble))
+                    errs.push_back({idx("adjust_monthly.pct", i), "range"});
+                else c.adjust_monthly.pct[i] = static_cast<uint8_t>(e->valuedouble);
+                ++i;
+            }
+        }
+    }
 
     if (const cJSON* t = section(root, "time", errs)) {
         jget_str(t, "tz_name", 48, c.time.tz_name, errs, "time", false);
@@ -323,6 +408,7 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
             if (jget_int(zj, "max_s", 1, kHardZoneMaxS, v, errs, p, false)) z.max_s = uint32_t(v);
             if (jget_int(zj, "cycle_s", 0, kHardZoneMaxS, v, errs, p, false)) z.cycle_s = uint32_t(v);
             if (jget_int(zj, "soak_s", 0, kHardSoakMaxS, v, errs, p, false)) z.soak_s = uint32_t(v);
+            if (jget_int(zj, "adjust_pct", 0, kMaxAdjustPct, v, errs, p, false)) z.adjust_pct = int32_t(v);
             c.zones.push_back(z);
         }
     }
@@ -371,6 +457,21 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
                     pr.weekdays |= uint8_t(1u << (static_cast<int>(d->valuedouble) - 1));
                 }
             }
+            if (jget_str(pj, "day_rule", 16, s, errs, p, false)) {
+                if (s == "weekdays") pr.day_rule = DayRule::Weekdays;
+                else if (s == "interval") pr.day_rule = DayRule::Interval;
+                else if (s == "odd") pr.day_rule = DayRule::Odd;
+                else if (s == "even") pr.day_rule = DayRule::Even;
+                else errs.push_back({p + ".day_rule", "unsupported"});
+            }
+            if (jget_int(pj, "interval_days", kMinIntervalDays, kMaxIntervalDays, v, errs, p, false))
+                pr.interval_days = uint8_t(v);
+            if (jget_str(pj, "interval_start", 10, s, errs, p, false) && !s.empty() && !parse_date(s, pr.interval_start))
+                errs.push_back({p + ".interval_start", "format"});
+            if (jget_str(pj, "season_from", 5, s, errs, p, false) && !s.empty() && !parse_month_day(s, 0, pr.season_from))
+                errs.push_back({p + ".season_from", "format"});
+            if (jget_str(pj, "season_to", 5, s, errs, p, false) && !s.empty() && !parse_month_day(s, 0, pr.season_to))
+                errs.push_back({p + ".season_to", "format"});
             const cJSON* st = cJSON_GetObjectItemCaseSensitive(pj, "start_times");
             if (st && !cJSON_IsArray(st)) errs.push_back({p + ".start_times", "type"});
             else if (st) {
@@ -444,7 +545,9 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
     if (c.schema_version != kSchemaVersion) errs.push_back({"schema_version", "unsupported"});
     if (c.device_name.empty() || c.device_name.size() > static_cast<size_t>(kMaxNameLen))
         errs.push_back({"device_name", "length"});
-    if (c.adjust_pct < 0 || c.adjust_pct > 200) errs.push_back({"adjust_pct", "range"});
+    if (c.adjust_pct < 0 || c.adjust_pct > kMaxAdjustPct) errs.push_back({"adjust_pct", "range"});
+    for (size_t i = 0; i < c.adjust_monthly.pct.size(); ++i)
+        if (c.adjust_monthly.pct[i] > kMaxAdjustPct) errs.push_back({idx("adjust_monthly.pct", i), "range"});
 
     PosixTz tz;
     if (!parse_posix_tz(c.time.tz_posix, tz)) errs.push_back({"time.tz_posix", "format"});
@@ -527,6 +630,7 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
         if (z.default_s < 1 || z.default_s > z.max_s) errs.push_back({p + ".default_s", "range"});
         if (z.cycle_s != 0 && (z.cycle_s < kMinCycleS || z.cycle_s > z.max_s)) errs.push_back({p + ".cycle_s", "range"});
         if (z.soak_s > kHardSoakMaxS || (z.cycle_s != 0 && z.soak_s < kMinSoakS)) errs.push_back({p + ".soak_s", "range"});
+        if (z.adjust_pct < 0 || z.adjust_pct > kMaxAdjustPct) errs.push_back({p + ".adjust_pct", "range"});
     }
 
     std::set<uint16_t> prog_ids;
@@ -540,6 +644,11 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
         if (pr.steps.empty()) errs.push_back({p + ".steps", "empty"});
         if (pr.steps.size() > static_cast<size_t>(kMaxStepsPerProgram)) errs.push_back({p + ".steps", "too_many"});
         if (pr.weekdays > 0x7F) errs.push_back({p + ".weekdays", "range"});
+        if (pr.interval_days < kMinIntervalDays || pr.interval_days > kMaxIntervalDays)
+            errs.push_back({p + ".interval_days", "range"});
+        if (pr.day_rule == DayRule::Interval && pr.interval_start <= 0) errs.push_back({p + ".interval_start", "required"});
+        if (pr.season_from != 0 && pr.season_to == 0) errs.push_back({p + ".season_to", "required"});
+        if (pr.season_to != 0 && pr.season_from == 0) errs.push_back({p + ".season_from", "required"});
         if (pr.start_minutes.size() > static_cast<size_t>(kMaxStartTimes)) errs.push_back({p + ".start_times", "too_many"});
         std::set<uint16_t> mins;
         for (uint16_t m : pr.start_minutes) {
@@ -589,6 +698,10 @@ Json config_to_json(const Config& c) {
     jadd_str(r, "device_name", c.device_name);
     jadd_str(r, "language", c.language);
     jadd_int(r, "adjust_pct", c.adjust_pct);
+    cJSON* am = cJSON_AddObjectToObject(r, "adjust_monthly");
+    jadd_bool(am, "enabled", c.adjust_monthly.enabled);
+    cJSON* ap = cJSON_AddArrayToObject(am, "pct");
+    for (uint8_t v : c.adjust_monthly.pct) cJSON_AddItemToArray(ap, cJSON_CreateNumber(v));
 
     cJSON* t = cJSON_AddObjectToObject(r, "time");
     jadd_str(t, "tz_name", c.time.tz_name);
@@ -652,6 +765,7 @@ Json config_to_json(const Config& c) {
         jadd_int(o, "max_s", z.max_s);
         jadd_int(o, "cycle_s", z.cycle_s);
         jadd_int(o, "soak_s", z.soak_s);
+        jadd_int(o, "adjust_pct", z.adjust_pct);
         cJSON_AddItemToArray(zs, o);
     }
 
@@ -669,6 +783,11 @@ Json config_to_json(const Config& c) {
             jadd_int(so, "duration_s", st.duration_s);
             cJSON_AddItemToArray(steps, so);
         }
+        jadd_str(o, "day_rule", to_string(p.day_rule));
+        jadd_int(o, "interval_days", p.interval_days);
+        jadd_str(o, "interval_start", date_string(p.interval_start));
+        jadd_str(o, "season_from", month_day(p.season_from));
+        jadd_str(o, "season_to", month_day(p.season_to));
         cJSON* wd = cJSON_AddArrayToObject(o, "weekdays");
         for (int d = 0; d < 7; ++d)
             if ((p.weekdays >> d) & 1) cJSON_AddItemToArray(wd, cJSON_CreateNumber(d + 1));

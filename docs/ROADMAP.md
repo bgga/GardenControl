@@ -30,6 +30,7 @@ Nie zaczynaj P2 przed stabilizacją P0. Realizuj P1 małymi fragmentami; nie blo
 | H12 | Uzbrojenie i wznowienie po zaniku zasilania (ADR-040, decyzja właściciela) | testy hosta, symulator, panel, build bez ostrzeżeń; HIL-28 | zaimplementowane 2026-12-14 (domyślnie wyłączone); HIL-28 do wykonania |
 | H13 | Szybki test sekcji w trybie serwisowym (ADR-041), Cycle & Soak z przeplataniem (ADR-042, P1), liczniki eksploatacyjne (ADR-043) — prośby właściciela 2026-12-14 | testy hosta, symulator, panel, build bez ostrzeżeń; HIL-29, HIL-30 | zaimplementowane 2026-12-14 (sesja 19); HIL-29/30 do wykonania; serwer: tylko faza `soak` (liczniki i test w serwerze — backlog) |
 | H14 | Przycisk uzbrojenia i kolory diody dla trybów (ADR-045) — prośba właściciela 2026-12-16 | testy hosta, symulator, panel, build bez ostrzeżeń; HIL-32 | zaimplementowane 2026-12-16 (sesja 22); HIL-32 pass 2026-12-17 |
+| H15 | Reguły dni podlewania i okres w roku (ADR-047), korekta miesięczna i sekcji (ADR-048) — decyzja właściciela 2026-12-17 | testy hosta, symulator, panel, serwer, build bez ostrzeżeń | zaimplementowane 2026-12-17 (sesja 24), w sterowniku, panelu, kalendarzu i edytorze serwera |
 
 Serwer nie przesuwa bramek bezpieczeństwa: wydanie bez własnego raportu HIL pozostaje UNVERIFIED_HARDWARE niezależnie od stanu serwera.
 

@@ -33,7 +33,7 @@ Odpowiedź błędu: `{"error":"<kod>","message":"<opcjonalnie>"}`; błędy walid
 
 Kody `config_invalid_state` i `internal` istnieją w kodzie, ale żadna ścieżka API ich obecnie nie zwraca.
 
-Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `length`, `format`, `empty`, `json`, `unsupported`, `duplicate`, `too_many`, `too_large`, `unknown_ref` (nieistniejące wyjście, sekcja lub wejście), `less_than_zone_max`, `exceeds_cycle_limit` (suma czasów programu po korekcie `adjust_pct` + przerwy + wyprzedzenie/opóźnienie zaworu głównego > `cycle_max_s`), `remote_requires_local_master` (sekcja na wyjściu zdalnym Modbus wymaga włączonego zaworu głównego na wyjściu lokalnym), `too_many_cycles` (od 0.5.0: przebieg programu z cyklami Cycle & Soak nie mieści się w kolejce 32 pozycji). Od 0.5.0 `exceeds_cycle_limit` liczy przerwę przed każdym cyklem.
+Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `length`, `format`, `empty`, `json`, `unsupported`, `duplicate`, `too_many`, `too_large`, `unknown_ref` (nieistniejące wyjście, sekcja lub wejście), `less_than_zone_max`, `exceeds_cycle_limit` (suma czasów programu po korekcie — od 0.5.0 w miesiącu z najwyższym procentem — + przerwy + wyprzedzenie/opóźnienie zaworu głównego > `cycle_max_s`), `remote_requires_local_master` (sekcja na wyjściu zdalnym Modbus wymaga włączonego zaworu głównego na wyjściu lokalnym), `too_many_cycles` (od 0.5.0: przebieg programu z cyklami Cycle & Soak nie mieści się w kolejce 32 pozycji). Od 0.5.0 `exceeds_cycle_limit` liczy przerwę przed każdym cyklem.
 
 ## Bez uwierzytelnienia
 
@@ -72,6 +72,21 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 `state` wyjścia: `off`, `on`, `unknown`. `confirmation`: `register_only` (urządzenie: odczyt rejestru ekspandera — **nie** jest potwierdzeniem styków), `simulated` (symulator).
 
 Format programu (`config.programs[]`): `{id,name,enabled,weekdays:[1-7] (1 = poniedziałek … 7 = niedziela),start_times:["HH:MM"],steps:[{zone_id,duration_s}],interleave}` (`interleave` od 0.5.0, domyślnie `true`); sekcja (`config.zones[]`) od 0.5.0 ma też `cycle_s` i `soak_s` — dokładne pola i zakresy: `config_from_json` w `components/gc_core/src/config.cpp`. Wstrzymanie przez deszcz dotyczy wszystkich startów z harmonogramu (wejście z funkcją `rain`); przy nieczytelnym czujniku start jest pomijany (`rain_unknown`).
+
+### Dni podlewania, okres w roku i korekty (od 0.5.0-rc.6, ADR-047/048)
+
+| Pole | Znaczenie |
+|---|---|
+| `programs[].day_rule` | `weekdays` (domyślnie, pole `weekdays`), `interval`, `odd`, `even` (dzień miesiąca); poza `weekdays` pole `weekdays` jest pomijane |
+| `programs[].interval_days`, `interval_start` | dla `interval`: co ile dni (2–30) i pierwszy dzień podlewania `"RRRR-MM-DD"` (lata 2000–2099); wcześniej program nie startuje |
+| `programs[].season_from`, `season_to` | okres w roku `"MM-DD"`, oba końce włącznie, co roku; oba puste = cały rok; początek późniejszy niż koniec = okres przez Nowy Rok. Dotyczy harmonogramu, nie `programs/{id}/start` |
+| `adjust_pct` | korekta globalna 0–200% |
+| `adjust_monthly` | `{enabled,pct:[12]}` — korekta według miesiąca startu przebiegu (styczeń … grudzień), 0–200% |
+| `zones[].adjust_pct` | korekta sekcji 0–200%, domyślnie 100 |
+
+Czas kroku = `duration_s` × globalna × miesiąc × sekcja, najwyżej `max_s` sekcji. 0% pomija krok (`step_skipped_adjust`),
+obcięcie do `max_s` daje `step_clamped_max`; `detail` = korekta łączna. Bez ważnego czasu miesiąc liczy się jako 100%
+(`adjust_month_unknown`). Ręczny start sekcji i szybki test podlewają bez korekt. `next_runs` sięga 366 dni naprzód.
 
 ### Sygnalizacja (dioda RGB i brzęczyk, od 0.3.0)
 
@@ -136,7 +151,7 @@ requires_rearm`).
   wsiąkanie między cyklami tej sekcji (0–14400 s; przy włączonym `cycle_s` co najmniej 60 s). Program: `interleave`
   (domyślnie `true`). Brak pól (starsza konfiguracja) = bez Cycle & Soak.
 - Dotyczy przebiegów programów (harmonogram, `programs/{id}/start`), nie ręcznego startu sekcji ani szybkiego testu.
-  Czas kroku po korekcie `adjust_pct` jest dzielony na `ceil(czas / cycle_s)` równych cykli (pierwsze o 1 s dłuższe
+  Czas kroku po korektach jest dzielony na `ceil(czas / cycle_s)` równych cykli (pierwsze o 1 s dłuższe
   przy reszcie); każdy cykl to pozycja kolejki (`queue[].cycle`, `queue[].cycles`).
 - Bez przeplatania kroki idą po kolei, a kolejny cykl czeka do końca wsiąkania. Z przeplataniem rusza pierwsza
   pozycja przebiegu, której sekcja skończyła wsiąkanie (cykle jednej sekcji zachowują kolejność). Przebiegi się nie

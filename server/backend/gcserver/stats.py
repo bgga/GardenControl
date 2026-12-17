@@ -97,21 +97,43 @@ def _zone_names(db: Database) -> dict[tuple[str, int], str]:
     return out
 
 
-def program_seconds(cfg: dict, prog: dict) -> int:
-    """Mirror of program_run_seconds() in the controller core (adjusted, clamped steps + gaps + master)."""
+def runs_on(prog: dict, d: date) -> bool:
+    """Mirror of Scheduler::runs_on() in the controller core (ADR-047). Older firmware reports only weekdays."""
+    lo, hi, md = str(prog.get("season_from") or ""), str(prog.get("season_to") or ""), d.strftime("%m-%d")
+    if lo and hi and not (lo <= md <= hi if lo <= hi else md >= lo or md <= hi):
+        return False
+    rule = prog.get("day_rule", "weekdays")
+    if rule == "interval":
+        try:
+            days = (d - date.fromisoformat(str(prog.get("interval_start")))).days
+            return days >= 0 and days % int(prog.get("interval_days", 0)) == 0
+        except (ValueError, TypeError, ZeroDivisionError):
+            return False
+    if rule in ("odd", "even"):
+        return d.day % 2 == (1 if rule == "odd" else 0)
+    return d.isoweekday() in {int(x) for x in prog.get("weekdays", [])}
+
+
+def program_seconds(cfg: dict, prog: dict, month: int) -> int:
+    """Planned length of a run that starts in `month`: steps adjusted as in adjusted_step_seconds() of the controller
+    core (global x month x zone, clamped; ADR-048), a gap before every further cycle, master valve. Soak waits are
+    not included."""
     zones = {int(z["id"]): z for z in cfg.get("zones", []) if isinstance(z, dict) and "id" in z}
-    adj = int(cfg.get("adjust_pct", 100))
+    monthly = cfg.get("adjust_monthly") or {}
+    adj = max(int(cfg.get("adjust_pct", 100)), 0) * (int(monthly["pct"][month - 1]) if monthly.get("enabled") else 100)
     gap = int((cfg.get("limits") or {}).get("gap_s", 0))
     total, n = 0, 0
     for st in prog.get("steps", []):
         z = zones.get(int(st.get("zone_id", 0)))
         if not z or not z.get("enabled", True):
             continue
-        sec = min((int(st.get("duration_s", 0)) * max(adj, 0) + 50) // 100, int(z.get("max_s", 0) or 0))
+        sec = min((int(st.get("duration_s", 0)) * adj * int(z.get("adjust_pct", 100)) + 500_000) // 1_000_000,
+                  int(z.get("max_s", 0) or 0))
         if sec <= 0:
             continue
         total += sec
-        n += 1
+        cycle = int(z.get("cycle_s", 0) or 0)
+        n += -(-sec // cycle) if cycle else 1
     if n > 1:
         total += gap * (n - 1)
     m = cfg.get("master") or {}
@@ -140,11 +162,10 @@ def calendar(db: Database, t_from: int, t_to: int, device_id: str | None) -> dic
         for prog in cfg.get("programs", []):
             if not prog.get("enabled"):
                 continue
-            days = set(int(d) for d in prog.get("weekdays", []))
-            dur = program_seconds(cfg, prog)
             d: date = start_day
             while d <= end_day:
-                if d.isoweekday() in days:
+                if runs_on(prog, d):
+                    dur = program_seconds(cfg, prog, d.month)
                     for hm in prog.get("start_times", []):
                         try:
                             hh, mm = (int(x) for x in str(hm).split(":"))

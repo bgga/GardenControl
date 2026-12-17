@@ -34,8 +34,8 @@ Tylko jedno zadanie/aktor silnika ma prawo zmieniać stan nawadniania. STOP ma o
 ## Model danych (propozycja)
 - `Config(schema_version, device_id, timezone, network, mqtt, limits, io_map, sensors, zones, programs)`; walidacja atomowa i wersja/revision do kontroli konfliktów edycji.
 - `OutputRef(driver_id, channel)`; `driver_id=local` albo jawny identyfikator Modbus; bez duplikatów także master/pump. Wyjście niedostępne nie może być uzbrojone.
-- `Zone(id, name, type, output_ref, enabled, default_seconds, max_seconds, expected_flow?)`.
-- `Program(id, name, enabled, ordered_steps[{zone_id, duration_s}], weekdays, start_times, priority)`.
+- `Zone(id, name, type, output_ref, enabled, default_seconds, max_seconds, adjust_pct, expected_flow?)`.
+- `Program(id, name, enabled, ordered_steps[{zone_id, duration_s}], day_rule, weekdays, interval, season, start_times, priority)` (ADR-047).
 - `Run(id, origin, program_id?, zone_id, start_monotonic, deadline_monotonic, status, reason)`; kalendarz tylko dla historii/scheduler.
 - `Alarm(id, severity, code, timestamp?, latched, acknowledged)`.
 - `SensorValue(value?, unit, valid, age, source)`; brak pomiaru to null/unknown, nie zero.

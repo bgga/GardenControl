@@ -72,6 +72,29 @@
       return new Intl.DateTimeFormat(S.lang === 'en' ? 'en-GB' : 'pl-PL', { timeZone: tzName(), dateStyle: 'medium' }).format(new Date(utc * 1000));
     } catch (e) { return new Date(utc * 1000).toLocaleDateString(); }
   }
+  // Local date on the controller (its time zone, its clock when it is known).
+  function localDate() {
+    const ms = S.status && S.status.time && S.status.time.valid ? S.status.time.utc * 1000 : Date.now();
+    const parts = {};
+    for (const p of new Intl.DateTimeFormat('en-GB', { timeZone: tzName(), year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms))) parts[p.type] = p.value;
+    return parts;
+  }
+  const monthDay = (md) => Number(md.slice(3)) + ' ' + t('months').split(',')[Number(md.slice(0, 2)) - 1];
+  // Watering days of a program in words, e.g. "co 3 dni od 17.12.2026 · 1 maj – 30 wrz" (ADR-047).
+  function dayRuleText(p) {
+    const days = t('days').split(',');
+    const rule = p.day_rule === 'interval' ? t('prog.every', { n: p.interval_days, d: p.interval_start.split('-').reverse().join('.') })
+      : p.day_rule === 'odd' || p.day_rule === 'even' ? t('rule.' + p.day_rule) : p.weekdays.map((d) => days[d - 1]).join(' ');
+    return rule + (p.season_from && p.season_to ? ' · ' + monthDay(p.season_from) + ' – ' + monthDay(p.season_to) : '');
+  }
+  // Seconds a step waters if the program starts today: mirrors adjusted_step_seconds() in the firmware (ADR-048).
+  function adjustedSeconds(c, step) {
+    const z = c.zones.find((x) => x.id === step.zone_id);
+    if (!z || !z.enabled) return 0;
+    const m = c.adjust_monthly && c.adjust_monthly.enabled ? c.adjust_monthly.pct[Number(localDate().month) - 1] : 100;
+    const pct = (v) => (v == null ? 100 : v);
+    return Math.min(z.max_s, Math.floor((step.duration_s * pct(c.adjust_pct) * pct(z.adjust_pct) * m + 500000) / 1000000));
+  }
   let toastTimer = null;
   function toast(msg, bad) {
     const el = $('toast');
@@ -456,16 +479,17 @@
   function viewPrograms(main) {
     if (!S.cfg) { main.append(h('p', { text: t('cfg.loading') })); return; }
     if (!S.cfg.programs.length) { main.append(h('p', { class: 'muted', text: t('prog.none') })); return; }
-    const days = t('days').split(',');
     const grid = h('div', { class: 'grid' });
     for (const p of S.cfg.programs) {
       const badge = h('span', { class: 'badge' });
       const next = h('span');
       const total = p.steps.reduce((a, s) => a + s.duration_s, 0);
+      const today = p.steps.reduce((a, s) => a + adjustedSeconds(S.cfg, s), 0);
       grid.append(h('section', { class: 'card' },
         h('div', { class: 'row between' }, h('h2', { text: p.name }), badge),
-        h('p', { class: 'small', text: p.weekdays.map((d) => days[d - 1]).join(' ') + ' · ' + p.start_times.join(', ') }),
-        h('p', { class: 'small muted', text: p.steps.length + ' ' + t('prog.steps') + ' · ' + t('prog.total') + ' ' + fmtDur(total) }),
+        h('p', { class: 'small', text: dayRuleText(p) + ' · ' + p.start_times.join(', ') }),
+        h('p', { class: 'small muted', text: p.steps.length + ' ' + t('prog.steps') + ' · ' + t('prog.total') + ' ' + fmtDur(total) +
+          (today !== total ? ' · ' + t('prog.today') + ' ' + fmtDur(today) : '') }),
         h('p', { class: 'small' }, t('prog.next') + ': ', next),
         h('div', { class: 'row' },
           h('button', { class: 'btn primary', text: t('prog.start'), onclick: () => cmd('POST', 'programs/' + p.id + '/start', { request_id: reqId() }) }),
@@ -672,8 +696,17 @@
     const days = t('days').split(',');
     const general = h('section', { class: 'card' }, h('h2', { text: t('cfg.general') }), h('div', { class: 'fields' },
       F(t('cfg.device_name'), bindText(c, 'device_name', { maxlength: 32 })),
-      F(t('cfg.language'), bindSelect(c, 'language', [['pl', 'Polski'], ['en', 'English']])),
-      F(t('cfg.adjust'), bindNum(c, 'adjust_pct', { min: 0, max: 200 }))));
+      F(t('cfg.language'), bindSelect(c, 'language', [['pl', 'Polski'], ['en', 'English']]))));
+    // Configuration exported by older firmware has none of the fields of ADR-047/048.
+    if (!c.adjust_monthly) c.adjust_monthly = { enabled: false, pct: Array(12).fill(100) };
+    const months = t('months').split(',');
+    const adjust = h('section', { class: 'card' }, h('h2', { text: t('cfg.adjust_card') }),
+      h('p', { class: 'muted small', text: t('cfg.adjust_note') }),
+      h('div', { class: 'fields' }, F(t('cfg.adjust'), bindNum(c, 'adjust_pct', { min: 0, max: 200 }))),
+      h('div', { class: 'checks' }, h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: c.adjust_monthly.enabled,
+        onchange: (e) => { c.adjust_monthly.enabled = e.target.checked; markDirty(); rerender(); } }), t('cfg.adjust_monthly'))),
+      c.adjust_monthly.enabled ? h('div', { class: 'fields months' }, months.map((m, i) =>
+        F(m + ' (%)', bindNum(c.adjust_monthly.pct, i, { min: 0, max: 200 })))) : null);
     const presets = [['', '—'], ['Europe/Warsaw|CET-1CEST,M3.5.0,M10.5.0/3', 'Europe/Warsaw'],
       ['Europe/Berlin|CET-1CEST,M3.5.0,M10.5.0/3', 'Europe/Berlin'], ['Europe/London|GMT0BST,M3.5.0/1,M10.5.0', 'Europe/London'],
       ['UTC|UTC0', 'UTC']];
@@ -728,6 +761,7 @@
 
     const zones = h('section', { class: 'card' }, h('h2', { text: t('cfg.zones') }));
     c.zones.forEach((z, i) => {
+      if (z.adjust_pct == null) z.adjust_pct = 100;
       zones.append(h('div', { class: 'sub' }, h('div', { class: 'row between' }, h('strong', { text: '#' + z.id }),
         h('button', { class: 'btn danger', text: t('cfg.remove'), onclick: () => { c.zones.splice(i, 1); markDirty(); rerender(); } })),
       h('div', { class: 'fields' },
@@ -739,18 +773,36 @@
         F(t('cfg.max_s'), bindNum(z, 'max_s', { min: 1 })),
         F(t('cfg.cycle_s'), bindNum(z, 'cycle_s', { min: 0, max: z.max_s })),
         F(t('cfg.soak_s'), bindNum(z, 'soak_s', { min: 0, max: 14400 })),
+        F(t('cfg.zone_adjust'), bindNum(z, 'adjust_pct', { min: 0, max: 200 })),
         bindBool(z, 'enabled', t('cfg.enabled')))));
     });
     zones.append(h('p', { class: 'muted small', text: t('cfg.cycle_note') }));
     zones.append(h('button', { class: 'btn', text: t('cfg.add_zone'), onclick: () => {
       const id = c.zones.reduce((m, z) => Math.max(m, z.id), 0) + 1;
       c.zones.push({ id, name: (S.lang === 'en' ? 'Zone ' : 'Sekcja ') + id, description: '', type: 'sprinkler', output: null,
-        enabled: true, default_s: 600, max_s: Math.min(1800, c.limits.zone_max_s), cycle_s: 0, soak_s: 0 });
+        enabled: true, default_s: 600, max_s: Math.min(1800, c.limits.zone_max_s), cycle_s: 0, soak_s: 0, adjust_pct: 100 });
       markDirty(); rerender();
     } }));
 
+    // "MM-DD" as day and month lists; the day is shortened to the length of the new month.
+    const monthDayInput = (p, key) => {
+      const set = (m, d) => {
+        const last = new Date(Date.UTC(2028, m, 0)).getUTCDate();  // 2028: 29 February can be chosen
+        p[key] = String(m).padStart(2, '0') + '-' + String(Math.min(d, last)).padStart(2, '0');
+        markDirty(); rerender();
+      };
+      const m = Number(p[key].slice(0, 2)), d = Number(p[key].slice(3)), last = new Date(Date.UTC(2028, m, 0)).getUTCDate();
+      const label = t('cfg.' + key);
+      return h('div', { class: 'row' }, h('span', { class: 'small muted', text: label }),
+        h('select', { 'aria-label': label + ': ' + t('cfg.day'), onchange: (e) => set(m, Number(e.target.value)) },
+          Array.from({ length: last }, (_, i) => h('option', { value: i + 1, text: i + 1, selected: i + 1 === d }))),
+        h('select', { 'aria-label': label + ': ' + t('cfg.month'), onchange: (e) => set(Number(e.target.value), d) },
+          months.map((n, i) => h('option', { value: i + 1, text: n, selected: i + 1 === m }))));
+    };
     const programs = h('section', { class: 'card' }, h('h2', { text: t('cfg.programs') }));
     c.programs.forEach((p, i) => {
+      for (const [k, v] of [['day_rule', 'weekdays'], ['interval_days', 2], ['interval_start', ''], ['season_from', ''], ['season_to', '']])
+        if (p[k] == null) p[k] = v;
       const steps = h('div');
       p.steps.forEach((s, si) => {
         steps.append(h('div', { class: 'step' },
@@ -762,22 +814,34 @@
           h('button', { class: 'btn danger icon', text: '×', title: t('cfg.remove'), 'aria-label': t('cfg.remove'),
             onclick: () => { p.steps.splice(si, 1); markDirty(); rerender(); } })));
       });
-      const wd = h('div', { class: 'row' }, days.map((d, di) => h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: p.weekdays.includes(di + 1),
+      const wd = h('div', { class: 'row', role: 'group', 'aria-label': t('cfg.weekdays') }, days.map((d, di) => h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: p.weekdays.includes(di + 1),
         onchange: (e) => { const set = new Set(p.weekdays); if (e.target.checked) set.add(di + 1); else set.delete(di + 1);
           p.weekdays = Array.from(set).sort(); markDirty(); } }), d)));
+      const rule = h('select', { 'aria-label': t('cfg.day_rule'), onchange: (e) => {
+        p.day_rule = e.target.value;
+        if (p.day_rule === 'interval' && !p.interval_start) { const n = localDate(); p.interval_start = n.year + '-' + n.month + '-' + n.day; }
+        markDirty(); rerender(); } }, ['weekdays', 'interval', 'odd', 'even'].map((r) => h('option', { value: r, text: t('rule.' + r), selected: p.day_rule === r })));
+      const ruleFields = p.day_rule === 'weekdays' ? wd : p.day_rule === 'interval' ? h('div', { class: 'fields' },
+        F(t('cfg.interval_days'), bindNum(p, 'interval_days', { min: 2, max: 30 })),
+        F(t('cfg.interval_start'), h('input', { type: 'date', value: p.interval_start, oninput: (e) => { p.interval_start = e.target.value; markDirty(); } })))
+        : p.day_rule === 'odd' ? h('p', { class: 'muted small', text: t('cfg.odd_note') }) : null;
+      const season = h('div', { class: 'checks' }, h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: !!(p.season_from || p.season_to),
+        onchange: (e) => { p.season_from = e.target.checked ? '05-01' : ''; p.season_to = e.target.checked ? '09-30' : ''; markDirty(); rerender(); } }), t('cfg.season')),
+        p.season_from ? monthDayInput(p, 'season_from') : null, p.season_to ? monthDayInput(p, 'season_to') : null);
       const times = h('input', { type: 'text', value: p.start_times.join(', '), oninput: (e) => {
         p.start_times = e.target.value.split(/[,;\s]+/).filter(Boolean); markDirty(); } });
       programs.append(h('div', { class: 'sub' }, h('div', { class: 'row between' }, h('strong', { text: '#' + p.id }),
         h('button', { class: 'btn danger', text: t('cfg.remove'), onclick: () => { c.programs.splice(i, 1); markDirty(); rerender(); } })),
       h('div', { class: 'fields' }, F(t('cfg.name'), bindText(p, 'name', { maxlength: 32 })), bindBool(p, 'enabled', t('cfg.enabled')),
         F(t('cfg.start_times'), times), bindBool(p, 'interleave', t('cfg.interleave'))),
-      h('h3', { text: t('cfg.weekdays') }), wd, h('h3', { text: t('cfg.steps') }), steps,
+      h('h3', { text: t('cfg.day_rule') }), h('div', { class: 'row' }, rule), ruleFields, season, h('h3', { text: t('cfg.steps') }), steps,
       h('button', { class: 'btn', text: t('cfg.add_step'), disabled: !c.zones.length, onclick: () => {
         p.steps.push({ zone_id: c.zones[0].id, duration_s: 600 }); markDirty(); rerender(); } })));
     });
     programs.append(h('button', { class: 'btn', text: t('cfg.add_program'), onclick: () => {
       const id = c.programs.reduce((m, p) => Math.max(m, p.id), 0) + 1;
-      c.programs.push({ id, name: 'Program ' + id, enabled: false, steps: [], weekdays: [1, 2, 3, 4, 5, 6, 7], start_times: ['06:00'], interleave: true });
+      c.programs.push({ id, name: 'Program ' + id, enabled: false, steps: [], weekdays: [1, 2, 3, 4, 5, 6, 7], start_times: ['06:00'], interleave: true,
+        day_rule: 'weekdays', interval_days: 2, interval_start: '', season_from: '', season_to: '' });
       markDirty(); rerender();
     } }));
 
@@ -821,7 +885,7 @@
 
     // Every card is built on each render (a few hundred nodes); only the current subpage's cards go into the page.
     const pages = {
-      general: () => h('div', { class: 'grid two' }, general, time, limits, master, power),
+      general: () => h('div', { class: 'grid two' }, general, time, limits, master, adjust, power),
       zones: () => zones, programs: () => programs, inputs: () => inputs,
       net: () => h('div', { class: 'grid two' }, net, mqtt), signals: () => signals,
     };

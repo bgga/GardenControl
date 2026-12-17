@@ -2,6 +2,7 @@
 // Secrets (passwords) are never part of Config.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -19,9 +20,13 @@ enum class ZoneType : uint8_t { Sprinkler, Drip, Other };
 // Stop: a (debounced) activation triggers STOP ALL; arming is refused while it is active or unreadable.
 // Arm: holding the button (kArmHoldMs) arms the automatic mode, with the checks of a panel arm (ADR-045).
 enum class InputFunction : uint8_t { None, Rain, Stop, Arm };
+// Which local days a program starts on (ADR-047). Odd/Even: day of the month, so the 31st is followed by another
+// odd day. Interval: every interval_days days counted from interval_start.
+enum class DayRule : uint8_t { Weekdays, Interval, Odd, Even };
 
 const char* to_string(ZoneType t);
 const char* to_string(InputFunction f);
+const char* to_string(DayRule r);
 
 struct Zone {
     uint16_t id = 0;
@@ -36,6 +41,7 @@ struct Zone {
     // for at least soak_s before the next cycle of this zone.
     uint32_t cycle_s = 0;
     uint32_t soak_s = 0;
+    int32_t adjust_pct = 100;  // program runs only, 0..200 %; multiplied with the other adjustments (ADR-048)
 };
 
 struct ProgramStep {
@@ -48,7 +54,14 @@ struct Program {
     std::string name;
     bool enabled = false;
     std::vector<ProgramStep> steps;
-    uint8_t weekdays = 0;                // bit0 = Monday .. bit6 = Sunday
+    DayRule day_rule = DayRule::Weekdays;
+    uint8_t weekdays = 0;                // bit0 = Monday .. bit6 = Sunday (DayRule::Weekdays)
+    uint8_t interval_days = kMinIntervalDays;  // DayRule::Interval
+    int32_t interval_start = 0;          // first watering day, days since epoch (0 = not set)
+    // Part of the year the schedule runs in, every year, both days included: month * 100 + day, 0 = whole year.
+    // from > to spans the new year. Manual starts ignore it.
+    uint16_t season_from = 0;
+    uint16_t season_to = 0;
     std::vector<uint16_t> start_minutes;  // minutes after local midnight, sorted, unique
     bool interleave = true;               // Cycle & Soak: water other zones while one soaks (ADR-042)
 };
@@ -131,12 +144,19 @@ struct PowerLossCfg {
     uint16_t resume_window_min = kDefaultResumeWindowMin;  // latest resume, counted from the interruption
 };
 
+// Adjustment by calendar month (ADR-048), e.g. 60 % in April and 120 % in July. Off by default.
+struct MonthlyAdjustCfg {
+    bool enabled = false;
+    std::array<uint8_t, 12> pct{{100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100}};  // 0..200 %
+};
+
 struct Config {
     uint32_t schema_version = kSchemaVersion;
     uint32_t revision = 0;
     std::string device_name = "GardenControl";
     std::string language = "pl";
-    int32_t adjust_pct = 100;  // global seasonal adjustment 0..200 %
+    int32_t adjust_pct = 100;  // global adjustment 0..200 %
+    MonthlyAdjustCfg adjust_monthly;
     TimeCfg time;
     NetworkCfg network;
     MqttCfg mqtt;
@@ -170,16 +190,22 @@ struct Inventory {
 
 // Safe factory defaults: no zones, no programs (nothing can water), inputs listed but inert.
 Config default_config(const Inventory& inv);
-// Step duration after the percentage adjustment, clamped to the zone maximum (0 = step skipped).
-uint32_t adjusted_step_seconds(const Config& c, const Zone& z, uint32_t duration_s);
-// Worst-case busy time of one program run from idle (adjusted steps split into their cycles, gaps between all
-// of them, master lead/lag). Soak waits are not deducted: with interleaving the run may never pause.
+// Combined adjustment (ADR-048) in millionths (1 000 000 = 100 %): global x month x zone. month = 1..12 local;
+// 0 = clock unknown, the month then counts as 100 %.
+uint32_t adjust_ppm(const Config& c, const Zone& z, int month);
+// The month with the highest percentage (0 when the table is off): the budget below must hold in every month.
+int highest_adjust_month(const Config& c);
+// Step duration after the adjustment, clamped to the zone maximum (0 = step skipped).
+uint32_t adjusted_step_seconds(const Config& c, const Zone& z, uint32_t duration_s, int month);
+// Worst-case busy time of one program run from idle (steps adjusted for the highest month and split into their
+// cycles, gaps between all of them, master lead/lag). Soak waits are not deducted: with interleaving the run may
+// never pause.
 uint64_t program_run_seconds(const Config& c, const Program& p);
 // Cycle & Soak (ADR-042): cycles a step of `duration_s` (already adjusted) takes on zone z (1 = not split), and
 // the length of cycle k (1-based) of n: equal parts, the first (duration_s % n) cycles one second longer.
 uint32_t step_cycles(const Zone& z, uint32_t duration_s);
 uint32_t cycle_seconds(uint32_t duration_s, uint32_t n, uint32_t k);
-// Queue items one run of the program takes (every cycle of every step that would run).
+// Queue items one run of the program takes in the highest month (every cycle of every step that would run).
 size_t program_run_items(const Config& c, const Program& p);
 
 // Parse JSON text into a Config (structural checks). Returns false and fills errs on failure.

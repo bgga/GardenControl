@@ -63,7 +63,7 @@ main > * + * { margin-top: 12px; }
 .btn.danger { color: var(--bad); border-color: var(--bad); }
 .btn.sel { outline: 2px solid var(--accent); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
-input[type=text], input[type=password], input[type=number], input[type=time], select {
+input[type=text], input[type=password], input[type=number], input[type=time], input[type=date], select {
   padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0;
   min-height: 39px; }
 input[type=number] { width: 110px; }
@@ -76,6 +76,8 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .fields > label.cb { align-self: end; min-height: 39px; }
 /* 190 px: two columns in a half-width card, five in a full-width one; phones use 140 px (two columns). */
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px 12px; }
+/* Twelve short number fields: six per row in a wide card, three on a phone. */
+.fields.months { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
 /* Program step: zone, duration, unit and two icon buttons stay on one line, also on a phone. */
 .step { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
 .step > select { flex: 1 1 auto; min-width: 0; max-width: 320px; }
@@ -111,7 +113,7 @@ pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; background
 .sub > strong:first-child { display: block; margin-bottom: 8px; }
 @media (max-width: 520px) {
   .stop { padding: 10px 16px; min-width: 90px; }
-  .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+  .fields:not(.months) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
   .big { font-size: 24px; }
 }
 

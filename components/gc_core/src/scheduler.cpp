@@ -22,6 +22,25 @@ void Scheduler::mark(const Key& k) {
     dirty_ = true;
 }
 
+bool Scheduler::in_season(const Program& p, int month, int dom) {
+    if (p.season_from == 0 || p.season_to == 0) return true;
+    const int md = month * 100 + dom;
+    if (p.season_from <= p.season_to) return md >= p.season_from && md <= p.season_to;
+    return md >= p.season_from || md <= p.season_to;  // spans the new year
+}
+
+bool Scheduler::runs_on(const Program& p, int64_t day, int month, int dom) {
+    if (!in_season(p, month, dom)) return false;
+    switch (p.day_rule) {
+        case DayRule::Weekdays: return (p.weekdays >> (iso_weekday(day) - 1)) & 1;
+        case DayRule::Interval:
+            return p.interval_days > 0 && day >= p.interval_start && (day - p.interval_start) % p.interval_days == 0;
+        case DayRule::Odd: return dom % 2 == 1;
+        case DayRule::Even: return dom % 2 == 0;
+    }
+    return false;
+}
+
 void Scheduler::evaluate(const Config& cfg, const PosixTz& tz, const WallTime& now, std::vector<DueOccurrence>& due,
                          std::vector<ScheduleNote>& notes) {
     if (!now.valid) {
@@ -61,13 +80,13 @@ void Scheduler::evaluate(const Config& cfg, const PosixTz& tz, const WallTime& n
     if (dn != days[0]) days[nd++] = dn;
 
     for (const Program& p : cfg.programs) {
-        if (!p.enabled || p.weekdays == 0 || p.start_minutes.empty()) continue;
+        if (!p.enabled || p.start_minutes.empty()) continue;
         for (int di = 0; di < nd; ++di) {
-            int64_t day = days[di];
-            int wd = iso_weekday(day);
-            if (!((p.weekdays >> (wd - 1)) & 1)) continue;
-            int y, m, d;
-            civil_from_days(day, y, m, d);
+            const int64_t day = days[di];
+            const int y = di ? lc_now.year : lc_last.year;
+            const int m = di ? lc_now.month : lc_last.month;
+            const int d = di ? lc_now.day : lc_last.day;
+            if (!runs_on(p, day, m, d)) continue;
             for (uint16_t minute : p.start_minutes) {
                 Key key{p.id, static_cast<int32_t>(day), minute};
                 int64_t inst[2];
@@ -93,14 +112,23 @@ void Scheduler::evaluate(const Config& cfg, const PosixTz& tz, const WallTime& n
 }
 
 bool Scheduler::next_run(const Program& p, const PosixTz& tz, int64_t now_utc, int64_t& out) {
-    if (!p.enabled || p.weekdays == 0 || p.start_minutes.empty()) return false;
+    if (!p.enabled || p.start_minutes.empty()) return false;
+    if (p.day_rule == DayRule::Weekdays && p.weekdays == 0) return false;
     CivilTime lc = to_local(tz, now_utc);
-    int64_t today = days_from_civil(lc.year, lc.month, lc.day);
-    for (int64_t day = today; day <= today + 8; ++day) {
-        int wd = iso_weekday(day);
-        if (!((p.weekdays >> (wd - 1)) & 1)) continue;
+    const int64_t today = days_from_civil(lc.year, lc.month, lc.day);
+    int64_t day = today;
+    if (p.day_rule == DayRule::Interval && p.interval_start > day) day = p.interval_start;
+    for (; day <= today + kNextRunDays; ++day) {
         int y, m, d;
         civil_from_days(day, y, m, d);
+        if (!in_season(p, m, d)) {
+            // Jump to the next start of the season instead of walking through the rest of the year (runs every 30 s).
+            int64_t s = days_from_civil(y, p.season_from / 100, p.season_from % 100);
+            if (s <= day) s = days_from_civil(y + 1, p.season_from / 100, p.season_from % 100);
+            day = s - 1;
+            continue;
+        }
+        if (!runs_on(p, day, m, d)) continue;
         for (uint16_t minute : p.start_minutes) {
             int64_t inst[2];
             int n = local_to_utc(tz, y, m, d, minute * 60, inst);

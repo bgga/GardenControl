@@ -7,7 +7,8 @@ import { useApi, useTick } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 import { Link, navigate } from "@/lib/router";
 import { store, useStore } from "@/lib/store";
-import { remainingNow, type ControllerConfig, type Device, type Program } from "@/lib/types";
+import { dayRuleText, daysInMonth, monthDay, monthName } from "@/lib/schedule";
+import { remainingNow, type ControllerConfig, type DayRule, type Device, type Program } from "@/lib/types";
 import { LinkBadge, ModeBadge, OutputBadge, SimBadge } from "@/components/Badges";
 import { EmptyState, PageHeader, Progress, StatusDot } from "@/components/Kit";
 import { cn } from "@/lib/utils";
@@ -539,16 +540,22 @@ function ConfigSummary({ cfg }: { cfg: ControllerConfig }) {
       <div>
         {t("cfg.adjust")}: <b>{cfg.adjust_pct}%</b>
       </div>
+      {cfg.adjust_monthly?.enabled && (
+        <div className="text-xs">
+          {t("cfg.adjust_monthly")}: {cfg.adjust_monthly.pct.map((v, i) => `${monthName(i + 1, lang)} ${v}%`).join(" · ")}
+        </div>
+      )}
       <div className="flex flex-wrap gap-1">
         {cfg.zones.map((z) => (
           <Badge key={z.id} variant={z.enabled ? "secondary" : "muted"}>
             #{z.id} {z.name} · {duration(z.default_s)}/{duration(z.max_s)}
+            {z.adjust_pct !== undefined && z.adjust_pct !== 100 ? ` · ${z.adjust_pct}%` : ""}
           </Badge>
         ))}
       </div>
       {cfg.programs.map((p) => (
         <div key={p.id} className="text-xs">
-          <b>{p.name}</b> {p.enabled ? "" : "(off)"} · {p.weekdays.map((w) => days[w - 1]).join(" ")} · {p.start_times.join(", ")} ·{" "}
+          <b>{p.name}</b> {p.enabled ? "" : "(off)"} · {dayRuleText(p, days, lang)} · {p.start_times.join(", ")} ·{" "}
           {p.steps.map((s) => `#${s.zone_id} ${duration(s.duration_s)}`).join(" → ")}
         </div>
       ))}
@@ -570,10 +577,28 @@ function ConfigEditor({ cfg, onChange, onSave, onCancel }: { cfg: ControllerConf
       <Field label={t("cfg.adjust")}>
         <Input type="number" min={0} max={200} value={cfg.adjust_pct} onChange={(e) => upd((c) => (c.adjust_pct = Number(e.target.value)))} className="w-32" />
       </Field>
+      {cfg.adjust_monthly && (
+        <div className="grid gap-2">
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={cfg.adjust_monthly.enabled} onChange={(v) => upd((c) => (c.adjust_monthly!.enabled = v))} label={t("cfg.adjust_monthly")} />
+            {t("cfg.adjust_monthly")}
+          </label>
+          {cfg.adjust_monthly.enabled && (
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {cfg.adjust_monthly.pct.map((v, i) => (
+                <Field key={i} label={`${monthName(i + 1, lang)} [%]`}>
+                  <Input type="number" min={0} max={200} value={v} onChange={(e) => upd((c) => (c.adjust_monthly!.pct[i] = Number(e.target.value)))} />
+                </Field>
+              ))}
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">{t("cfg.adjust_note")}</p>
+        </div>
+      )}
       <div className="grid gap-2">
         <h4 className="text-sm font-semibold">{t("dev.zones")}</h4>
         {cfg.zones.map((z, i) => (
-          <div key={z.id} className="grid grid-cols-2 items-end gap-2 rounded-lg border p-2 sm:grid-cols-[auto_1fr_auto_auto_auto]">
+          <div key={z.id} className="grid grid-cols-2 items-end gap-2 rounded-lg border p-2 sm:grid-cols-[auto_1fr_auto_auto_auto_auto]">
             <span className="text-xs text-muted-foreground">
               #{z.id} · {z.output.driver}:{z.output.channel}
             </span>
@@ -586,6 +611,11 @@ function ConfigEditor({ cfg, onChange, onSave, onCancel }: { cfg: ControllerConf
             <Field label={t("cfg.max_s")}>
               <Input type="number" min={1} max={maxStep} value={z.max_s} onChange={(e) => upd((c) => (c.zones[i].max_s = Number(e.target.value)))} className="w-24" />
             </Field>
+            {z.adjust_pct !== undefined && (
+              <Field label={t("cfg.zone_adjust")}>
+                <Input type="number" min={0} max={200} value={z.adjust_pct} onChange={(e) => upd((c) => (c.zones[i].adjust_pct = Number(e.target.value)))} className="w-24" />
+              </Field>
+            )}
             <label className="flex items-center gap-2 pb-2 text-sm">
               <Switch checked={z.enabled} onChange={(v) => upd((c) => (c.zones[i].enabled = v))} label={t("cfg.enabled")} />
               {t("cfg.enabled")}
@@ -624,23 +654,26 @@ function ConfigEditor({ cfg, onChange, onSave, onCancel }: { cfg: ControllerConf
                 <Trash2 />
               </Button>
             </div>
-            <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("cfg.weekdays")}>
-              <span className="mr-1 text-xs text-muted-foreground">{t("cfg.weekdays")}</span>
-              {days.map((dn, di) => {
-                const on = p.weekdays.includes(di + 1);
-                return (
-                  <button
-                    key={dn}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => upd((c) => (c.programs[i].weekdays = on ? p.weekdays.filter((w) => w !== di + 1) : [...p.weekdays, di + 1].sort()))}
-                    className={`h-7 w-8 cursor-pointer rounded-md text-xs ${on ? "bg-primary text-primary-foreground" : "bg-muted"}`}
-                  >
-                    {dn}
-                  </button>
-                );
-              })}
-            </div>
+            {cfg.adjust_monthly && <DayRuleFields p={p} onChange={(fn) => upd((c) => fn(c.programs[i]))} />}
+            {(p.day_rule ?? "weekdays") === "weekdays" && (
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("cfg.weekdays")}>
+                <span className="mr-1 text-xs text-muted-foreground">{t("cfg.weekdays")}</span>
+                {days.map((dn, di) => {
+                  const on = p.weekdays.includes(di + 1);
+                  return (
+                    <button
+                      key={dn}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => upd((c) => (c.programs[i].weekdays = on ? p.weekdays.filter((w) => w !== di + 1) : [...p.weekdays, di + 1].sort()))}
+                      className={`h-7 w-8 cursor-pointer rounded-md text-xs ${on ? "bg-primary text-primary-foreground" : "bg-muted"}`}
+                    >
+                      {dn}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-muted-foreground">{t("cfg.start_times")}</span>
               {p.start_times.map((st, si) => (
@@ -686,6 +719,88 @@ function ConfigEditor({ cfg, onChange, onSave, onCancel }: { cfg: ControllerConf
           {t("common.cancel")}
         </Button>
         <Button onClick={onSave}>{t("cfg.save_draft")}</Button>
+      </div>
+    </div>
+  );
+}
+
+/** Watering-day rule and season (ADR-047). Shown only for controllers whose configuration has these fields. */
+function DayRuleFields({ p, onChange }: { p: Program; onChange: (fn: (p: Program) => void) => void }) {
+  const { t, lang } = useT();
+  const rule = p.day_rule ?? "weekdays";
+  const seasonal = !!(p.season_from || p.season_to);
+  const monthDayInput = (key: "season_from" | "season_to") => {
+    const v = p[key] || "01-01";
+    const [m, d] = [Number(v.slice(0, 2)), Number(v.slice(3))];
+    const label = t(`cfg.${key}`);
+    return (
+      <span className="flex items-center gap-1">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        <Select value={d} onChange={(e) => onChange((x) => (x[key] = monthDay(m, Number(e.target.value))))} className="w-24" aria-label={`${label}: ${t("cfg.day")}`}>
+          {Array.from({ length: daysInMonth(m) }, (_, i) => (
+            <option key={i} value={i + 1}>
+              {i + 1}
+            </option>
+          ))}
+        </Select>
+        <Select value={m} onChange={(e) => onChange((x) => (x[key] = monthDay(Number(e.target.value), d)))} className="w-24" aria-label={`${label}: ${t("cfg.month")}`}>
+          {Array.from({ length: 12 }, (_, i) => (
+            <option key={i} value={i + 1}>
+              {monthName(i + 1, lang)}
+            </option>
+          ))}
+        </Select>
+      </span>
+    );
+  };
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label={t("cfg.day_rule")}>
+          <Select
+            value={rule}
+            className="w-52"
+            onChange={(e) =>
+              onChange((x) => {
+                x.day_rule = e.target.value as DayRule;
+                if (x.day_rule === "interval" && !x.interval_start) x.interval_start = new Date().toLocaleDateString("sv-SE");
+              })
+            }
+          >
+            {(["weekdays", "interval", "odd", "even"] as const).map((r) => (
+              <option key={r} value={r}>
+                {t(`cfg.rule.${r}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {rule === "interval" && (
+          <>
+            <Field label={t("cfg.interval_days")}>
+              <Input type="number" min={2} max={30} value={p.interval_days ?? 2} onChange={(e) => onChange((x) => (x.interval_days = Number(e.target.value)))} className="w-24" />
+            </Field>
+            <Field label={t("cfg.interval_start")}>
+              <Input type="date" value={p.interval_start ?? ""} onChange={(e) => onChange((x) => (x.interval_start = e.target.value))} className="w-40" />
+            </Field>
+          </>
+        )}
+      </div>
+      <div className="flex min-h-9 flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm">
+          <Switch
+            checked={seasonal}
+            onChange={(v) =>
+              onChange((x) => {
+                x.season_from = v ? "05-01" : "";
+                x.season_to = v ? "09-30" : "";
+              })
+            }
+            label={t("cfg.season")}
+          />
+          {t("cfg.season")}
+        </label>
+        {seasonal && monthDayInput("season_from")}
+        {seasonal && monthDayInput("season_to")}
       </div>
     </div>
   );

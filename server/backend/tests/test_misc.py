@@ -1,7 +1,7 @@
 import json
 import sqlite3
 import struct
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -52,6 +52,36 @@ def test_calendar_dst_and_duration(tmp_path):
     assert all(p["program_id"] == 1 for p in cal["planned"])
     # (600*50% = 300) + min(300, 100) + gap 2 + master 1+1
     assert sunday[1]["duration_s"] == 300 + 100 + 2 + 2
+
+
+def test_calendar_day_rules_and_season():
+    """Same cases as tests/test_schedule_rules.cpp in the controller core."""
+    def days(prog: dict, first: date, n: int) -> list[str]:
+        return [d.isoformat()[5:] for d in (first + timedelta(days=i) for i in range(n)) if stats.runs_on(prog, d)]
+
+    june = date(2026, 6, 1)
+    every3 = {"day_rule": "interval", "interval_days": 3, "interval_start": "2026-06-02", "weekdays": []}
+    assert days(every3, june, 9) == ["06-02", "06-05", "06-08"]
+    assert days({"day_rule": "odd"}, date(2026, 7, 30), 4) == ["07-31", "08-01"]
+    assert days({"day_rule": "even"}, june, 4) == ["06-02", "06-04"]
+    daily = {"weekdays": [1, 2, 3, 4, 5, 6, 7]}
+    assert len(days({**daily, "season_from": "05-01", "season_to": "09-30"}, date(2027, 1, 1), 365)) == 153
+    winter = days({**daily, "season_from": "11-01", "season_to": "02-28"}, date(2027, 1, 1), 365)
+    assert len(winter) == 120 and "02-28" in winter and "03-01" not in winter and "11-01" in winter
+    assert days({"weekdays": [1]}, june, 8) == ["06-01", "06-08"]  # firmware before 0.5.0-rc.6
+    assert days({"day_rule": "interval", "interval_days": 2, "interval_start": ""}, june, 9) == []
+
+
+def test_program_seconds_monthly_zone_adjust_and_cycles():
+    cfg = {"adjust_pct": 100, "adjust_monthly": {"enabled": True, "pct": [100] * 5 + [150] + [100] * 6},
+           "limits": {"gap_s": 2}, "zones": [{"id": 1, "max_s": 300, "adjust_pct": 50}, {"id": 2, "max_s": 300}]}
+    prog = {"steps": [{"zone_id": 1, "duration_s": 60}, {"zone_id": 2, "duration_s": 120}]}
+    assert stats.program_seconds(cfg, prog, 6) == 45 + 2 + 180
+    assert stats.program_seconds(cfg, prog, 7) == 30 + 2 + 120
+    cfg["zones"][1]["cycle_s"] = 60  # June: 180 s in 3 cycles, a gap before each
+    assert stats.program_seconds(cfg, prog, 6) == 45 + 180 + 3 * 2
+    cfg["adjust_monthly"]["enabled"] = False
+    assert stats.program_seconds(cfg, prog, 6) == 30 + 120 + 2 * 2
 
 
 def test_weather_suggestion_and_fetch(tmp_path):

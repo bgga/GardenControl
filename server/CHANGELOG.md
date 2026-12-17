@@ -14,12 +14,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
   `GC_RELEASES_REPO` od 0.4.0 z obrazem sterownika, najnowsze na górze, z oznaczeniem stabilne/pre-release, datą
   i „pobrane”; przycisk odświeżania. Serwer pyta API GitHub najwyżej co 10 minut (odświeżenie: co 30 s), tylko dla
   administratora. Bez dostępu do GitHub tag można wpisać ręcznie jak dotąd. Nowy endpoint `GET /api/firmware/releases`.
+- **Reguły dni, okres w roku i korekty programów** (firmware od 0.5.0-rc.6, ADR-047/048): edytor konfiguracji i podgląd
+  sterownika pokazują dni podlewania (dni tygodnia, co N dni, parzyste, nieparzyste), okres w roku, korektę miesięczną
+  i korektę sekcji; kalendarz liczy z nich terminy i czasy. Dla starszego firmware pola są ukryte.
 - **Usuwanie pobranych obrazów firmware** (prośba właściciela): przycisk kosza w tabeli obrazów w Ustawienia →
   Firmware (administrator, z potwierdzeniem). Usuwa plik i wpis z serwera, zapis `firmware_deleted` w dzienniku zmian;
   w trakcie wysyłania tego obrazu do sterownika odmowa `409 image_in_use`. Endpoint `DELETE /api/firmware/{id}`
   istniał wcześniej bez przycisku. Zadanie wysyłki (`jobs` w `GET /api/firmware`) podaje `image_id`.
 
 ### Poprawiono
+- Czas zaplanowanego przebiegu w kalendarzu nie liczył przerw między cyklami Cycle & Soak (ADR-042).
 - Błąd HTTP sterownika przy dodawaniu (np. `/info` zwraca 503) albo GitHub przy imporcie obrazu kończył się błędem
   500 zamiast komunikatu `device_info_failed` / `release_download_failed` (kolizja pola `status` z parametrem
   `ApiError`).

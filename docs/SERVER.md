@@ -99,7 +99,7 @@ Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TL
 |---|---|
 | Wiele sterowników, wykrywanie, rejestracja z weryfikacją tożsamości, dostępność (MQTT + REST) | zaimplementowane, testy |
 | Polecenia z potwierdzeniem, STOP wszystkimi kanałami, brak ponowień startu | zaimplementowane, testy |
-| Konfiguracja sekcji i programów (projekt → sterownik), konflikty | zaimplementowane, testy |
+| Konfiguracja sekcji i programów (projekt → sterownik), konflikty; reguły dni, okres w roku i korekty (firmware od 0.5.0-rc.6) | zaimplementowane, testy |
 | Historia, cykle, statystyki, koszty (z wydatkiem sekcji), kalendarz | zaimplementowane, testy |
 | Mapa ogrodu (obraz + obszary sekcji) | zaimplementowane, ręcznie sprawdzone |
 | Alarmy (sterownika i serwera), powiadomienia w aplikacji + webhook | zaimplementowane, testy |
