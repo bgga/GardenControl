@@ -1,6 +1,9 @@
 'use strict';
 // GardenControl web UI. Plain DOM, no external dependencies. All dynamic text goes through
 // textContent (never innerHTML) to prevent XSS. Token lives in sessionStorage (no cookies => no CSRF).
+// Look (app.css): the colours, shapes and icons of GardenControl Server, without its framework, font or charts.
+// Icon outlines: Lucide, (c) 2026 Lucide Icons and Contributors (ISC); clock, stop and square come from Feather,
+// (c) Cole Bemis (MIT). Full texts: third_party/lucide/LICENSE and THIRD_PARTY_NOTICES.md of a release.
 (function () {
   const I18N = window.GC_I18N || { pl: {} };
   const S = {
@@ -39,6 +42,34 @@
     return el;
   }
   const $ = (id) => document.getElementById(id);
+  const ICONS = {
+    dash: 'M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0',
+    zones: 'M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4M5 21h14',
+    programs: 'M16 2v3M17 15.5v1.7l1 .625M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935M3 9h9.873M8 2v3M12 17a5 5 0 1 0 10 0a5 5 0 1 0 -10 0',
+    history: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2',
+    config: 'M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3',
+    system: 'M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+    logo: 'M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05M12.56 6.6A11 11 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97',
+    stop: 'M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z',
+    play: 'M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z',
+    square: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z',
+    clock: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M12 6v6l4 2',
+    days: 'M8 2v3M16 2v3M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM3 9h18M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01',
+    timer: 'M10 2L14 2M12 14L15 11M4 14a8 8 0 1 0 16 0a8 8 0 1 0 -16 0',
+    repeat: 'M2 9l3-3 3 3M13 18H7a2 2 0 0 1-2-2V6M22 15l-3 3-3-3M11 6h6a2 2 0 0 1 2 2v10',
+  };
+  // Decorative: every icon stands next to its text.
+  function ico(name) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'ico');
+    svg.setAttribute('aria-hidden', 'true');
+    path.setAttribute('d', ICONS[name]);
+    svg.append(path);
+    return svg;
+  }
+  const fact = (icon, ...kids) => h('div', { class: 'fact' }, ico(icon), h('div', null, kids));
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
   function reqId() {
     const b = new Uint8Array(12);
@@ -50,6 +81,12 @@
     const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = sec % 60;
     const p = (n) => String(n).padStart(2, '0');
     return hh ? hh + ':' + p(mm) + ':' + p(ss) : mm + ':' + p(ss);
+  }
+  // Planned time in words, as in GardenControl Server: "10 min", "1 min 40 s". fmtDur() stays for countdowns.
+  function fmtWords(sec) {
+    sec = Math.max(0, Math.round(sec));
+    return [[Math.floor(sec / 3600), 'h'], [Math.floor((sec % 3600) / 60), 'min'], [sec % 60, 's']]
+      .filter(([n]) => n).map(([n, u]) => n + ' ' + u).join(' ') || '0 s';
   }
   function tzName() { return (S.status && S.status.time && S.status.time.tz) || undefined; }
   let fmtCache = { key: '', f: null };  // Intl.DateTimeFormat construction is expensive (history rows)
@@ -86,6 +123,12 @@
     const rule = p.day_rule === 'interval' ? t('prog.every', { n: p.interval_days, d: p.interval_start.split('-').reverse().join('.') })
       : p.day_rule === 'odd' || p.day_rule === 'even' ? t('rule.' + p.day_rule) : p.weekdays.map((d) => days[d - 1]).join(' ');
     return rule + (p.season_from && p.season_to ? ' · ' + monthDay(p.season_from) + ' – ' + monthDay(p.season_to) : '');
+  }
+  // The same for the program card: plain weekdays as seven marks, any other rule in words.
+  function dayMarks(p) {
+    if ((p.day_rule && p.day_rule !== 'weekdays') || p.season_from) return dayRuleText(p);
+    return h('div', { class: 'days view', role: 'img', 'aria-label': dayRuleText(p) },
+      t('days').split(',').map((d, i) => h('span', { class: p.weekdays.includes(i + 1) ? 'on' : null, text: d })));
   }
   // Seconds a step waters if the program starts today: mirrors adjusted_step_seconds() in the firmware (ADR-048).
   function adjustedSeconds(c, step) {
@@ -129,6 +172,8 @@
   function header() {
     const info = S.info, st = S.status;
     document.documentElement.lang = S.lang;
+    document.body.classList.toggle('in', !!S.token);  // side menu and bottom bar only after signing in
+    $('device-name').textContent = (S.token && S.cfg && S.cfg.device_name) || t('app.controller');
     const sim = $('sim-banner');
     sim.hidden = !(info && info.device && info.device.simulated);
     if (!sim.hidden) { clear(sim).append(h('span', { text: t('sim.banner') })); }
@@ -144,10 +189,10 @@
     mb.hidden = !st;
     if (st) {
       mb.textContent = t('mode.' + st.mode);
-      mb.className = 'badge ' + (st.mode === 'fault' ? 'bad' : st.mode === 'disarmed' ? 'warn' : 'ok');
+      mb.className = 'badge ' + ({ fault: 'bad', auto: 'ok', disarmed: '' }[st.mode] ?? 'info');
     }
     $('stop-all').hidden = !S.token;
-    $('stop-all').textContent = t('stop');
+    clear($('stop-all')).append(ico('stop'), t('stop'));
     $('conn').hidden = S.online || !S.token;
     $('conn').textContent = t('conn.lost');
   }
@@ -262,7 +307,6 @@
     return it.test ? name + ' (' + t('dash.test_item') + ')' : name;
   }
   function viewDash(main) {
-    const grid = h('div', { class: 'grid' });
     // State card
     const stBody = h('div');
     const stateCard = h('section', { class: 'card' }, h('h2', { text: t('dash.state') }), stBody);
@@ -286,6 +330,10 @@
       remEl = barEl = null;
       clear(stBody);
       if (!st) return;
+      const watering = !!st.current && st.phase === 'watering';
+      stateCard.className = 'card' + (watering ? ' live' : '');
+      const now = h('div', { class: 'now' + (watering ? ' water' : '') });
+      const tag = (cls, text) => h('span', { class: 'tag' }, h('span', { class: 'dot ' + cls, 'aria-hidden': 'true' }), text);
       if (st.mode === 'disarmed') stBody.append(h('p', { class: 'muted', text: t('dash.disarmed_info') }));
       if (st.mode === 'fault') stBody.append(h('p', { class: 'errors', text: t('dash.fault_info') }));
       if (st.current) {
@@ -296,21 +344,21 @@
         bar.style.width = pct.toFixed(1) + '%';
         barEl = bar;
         remEl = h('div', { class: 'big', text: fmtDur(rem) });
-        stBody.append(h('div', { class: 'row between' }, h('strong', { text: itemLabel(z) }),
-          h('span', { class: 'muted', text: t('phase.' + st.phase) })),
-        remEl, h('div', { class: 'progress' }, bar),
-        h('div', { class: 'row' }, h('button', { class: 'btn', text: t('zone.stop'), onclick: () =>
-          cmd('POST', 'zones/' + z.zone_id + '/stop', {}) })));
+        now.append(tag(watering ? 'water' : '', t('phase.' + st.phase)), h('div', null, h('strong', { text: itemLabel(z) })),
+          remEl, h('div', { class: 'progress' }, bar));
+        stBody.append(now, h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () =>
+          cmd('POST', 'zones/' + z.zone_id + '/stop', {}) }, ico('square'), t('zone.stop'))));
       } else if (st.phase === 'soak') {
         remEl = h('div', { class: 'big', text: fmtDur(soakLeft()) });
-        stBody.append(h('div', { class: 'row between' }, h('strong', { text: t('dash.soak_wait') }),
-          h('span', { class: 'muted', text: t('phase.soak') })), remEl);
+        now.append(tag('info', t('phase.soak')), h('div', null, h('strong', { text: t('dash.soak_wait') })), remEl);
+        stBody.append(now);
       } else {
-        stBody.append(h('p', { text: t('dash.idle') }));
+        now.append(tag(st.mode === 'fault' ? 'bad' : '', t('dash.idle')));
+        stBody.append(now);
       }
       if (st.queue && st.queue.length) {
-        stBody.append(h('h3', { text: t('dash.queue') }), h('ol', null, st.queue.map((q) =>
-          h('li', { text: itemLabel(q) + ' — ' + fmtDur(q.duration_s) }))));
+        stBody.append(h('h3', { text: t('dash.queue') }), h('ol', { class: 'small' }, st.queue.map((q) =>
+          h('li', { text: itemLabel(q) + ' — ' + fmtWords(q.duration_s) }))));
       }
       const dl = h('dl', { class: 'kv' });
       dl.append(h('dt', { text: t('dash.time') }), h('dd', { text: st.time.valid ? fmtTime(st.time.utc) : t('dash.time_invalid') }));
@@ -331,7 +379,7 @@
       stBody.append(dl);
     };
     // Mode card
-    const modeBody = h('div', { class: 'row' });
+    const modeBody = h('div', { class: 'modes' });
     const modeCard = h('section', { class: 'card' }, h('h2', { text: t('dash.mode') }), modeBody);
     const upMode = () => {
       clear(modeBody);
@@ -380,7 +428,7 @@
       for (const a of al) {
         ul.append(h('li', { class: 'alarm ' + a.severity },
           h('div', { class: 'row between' }, h('strong', { text: t('alarm.' + a.code) }),
-            h('span', { class: 'badge', text: t('sev.' + a.severity) })),
+            h('span', { class: 'badge ' + (a.severity === 'critical' ? 'bad' : 'warn'), text: t('sev.' + a.severity) })),
           h('div', { class: 'small muted', text: [a.detail, a.active ? t('alarm.active') : '', a.acked ? t('alarm.acked') : '',
             a.count > 1 ? '×' + a.count : '', a.raised_utc ? fmtTime(a.raised_utc) : ''].filter(Boolean).join(' · ') }),
           a.acked ? null : h('button', { class: 'btn', text: t('alarm.ack'), onclick: () => cmd('POST', 'alarms/' + a.id + '/ack', {}) })));
@@ -426,8 +474,7 @@
       }
       ioBody.append(ins);
     };
-    grid.append(stateCard, modeCard, testCard, alCard, nrCard, ioCard);
-    main.append(grid);
+    main.append(h('div', { class: 'cols' }, h('div', null, stateCard, modeCard, testCard), h('div', null, alCard, nrCard), h('div', null, ioCard)));
     S.updaters.push(upState, upMode, upTest, upAlarms, upNext, upIo);
     let lastSec = -1;
     clearInterval(S.dashTick);  // exactly one countdown timer, whatever the number of re-renders
@@ -445,29 +492,33 @@
     const grid = h('div', { class: 'grid' });
     for (const z of S.cfg.zones) {
       const badge = h('span', { class: 'badge' });
-      const rem = h('span', { class: 'big' });
+      const rem = h('div', { class: 'big' });
+      const live = h('div', { class: 'now water' }, rem);
       const def = (S.zoneDur[z.id] || z.default_s) / 60;
       const dur = h('input', { type: 'number', min: 0.1, max: z.max_s / 60, step: 'any', value: String(+def.toFixed(2)),
         oninput: () => { S.zoneDur[z.id] = Math.round(parseFloat(dur.value) * 60); } });
-      grid.append(h('section', { class: 'card' },
+      const card = h('section', { class: 'card' },
         h('div', { class: 'row between' }, h('h2', { text: z.name }), badge),
         z.description ? h('p', { class: 'muted small', text: z.description }) : null,
-        rem,
+        live,
         h('div', { class: 'row' }, h('label', { class: 'cb' }, dur, t('zone.minutes')),
-          h('span', { class: 'muted small', text: t('zone.max') + ' ' + fmtDur(z.max_s) })),
+          h('span', { class: 'muted small', text: t('zone.max') + ' ' + fmtWords(z.max_s) })),
         h('div', { class: 'row' },
-          h('button', { class: 'btn primary', text: t('zone.start'), disabled: !z.enabled, onclick: () => {
+          h('button', { class: 'btn primary', disabled: !z.enabled, onclick: () => {
             const s = Math.round(parseFloat(dur.value) * 60);
             cmd('POST', 'zones/' + z.id + '/start', { duration_s: s, request_id: reqId() });
-          } }),
-          h('button', { class: 'btn', text: t('zone.stop'), onclick: () => cmd('POST', 'zones/' + z.id + '/stop', {}) }))));
+          } }, ico('play'), t('zone.start')),
+          h('button', { class: 'btn', onclick: () => cmd('POST', 'zones/' + z.id + '/stop', {}) }, ico('square'), t('zone.stop'))));
+      grid.append(card);
       const up = () => {
         const st = S.status;
         const active = st && st.current && st.current.zone_id === z.id;
         const queued = st && st.queue && st.queue.some((q) => q.zone_id === z.id);
         badge.textContent = !z.enabled ? t('zone.disabled') : active ? (st.phase === 'watering' ? t('zone.active') : t('zone.pending'))
           : queued ? t('zone.queued') : t('out.off');
-        badge.className = 'badge' + (active ? ' ok' : queued ? ' info' : '');
+        badge.className = 'badge' + (active ? ' water' : queued ? ' info' : '');
+        card.className = 'card' + (active ? ' live' : '');
+        live.hidden = !active;
         rem.textContent = active ? fmtDur(remainingNow()) : '';
       };
       S.updaters.push(up);
@@ -487,18 +538,20 @@
       const today = p.steps.reduce((a, s) => a + adjustedSeconds(S.cfg, s), 0);
       grid.append(h('section', { class: 'card' },
         h('div', { class: 'row between' }, h('h2', { text: p.name }), badge),
-        h('p', { class: 'small', text: dayRuleText(p) + ' · ' + p.start_times.join(', ') }),
-        h('p', { class: 'small muted', text: p.steps.length + ' ' + t('prog.steps') + ' · ' + t('prog.total') + ' ' + fmtDur(total) +
-          (today !== total ? ' · ' + t('prog.today') + ' ' + fmtDur(today) : '') }),
-        h('p', { class: 'small' }, t('prog.next') + ': ', next),
+        h('div', { class: p.enabled ? null : 'dim' },
+          fact('clock', h('strong', { text: p.start_times.join(' · ') || '—' })),
+          fact('days', dayMarks(p)),
+          fact('timer', p.steps.length + ' ' + t('prog.steps') + ' · ' + t('prog.total') + ' ' + fmtWords(total),
+            today !== total ? h('div', { class: 'small muted', text: t('prog.today') + ' ' + fmtWords(today) }) : null),
+          fact('programs', t('prog.next') + ': ', next)),
         h('div', { class: 'row' },
-          h('button', { class: 'btn primary', text: t('prog.start'), onclick: () => cmd('POST', 'programs/' + p.id + '/start', { request_id: reqId() }) }),
-          h('button', { class: 'btn', text: t('prog.stop'), onclick: () => cmd('POST', 'programs/' + p.id + '/stop', {}) }))));
+          h('button', { class: 'btn primary', onclick: () => cmd('POST', 'programs/' + p.id + '/start', { request_id: reqId() }) }, ico('play'), t('prog.start')),
+          h('button', { class: 'btn', onclick: () => cmd('POST', 'programs/' + p.id + '/stop', {}) }, ico('square'), t('prog.stop')))));
       const up = () => {
         const st = S.status;
         const running = st && ((st.current && st.current.program_id === p.id) || st.queue.some((q) => q.program_id === p.id));
-        badge.textContent = !p.enabled ? t('prog.disabled') : running ? t('prog.running') : '';
-        badge.className = 'badge' + (running ? ' ok' : '');
+        badge.textContent = !p.enabled ? t('prog.disabled') : running ? t('prog.running') : t('prog.enabled');
+        badge.className = 'badge' + (running ? ' water' : p.enabled ? ' ok' : '');
         const n = st && st.next_runs.find((x) => x.program_id === p.id);
         next.textContent = n && n.utc ? fmtTime(n.utc) : '—';
       };
@@ -509,6 +562,8 @@
   }
 
   // ---------------------------------------------------------------- history
+  const EVENT_TONE = { zone_started: 'water', program_started: 'water', stop_all: 'bad', alarm_raised: 'bad', config_rejected: 'bad',
+    command_rejected: 'warn', program_skipped: 'warn', alarm_cleared: 'ok', alarm_acked: 'ok', config_applied: 'ok', mode_changed: 'info', input_changed: 'info' };
   function viewHistory(main) {
     const tbody = h('tbody');
     const note = h('p', { class: 'muted small' });
@@ -518,8 +573,8 @@
     const row = (e) => {
       const what = [e.zone_id ? zname(e.zone_id) : '', e.program_id ? pname(e.program_id) : '',
         e.type.startsWith('alarm') ? t('alarm.' + e.code) : e.code, e.detail, e.value ? String(e.value) : ''].filter(Boolean).join(' · ');
-      return h('tr', null, h('td', { text: e.utc ? fmtTime(e.utc) : '+' + Math.round(e.mono_ms / 1000) + ' s' }),
-        h('td', { text: t('ev.' + e.type) }), h('td', { text: t('origin.' + e.origin) }), h('td', { text: what }));
+      return h('tr', null, h('td', { class: 'muted', text: e.utc ? fmtTime(e.utc) : '+' + Math.round(e.mono_ms / 1000) + ' s' }),
+        h('td', null, h('span', { class: 'dot ' + (EVENT_TONE[e.type] || ''), 'aria-hidden': 'true' }), t('ev.' + e.type)), h('td', { text: t('origin.' + e.origin) }), h('td', { text: what }));
     };
     const draw = () => {
       clear(tbody);
@@ -569,7 +624,7 @@
       if (r.data.events.length) addNew(r.data.events);
       if (r.data.events.length === 100) await loadOnce();
     };
-    main.append(h('section', { class: 'card' }, note, h('table', null, h('thead', null, h('tr', null,
+    main.append(h('section', { class: 'card' }, note, h('table', { class: 'hist' }, h('thead', null, h('tr', null,
       h('th', { text: t('hist.time') }), h('th', { text: t('hist.event') }), h('th', { text: t('hist.origin') }),
       h('th', { text: t('hist.detail') }))), tbody), h('div', { class: 'row' }, older)));
     draw();
@@ -814,9 +869,9 @@
           h('button', { class: 'btn danger icon', text: '×', title: t('cfg.remove'), 'aria-label': t('cfg.remove'),
             onclick: () => { p.steps.splice(si, 1); markDirty(); rerender(); } })));
       });
-      const wd = h('div', { class: 'row', role: 'group', 'aria-label': t('cfg.weekdays') }, days.map((d, di) => h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: p.weekdays.includes(di + 1),
+      const wd = h('div', { class: 'days', role: 'group', 'aria-label': t('cfg.weekdays') }, days.map((d, di) => h('label', null, h('input', { type: 'checkbox', checked: p.weekdays.includes(di + 1),
         onchange: (e) => { const set = new Set(p.weekdays); if (e.target.checked) set.add(di + 1); else set.delete(di + 1);
-          p.weekdays = Array.from(set).sort(); markDirty(); } }), d)));
+          p.weekdays = Array.from(set).sort(); markDirty(); } }), h('span', { text: d }))));
       const rule = h('select', { 'aria-label': t('cfg.day_rule'), onchange: (e) => {
         p.day_rule = e.target.value;
         if (p.day_rule === 'interval' && !p.interval_start) { const n = localDate(); p.interval_start = n.year + '-' + n.month + '-' + n.day; }
@@ -1120,14 +1175,12 @@
     nav.hidden = false;
     clear(nav);
     for (const tab of TABS) {
-      nav.append(h('button', { class: S.tab === tab ? 'active' : '', text: t('tab.' + tab), onclick: () => {
+      nav.append(h('button', { type: 'button', class: S.tab === tab ? 'active' : '', 'aria-current': S.tab === tab ? 'page' : null, onclick: () => {
         if (S.tab === 'config' && tab !== 'config' && S.dirty && !confirm(t('cfg.unsaved') + '?')) return;
         S.tab = tab; location.hash = viewKey(); render();
-      } }));
+      } }, ico(tab), t('tab.' + tab)));
     }
-    // On a phone the tab bar scrolls sideways: keep the active tab visible (horizontal only, the page stays put).
-    const act = nav.querySelector('button.active');
-    if (act && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, act.offsetLeft - nav.offsetLeft - 10);
+    main.append(h('h1', { text: t('tab.' + S.tab) }));
     ({ dash: viewDash, zones: viewZones, programs: viewPrograms, history: viewHistory, config: viewConfig, system: viewSystem }[S.tab] || viewDash)(main);
     for (const u of S.updaters) u();
     S.renderedTab = viewKey();
@@ -1145,6 +1198,7 @@
     render();
   }
 
+  $('logo').append(ico('logo'));
   $('stop-all').addEventListener('click', stopAll);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });

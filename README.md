@@ -193,7 +193,8 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 
 | Wersja | Gdzie | Status |
 |---|---|---|
-| 0.5.0-rc.6 | tag `v0.5.0-rc.6`, *pre-release* | `UNVERIFIED_HARDWARE` — reguły dni podlewania, okres w roku, korekta miesięczna i sekcji (ADR-047/048) oraz wszystko z 0.5.0-rc.5; HIL-28…30 nie były jeszcze wykonane, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
+| 0.5.0-rc.7 | tag `v0.5.0-rc.7`, *pre-release* | `UNVERIFIED_HARDWARE` — panel sterownika w stylu serwera (ADR-049) oraz wszystko z 0.5.0-rc.6; HIL-28…30 nie były jeszcze wykonane, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” |
+| 0.5.0-rc.6 | tag `v0.5.0-rc.6`, *pre-release* | zastąpiona przez 0.5.0-rc.7 — reguły dni podlewania, okres w roku, korekta miesięczna i sekcji (ADR-047/048); na płytce HIL-33 pass |
 | 0.5.0-rc.5 | tag `v0.5.0-rc.5`, *pre-release* | zastąpiona przez 0.5.0-rc.6 — poprawka aktualizacji firmware przy włączonym MQTT (ADR-046); na płytce HIL-31 i HIL-32 pass, HIL-33 częściowo (z serwera) |
 | 0.5.0-rc.4 | tag `v0.5.0-rc.4`, *pre-release* | zastąpiona przez 0.5.0-rc.5 — przycisk uzbrojenia i osobny kolor diody dla każdego trybu (ADR-045). **Aktualizacja z tej wersji wymaga wyłączenia MQTT na czas wysyłania** |
 | 0.5.0-rc.3 | tag `v0.5.0-rc.3`, *pre-release* | zastąpiona przez 0.5.0-rc.4 — poprawka MQTT w czasie podlewania (ADR-044), HIL-31 pass. **Aktualizacja z tej wersji wymaga wyłączenia MQTT na czas wysyłania** |
@@ -229,7 +230,7 @@ Pełny indeks według odbiorcy: **[docs/README.md](docs/README.md)**. Najczęśc
 - **Rozwój:** [CONTRIBUTING.md](CONTRIBUTING.md) opisuje środowisko, testy i zasady. Projekt jest rozwijany
   z pomocą Claude Code — [docs/development/AI_WORKFLOW.md](docs/development/AI_WORKFLOW.md).
 - **Licencja:** [Apache License 2.0](LICENSE). Dołączony kod firm trzecich zachowuje własne licencje
-  (cJSON — MIT, [`REUSE.toml`](REUSE.toml)). Licencje komponentów w obrazach firmware opisuje
+  (cJSON — MIT, ikony Lucide — ISC/MIT, [`REUSE.toml`](REUSE.toml)). Licencje komponentów w obrazach firmware opisuje
   `THIRD_PARTY_NOTICES.md` w każdym wydaniu.
 - **Gwarancja:** oprogramowanie jest dostarczane „tak jak jest”, bez gwarancji (sekcje 7–8 licencji). Sterowanie
   wodą wymaga niezależnego zabezpieczenia hydraulicznego.

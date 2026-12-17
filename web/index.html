@@ -2,8 +2,10 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f6faf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#070f0b" media="(prefers-color-scheme: dark)">
 <title>GardenControl</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="app.css">
@@ -12,18 +14,21 @@
 </head>
 <body>
 <div id="sim-banner" class="sim-banner" hidden></div>
-<header class="top">
+<div class="shell">
   <div class="brand">
-    <span id="title">GardenControl</span>
-    <span id="hw-badge" class="badge warn" hidden></span>
-    <span id="mode-badge" class="badge" hidden></span>
+    <span id="logo" class="logo" aria-hidden="true"></span>
+    <div><strong>GardenControl</strong><small id="device-name"></small></div>
   </div>
-  <button id="stop-all" class="stop" type="button" hidden>STOP</button>
-</header>
-<div id="conn" class="conn" hidden></div>
-<nav id="tabs" class="tabs" hidden></nav>
-<main id="view"><p class="muted">…</p></main>
-<div id="toast" class="toast" hidden></div>
+  <div class="badges">
+    <span id="mode-badge" class="badge" hidden></span>
+    <span id="hw-badge" class="badge warn" hidden></span>
+  </div>
+  <div class="stopbar"><button id="stop-all" class="stop" type="button" hidden></button></div>
+  <nav id="tabs" class="tabs" hidden></nav>
+  <div id="conn" class="conn" hidden></div>
+  <main id="view"><p class="muted">…</p></main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
 <noscript>JavaScript is required / Wymagany JavaScript.</noscript>
 </body>
 </html>

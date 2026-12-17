@@ -493,3 +493,19 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
     uruchomić ręcznie o każdej porze roku.
 - Konsekwencje: `step_skipped_adjust` i `step_clamped_max` podają w `detail` korektę łączną. Firmware do 0.5.0-rc.5
   ignoruje nowe pola (zostaje korekta globalna). Testy: `tests/test_adjust.cpp`, `test_misc.py`.
+
+## ADR-049 — Panel sterownika w stylu serwera, bez jego technologii (2026-12-17)
+- Kontekst: właściciel chce, żeby panel sterownika wyglądał podobnie do GardenControl Server, jeszcze w 0.5.0, ale bez
+  statystyk i innych funkcji serwera.
+- Decyzja:
+  - Wspólny jest wygląd (kolory, kształty, ikony, sposób zapisu czasu), nie kod. Panel zostaje zwykłym HTML/CSS/JS bez
+    zależności i bez etapu budowania: ma działać także wtedy, gdy serwer i Internet nie działają.
+  - Wzorcem kolorów jest `server/frontend/src/index.css`; `web/app.css` ma je przeliczone na hex/rgb, bo starsze
+    telefony nie znają `oklch`. Zmiana kolorów serwera wymaga ręcznej zmiany w panelu.
+  - Czcionka systemowa: czcionka serwera ważyłaby więcej niż cały panel. Ikony to kontury Lucide wpisane w `web/app.js`
+    (licencja w `third_party/lucide/LICENSE`, w wydaniu `THIRD_PARTY_NOTICES.md`).
+  - Nie przenosimy funkcji serwera: statystyk, mapy, wykresów, kalendarza.
+- Odrzucone: wbudowanie interfejsu serwera (React, ponad 300 KB po kompresji). Zmieściłby się w partycji, ale panel
+  awaryjny ma być mały i prosty.
+- Konsekwencje: pliki panelu po kompresji 36 → 41 KB, obraz większy o tyle samo. Liczba i częstotliwość zapytań do
+  sterownika bez zmian.

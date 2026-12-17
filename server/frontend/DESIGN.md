@@ -1,6 +1,6 @@
 # GardenControl Server — system wizualny panelu
 
-Krótki opis zasad wyglądu i zachowania panelu serwera (`server/frontend`). Dotyczy tylko panelu serwera. Panel wbudowany w sterownik (`web/`) ma własny, minimalny styl.
+Krótki opis zasad wyglądu i zachowania panelu serwera (`server/frontend`). Dotyczy tylko panelu serwera. Panel wbudowany w sterownik (`web/`) ma ten sam wygląd, ale własny, mały kod bez zależności (ADR-049): po zmianie kolorów w `src/index.css` przelicz je też w `web/app.css`.
 
 ## Kierunek
 

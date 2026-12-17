@@ -15,6 +15,19 @@ SPDX-FileCopyrightText = "2009-2017 Dave Gamble and cJSON contributors"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
+path = "third_party/lucide/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Lucide Icons and Contributors", "2013-present Cole Bemis"]
+SPDX-License-Identifier = "ISC AND MIT"
+
+# Icon outlines of the controller panel (Lucide, three of them from Feather).
+[[annotations]]
+path = "web/app.js"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 The GardenControl Authors", "2026 Lucide Icons and Contributors", "2013-present Cole Bemis"]
+SPDX-License-Identifier = "Apache-2.0 AND ISC AND MIT"
+
+[[annotations]]
 path = "server/frontend/public/licenses/PlusJakartaSans-OFL-1.1.txt"
 precedence = "override"
 SPDX-FileCopyrightText = "2020 The Plus Jakarta Sans Project Authors"

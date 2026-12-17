@@ -40,6 +40,7 @@ NOTICES = [
     ("FreeRTOS Kernel", "MIT", "all", ("file", "IDF/components/freertos/FreeRTOS-Kernel/LICENSE.md")),
     ("lwIP", "BSD-3-Clause", "all", ("file", "IDF/components/lwip/lwip/COPYING")),
     ("cJSON 1.7.19", "MIT", "all", ("file", "IDF/components/json/cJSON/LICENSE")),
+    ("Lucide icons 1.89.0 (controller panel)", "ISC AND MIT", "controller", ("file", "REPO/third_party/lucide/LICENSE")),
     ("http_parser", "MIT", "controller", ("file", "IDF/components/http_parser/LICENSE.txt")),
     ("TLSF allocator", "BSD-3-Clause", "all", ("bsd3", "IDF/components/heap/tlsf/tlsf.c")),
     ("Xtensa HAL (Cadence)", "MIT", "all", ("header", "IDF/components/xtensa/include/xtensa/hal.h")),
@@ -76,7 +77,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 def notice_text(src, tc_licenses):
     kind, path = src
-    path = path.replace("IDF/", IDF + "/").replace("TC/", tc_licenses + "/")
+    path = path.replace("IDF/", IDF + "/").replace("TC/", tc_licenses + "/").replace("REPO/", root + "/")
     text = open(path, encoding="utf-8", errors="replace").read()
     if kind == "bsd3":
         # Source carries only an SPDX tag: copyright line from the file + the standard SPDX text.
