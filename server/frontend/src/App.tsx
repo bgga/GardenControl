@@ -11,7 +11,7 @@ import { DevicesPage } from "@/pages/Devices";
 import { DevicePage } from "@/pages/Device";
 import { HistoryPage } from "@/pages/History";
 import { CalendarPage } from "@/pages/Calendar";
-import { MapPage } from "@/pages/MapView";
+import { MapPage } from "@/pages/map/MapPage";
 import { AlarmsPage } from "@/pages/Alarms";
 import { SettingsPage } from "@/pages/Settings";
 

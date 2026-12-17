@@ -206,6 +206,17 @@ def test_firmware_version_refreshed_over_rest(admin, device):
     assert wait_for(lambda: c.get("/api/devices/gc-fake01").json()["fw_version"] == "9.9.9-test", timeout=6)
 
 
+def test_rest_only_device_keeps_the_start_of_every_program(admin, device):
+    """Without MQTT program topics the starts come from GET status; they used to collapse into one `next_run`."""
+    app, c = admin
+    assert adopt(c).status_code == 200
+    device.next_runs = [{"program_id": 1, "utc": 1797571200}, {"program_id": 2, "utc": 1797500000}, {"program_id": 3, "utc": None}]
+    want = [{"id": 1, "running": False, "next_run": "2026-12-18T05:20:00Z"},
+            {"id": 2, "running": False, "next_run": "2026-12-17T09:33:20Z"}, {"id": 3, "running": False, "next_run": None}]
+    assert wait_for(lambda: c.get("/api/devices/gc-fake01").json()["programs"] == want, timeout=6)
+    assert c.get("/api/devices/gc-fake01").json()["state"]["next_run"] == "2026-12-17T09:33:20Z"
+
+
 def test_hardware_status_refreshed_over_rest(admin, device):
     """ADR-037: the HIL_VALIDATED badge of a REST-only controller comes from GET status, not only MQTT meta."""
     app, c = admin

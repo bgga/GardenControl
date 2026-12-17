@@ -2,7 +2,7 @@ import { CalendarClock, CalendarDays, Clock, Droplets, ListOrdered, Pencil, Repe
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { errorText } from "@/lib/commands";
-import { dateTime, dayText, durationText, number } from "@/lib/format";
+import { dateTime, dayTime, durationText, number } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 import { adjustedSeconds, controllerMonth, dayRuleText, monthAdjustPct, monthName } from "@/lib/schedule";
@@ -214,7 +214,7 @@ function Overview({ d, cfg }: { d: Device; cfg: ControllerConfig }) {
         icon={CalendarClock}
         tone={stopped ? "warning" : at ? "primary" : "muted"}
         label={t("dash.kpi.next")}
-        value={at ? `${dayText(at, lang)}, ${at.toLocaleTimeString(lang === "pl" ? "pl-PL" : "en-GB", { hour: "2-digit", minute: "2-digit" })}` : t("common.none")}
+        value={at ? dayTime(at.getTime() / 1000, lang) : t("common.none")}
         sub={stopped ? t("cfg.schedule_stopped", { mode: tr("mode", d.state?.mode) }) : cfg.programs.find((p) => p.id === next?.id)?.name}
       />
       <StatCard icon={ListOrdered} tone="primary" label={t("cfg.programs_on")} value={on(cfg.programs)} />

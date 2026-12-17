@@ -618,7 +618,12 @@ class Manager:
                       "detail": a.get("detail", "")} for a in alarms]
         if from_rest:
             cur = st.get("current") if isinstance(st.get("current"), dict) else None
-            next_runs = [n.get("utc") for n in st.get("next_runs", []) if isinstance(n, dict) and n.get("utc")]
+            starts = {_int(n.get("program_id")): _utc(n.get("utc")) for n in st.get("next_runs", []) if isinstance(n, dict)}
+            next_runs = [utc for utc in starts.values() if utc]
+            # Per program as over MQTT: without this a REST-only controller shows no programs and no planned starts.
+            rt.programs = {pid: {"running": bool(cur and cur.get("program_id") == pid),
+                                 "next_run": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(utc)) if utc else None}
+                           for pid, utc in starts.items() if pid}
             rt.state = {
                 "mode": st.get("mode"), "phase": st.get("phase"), "armed": st.get("armed"),
                 "zone_id": cur.get("zone_id", 0) if cur else 0, "program_id": cur.get("program_id", 0) if cur else 0,
