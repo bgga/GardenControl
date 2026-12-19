@@ -305,7 +305,7 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
   a przed zaworem; woda z wodociągu, w przyszłości może też zbiornik na deszczówkę z pompą; „jakiś zawór na pewno będzie”.
   Czy zawór główny będzie elektrozaworem sterowanym przez sterownik i czy przed filtrem? Tylko wtedy odcinek z czujnikiem
   da się sam zamknąć i sprawdzić na wycieki spadkiem ciśnienia. Punkt odniesienia ciśnienia osobny dla każdego źródła
-  wody. Moduł 25821: wersja zwykła czy (B) — do odczytania z obudowy.
+  wody. Moduł 25821: wersja zwykła, „V3” (zdjęcia właściciela, 2026-12-19; `HARDWARE.md`).
 - Czy potrzebna jest rola tylko-do-odczytu w panelu sterownika (P1)?
 
 ## Następne kroki

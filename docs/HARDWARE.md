@@ -50,7 +50,13 @@ Moduł **Waveshare Modbus RTU Analog Input 8CH, SKU 25821:** 8 wejść 12-bit, w
 przy każdym wejściu założona), wersja (B) fabrycznie 0–10 V. Rejestry: wejścia FC04 `0x0000`–`0x0007`, zakresy FC03
 `0x1000`–`0x1007` (0: 0–5 V / B 0–10 V, 1: 1–5 V / B 2–10 V, 2: 0–20 mA, 3: 4–20 mA, 4: kod 0–4096), adres `0x4000`,
 wersja `0x8000`. Opis parzystości w rejestrze `0x2000` jest na wiki sprzeczny (even i odd zamienione), więc firmware
-go nie używa. Podłączenie czujnika 4–20 mA: osobny etap, po ustaleniu jego zasilania i liczby przewodów.
+go nie używa. Podłączenie czujnika 4–20 mA: osobny etap (czujnik dwuprzewodowy, zasilanie 8–32 V według aukcji).
+
+Egzemplarz właściciela (zdjęcia obudowy i płytki, 2026-12-19): naklejka „V3”, na PCB „Rev 3.0”. Wersja zwykła, nie (B):
+tabela na obudowie podaje 0–5 V, 1–5 V, 0–20 mA i 4–20 mA, a rezystory pomiarowe mają oznaczenie `2490` (249 Ω; (B) ma
+499 Ω). Wszystkie 8 zworek wejść w pozycji `ON`, czyli pomiar prądu. Na złączu `120R` nie ma zworki, więc rezystor
+końcowy jest odłączony. Zaciski: góra `7~36V`, `GND`, `AI1+`…`AI4-`; dół `A+`, `B-`, `AI5-`…`AI8+`; osobnego zacisku masy
+RS485 nie ma. Wiki nie opisuje różnic między rewizjami sprzętu i podaje jeden protokół („V2”).
 
 ## Źródła do analizy
 - https://www.waveshare.com/wiki/ESP32-S3-ETH-8DI-8RO (schemat, demo, resources)
