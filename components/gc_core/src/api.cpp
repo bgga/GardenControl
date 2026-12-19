@@ -2,6 +2,7 @@
 
 #include "gc/crypto.hpp"
 #include "gc/ota.hpp"
+#include "gc/sensors.hpp"
 
 #include <algorithm>
 
@@ -483,7 +484,7 @@ HttpResponse ApiRouter::apply(ConfigPtr next, uint32_t expected, Origin origin) 
 // STOP button, or point MQTT at its own listener and receive the stored broker password). An API token - the
 // optional server - may edit zones, programs, adjustment, names and time; it sends these sections back unchanged.
 static const char* const kSessionOnlySections[] = {"inputs", "master", "limits", "network", "mqtt", "power_loss",
-                                                   "rain",   "rs485"};
+                                                   "rain",   "rs485",  "sensors"};
 
 static std::string changed_session_only_sections(const Config& current, const Config& next) {
     Json a = config_to_json(current);
@@ -658,6 +659,8 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
             auto s = engine_.snapshot();
             Json j = status_json(*s, now, info_);
             if (hooks_.signals_status) hooks_.signals_status(j.get());
+            if (hooks_.rs485 && s->config && !s->config->sensors.empty())
+                cJSON_AddItemToObject(j.get(), "sensors", sensors_json(*s->config, hooks_.rs485->status()).release());
             return ok_json(std::move(j));
         }
         if (n == 1 && seg[0] == "zones") return ok_json(zones_json(*engine_.snapshot(), now));
@@ -673,7 +676,11 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         }
         if (n == 1 && seg[0] == "rs485") {
             if (!hooks_.rs485) return error(501, "not_implemented");
-            return ok_json(rs485_json(hooks_.rs485->status(), info_.simulated));
+            const Rs485Status bus = hooks_.rs485->status();
+            Json j = rs485_json(bus, info_.simulated);
+            if (ConfigPtr c = engine_.snapshot()->config)
+                cJSON_AddItemToObject(j.get(), "sensors", sensors_json(*c, bus).release());
+            return ok_json(std::move(j));
         }
         return error(404, "not_found");
     }
@@ -758,6 +765,21 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         jget_int(body.get(), "last", 1, kMaxRs485Address, last, errs, "", false);
         std::string e = errs.empty() ? hooks_.rs485->request_scan(static_cast<uint32_t>(first), static_cast<uint32_t>(last))
                                      : std::string("bad_request");
+        if (!e.empty()) return error(e == "bad_request" ? 400 : 409, e.c_str());
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", true);
+        return ok_json(std::move(o));
+    }
+    if (n == 2 && seg[0] == "rs485" && seg[1] == "assign") {
+        // Moves an analog input module to a free address in the background (ADR-056), progress in GET rs485. The panel
+        // stores the new address in the configuration, so refuse whenever that could not be saved.
+        if (!hooks_.rs485) return error(501, "not_implemented");
+        if (principal(r, now) != Principal::Session) return error(403, "session_required", "local admin session required");
+        int64_t address = 0;
+        if (!jget_int(body.get(), "address", 1, kMaxRs485Address, address, errs, "", true)) return validation_error(errs);
+        auto s = engine_.snapshot();
+        if (s->phase != Phase::Idle || s->has_current || !s->queue.empty()) return error(409, "busy");
+        std::string e = hooks_.rs485->request_assign(static_cast<uint32_t>(address));
         if (!e.empty()) return error(e == "bad_request" ? 400 : 409, e.c_str());
         Json o = Json::object();
         jadd_bool(o.get(), "ok", true);

@@ -89,6 +89,11 @@
     return [[Math.floor(sec / 3600), 'h'], [Math.floor((sec % 3600) / 60), 'min'], [sec % 60, 's']]
       .filter(([n]) => n).map(([n, u]) => n + ' ' + u).join(' ') || '0 s';
   }
+  const fmtNum = (v, d) => v.toLocaleString(S.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // Analog sensors (ADR-054): the pressure, or why there is none.
+  const sensorValue = (s) => (s.state === 'ok' ? fmtNum(s.mbar / 1000, 2) + ' bar' : '—');
+  const sensorDot = (s) => ({ ok: 'ok', waiting: '', off: '' }[s.state] ?? 'bad');
+  const sensorCurrent = (s) => (s.current_ua === undefined ? '' : fmtNum(s.current_ua / 1000, 2) + ' mA');
   function tzName() { return (S.status && S.status.time && S.status.time.tz) || undefined; }
   let fmtCache = { key: '', f: null };  // Intl.DateTimeFormat construction is expensive (history rows)
   function fmtTime(utc) {
@@ -138,6 +143,21 @@
     const m = c.adjust_monthly && c.adjust_monthly.enabled ? c.adjust_monthly.pct[Number(localDate().month) - 1] : 100;
     const pct = (v) => (v == null ? 100 : v);
     return Math.min(z.max_s, Math.floor((step.duration_s * pct(c.adjust_pct) * pct(z.adjust_pct) * m + 500000) / 1000000));
+  }
+  // The panel is served over plain HTTP, where browsers offer no navigator.clipboard: select a hidden field instead.
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall through */ }
+    }
+    const ta = h('textarea', { readonly: true, 'aria-hidden': 'true', class: 'offscreen' });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);  // iOS
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
   }
   let toastTimer = null;
   function toast(msg, bad) {
@@ -444,6 +464,16 @@
       }
       alBody.append(ul, h('div', { class: 'row' }, h('button', { class: 'btn', text: t('alarm.ack_all'), onclick: () => cmd('POST', 'alarms/ack_all', {}) })));
     };
+    // Analog sensors (ADR-054); the card is there only when the controller has some.
+    const snBody = h('div');
+    const snCard = h('section', { class: 'card', hidden: true }, h('h2', { text: t('sens.title') }), snBody);
+    const upSensors = () => {
+      const list = (S.status && S.status.sensors) || [];
+      snCard.hidden = !list.length;
+      clear(snBody).append(h('ul', { class: 'list' }, list.map((s) => h('li', null,
+        h('div', { class: 'row between' }, h('span', { text: s.name }), h('strong', { class: 'reading', text: sensorValue(s) })),
+        s.state === 'ok' ? null : h('div', { class: 'small' + (sensorDot(s) ? ' errors' : ' muted'), text: t('sens.state.' + s.state) })))));
+    };
     // Next runs
     const nrBody = h('div');
     const nrCard = h('section', { class: 'card' }, h('h2', { text: t('dash.next') }), nrBody);
@@ -483,8 +513,8 @@
       }
       ioBody.append(ins);
     };
-    main.append(h('div', { class: 'cols' }, h('div', null, stateCard, modeCard, testCard), h('div', null, alCard, nrCard), h('div', null, ioCard)));
-    S.updaters.push(upState, upMode, upTest, upAlarms, upNext, upIo);
+    main.append(h('div', { class: 'cols' }, h('div', null, stateCard, modeCard, testCard), h('div', null, alCard, snCard, nrCard), h('div', null, ioCard)));
+    S.updaters.push(upState, upMode, upTest, upAlarms, upSensors, upNext, upIo);
     let lastSec = -1;
     clearInterval(S.dashTick);  // exactly one countdown timer, whatever the number of re-renders
     S.dashTick = setInterval(() => {
@@ -680,6 +710,11 @@
   function bindNum(obj, key, attrs) {
     return h('input', Object.assign({ type: 'number', value: String(obj[key]), oninput: (e) => { obj[key] = e.target.value === '' ? null : Number(e.target.value); markDirty(); } }, attrs || {}));
   }
+  // Pressure is kept in millibars and edited in bars.
+  function bindBar(obj, key, attrs) {
+    return h('input', Object.assign({ type: 'number', step: 'any', value: obj[key] == null ? '' : String(obj[key] / 1000),
+      oninput: (e) => { obj[key] = e.target.value === '' ? null : Math.round(Number(e.target.value) * 1000); markDirty(); } }, attrs || {}));
+  }
   function bindBool(obj, key, label) {
     return h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: !!obj[key], onchange: (e) => { obj[key] = e.target.checked; markDirty(); } }), label);
   }
@@ -695,7 +730,7 @@
   // Validation paths look like "programs[1].steps[0].duration_s" or "mqtt.host": the first segment names the card.
   function cfgPageOf(path) {
     const head = String(path || '').split(/[.[]/)[0];
-    return { zones: 'zones', programs: 'programs', inputs: 'inputs', network: 'net', mqtt: 'net', signals: 'signals', rain: 'inputs', rs485: 'rs485' }[head] || 'general';
+    return { zones: 'zones', programs: 'programs', inputs: 'inputs', network: 'net', mqtt: 'net', signals: 'signals', rain: 'inputs', rs485: 'rs485', sensors: 'rs485' }[head] || 'general';
   }
   const EDIT_TABS = ['config', 'rs485'];
   function startEdit() {
@@ -974,11 +1009,11 @@
   // ---------------------------------------------------------------- RS485 field bus (ADR-052)
   // The form edits S.edit.rs485 like a configuration subpage; GET rs485 refreshes only the live parts (bus state,
   // readings, scan), so a field being typed in is never rebuilt.
+  const RS_FACTORY = 1;  // kRs485FactoryAddress in the firmware
   const RS_DEFAULT = { enabled: false, baud: 9600, parity: 'none', modules: [] };
   function rsReading(ch) {
-    const n = (v, d) => v.toLocaleString(S.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
-    if (ch.unit === 'uA') return n(ch.value / 1000, 2) + ' mA';
-    if (ch.unit === 'mV') return n(ch.value / 1000, 3) + ' V';
+    if (ch.unit === 'uA') return fmtNum(ch.value / 1000, 2) + ' mA';
+    if (ch.unit === 'mV') return fmtNum(ch.value / 1000, 3) + ' V';
     return String(ch.value) + (ch.unit ? '' : ' ?');  // raw code; "?" = range not read yet
   }
   const rsVersion = (v) => (v ? ' · ' + t('rs.version', { v: (v / 100).toFixed(2) }) : '');
@@ -987,6 +1022,7 @@
     const c = startEdit();
     if (!c.rs485) c.rs485 = JSON.parse(JSON.stringify(RS_DEFAULT));  // imported from older firmware
     const rs = c.rs485;
+    if (!c.sensors) c.sensors = [];
     const updates = [];  // called with the answer of GET rs485
     const tag = (el, cls, text) => { clear(el).append(h('span', { class: 'dot ' + cls, 'aria-hidden': 'true' }), text); };
 
@@ -1006,10 +1042,51 @@
         F(t('rs.parity'), bindSelect(rs, 'parity', ['none', 'even', 'odd'].map((p) => [p, t('rs.parity.' + p)])))),
       h('p', { class: 'muted small', text: t('rs.bus_note') }), busStats);
 
-    const addModule = (address) => {
-      rs.modules.push({ address, name: t('rs.new_name', { a: address }), type: 'analog8', enabled: true });
-      markDirty(); render();
+    const newModule = (address) => ({ address, name: t('rs.new_name', { a: address }), type: 'analog8', enabled: true });
+    const addModule = (address) => { rs.modules.push(newModule(address)); markDirty(); render(); };
+    // Saves one change at once, on top of the stored configuration; unsaved edits in the form get it too and stay unsaved.
+    const saveNow = async (change, done) => {
+      if (!S.dirty) await loadConfig();  // with unsaved edits a change made elsewhere must still end in a conflict
+      const next = JSON.parse(JSON.stringify(S.cfg));
+      for (const x of [next, S.edit]) {
+        if (!x) continue;
+        if (!x.rs485) x.rs485 = JSON.parse(JSON.stringify(RS_DEFAULT));
+        change(x.rs485, x.sensors || (x.sensors = []));
+      }
+      const r = await api('PUT', 'config', { expected_revision: S.cfgRev, config: next });
+      if (!r.ok) { markDirty(); toast(errText(r), true); render(); return; }  // the change is in the form: Save tries again
+      await loadConfig();
+      if (!S.dirty) S.edit = null;
+      toast(done); render();
     };
+    // New modules all answer at the factory address, so the controller moves each one to a free address (ADR-056). It
+    // confirms the new address on the bus before the configuration changes.
+    const moveModule = async (from, change, done) => {
+      if (S.rsMoving) return;
+      S.rsMoving = true;
+      apply();
+      let a = null;
+      const r = await api('POST', 'rs485/assign', { address: from });
+      if (!r.ok) toast(errText(r), true);
+      for (let i = 0; r.ok && i < 40; i++) {
+        await new Promise((ok) => setTimeout(ok, 500));
+        const s = await api('GET', 'rs485');
+        if (s.ok) { S.rsLive = s.data; a = s.data.assign; if (a.state !== 'running') break; }
+      }
+      S.rsMoving = false;
+      if (a && a.state === 'done') await saveNow((bus2, sens) => change(bus2, sens, a.to), t(done, { a: a.to }));
+      else if (r.ok) toast(t('rs.assign.' + ((a && a.error) || 'module_lost')), true);
+      apply();
+    };
+    const addFound = (address) => {
+      const add = (b, to) => { if (!b.modules.some((m) => m.address === to)) b.modules.push(newModule(to)); };
+      if (address === RS_FACTORY) moveModule(address, (b, sens, to) => add(b, to), 'rs.added_at');
+      else saveNow((b) => add(b, address), t('rs.added_at', { a: address }));
+    };
+    const leaveFactory = () => moveModule(RS_FACTORY, (b, sens, to) => {
+      for (const m of b.modules) if (m.address === RS_FACTORY) m.address = to;
+      for (const s of sens) if (s.module === RS_FACTORY) s.module = to;
+    }, 'rs.moved_to');
     const inList = (a) => rs.modules.some((m) => m.address === a);
     const canAdd = rs.modules.length < 8;
 
@@ -1024,7 +1101,8 @@
     updates.push((d) => {
       const s = d.scan, on = d.bus === 'ok';
       quick.disabled = full.disabled = !on || s.state === 'running';
-      const key = JSON.stringify([on, s]);
+      if (S.rsMoving) quick.disabled = full.disabled = true;
+      const key = JSON.stringify([on, s, !!S.rsMoving]);
       if (key === scanKey) return;
       scanKey = key;
       clear(scanOut);
@@ -1041,7 +1119,7 @@
             h('div', { class: 'small muted', text: t('rs.type.' + f.type) + rsVersion(f.version) })),
           f.type !== 'analog8' ? h('span', { class: 'badge', text: t('rs.unsupported') })
             : inList(f.address) ? h('span', { class: 'badge ok', text: t('rs.listed') })
-              : h('button', { class: 'btn', disabled: !canAdd, text: t('rs.add'), onclick: () => addModule(f.address) }))))));
+              : h('button', { class: 'btn', disabled: !canAdd || !!S.rsMoving, text: t(S.rsMoving ? 'rs.assigning' : 'rs.add'), onclick: () => addFound(f.address) }))))));
       } else if (s.state === 'done') scanOut.append(h('p', { text: t('rs.scan_none') }));
       if (s.garbled) scanOut.append(h('p', { class: 'errors', text: t('rs.scan_garbled', { n: s.garbled }) }));
     });
@@ -1050,8 +1128,14 @@
 
     const moduleBox = (m, i) => {
       const state = h('span', { class: 'tag' }), body = h('div');
+      // Only for the saved module: the button moves what answers on the bus, not what is typed in the form.
+      const move = h('button', { class: 'btn', text: t('rs.move'), onclick: leaveFactory });
+      const factory = h('div', { class: 'note', hidden: true }, h('p', { class: 'small', text: t('rs.factory_note') }), move);
       updates.push((d) => {
         const l = d.modules.find((x) => x.address === m.address);
+        factory.hidden = m.address !== RS_FACTORY || !l || !l.online;
+        move.disabled = !!S.rsMoving;
+        move.textContent = t(S.rsMoving ? 'rs.assigning' : 'rs.move');
         clear(body);
         if (!l) { tag(state, '', t(S.dirty ? 'rs.mod.unsaved' : d.bus === 'off' ? 'rs.mod.bus_off' : 'rs.mod.waiting')); return; }
         if (!l.enabled) { tag(state, '', t('rs.mod.disabled')); return; }
@@ -1068,7 +1152,7 @@
         h('div', { class: 'row between' }, h('strong', { text: t('rs.address_n', { a: m.address }) + ' · ' + t('rs.type.' + m.type) }), state),
         h('div', { class: 'fields' }, F(t('rs.name'), bindText(m, 'name', { maxlength: 32 })),
           F(t('rs.address'), bindNum(m, 'address', { min: 1, max: 247 })), bindBool(m, 'enabled', t('rs.mod_enabled'))),
-        body, h('div', { class: 'row' }, h('button', { class: 'btn danger', text: t('rs.remove'), onclick: () => { rs.modules.splice(i, 1); markDirty(); render(); } })));
+        factory, body, h('div', { class: 'row' }, h('button', { class: 'btn danger', text: t('rs.remove'), onclick: () => { rs.modules.splice(i, 1); markDirty(); render(); } })));
     };
     const freeAddress = () => { let a = 1; while (inList(a)) a++; return a; };
     const modules = h('section', { class: 'card' },
@@ -1076,11 +1160,61 @@
         h('button', { class: 'btn', disabled: !canAdd, text: t('rs.add_manual'), onclick: () => addModule(freeAddress()) })),
       rs.modules.length ? rs.modules.map(moduleBox) : h('p', { class: 'muted', text: t('rs.modules_none') }));
 
+    // Analog sensors on the module inputs (ADR-054). The firmware converts the current; this form only edits.
+    const sensorBox = (s, i) => {
+      const state = h('span', { class: 'tag' }), value = h('strong', { class: 'reading' }), current = h('span', { class: 'muted small' });
+      let live = null;
+      const zero = h('button', { class: 'btn', disabled: true, text: t('sens.zero'), onclick: () => {
+        if (!live || s.min_mbar == null || s.max_mbar == null || !confirm(t('sens.zero_confirm'))) return;
+        const off = -Math.round(s.min_mbar + (live.current_ua - 4000) * (s.max_mbar - s.min_mbar) / 16000);
+        if (Math.abs(off) > 1000) { toast(t('sens.zero_far'), true); return; }
+        s.offset_mbar = off;
+        markDirty(); render();
+      } });
+      updates.push((d) => {
+        live = d.sensors.find((x) => x.id === s.id) || null;
+        zero.disabled = !live || live.state !== 'ok';
+        value.textContent = live ? sensorValue(live) : '—';
+        current.textContent = live ? sensorCurrent(live) : '';
+        if (live) tag(state, sensorDot(live), t('sens.state.' + live.state));
+        else tag(state, '', t(S.dirty ? 'rs.mod.unsaved' : s.enabled ? 'rs.mod.waiting' : 'sens.disabled'));
+      });
+      const addresses = rs.modules.map((m) => [m.address, t('rs.address_n', { a: m.address }) + ' · ' + m.name]);
+      if (!rs.modules.some((m) => m.address === s.module)) addresses.unshift([s.module, t('sens.no_module', { a: s.module })]);
+      const pick = (key, options) => h('select', { onchange: (e) => { s[key] = Number(e.target.value); markDirty(); } },
+        options.map(([v, l]) => h('option', { value: v, text: l, selected: s[key] === v })));
+      return h('div', { class: 'sub' },
+        h('div', { class: 'row between' }, h('div', { class: 'row' }, value, current), state),
+        h('div', { class: 'fields' }, F(t('rs.name'), bindText(s, 'name', { maxlength: 32 })),
+          F(t('sens.module'), pick('module', addresses)),
+          F(t('sens.channel'), pick('channel', [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, t('rs.input', { n })]))),
+          F(t('sens.min'), bindBar(s, 'min_mbar')), F(t('sens.max'), bindBar(s, 'max_mbar')),
+          F(t('sens.offset'), bindBar(s, 'offset_mbar')), bindBool(s, 'enabled', t('rs.mod_enabled'))),
+        h('div', { class: 'row' }, zero,
+          h('button', { class: 'btn danger', text: t('sens.remove'), onclick: () => { c.sensors.splice(i, 1); markDirty(); render(); } })));
+    };
+    const addSensor = () => {
+      let id = 1, module = rs.modules[0].address, channel = 1;
+      while (c.sensors.some((s) => s.id === id)) id++;
+      for (const m of rs.modules) {
+        channel = [1, 2, 3, 4, 5, 6, 7, 8].find((n) => !c.sensors.some((s) => s.module === m.address && s.channel === n));
+        module = m.address;
+        if (channel) break;
+      }
+      c.sensors.push({ id, name: t('sens.new_name'), enabled: true, type: 'pressure', module, channel: channel || 1, min_mbar: 0, max_mbar: 16000, offset_mbar: 0 });
+      markDirty(); render();
+    };
+    const sensors = h('section', { class: 'card' },
+      h('div', { class: 'row between' }, h('h2', { text: t('sens.title') }),
+        h('button', { class: 'btn', disabled: !rs.modules.length || c.sensors.length >= 8, text: t('sens.add'), onclick: addSensor })),
+      c.sensors.length ? c.sensors.map(sensorBox) : h('p', { class: 'muted', text: t(rs.modules.length ? 'sens.none' : 'sens.need_module') }),
+      h('p', { class: 'muted small', text: t('sens.wiring') }));
+
     const wiring = h('section', { class: 'card' }, h('h2', { text: t('rs.wiring') }),
       h('ol', { class: 'steps' }, [1, 2, 3, 4, 5].map((n) => h('li', { text: t('rs.wiring.' + n) }))));
 
     main.append(h('div', { class: 'card' }, h('div', { class: 'row' }, saveButtons(), dirtyEl), cfgErrorBox()),
-      h('div', { class: 'grid two' }, bus, scan), modules, wiring);
+      h('div', { class: 'grid two' }, bus, scan), modules, sensors, wiring);
 
     const gen = S.rsGen = (S.rsGen || 0) + 1;
     const apply = () => { if (S.rsLive) for (const u of updates) u(S.rsLive); };
@@ -1120,7 +1254,14 @@
     };
     const diag = () => {
       const pre = h('pre');
-      const load = async () => { const r = await api('GET', 'diagnostics'); pre.textContent = JSON.stringify(r.data, null, 2); };
+      const copy = h('button', { class: 'btn', disabled: true, text: t('sys.copy_all'), onclick: async () => {
+        if (await copyText(pre.textContent)) toast(t('sys.copied')); else toast(t('sys.copy_failed'), true);
+      } });
+      const load = async () => {
+        const r = await api('GET', 'diagnostics');
+        pre.textContent = JSON.stringify(r.data, null, 2);
+        copy.disabled = !r.ok;
+      };
       load();
       return [
         h('section', { class: 'card' }, h('h2', { text: t('sys.signals') }), h('p', { class: 'muted small', text: t('sys.signals_note') }),
@@ -1128,7 +1269,7 @@
         S.info && S.info.device.simulated ? simPanel() : null,
         S.info && (S.info.caps || []).includes('bench_i2c_fault') ? benchPanel() : null,
         h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: t('sys.diag') }),
-          h('button', { class: 'btn', text: t('sys.refresh'), onclick: load })), pre)];
+          h('div', { class: 'row' }, copy, h('button', { class: 'btn', text: t('sys.refresh'), onclick: load }))), pre)];
     };
     const pages = { general, usage: usagePanel, tokens: tokensPanel, ota: otaPanel, diag };
     main.append(subTabs('system'), ...[(pages[S.sub.system] || general)()].flat().filter(Boolean));

@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterable
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 MIGRATIONS: dict[int, str] = {
     1: """
@@ -185,6 +185,20 @@ ALTER TABLE firmware_images ADD COLUMN source TEXT NOT NULL DEFAULT 'upload';
 ALTER TABLE firmware_images ADD COLUMN release_tag TEXT NOT NULL DEFAULT '';
 ALTER TABLE firmware_images ADD COLUMN verified INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE firmware_images ADD COLUMN kind TEXT NOT NULL DEFAULT '';
+""",
+    # 3 (0.6.0, ADR-055): sensor readings, one row per minute and watering zone (0 = all zone valves closed).
+    3: """
+CREATE TABLE sensor_minutes (
+  device_id TEXT NOT NULL,
+  sensor_id INTEGER NOT NULL,
+  ts INTEGER NOT NULL,
+  zone_id INTEGER NOT NULL DEFAULT 0,
+  n INTEGER NOT NULL,
+  sum_mbar INTEGER NOT NULL,
+  min_mbar INTEGER NOT NULL,
+  max_mbar INTEGER NOT NULL,
+  PRIMARY KEY (device_id, sensor_id, ts, zone_id)
+) WITHOUT ROWID;
 """,
 }
 

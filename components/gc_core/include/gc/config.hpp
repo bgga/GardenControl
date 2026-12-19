@@ -180,6 +180,23 @@ struct Rs485Cfg {
 };
 bool rs485_baud_supported(uint32_t baud);
 
+// Analog sensor on an input of an RS485 module (ADR-054). Informational, like the bus. None by default; missing in
+// older configurations => none.
+enum class SensorType : uint8_t { Pressure };  // pressure transmitter with a 4-20 mA output
+const char* to_string(SensorType t);
+
+struct SensorCfg {
+    uint16_t id = 0;
+    std::string name;
+    bool enabled = true;
+    SensorType type = SensorType::Pressure;
+    uint8_t module = 0;         // address of a module listed in rs485.modules
+    uint8_t channel = 0;        // input of the module, 1-based
+    int32_t min_mbar = 0;       // pressure at 4 mA
+    int32_t max_mbar = 16000;   // pressure at 20 mA
+    int32_t offset_mbar = 0;    // added to every reading (zero correction)
+};
+
 struct Config {
     uint32_t schema_version = kSchemaVersion;
     uint32_t revision = 0;
@@ -199,6 +216,7 @@ struct Config {
     PowerLossCfg power_loss;
     RainCfg rain;
     Rs485Cfg rs485;
+    std::vector<SensorCfg> sensors;
 
     const Zone* zone(uint16_t id) const;
     const Program* program(uint16_t id) const;

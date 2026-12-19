@@ -81,6 +81,8 @@ public:
     // FC03 (holding) or FC04 (input): qty 1..kMaxRegisters registers into out; untouched unless Ok.
     static constexpr uint16_t kMaxRegisters = 16;
     ModbusReply read_registers(uint8_t addr, uint8_t fc, uint16_t start, uint16_t qty, uint16_t* out);
+    // FC06, one holding register. Ok = the slave echoed the request.
+    ModbusReply write_register(uint8_t addr, uint16_t reg, uint16_t value);
     ModbusStats stats() const;
 
 private:

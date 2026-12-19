@@ -100,6 +100,16 @@ HalStatus ModbusMaster::write_coil(uint8_t addr, uint16_t coil, uint16_t value) 
     return to_hal(r);
 }
 
+ModbusReply ModbusMaster::write_register(uint8_t addr, uint16_t reg, uint16_t value) {
+    uint8_t req[8] = {addr, 0x06};
+    put16(req + 2, reg);
+    put16(req + 4, value);
+    uint8_t resp[8];
+    ModbusReply r = exchange(req, 6, resp, 8);
+    if (r == ModbusReply::Ok && std::memcmp(resp, req, 8) != 0) r = bad_reply();
+    return r;
+}
+
 HalStatus ModbusMaster::read_coils(uint8_t addr, uint16_t start, uint16_t qty, uint32_t& bits) {
     if (qty == 0 || qty > 32) return HalStatus::Error;
     uint8_t req[8] = {addr, 0x01};

@@ -284,10 +284,13 @@ int main(int argc, char** argv) {
         drivers.push_back(ext.get());
     }
     // SIMULATED RS485 bus of the RS485 tab (ADR-052): an analog input module at address 1 and a relay module the
-    // firmware does not support at address 5. Faults: POST sim/rs485.
+    // firmware does not support at address 5. A second, factory-new analog module (address 1) can be plugged in.
+    // Faults and the second module: POST sim/rs485.
     struct SimRs485Port : gc::IRs485Port {
         gc::FakeAnalog8Slave analog{1};
+        gc::FakeAnalog8Slave second{1};
         gc::FakeModbusRelaySlave other{5};
+        SimRs485Port() { second.set_offline(true); }
         uint32_t byte_us = 1042;
         bool open(uint32_t baud, gc::Rs485Parity) override {
             byte_us = 10000000u / baud;
@@ -296,6 +299,13 @@ int main(int argc, char** argv) {
         void close() override {}
         size_t transact(const uint8_t* q, size_t n, uint8_t* r, size_t cap, uint32_t t) override {
             size_t got = analog.transact(q, n, r, cap, t);
+            uint8_t two[64];
+            const size_t got2 = second.transact(q, n, two, sizeof two, t);
+            if (got2 && got2 <= cap) {  // both at one address: the replies overlap on the wire
+                if (got && (got != got2 || std::memcmp(r, two, got) != 0)) two[got2 - 1] ^= 0x55;
+                std::memcpy(r, two, got2);
+                got = got2;
+            }
             if (!got) got = other.transact(q, n, r, cap, t);
             if (got) std::this_thread::sleep_for(std::chrono::microseconds(byte_us * (n + got) + 4000));
             else std::this_thread::sleep_for(std::chrono::milliseconds(t));
@@ -661,8 +671,11 @@ int main(int argc, char** argv) {
             }
             gc::jadd_int(out.get(), "offset_s", clock.offset_s());
         } else if (sub == "rs485") {
-            // The simulated analog module: cable cut (online=false) and the reading of one input.
-            bool online = true;
+            // The simulated analog module: cable cut (online=false) and the reading of one input. "second": a new
+            // module with the factory address is plugged in (true) or taken away (false).
+            bool online = true, second = false;
+            const bool has_second = cJSON_GetObjectItemCaseSensitive(body.get(), "second") != nullptr;
+            gc::jget_bool(body.get(), "second", second, errs, "", has_second);
             int64_t ch = 1, value = 0;
             const bool has_value = cJSON_GetObjectItemCaseSensitive(body.get(), "value") != nullptr;
             gc::jget_bool(body.get(), "online", online, errs, "", false);
@@ -670,6 +683,10 @@ int main(int argc, char** argv) {
             gc::jget_int(body.get(), "value", 0, 65535, value, errs, "", has_value);
             if (!errs.empty()) return gc::ApiRouter::error(400, "bad_request");
             rs485_port.analog.set_offline(!online);
+            if (has_second) {
+                if (second) rs485_port.second.set_address(gc::kRs485FactoryAddress);
+                rs485_port.second.set_offline(!second);
+            }
             if (has_value) rs485_port.analog.set_value(static_cast<uint8_t>(ch), static_cast<uint16_t>(value));
         } else if (sub == "reboot") {
             std::unique_lock<std::mutex> lk(reboot_mu);

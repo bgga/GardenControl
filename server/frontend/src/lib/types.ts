@@ -1,3 +1,5 @@
+import type { SensorView } from "./pressure";
+
 // Shapes returned by the GardenControl Server API (server/backend/gcserver/api.py, manager.summary).
 export type Role = "admin" | "operator" | "viewer";
 export interface User { id: number; username: string; role: Role; language: "pl" | "en" }
@@ -57,6 +59,7 @@ export interface Device {
   zones: ZoneView[];
   programs: { id: number; running?: boolean; next_run?: string | null }[];
   alarms: DeviceAlarm[];
+  sensors?: SensorView[]; // pressure sensors on RS485 modules, firmware from 0.6.0-rc.3
   expected: { zone_id: number; since: number; until: number } | null;
   divergence: string | null;
   config: { reported_revision: number | null; draft: { status: string; base_revision: number } | null };

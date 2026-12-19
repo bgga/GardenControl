@@ -45,9 +45,17 @@ struct FakePort : IRs485Port {
             std::memset(r, 0xA5, 7);
             return 7;
         }
-        for (IModbusTransport* s : slaves)
-            if (size_t got = s->transact(q, n, r, cap, t)) return got;
-        return 0;
+        // Every slave hears the frame; two that answer together spoil each other unless the bytes are the same.
+        size_t len = 0;
+        for (IModbusTransport* s : slaves) {
+            uint8_t one[64];
+            const size_t got = s->transact(q, n, one, sizeof one, t);
+            if (!got || got > cap) continue;
+            if (len && (len != got || std::memcmp(r, one, got) != 0)) one[got - 1] ^= 0x55;
+            std::memcpy(r, one, got);
+            len = got;
+        }
+        return len;
     }
 };
 
@@ -277,6 +285,109 @@ TEST("rs485: scan finds and identifies devices, keeps polling and never writes")
     CHECK(r.m.status().scan.found.empty());
 }
 
+namespace {
+// Runs the worker until the assignment ends; returns the number of 100 ms cycles.
+int run_assign(BusRig& r) {
+    int n = 0;
+    while (r.m.status().assign.state == Rs485AssignState::Running && n < 100) {
+        r.cycle(100);
+        ++n;
+    }
+    return n;
+}
+}  // namespace
+
+TEST("rs485: a new module leaves the factory address for the lowest free one") {
+    BusRig r;
+    FakeAnalog8Slave second(2), unlisted(3);
+    r.port.slaves.push_back(&second);
+    r.port.slaves.push_back(&unlisted);
+    CHECK_EQ(r.m.request_assign(1), "rs485_disabled");
+    r.m.configure(bus_cfg({2, 4}));  // 4 is listed but switched off at the moment
+    r.cycle();
+    CHECK_EQ(r.m.request_scan(1, 8), "");
+    CHECK_EQ(r.m.request_assign(1), "rs485_busy");
+    for (int i = 0; i < 9; ++i) r.cycle(100);
+    CHECK_EQ(r.m.status().scan.found.size(), 3u);
+    CHECK_EQ(r.m.request_assign(0), "bad_request");
+    CHECK_EQ(r.m.request_assign(248), "bad_request");
+    CHECK_EQ(r.m.request_assign(1), "");
+    CHECK_EQ(r.m.request_assign(1), "rs485_busy");
+    CHECK_EQ(r.m.request_scan(1, 8), "rs485_busy");
+    CHECK(run_assign(r) < 10);
+    const Rs485Status s = r.m.status();
+    CHECK(s.assign.state == Rs485AssignState::Done);
+    CHECK_EQ(s.assign.from, 1u);
+    CHECK_EQ(s.assign.to, 5u);  // 2 listed, 3 answers, 4 listed
+    CHECK_EQ(r.analog.address(), 5u);
+    CHECK_EQ(r.analog.writes(), 1u);
+    CHECK_EQ(second.writes() + unlisted.writes(), 0u);
+    CHECK_EQ(s.scan.found[0].address, 2u);  // the search result follows the module
+    CHECK_EQ(s.scan.found[2].address, 5u);
+    CHECK(r.port.fcs == (std::set<uint8_t>{0x03, 0x04, 0x06}));
+
+    FakeAnalog8Slave third(1);  // the next new module finds the factory address free
+    r.port.slaves.push_back(&third);
+    CHECK_EQ(r.m.request_assign(1), "");
+    run_assign(r);
+    CHECK_EQ(third.address(), 6u);
+}
+
+TEST("rs485: an address is changed only for one clearly identified analog module") {
+    BusRig r;
+    FakeModbusRelaySlave relay(5);
+    r.port.slaves.push_back(&relay);
+    r.m.configure(bus_cfg({}));
+    r.cycle();
+    const auto failure = [&](uint8_t address) {
+        CHECK_EQ(r.m.request_assign(address), "");
+        run_assign(r);
+        CHECK(r.m.status().assign.state == Rs485AssignState::Failed);
+        return std::string(r.m.status().assign.error);
+    };
+    CHECK_EQ(failure(9), "no_module");
+    CHECK_EQ(failure(5), "unsupported");  // a relay module, whose address register is the same
+    r.port.noise_at = 2;                  // something disturbs address 2: not free
+    FakeAnalog8Slave twin(1);
+    twin.set_value(3, 17);
+    r.port.slaves.push_back(&twin);
+    CHECK_EQ(failure(1), "address_conflict");
+    CHECK(r.port.fcs.count(0x06) == 0);
+    CHECK_EQ(r.analog.writes() + twin.writes(), 0u);
+    twin.set_offline(true);
+    CHECK_EQ(r.m.request_assign(1), "");
+    run_assign(r);
+    CHECK_EQ(r.m.status().assign.to, 3u);
+}
+
+TEST("rs485: an address change that cannot be confirmed is reported") {
+    BusRig r;
+    r.m.configure(bus_cfg({}));
+    r.cycle();
+    r.analog.ignore_writes(true);  // acknowledges, keeps its address
+    CHECK_EQ(r.m.request_assign(1), "");
+    CHECK(run_assign(r) >= 30);
+    CHECK(r.m.status().assign.state == Rs485AssignState::Failed);
+    CHECK_EQ(std::string(r.m.status().assign.error), "not_changed");
+    CHECK_EQ(r.analog.writes(), 1u);  // never repeated
+    r.analog.ignore_writes(false);
+
+    CHECK_EQ(r.m.request_assign(1), "");
+    r.cycle(100);  // written; the module loses power before it is seen again
+    CHECK(r.m.status().assign.state == Rs485AssignState::Running);
+    r.analog.set_offline(true);
+    run_assign(r);
+    CHECK_EQ(std::string(r.m.status().assign.error), "module_lost");
+    r.analog.set_offline(false);
+
+    CHECK_EQ(r.m.request_assign(2), "");
+    Rs485Cfg off;
+    r.m.configure(off);  // bus switched off meanwhile
+    r.cycle();
+    CHECK_EQ(std::string(r.m.status().assign.error), "bus_changed");
+    CHECK_EQ(r.analog.writes(), 2u);
+}
+
 TEST("rs485: other line settings drop the scan, another module list keeps it") {
     BusRig r;
     Rs485Cfg c = bus_cfg({});
@@ -377,7 +488,32 @@ TEST("rs485: REST status, scan and session-only configuration") {
     CHECK(r.get("/api/v1/rs485").body.find("\"found\":[{\"address\":1,\"type\":\"analog8\",\"version\":100}]") !=
           std::string::npos);
 
+    // Address assignment: admin session only, refused while watering, progress in GET rs485.
+    CHECK(r.get("/api/v1/rs485").body.find("\"assign\":{\"state\":\"idle\"}") != std::string::npos);
+    HttpRequest q;
+    q.method = "POST";
+    q.path = "/api/v1/rs485/assign";
+    q.content_type = "application/json";
+    q.authorization = "Bearer " + api_token;
+    q.body = "{\"address\":1}";
+    CHECK_EQ(r.api->handle(q).status, 403);
+    CHECK_EQ(r.post("/api/v1/rs485/assign", "{}").status, 422);
+    CHECK_EQ(r.post("/api/v1/rs485/assign", "{\"address\":1}").status, 200);
+    CHECK_EQ(r.post("/api/v1/rs485/assign", "{\"address\":1}").status, 409);
+    for (int i = 0; i < 4; ++i) {
+        clock.advance_ms(200);
+        mgr.run_once();
+    }
+    CHECK(r.get("/api/v1/rs485").body.find("\"assign\":{\"state\":\"done\",\"from\":1,\"to\":2}") != std::string::npos);
+    CHECK_EQ(slave.address(), 2u);
+    CHECK_EQ(r.post("/api/v1/arm", "{\"mode\":\"manual\"}").status, 200);
+    CHECK_EQ(r.post("/api/v1/zones/1/start", "{\"request_id\":\"a1\",\"duration_s\":60}").status, 200);
+    const HttpResponse busy = r.post("/api/v1/rs485/assign", "{\"address\":2}");
+    CHECK_EQ(busy.status, 409);
+    CHECK_EQ(gctest::jstr(busy.body, "error"), "busy");
+
     gctest::EngineRig bare;
+    CHECK_EQ(bare.post("/api/v1/rs485/assign", "{\"address\":1}").status, 501);
     CHECK_EQ(bare.get("/api/v1/rs485").status, 501);
     CHECK_EQ(bare.post("/api/v1/rs485/scan").status, 501);
 }

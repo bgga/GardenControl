@@ -577,3 +577,60 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   (opóźniałby też blokadę startu, a jego zakres kończy się na 10 s).
 - Konsekwencje: po aktualizacji program z harmonogramu może się skończyć wcześniej niż dotąd, jeśli skonfigurowano czujnik
   deszczu. Nowy HIL-35, wymagany od 0.6.0. Opcja „ignoruj deszcz” dla sekcji pozostaje w backlogu.
+
+## ADR-054 — Czujnik ciśnienia 4–20 mA na module RS485 (2026-12-19)
+- Kontekst: moduł Waveshare 25821 właściciela jest wykrywany i czyta czujnik ciśnienia 0–16 bar (3,98 mA bez ciśnienia).
+  Panel pokazywał tylko miliampery. Cel właściciela: kalibracja sekcji, wykrywanie wycieków i zabrudzenia filtra.
+- Decyzja:
+  - Osobna lista `sensors` w konfiguracji (najwyżej 8): moduł, wejście, ciśnienie przy 4 i 20 mA, korekta. Moduł opisuje
+    sprzęt na magistrali, czujnik to, co jest do niego podłączone; później dojdą inne rodzaje i źródła.
+  - Przeliczanie w rdzeniu (`gc::read_sensor`), bez stanu, przy odczycie API. Liczby całkowite w milibarach, panel pokazuje
+    bary. Silnik nadal nie korzysta z magistrali: czujnik nie uruchamia ani nie zatrzymuje podlewania.
+  - Wejście modułu zostaje na 0–20 mA. Dzięki temu nie trzeba nic zapisywać w module (ADR-052), a przerwany przewód widać
+    jako prąd poniżej 3,6 mA (granica według NAMUR NE 43).
+  - Przy przerwie, końcu zakresu (20 mA, więcej moduł nie pokaże), złym zakresie i braku modułu nie ma wartości ciśnienia,
+    jest przyczyna. Odczyt minimalnie poniżej 4 mA to dolna granica zakresu, nie ciśnienie ujemne.
+  - Korekta zera jednym przyciskiem w panelu, najwyżej ±1 bar, zapisywana w konfiguracji sterownika.
+- Odrzucone: zakres 4–20 mA w module (wymaga zapisu, a producent nie opisuje, co wtedy widać przy przerwie); uśrednianie
+  (rozdzielczość to ok. 5 mbar, a wygładzanie ukryłoby szybkie zmiany przy otwieraniu zaworu).
+- Nie teraz: historia ciśnienia z pracującą sekcją, alarmy, MQTT/Home Assistant i serwer.
+- Konsekwencje: nowy HIL-36, wymagany od 0.6.0. Starsze konfiguracje wczytują się bez czujników.
+
+## ADR-055 — Ciśnienie w serwerze: odczyt przez REST, zapis co minutę z pracującą sekcją (2026-12-19)
+- Kontekst: właściciel chce historii i wykresów ciśnienia. Cel: kalibracja sekcji, wycieki, zabrudzenie filtra, więc liczy
+  się ciśnienie przy każdej sekcji z osobna i przy zamkniętych zaworach.
+- Decyzja:
+  - Źródłem jest `GET status` sterownika. Ten sam dokument podaje ciśnienie i pracującą sekcję, więc przypisanie jest
+    pewne. Sterownik z czujnikami jest odpytywany co 5 s także przy działającym MQTT, tak często jak dotąd bez MQTT;
+    podczas wysyłania firmware co 60 s.
+  - Tabela `sensor_minutes` (schemat bazy 3): suma, liczba, minimum i maksimum na minutę i sekcję, 0 = nic nie podlewa.
+    Ok. 0,5 mln wierszy na czujnik rocznie, trzymane 400 dni, żeby porównać te same miesiące.
+  - Minuty bez odczytu nie istnieją: wykres ma przerwę, nic nie jest uzupełniane ani interpolowane. Odczyt starszy niż 15 s
+    i każdy stan inny niż `ok` nie jest zapisywany.
+  - Wykres pokazuje jedną miarę; podlewanie to zacieniowane okresy, wartości według sekcji są w tabeli.
+- Odrzucone na teraz: publikacja w MQTT (wymaga zmian w firmware i protokole; potrzebna dopiero dla Home Assistant);
+  historia w sterowniku (pamięć flash jest potrzebna zdarzeniom); osobna baza szeregów czasowych.
+- Konsekwencje: historia powstaje tylko, gdy serwer działa i ma REST. Baza w schemacie 3 nie otworzy się w starszym serwerze:
+  przed aktualizacją potrzebna kopia bazy. Alarmy i wykrywanie wycieków: osobna decyzja, gdy będą dane z instalacji.
+
+## ADR-056 — Sterownik sam nadaje adresy modułom RS485 (2026-12-19)
+- Kontekst: każdy nowy moduł Waveshare ma adres 1, więc drugi nowy moduł zderzyłby się z pierwszym. Propozycja właściciela:
+  przy dodawaniu sterownik od razu zmienia adres na wolny i go zapisuje. Odczyt na płytce jest potwierdzony, czyli warunek
+  zapisu z ADR-052 jest spełniony.
+- Decyzja:
+  - „Dodaj” przy module z adresem 1 przenosi go na najniższy wolny adres od 2 i zapisuje w konfiguracji jednym kliknięciem.
+    Moduł z innym adresem jest dodawany bez zmiany. Adres 1 nigdy nie jest przydzielany, zostaje wolny dla nowych modułów.
+  - Moduł, który już jest na liście pod adresem 1, ma przycisk „Nadaj wolny adres”; jego czujniki przechodzą razem z nim.
+  - Zmiana to jeden zapis FC06 do rejestru `0x4000`, wysłany pod dotychczasowy adres, nigdy rozgłoszeniowo i bez
+    ponawiania. Wcześniej pięć odczytów wejść, odczyt zakresów i adresu: zapis idzie tylko do jednoznacznie rozpoznanego
+    modułu wejść analogowych. Adres jest wolny, gdy nie ma go na liście i dwa razy nikt na nim nie odpowiada.
+  - Sukcesem jest dopiero odczyt adresu spod nowego numeru (do 3 s), a nie odpowiedź na zapis. Konfiguracja zmienia się
+    po tym potwierdzeniu. Gdy przeglądarka zniknie między tymi krokami, moduł znajdzie wyszukiwanie.
+  - `POST rs485/assign` tylko z sesji hasła i nie w trakcie podlewania, bo nie dałoby się wtedy zapisać konfiguracji.
+- Ograniczenie: dwa nowe moduły podłączone naraz mogą odpowiadać identycznie i razem dostać ten sam adres. Różne odczyty
+  wykrywa kontrola przed zapisem (`address_conflict`), jednakowych nie da się odróżnić. Dlatego nowe moduły podłącza się po
+  jednym; mówi o tym panel.
+- Odrzucone: adres rozgłoszeniowy z przykładu producenta (zmieniłby wszystkie moduły na magistrali); samoczynna zmiana
+  adresu bez kliknięcia (sterownik nie wie, czy moduł jest jego); zmiana prędkości i zakresów wejść (niepotrzebna).
+- Konsekwencje: zastępuje w ADR-052 zasadę „tylko odczyt”: odpytywanie i wyszukiwanie nadal niczego nie zapisują. HIL-34 ma
+  nowe punkty 8 i 9.

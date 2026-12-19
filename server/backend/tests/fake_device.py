@@ -51,6 +51,7 @@ class FakeDevice:
         self.fw_version = "0.3.0-dev"
         self.hw_status = "UNVERIFIED_HARDWARE"
         self.hil_report = ""
+        self.sensors: list[dict] | None = None  # firmware from 0.6.0-rc.3
 
     # -- helpers for tests --
     def add_event(self, type_: str, utc: int, **kw) -> dict:
@@ -163,7 +164,7 @@ class FakeDevice:
                 "outputs": [{"ref": "local:1", "role": "zone", "zone_id": 1,
                              "state": "on" if self.current and self.current["zone_id"] == 1 else "off"}],
                 "alarms": self.alarms, "rain": {"configured": False, "active": False},
-                "next_runs": self.next_runs}
+                "next_runs": self.next_runs, **({"sensors": self.sensors} if self.sensors is not None else {})}
 
     @staticmethod
     def _j(obj: dict, status: int = 200) -> httpx.Response:

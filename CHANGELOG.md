@@ -7,6 +7,23 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.6.0-rc.4] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
+
+### Dodane
+- **Automatyczne adresy modułów RS485 (ADR-056):** „Dodaj” nadaje nowemu modułowi (fabrycznie adres 1) pierwszy wolny adres,
+  sprawdza go na magistrali i od razu zapisuje w konfiguracji. Moduł już dodany pod adresem 1 ma przycisk „Nadaj wolny
+  adres”; czujniki przechodzą razem z nim. Nowe moduły podłączaj po jednym. `POST rs485/assign`. Na płytce niesprawdzone
+  (HIL-34, punkty 8 i 9).
+- Panel, System → Diagnostyka: przycisk „Skopiuj wszystko” (działa też po zwykłym HTTP).
+
+## [0.6.0-rc.3] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
+
+### Dodane
+- **Czujnik ciśnienia 4–20 mA na module RS485 (ADR-054):** RS485 → „Dodaj czujnik”: moduł, wejście, ciśnienie przy 4 i 20 mA,
+  korekta i przycisk „Ustaw zero”. Pulpit pokazuje ciśnienie w barach, a gdy go nie ma, przyczynę: brak sygnału, koniec
+  zakresu, moduł nie odpowiada. Tylko informacja, bez wpływu na podlewanie. Sekcja konfiguracji `sensors`, pole `sensors`
+  w `GET status` i `GET rs485`. Prawdziwy czujnik i ciśnienie: HIL-36, wymagany od 0.6.0.
+
 ## [0.6.0-rc.2] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
 
 ### Dodane

@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import __version__, backup, firmware, stats, weather
+from . import __version__, backup, firmware, sensors, stats, weather
 from . import protocol as P
 from .db import now
 from .notify import valid_webhook
@@ -566,6 +566,19 @@ async def stats_ep(request: Request, t_from: int = 0, t_to: int = 0, group: str 
     if not (0 <= t_from < t_to <= TS_MAX):
         raise ApiError(422, "range")
     return stats.stats(c.db, t_from, t_to, group, device_id or None, c.db.get_setting("timezone", "Europe/Warsaw"))
+
+
+@router.get("/devices/{device_id}/sensors/{sensor_id}/history")
+async def sensor_history(device_id: str, sensor_id: int, request: Request, t_from: int = 0, t_to: int = 0,
+                         _u: dict = Depends(viewer)):
+    c = ctx(request)
+    _dev_or_404(c, device_id)
+    t_to = t_to or now() + 1
+    t_from = t_from or t_to - 86400
+    if not (0 <= t_from < t_to <= min(TS_MAX, t_from + CALENDAR_MAX_DAYS * 86400)):
+        raise ApiError(422, "range")
+    names = {zid: z["name"] for zid, z in c.manager.zone_names(device_id).items()}
+    return sensors.history(c.db, device_id, sensor_id, t_from, t_to, names)
 
 
 @router.get("/calendar")

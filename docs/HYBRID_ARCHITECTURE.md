@@ -77,6 +77,7 @@ flowchart LR
 
 - Kanał zdarzeń i poleceń: MQTT (QoS1, polecenia nigdy retained). Kanał danych masowych i kontroli wersji: REST v1 (konfiguracja, historia, diagnostyka). Szczegóły: `docs/PROTOCOL.md`.
 - Gdy broker jest niedostępny, serwer przełącza się na odpytywanie REST (`GET status` co 5 s) i wysyła polecenia przez REST.
+- Sterownik z czujnikami jest odpytywany przez REST co 5 s także przy działającym MQTT, bo odczyty są tylko w `GET status` (ADR-055).
 - Serwer może korzystać z istniejącego brokera (zmienne środowiskowe) albo z brokera z profilu `compose` (`mqtt`). Broker produkcyjny i jego ACL konfiguruje właściciel; serwer niczego nie zmienia w brokerze.
 
 ## 5. Zachowanie przy awariach

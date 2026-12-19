@@ -33,6 +33,7 @@
   /* Chart series (validated with the dataviz palette checks: lightness band, chroma, CVD, contrast vs card). */
   --chart-1: oklch(0.52 0.125 158);
   --chart-2: oklch(0.55 0.14 240);
+  --chart-3: oklch(0.55 0.2 345);
 }
 
 .dark {
@@ -61,6 +62,7 @@
   --glow: oklch(0.72 0.15 155 / 0.06);
   --chart-1: oklch(0.68 0.15 155);
   --chart-2: oklch(0.68 0.13 235);
+  --chart-3: oklch(0.68 0.18 345);
 }
 
 @theme inline {

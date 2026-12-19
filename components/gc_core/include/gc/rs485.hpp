@@ -1,5 +1,6 @@
 // RS485 field bus manager (ADR-052): owns the bus, polls the configured modules and scans for new ones.
-// Read-only by construction: it only ever sends FC03/FC04. Nothing in the irrigation logic waits for it.
+// Polling and scanning only read (FC03/FC04). The single write is the address of an analog input module, on an
+// explicit request (ADR-056). Nothing in the irrigation logic waits for the bus.
 //
 // One worker (FreeRTOS task on the device, std::thread in the simulator) does all bus I/O:
 //   while (m.wait()) m.run_once();
@@ -8,7 +9,7 @@
 // Register map of the Waveshare Modbus RTU Analog Input 8CH (SKU 25821), protocol V2, checked 2026-12-19:
 // https://www.waveshare.com/wiki/Modbus_RTU_Analog_Input_8CH
 //   FC04 0x0000..0x0007 = inputs 1..8 (unit depends on the range), FC03 0x1000..0x1007 = range of inputs 1..8,
-//   FC03 0x4000 = device address, FC03 0x8000 = software version x 100.
+//   FC03/FC06 0x4000 = device address (factory: 1), FC03 0x8000 = software version x 100.
 #pragma once
 
 #include <array>
@@ -34,7 +35,7 @@ public:
     virtual bool echo() const { return false; }  // the transceiver returns our own frames (dropped by the port)
 };
 
-constexpr size_t kRs485Channels = 8;
+constexpr size_t kRs485Channels = kRs485ModuleInputs;
 
 struct Rs485ModuleStatus {
     Rs485ModuleCfg cfg;
@@ -64,6 +65,20 @@ struct Rs485ScanStatus {
     std::vector<Rs485Found> found;
 };
 
+// Moving a module to a free address (ADR-056). New modules all answer at the factory address, so it is never given out
+// and every module has to leave it.
+enum class Rs485AssignState : uint8_t { Idle, Running, Done, Failed };
+
+struct Rs485AssignStatus {
+    Rs485AssignState state = Rs485AssignState::Idle;
+    uint8_t from = 0;
+    uint8_t to = 0;  // 0 until a free address is found
+    // Failed: no_module (nobody answers at `from`), unsupported (not an analog input module), address_conflict
+    // (unclear replies: probably two modules at `from`), no_free_address, not_changed (the module kept its address),
+    // module_lost (it answers at neither address), bus_changed.
+    const char* error = "";
+};
+
 enum class Rs485BusState : uint8_t { Off, Starting, Ok, PortError };
 const char* to_string(Rs485BusState s);
 
@@ -75,6 +90,7 @@ struct Rs485Status {
     ModbusStats stats;  // polling only; a scan times out on every free address by design
     std::vector<Rs485ModuleStatus> modules;
     Rs485ScanStatus scan;
+    Rs485AssignStatus assign;
 };
 
 class Rs485Manager {
@@ -85,12 +101,17 @@ public:
     static constexpr uint8_t kOfflineAfter = 3;  // consecutive polls without a valid reply
     static constexpr uint32_t kTimeoutMs = 200;
     static constexpr uint32_t kScanTimeoutMs = 100;
+    static constexpr uint32_t kAssignCheckMs = 200;    // between looks for the module at its new address
+    static constexpr uint32_t kAssignGiveUpMs = 3000;
 
     Rs485Manager(IRs485Port& port, IClock& clock);
 
     void configure(const Rs485Cfg& cfg);
     // Probes the addresses first..last in the background. "" or an error code: rs485_disabled, rs485_busy, bad_request.
     std::string request_scan(uint32_t first, uint32_t last);
+    // Moves the analog input module at `address` to the lowest free one above the factory address, in the background.
+    // The configuration is not touched: the caller stores the new address. "" or rs485_disabled, rs485_busy, bad_request.
+    std::string request_assign(uint32_t address);
     Rs485Status status() const;
 
     // Worker context. wait() returns false once stop() was requested.
@@ -109,6 +130,9 @@ private:
     void apply(const Rs485Cfg& cfg);
     void poll(size_t index, uint64_t now);
     void scan_step();
+    void assign_step(uint64_t now);
+    const char* start_assign(uint8_t from, uint8_t& to);
+    void finish_assign(const char* error);  // "" = done
 
     IRs485Port& port_;
     IClock& clock_;
@@ -118,6 +142,9 @@ private:
     bool port_open_ = false;
     uint32_t open_baud_ = 0;
     Rs485Parity open_parity_ = Rs485Parity::None;
+    bool assign_written_ = false;
+    uint64_t assign_next_ms_ = 0;
+    uint64_t assign_deadline_ms_ = 0;
 
     mutable std::mutex mu_;  // never held during bus I/O
     std::condition_variable cv_;
@@ -127,6 +154,7 @@ private:
     Rs485BusState state_ = Rs485BusState::Off;
     std::vector<Module> modules_;  // resized by the worker only
     Rs485ScanStatus scan_;
+    Rs485AssignStatus assign_;
 };
 
 // GET /api/v1/rs485 (docs/API.md).
