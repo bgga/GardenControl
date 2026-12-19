@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "gc/engine.hpp"
+#include "gc/sensor_monitor.hpp"
 #include "gc/status_json.hpp"
 
 namespace gc {
@@ -49,10 +50,14 @@ public:
     static constexpr uint32_t kMetaPeriodMs = 600000;     // retained B/meta refresh
     static constexpr uint32_t kStateRefreshMs = 300000;   // retained zone/program states re-sent unchanged
     static constexpr uint32_t kResendMinMs = 10000;       // at most one forced re-send per 10 s after a loss
+    static constexpr uint32_t kSensorPeriodMs = 10000;    // a changing value; a changed state or alarm goes out at once
+    static constexpr size_t kSensorsPerPoll = 4;          // B/sensor messages per poll (outbox bound)
 
     // `log` (optional) feeds the B/event stream (docs/PROTOCOL.md); events are pulled from the RAM log in
     // poll(), never pushed from the engine thread.
-    MqttBridge(Engine& engine, const DeviceInfo& info, IMqttTransport& t, const EventLog* log = nullptr);
+    // `sensors` (optional) adds B/sensor/<id>/state and the Home Assistant entities of the sensors (ADR-057).
+    MqttBridge(Engine& engine, const DeviceInfo& info, IMqttTransport& t, const EventLog* log = nullptr,
+               const SensorMonitor* sensors = nullptr);
 
     // Topic layout derived from the configuration (call before connecting and after config changes).
     void configure(const MqttCfg& cfg);
@@ -80,6 +85,12 @@ private:
     void publish_state(const StatusSnapshot& s, uint64_t now_ms);
     void publish_meta(const StatusSnapshot& s, uint64_t now_ms);
     void publish_events();
+    void publish_sensors(uint64_t now_ms);
+    std::string sensor_topic(uint32_t id) const { return base_ + "/sensor/" + std::to_string(id) + "/state"; }
+    std::string sensor_node() const { return cfg_.discovery_prefix + "/sensor/" + info_.device_id + "_sensor/"; }
+    void remove_sensor(uint32_t id);
+    void resend_sensors();
+    void drop_queued_entities();
     // Called with mu_ held through `lk`; the lock is released while waiting for the engine.
     void handle_command(const std::string& sub, const std::string& payload, bool dup, uint64_t now_ms,
                         std::unique_lock<std::mutex>& lk);
@@ -96,6 +107,13 @@ private:
     DeviceInfo info_;
     IMqttTransport& t_;
     const EventLog* log_;
+    const SensorMonitor* sensors_;
+    struct SensorSent {
+        std::string key;   // type, unit, state and alarm; empty = send again
+        std::string body;  // empty = never sent
+        uint64_t ms = 0;
+    };
+    std::map<uint32_t, SensorSent> sensors_sent_;
     uint32_t event_seq_ = 0;          // last event published on B/event
     uint32_t meta_revision_ = 0xFFFFFFFF;
     uint64_t meta_ms_ = 0;

@@ -634,3 +634,44 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   adresu bez kliknięcia (sterownik nie wie, czy moduł jest jego); zmiana prędkości i zakresów wejść (niepotrzebna).
 - Konsekwencje: zastępuje w ADR-052 zasadę „tylko odczyt”: odpytywanie i wyszukiwanie nadal niczego nie zapisują. HIL-34 ma
   nowe punkty 8 i 9.
+
+## ADR-057 — Dowolny liniowy czujnik 4–20 mA: profile, filtr, alarmy i Home Assistant (2026-12-19)
+- Kontekst: do modułu RS485 właściciel chce podłączać też sondy gleby i inne przetworniki, z własną skalą i bez
+  kompilacji firmware. Obecny czujnik ciśnienia ma działać dalej bez ponownej konfiguracji. Pomiary nadal tylko informują.
+- Decyzja:
+  - **Jedno przeliczanie, profile jako dane.** `scale_current()` liczy na liczbach całkowitych i zaokrągla raz; profil
+    (`sensor_profiles.cpp`) podaje jednostkę, precyzję i klasę Home Assistant. Ciśnienie zostaje w milibarach z dotychczasowym
+    zaokrąglaniem i dolną granicą, reszta w milionowych częściach jednostki. Profile podaje `GET config` (`sensor_types`), więc
+    panel i serwer nie mają własnych kopii tabeli.
+  - **Jeden zapis skali na typ.** Ciśnienie: `min_mbar`, `max_mbar`, `offset_mbar`. Pozostałe: `value_4ma`, `value_20ma`,
+    `offset`. Pola z drugiego zapisu są odrzucane, żeby dwie skale nie mogły sobie przeczyć. Ustawienia domyślne nie są
+    zapisywane, dlatego konfiguracja ciśnienia z 0.6.0-rc.4 zostaje bajt w bajt taka sama.
+  - **Stany.** Nowe typy przy 20 mA mają stan `saturated` z wartością graniczną („co najmniej tyle”), bo 100 % wilgotności
+    powietrza to zwykły odczyt; ciśnienie zachowuje `over` bez wartości. W zakresie modułu 4–20 mA producent podaje wyjście
+    4000–20000 µA, więc przerwa może wyglądać jak 4 mA: nowe typy mają wtedy stan `range_floor` bez wartości. Wartość 3600–3999 µA
+    to nadal pomiar, liczony wprost poza początek skali. `quality` (`good`, `limit`, `none`) zwalnia klienta ze znajomości stanów.
+  - **Pamięć w jednym miejscu.** `SensorMonitor` działa w zadaniu magistrali i rusza się raz na nową próbkę (numer próbki
+    nadaje `Rs485Manager`), niezależnie od zapytań. Po przerwie oraz po zmianie skali lub wejścia filtr zaczyna od nowa.
+  - **Alarmy** `sensor_low` i `sensor_high` to ostrzeżenia w istniejącej tabeli alarmów, po jednym na czujnik. Nie blokują
+    uzbrojenia. Cisza na magistrali nie kończy alarmu, a nasycenie może go zgłosić, ale nie skasować. Histereza co najmniej
+    0,1 % skali jest wymagana: bez niej szum zapisywałby zdarzenia do flash przy każdej próbce.
+  - **MQTT.** `B/sensor/<id>/state` i encje z `unique_id` `<sterownik>_sensor<id>`. Encje są pod osobnym węzłem discovery
+    `<sterownik>_sensor`, który sterownik sam subskrybuje. Dzięki temu po restarcie znajduje i kasuje encje czujników
+    usuniętych bez połączenia, a nie odbiera przy tym pozostałych encji.
+  - **Starszy klient.** `GET config` podaje `sensor_schema: 2`. Zapis bez tego pola zachowuje sekcje i pola, których klient
+    nie zna, a zapis, który usunąłby czujnik nowego typu, jest odrzucany (`old_client`). Brak `sensors` w żądaniu znaczy „bez zmian”,
+    usuwa dopiero `[]`.
+  - **Serwer może zmieniać czujniki tokenem API.** Sekcja `sensors` przestaje być chroniona sesją hasła, bo żaden odczyt nie
+    wpływa na podlewanie, a token i tak może zmieniać programy. Magistrala i lista modułów (`rs485`) zostają chronione.
+    Potwierdzone przez właściciela 2026-12-19.
+  - **Historia w serwerze (schemat 4)** dzieli się na serie: czujnik, typ i jednostka. Zmiana typu lub jednostki zaczyna nową
+    serię, a starsza zostaje do obejrzenia osobno. Zapisane ciśnienie przechodzi bez przeliczania.
+  - **Limit 16 czujników** zamiast 8. Pełna konfiguracja płytki z 16 czujnikami ma 20,7 KB przy limicie 24 KB. Konfiguracja,
+    która po zapisaniu nie zmieściłaby się w pamięci, jest teraz odrzucana przed zastosowaniem (`too_large`), a nie po nim.
+- Odrzucone: osobna lista dla nowych czujników (stary firmware wczytałby konfigurację, ale panel, serwer i walidacja musiałyby
+  łączyć dwie listy); liczby zmiennoprzecinkowe w przeliczaniu (inne zaokrąglanie ciśnienia niż dotąd); alarm krytyczny
+  (zatrzymałby podlewanie); lista usuniętych encji w NVS (zbędny zapis flash).
+- Konsekwencje: zastępuje w ADR-054 brak stanu i uśredniania, a w ADR-052 ochronę sekcji `sensors`. **Po powrocie do firmware
+  0.6.0-rc.4 lub starszego konfiguracja z nowym typem czujnika zostanie odrzucona i sterownik wystartuje z ustawieniami
+  domyślnymi, bez sekcji i programów:** przed takim powrotem trzeba usunąć nowe czujniki. Baza serwera w schemacie 4 nie
+  otworzy się w starszym serwerze. Nowy HIL-37, wymagany od 0.6.0.

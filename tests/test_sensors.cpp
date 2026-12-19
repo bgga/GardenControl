@@ -86,33 +86,33 @@ bool has_error(const std::string& sensors, const std::string& path, const std::s
 
 TEST("sensors: loop current becomes pressure, with the zero correction") {
     SensorCfg s = sensor_16bar();
-    CHECK_EQ(loop_pressure_mbar(s, 4000), 0);
-    CHECK_EQ(loop_pressure_mbar(s, 8000), 4000);
-    CHECK_EQ(loop_pressure_mbar(s, 12000), 8000);
-    CHECK_EQ(loop_pressure_mbar(s, 19999), 15999);
-    CHECK_EQ(loop_pressure_mbar(s, 3980), 0);  // an empty pipe does not show a negative pressure
-    s.offset_mbar = 20;                        // a sensor resting at 3.98 mA
-    CHECK_EQ(loop_pressure_mbar(s, 3980), 0);
-    CHECK_EQ(loop_pressure_mbar(s, 7980), 4000);
-    s.offset_mbar = -50;
-    CHECK_EQ(loop_pressure_mbar(s, 8000), 3950);
+    CHECK_EQ(sensor_value(s, 4000), 0);
+    CHECK_EQ(sensor_value(s, 8000), 4000);
+    CHECK_EQ(sensor_value(s, 12000), 8000);
+    CHECK_EQ(sensor_value(s, 19999), 15999);
+    CHECK_EQ(sensor_value(s, 3980), 0);  // an empty pipe does not show a negative pressure
+    s.offset = 20;                        // a sensor resting at 3.98 mA
+    CHECK_EQ(sensor_value(s, 3980), 0);
+    CHECK_EQ(sensor_value(s, 7980), 4000);
+    s.offset = -50;
+    CHECK_EQ(sensor_value(s, 8000), 3950);
     s = sensor_16bar();
-    s.max_mbar = 10000;
-    CHECK_EQ(loop_pressure_mbar(s, 4001), 1);  // 0.625 mbar, rounded
-    s.min_mbar = -1000;                        // compound sensor, -1..9 bar
-    s.max_mbar = 9000;
-    CHECK_EQ(loop_pressure_mbar(s, 4000), -1000);
-    CHECK_EQ(loop_pressure_mbar(s, 5600), 0);
-    s.min_mbar = kMinPressureMbar;
-    s.max_mbar = kMaxPressureMbar;
-    CHECK_EQ(loop_pressure_mbar(s, 20000), kMaxPressureMbar);
+    s.v20 = 10000;
+    CHECK_EQ(sensor_value(s, 4001), 1);  // 0.625 mbar, rounded
+    s.v4 = -1000;                        // compound sensor, -1..9 bar
+    s.v20 = 9000;
+    CHECK_EQ(sensor_value(s, 4000), -1000);
+    CHECK_EQ(sensor_value(s, 5600), 0);
+    s.v4 = kMinPressureMbar;
+    s.v20 = kMaxPressureMbar;
+    CHECK_EQ(sensor_value(s, 20000), kMaxPressureMbar);
 }
 
 TEST("sensors: a broken wire and the end of the range are not pressures") {
     SensorRig r;
     SensorReading v = r.at(3980);
     CHECK(v.state == SensorState::Ok);
-    CHECK_EQ(v.mbar, 0);
+    CHECK_EQ(v.value, 0);
     CHECK_EQ(v.current_ua, 3980u);
     v = r.at(3600);
     CHECK(v.state == SensorState::Ok);
@@ -127,7 +127,7 @@ TEST("sensors: a broken wire and the end of the range are not pressures") {
     CHECK(v.state == SensorState::Over);
     v = r.at(8000);
     CHECK(v.state == SensorState::Ok);
-    CHECK_EQ(v.mbar, 4000);
+    CHECK_EQ(v.value, 4000);
 }
 
 TEST("sensors: the range of the module input decides whether the value is a current") {
@@ -141,7 +141,7 @@ TEST("sensors: the range of the module input decides whether the value is a curr
     CHECK(!v.has_current);
     r.s.channel = 2;  // the other inputs kept their range
     r.port.slave.set_value(2, 12000);
-    CHECK_EQ(r.poll().mbar, 8000);
+    CHECK_EQ(r.poll().value, 8000);
 }
 
 TEST("sensors: a lost module keeps the last current with its age but no pressure") {
@@ -193,8 +193,8 @@ TEST("sensors: configuration defaults, round trip and validation") {
     CHECK(config_from_text(cfg_text("[" + one("") + "]"), c, e));
     CHECK_EQ(c.sensors.size(), 1u);
     CHECK(c.sensors[0].enabled);
-    CHECK_EQ(c.sensors[0].min_mbar, 0);
-    CHECK_EQ(c.sensors[0].offset_mbar, 0);
+    CHECK_EQ(c.sensors[0].v4, 0);
+    CHECK_EQ(c.sensors[0].offset, 0);
     CHECK(config_from_text(
         cfg_text("[" + one("\"id\":7,\"enabled\":false,\"channel\":8,\"min_mbar\":-1000,\"max_mbar\":9000,\"offset_mbar\":-15") + "]"), c, e));
     Config back;
@@ -206,9 +206,9 @@ TEST("sensors: configuration defaults, round trip and validation") {
     CHECK(!s.enabled);
     CHECK_EQ(s.module, 1u);
     CHECK_EQ(s.channel, 8u);
-    CHECK_EQ(s.min_mbar, -1000);
-    CHECK_EQ(s.max_mbar, 9000);
-    CHECK_EQ(s.offset_mbar, -15);
+    CHECK_EQ(s.v4, -1000);
+    CHECK_EQ(s.v20, 9000);
+    CHECK_EQ(s.offset, -15);
 
     const auto list = [](const std::string& x) { return "[" + x + "]"; };
     CHECK(!has_error(list(one("")), "sensors[0].module", "unknown_ref"));
@@ -222,11 +222,11 @@ TEST("sensors: configuration defaults, round trip and validation") {
     CHECK(has_error(list(one("") + "," + one("\"id\":2")), "sensors[1].channel", "duplicate"));
     CHECK(has_error("{}", "sensors", "type"));
     std::string nine;
-    for (int i = 0; i < 9; ++i) nine += std::string(i ? "," : "") + one("");
+    for (int i = 0; i <= kMaxSensors; ++i) nine += std::string(i ? "," : "") + one("");
     CHECK(has_error(list(nine), "sensors", "too_many"));
 }
 
-TEST("sensors: REST status and session-only configuration") {
+TEST("sensors: REST status; a token edits sensors but not the bus") {
     FakeClock clock;
     OneModulePort port;
     port.slave.set_value(1, 8000);
@@ -257,14 +257,16 @@ TEST("sensors: REST status and session-only configuration") {
     const std::string module = "[{\"address\":1,\"name\":\"M\",\"type\":\"analog8\",\"enabled\":true}]";
     CHECK_EQ(put(r.token, module, "[]").status, 200);
     const std::string api_token = gctest::jstr(r.post("/api/v1/auth/tokens", "{\"name\":\"server\"}").body, "token");
-    const HttpResponse refused = put(api_token, module, "[" + one("") + "]");
+    // The server may edit the sensors (ADR-057), but not the bus and the modules they are connected to.
+    const HttpResponse refused = put(api_token, "[]", "[]");
     CHECK_EQ(refused.status, 403);
-    CHECK(refused.body.find("sensors") != std::string::npos);
-    CHECK_EQ(put(r.token, module, "[" + one("") + "," + one("\"id\":2,\"channel\":2,\"enabled\":false") + "]").status, 200);
+    CHECK(refused.body.find("rs485") != std::string::npos);
+    CHECK_EQ(put(api_token, module, "[" + one("") + "," + one("\"id\":2,\"channel\":2,\"enabled\":false") + "]").status, 200);
     clock.advance_ms(1000);
     mgr.run_once();
     const std::string want =
-        "\"sensors\":[{\"id\":1,\"name\":\"P\",\"type\":\"pressure\",\"state\":\"ok\",\"mbar\":4000,\"current_ua\":8000,\"age_ms\":0}]";
+        "\"sensors\":[{\"id\":1,\"name\":\"P\",\"type\":\"pressure\",\"state\":\"ok\",\"mbar\":4000,\"current_ua\":8000,\"age_ms\":0,"
+        "\"quality\":\"good\",\"value\":4,\"unit\":\"bar\",\"decimals\":2}]";
     CHECK(r.get("/api/v1/status").body.find(want) != std::string::npos);
     CHECK(r.get("/api/v1/rs485").body.find(want) != std::string::npos);
     port.slave.set_value(1, 0);

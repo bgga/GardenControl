@@ -24,11 +24,11 @@ Kolor nigdy nie jest jedynym nośnikiem informacji. Każda kropka statusu (`Stat
 
 ### Wykresy
 
-`--chart-1` (czas podlewania, zielony) i `--chart-2` (woda, niebieski) przeszły walidację palety skilla *dataviz* (`validate_palette.js`): pasmo jasności, minimalne nasycenie, separacja dla daltonistów (ΔE 16.9 deutan) i kontrast względem karty. Sprawdzono to osobno dla jasnego (#ffffff) i ciemnego (#0f1814) tła. Ciemne odcienie mają L 0.68, bo wartości 0.72 nie mieściły się w paśmie. `--chart-3` (ciśnienie, magenta) sprawdzono w trybie `--pairs all` razem z dwoma pierwszymi: najmniejsza separacja ΔE 8.3 (jasny) i 8.4 (ciemny).
+`--chart-1` (czas podlewania, zielony) i `--chart-2` (woda, niebieski) przeszły walidację palety skilla *dataviz* (`validate_palette.js`): pasmo jasności, minimalne nasycenie, separacja dla daltonistów (ΔE 16.9 deutan) i kontrast względem karty. Sprawdzono to osobno dla jasnego (#ffffff) i ciemnego (#0f1814) tła. Ciemne odcienie mają L 0.68, bo wartości 0.72 nie mieściły się w paśmie. `--chart-3` (odczyty czujników, magenta) sprawdzono w trybie `--pairs all` razem z dwoma pierwszymi: najmniejsza separacja ΔE 8.3 (jasny) i 8.4 (ciemny).
 
 Zasady:
 - jedna miara na wykres, bez drugiej osi Y (minuty i litry to dwa osobne wykresy);
-- puste dni/miesiące podlewania są zerami, nie znikają; brak pomiaru ciśnienia to przerwa w linii, nigdy zero;
+- puste dni/miesiące podlewania są zerami, nie znikają; brak pomiaru czujnika to przerwa w linii, nigdy zero; dane w innej jednostce nie trafiają na tę samą linię;
 - okres podlewania na wykresie czasu to zacieniowane tło w kolorze `water`;
 - cienkie słupki (`barMaxWidth: 26`) z zaokrąglonym wierzchem 4 px, przerywana i stonowana siatka;
 - tooltip w kolorach karty, z jednostką;

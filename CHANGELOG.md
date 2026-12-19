@@ -7,6 +7,32 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+Wersja w `VERSION`: 0.6.0-rc.5, jeszcze niewydana. UNVERIFIED_HARDWARE (HIL-37, wymagany od 0.6.0).
+
+### Dodane
+- **Dowolny czujnik z liniowym wyjściem 4–20 mA (ADR-057):** RS485 → „Dodaj czujnik” → „Co mierzy”: gleba (wilgotność, temperatura,
+  siła ssąca), powietrze, wiatr, poziom wody, nasłonecznienie, prąd elektrozaworów, EC, pH albo własna skala z własną jednostką.
+  Skalę podaje się z karty katalogowej, podgląd pokazuje wynik przed zapisem. Przypisanie do sekcji, wygładzanie, alarmy poniżej
+  i powyżej progu z histerezą. Wszystko tylko informuje, podlewanie działa jak dotąd.
+- **Czujniki w Home Assistant:** encje z jednostką, klasą i własną dostępnością, także dla ciśnienia; temat `B/sensor/<id>/state`.
+  Pojawią się same po aktualizacji, jeśli discovery jest włączone.
+- Do 16 czujników (było 8). `GET diagnostics`: `memory.rs485_stack_min_free`.
+- Symulator: `--sensors-demo` i zakres wejścia w `POST sim/rs485`.
+
+### Zmienione
+- Czujnik ciśnienia działa dalej bez ponownej konfiguracji. Pola `mbar`, `current_ua` i `age_ms` bez zmian, doszły `quality`, `value`,
+  `unit`, `decimals` i `alarm`.
+- `PUT config` bez sekcji `sensors` zostawia czujniki bez zmian (dotąd je usuwał); usuwa je `"sensors":[]`. Starszy klient nie może
+  skasować czujnika, którego nie zna (`old_client`).
+- Token API może zmieniać czujniki, ale nadal nie magistralę i listę modułów.
+
+### Naprawione
+- Konfiguracja, która po zapisaniu przekroczyłaby 24 KB, jest odrzucana przed zastosowaniem. Dotąd działała do restartu i przepadała.
+
+### Uwaga przy powrocie do starszej wersji
+- 0.6.0-rc.4 i starsze nie znają nowych typów i **odrzucą całą konfigurację** (start bez sekcji i programów). Przed powrotem usuń nowe
+  czujniki albo wyeksportuj konfigurację. Samego ciśnienia to nie dotyczy, o ile czujników nie jest więcej niż 8.
+
 ## [0.6.0-rc.4] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
 
 ### Dodane

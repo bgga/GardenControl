@@ -136,7 +136,7 @@ class Sim:
 async def main(sim_bin: str) -> int:
     tmp = Path(tempfile.mkdtemp(prefix="gc-server-it-"))
     schemas = {n: json.loads((ROOT / "shared/protocol" / f"{n}.schema.json").read_text())
-               for n in ("meta", "state", "zone_state", "event", "cmd_result")}
+               for n in ("meta", "state", "zone_state", "sensor_state", "event", "cmd_result")}
     broker_cfg = tmp / "broker.yaml"
     broker_cfg.write_text(f"listeners:\n  default:\n    type: tcp\n    bind: 127.0.0.1:{BROKER_PORT}\n"
                           "plugins:\n  amqtt.plugins.authentication.AnonymousAuthPlugin:\n    allow_anonymous: true\n")
@@ -235,6 +235,37 @@ async def main(sim_bin: str) -> int:
         check(bool(d2) and d2["link"]["mqtt"] == "up", "pressure of gc-simit2 read by the server with MQTT up")
         check((await device("gc-simit1"))["sensors"] == [], "controller without sensors shows none")
 
+        # --- a soil probe added in the server's editor (ADR-057): token, module list protected -------------------------
+        rep = (await sget("devices/gc-simit2/config"))["reported"]
+        probe = {"id": 2, "name": "Beds soil", "type": "soil_moisture", "module": 1, "channel": 2, "value_4ma": 0, "value_20ma": 100,
+                 "offset": 0, "unit": "% VWC", "alarm_low": 30, "alarm_hysteresis": 5, "zones": [1]}
+
+        async def _draft(cfg):
+            r = await api.put("devices/gc-simit2/config/draft", json={"base_revision": rep["revision"], "config": cfg}, headers={"X-CSRF-Token": csrf["v"]})
+            return r.status_code, r.json()
+
+        st, r = await _draft({**rep["config"], "sensors": rep["config"]["sensors"] + [{**probe, "channel": 1}]})
+        check(st == 422 and r["fields"] == [{"path": "sensors[1].channel", "code": "duplicate"}], "two sensors on one input refused when the draft is saved")
+        await sims["gc-simit2"].call("POST", "sim/rs485", {"channel": 2, "value": 12000})
+        st, r = await _draft({**rep["config"], "sensors": rep["config"]["sensors"] + [probe]})
+        check(st == 200, f"draft with a soil probe saved: {r}")
+        st, r = await spost("devices/gc-simit2/config/draft/apply", {})
+        check(st == 200, f"draft applied with the API token: {r}")
+
+        async def _soil(want):
+            x = [x for x in (await device("gc-simit2"))["sensors"] if x["id"] == 2]
+            return x[0] if x and (x[0]["value"], x[0]["alarm"]) == want else None
+
+        x = await until(lambda: _soil((50, None)), 15)
+        check(bool(x) and x["unit"] == "% VWC" and x["zones"] == [{"id": 1, "name": "Lawn"}], f"soil probe on the server: {x}")
+        await sims["gc-simit2"].call("POST", "sim/rs485", {"channel": 2, "value": 7200})
+        check(bool(await until(lambda: _soil((20, "low")), 15)), "too dry: low alarm on the server")
+        al = [(a["code"], a["detail"]) for a in (await sget("alarms"))["alarms"] if a["code"] == "sensor_low"]
+        check(al == [("sensor_low", "#2 Beds soil")], f"the alarm names the sensor: {al}")
+        h = await sget("devices/gc-simit2/sensors/2/history")
+        check(h["unit"] == "% VWC" and h["points"] and 20 <= h["points"][-1][2] and h["points"][-1][3] == 50, f"history of the probe: {h['points'][-1:]}")
+        await sims["gc-simit2"].call("POST", "sim/rs485", {"channel": 2, "value": 12000})
+
         # --- commands -----------------------------------------------------------------------------------------
         st, r = await spost("devices/gc-simit1/commands", {"command": "zone_start", "object_id": 1, "duration_s": 30})
         check(r["status"] == "rejected" and r["result"] in ("disarmed", "rejected_reconnect_window"),
@@ -257,14 +288,14 @@ async def main(sim_bin: str) -> int:
 
         # --- protocol conformance (real messages vs shared/protocol schemas) ---------------------------------
         await asyncio.sleep(1.5)
-        kinds = {"meta": "meta", "state": "state", "event": "event", "cmd_result": "cmd_result"}
+        kinds = ("meta", "state", "event", "cmd_result", "sensor_state")
         counted = {k: 0 for k in kinds}
         bad = []
         for topic, payload, _retain in list(seen):
             parts = topic.split("/")
             if len(parts) < 3:
                 continue
-            kind = parts[2] if len(parts) == 3 else ("zone_state" if parts[2] == "zone" and parts[-1] == "state" else None)
+            kind = parts[2] if len(parts) == 3 else (f"{parts[2]}_state" if parts[2] in ("zone", "sensor") and parts[-1] == "state" else None)
             if kind in schemas:
                 try:
                     jsonschema.validate(json.loads(payload), schemas[kind])

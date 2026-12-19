@@ -26,11 +26,13 @@ Baza: `B = <base_topic>/<device_id>` (np. `gardencontrol/gc-a1b2c3`).
 | `B/state` | publ. | tak | JSON: `mode`, `phase`, `armed`, `zone_id`, `zone_name`, `program_id`, `remaining_s`, `alarm`, `alarms`, `rain`, `next_run`, `uptime_s`, `time_valid`, `simulated`, `revision` (od 0.3.0) — co 1 s w trakcie pracy, co 60 s w spoczynku, natychmiast po zmianie |
 | `B/zone/<id>/state` | publ. | tak | `{"active":bool,"output_state":"off"\|"on"\|"unknown","remaining_s":N,"manual_duration_s":N}` — po zmianie i (od 0.5.0) co 5 min bez zmiany |
 | `B/program/<id>/state` | publ. | tak | `{"running":bool,"next_run":…}` — po zmianie i (od 0.5.0) co 5 min bez zmiany |
+| `B/sensor/<id>/state` | publ. | tak | od 0.6.0-rc.5 (ADR-057): `{"type","state","quality":"good"\|"limit"\|"none","value":liczba\|null,"unit","current_ua":N\|null,"alarm":"none"\|"low"\|"high"}`. Zmiana stanu lub alarmu od razu, zmiana wartości najwyżej co 10 s, bez zmian co 5 min. Bez pomiaru `value` to `null`, nigdy zero ani ostatnia wartość. Stany: [API.md](API.md), „Czujniki na modułach RS485”. Usunięcie czujnika czyści temat |
 | `B/cmd_result` | publ. | nie | `{"command":"zone/1/start","result":"ok"\|kod błędu,"request_id":…}`; od 0.3.0 także `proto`, `boot_id`, `ts` i `request_id` dla STOP |
 | `B/meta` | publ. | tak | od 0.3.0: wersja protokołu serwer↔sterownik, `boot_id`, `config_revision`, `history_last_seq`, `caps` — `docs/PROTOCOL.md` |
 | `B/event` | publ. | nie | od 0.3.0: strumień zdarzeń historii (jak `GET history`) z `boot_id`; maks. 8 na cykl publikacji |
 | `B/cmd/#` | subskr. | — | polecenia (niżej) |
 | `homeassistant/status` | subskr. | — | `online` od HA → ponowna publikacja discovery i stanu |
+| `homeassistant/sensor/<device_id>_sensor/+/config` | subskr. | — | od 0.6.0-rc.5: własne encje czujników pozostawione na brokerze; nieznane są kasowane |
 
 Utrata wiadomości (od 0.5.0, ADR-044): gdy esp-mqtt usunie z kolejki wiadomość, której nie zdążył wysłać (starszą
 niż 30 s), sterownik najwyżej raz na 10 s wysyła ponownie `B/state`, `B/meta` i stany wszystkich sekcji i programów.
@@ -83,6 +85,29 @@ Publikowane (retained, QoS1) pod `homeassistant/<component>/<device_id>/<object>
 - Brak encji `switch` dla przekaźników (ADR-010).
 
 Po zmianie konfiguracji encje usuniętych sekcji/programów są czyszczone (pusty retained payload).
+
+### Czujniki (od 0.6.0-rc.5, ADR-057)
+Każdy skonfigurowany czujnik 4–20 mA ma encję `sensor` na tym samym urządzeniu, pod
+`homeassistant/sensor/<device_id>_sensor/<id>/config`, z `unique_id` `<device_id>_sensor<id>`.
+
+- **Zmiana nazwy** zmienia tylko nazwę: encja, jej identyfikator i historia w HA zostają.
+- **Dostępność** jest osobna dla pomiaru: encja jest niedostępna, gdy sterownik jest offline albo `value` to `null` (przerwany
+  przewód, brak modułu, stary odczyt, wyłączony odczyt, ciśnienie przy 20 mA). Przy `quality` `limit` pokazuje wartość graniczną.
+  Atrybuty encji podają `state`, `quality` i `alarm`.
+- **Wyłączenie** czujnika robi encję niedostępną, **usunięcie** kasuje ją razem z tematem stanu. Gdy czujnik usunięto bez
+  połączenia z brokerem, sterownik skasuje encję przy następnym połączeniu, także po restarcie.
+
+| Typ | `device_class` | Jednostka w HA | | Typ | `device_class` | Jednostka w HA |
+|---|---|---|---|---|---|---|
+| `pressure` | `pressure` | bar | | `water_level` | `distance` | m |
+| `soil_moisture` | `moisture` | % | | `solar_radiation` | `irradiance` | W/m² |
+| `soil_temperature`, `air_temperature` | `temperature` | °C | | `valve_current` | `current` | A |
+| `soil_suction` | `pressure` | kPa | | `conductivity` | `conductivity` | mS/cm |
+| `air_humidity` | `humidity` | % | | `ph` | `ph` | brak (wymóg HA) |
+| `wind_speed` | `wind_speed` | m/s | | `generic_linear` | brak | z konfiguracji |
+
+Klasy sprawdzone w kodzie Home Assistant (2026-12-19). `conductivity` jest w HA od niedawna: starsza instalacja może odrzucić taką
+encję. Alarmy czujników są też w `B/state` (`alarm`, `alarms`) i w `B/event`.
 
 ## Testowy broker (izolowany)
 

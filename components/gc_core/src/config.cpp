@@ -6,6 +6,8 @@
 #include <set>
 #include <utility>
 
+#include "sensor_config.hpp"
+
 namespace gc {
 
 bool network_uses_ethernet(const NetworkCfg& n) { return n.mode != "wifi"; }
@@ -51,8 +53,6 @@ const char* to_string(Rs485Parity p) {
 }
 
 const char* to_string(Rs485ModuleType) { return "analog8"; }
-
-const char* to_string(SensorType) { return "pressure"; }
 
 bool rs485_baud_supported(uint32_t baud) {
     for (uint32_t b : {4800u, 9600u, 19200u, 38400u, 57600u, 115200u})
@@ -436,30 +436,7 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
         }
     }
 
-    const cJSON* sensors = cJSON_GetObjectItemCaseSensitive(root, "sensors");
-    if (sensors && !cJSON_IsArray(sensors)) errs.push_back({"sensors", "type"});
-    else if (sensors && cJSON_GetArraySize(sensors) > kMaxSensors) errs.push_back({"sensors", "too_many"});
-    else if (sensors) {
-        size_t i = 0;
-        const cJSON* sj;
-        cJSON_ArrayForEach(sj, sensors) {
-            std::string p = idx("sensors", i++);
-            if (!cJSON_IsObject(sj)) { errs.push_back({p, "type"}); continue; }
-            SensorCfg sc;
-            if (jget_int(sj, "id", 1, kMaxId, v, errs, p, true)) sc.id = uint16_t(v);
-            jget_str(sj, "name", kMaxNameLen, sc.name, errs, p, true, false);
-            jget_bool(sj, "enabled", sc.enabled, errs, p, false);
-            if (jget_str(sj, "type", 16, s, errs, p, true) && s != to_string(SensorType::Pressure))
-                errs.push_back({p + ".type", "unsupported"});
-            if (jget_int(sj, "module", 1, kMaxRs485Address, v, errs, p, true)) sc.module = uint8_t(v);
-            if (jget_int(sj, "channel", 1, kRs485ModuleInputs, v, errs, p, true)) sc.channel = uint8_t(v);
-            if (jget_int(sj, "min_mbar", kMinPressureMbar, kMaxPressureMbar, v, errs, p, false)) sc.min_mbar = int32_t(v);
-            if (jget_int(sj, "max_mbar", kMinPressureMbar, kMaxPressureMbar, v, errs, p, true)) sc.max_mbar = int32_t(v);
-            if (jget_int(sj, "offset_mbar", -kMaxPressureOffsetMbar, kMaxPressureOffsetMbar, v, errs, p, false))
-                sc.offset_mbar = int32_t(v);
-            c.sensors.push_back(std::move(sc));
-        }
-    }
+    parse_sensors(root, c, errs);
 
     const cJSON* zones = cJSON_GetObjectItemCaseSensitive(root, "zones");
     if (zones && !cJSON_IsArray(zones)) errs.push_back({"zones", "type"});
@@ -679,19 +656,7 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
         if (has_control_chars(m.name) || !utf8_valid(m.name)) errs.push_back({p + ".name", "format"});
     }
 
-    std::set<uint16_t> sensor_ids;
-    std::set<std::pair<uint8_t, uint8_t>> sensor_inputs;
-    for (size_t i = 0; i < c.sensors.size(); ++i) {
-        const SensorCfg& x = c.sensors[i];
-        std::string p = idx("sensors", i);
-        if (x.id == 0) errs.push_back({p + ".id", "range"});
-        if (!sensor_ids.insert(x.id).second) errs.push_back({p + ".id", "duplicate"});
-        if (has_control_chars(x.name) || !utf8_valid(x.name)) errs.push_back({p + ".name", "format"});
-        if (!bus_addr.count(x.module)) errs.push_back({p + ".module", "unknown_ref"});
-        if (x.channel < 1 || x.channel > kRs485ModuleInputs) errs.push_back({p + ".channel", "range"});
-        if (!sensor_inputs.insert({x.module, x.channel}).second) errs.push_back({p + ".channel", "duplicate"});
-        if (x.max_mbar - x.min_mbar < kMinPressureSpanMbar) errs.push_back({p + ".max_mbar", "range"});
-    }
+    validate_sensors(c, bus_addr, errs);
 
     const Limits& L = c.limits;
     if (L.zone_max_s < 60 || L.zone_max_s > kHardZoneMaxS) errs.push_back({"limits.zone_max_s", "range"});
@@ -950,20 +915,7 @@ Json config_to_json(const Config& c) {
         cJSON_AddItemToArray(ms, o);
     }
 
-    cJSON* ss = cJSON_AddArrayToObject(r, "sensors");
-    for (const auto& x : c.sensors) {
-        cJSON* o = cJSON_CreateObject();
-        jadd_int(o, "id", x.id);
-        jadd_str(o, "name", x.name);
-        jadd_bool(o, "enabled", x.enabled);
-        jadd_str(o, "type", to_string(x.type));
-        jadd_int(o, "module", x.module);
-        jadd_int(o, "channel", x.channel);
-        jadd_int(o, "min_mbar", x.min_mbar);
-        jadd_int(o, "max_mbar", x.max_mbar);
-        jadd_int(o, "offset_mbar", x.offset_mbar);
-        cJSON_AddItemToArray(ss, o);
-    }
+    add_sensors(r, c);
     return root;
 }
 

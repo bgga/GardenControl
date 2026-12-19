@@ -193,6 +193,16 @@ input[type=checkbox]:checked { background: radial-gradient(circle at 26px 50%, #
 .reading { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .note { margin: 12px 0; padding: 12px 14px; border: 1px solid rgb(var(--warn) / .45); border-radius: 12px; background: rgb(var(--warn) / .1); }
 .note p { margin: 0 0 10px; }
+/* Zones a sensor belongs to: one pill each, wrapping on a phone. */
+.picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; padding: 0; border: 0; }
+.picks legend { margin-bottom: 6px; padding: 0; font-size: 13.5px; font-weight: 500; }
+.picks span { display: flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 12px; background: var(--soft);
+  color: var(--muted); font-size: 13.5px; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.picks input { position: absolute; opacity: 0; }
+.picks input:checked + span { background: rgb(var(--primary)); color: var(--on); }
+.picks input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sub > details { margin: 14px 0; }
+.sub > details > .fields { margin: 12px 0; }
 .offscreen { position: fixed; top: 0; left: -9999px; }
 .steps { margin: 0; padding-left: 20px; font-size: 14px; }
 .steps li + li { margin-top: 8px; }

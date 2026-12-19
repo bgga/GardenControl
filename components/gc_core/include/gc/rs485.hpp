@@ -13,6 +13,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <memory>
@@ -42,6 +43,8 @@ struct Rs485ModuleStatus {
     bool online = false;
     bool ever = false;               // at least one reading since the module was configured
     uint64_t age_ms = 0;             // age of the readings (valid when ever)
+    uint32_t sample = 0;             // number of the last valid reply on this bus, 0 = none: tells a new sample from a repeated look
+    uint64_t sample_ms = 0;          // when it came (monotonic)
     uint16_t version = 0;            // software version x 100, 0 = unknown
     uint32_t failed_polls = 0;
     bool ranges_known = false;
@@ -113,6 +116,7 @@ public:
     // The configuration is not touched: the caller stores the new address. "" or rs485_disabled, rs485_busy, bad_request.
     std::string request_assign(uint32_t address);
     Rs485Status status() const;
+    uint32_t polls() const { return polls_.load(); }  // changes whenever the module part of status() may have changed
 
     // Worker context. wait() returns false once stop() was requested.
     bool wait();
@@ -122,7 +126,6 @@ public:
 private:
     struct Module {
         Rs485ModuleStatus st;
-        uint64_t read_ms = 0;
         uint64_t next_poll_ms = 0;
         uint64_t next_info_ms = 0;
         uint8_t fails = 0;  // consecutive
@@ -145,6 +148,8 @@ private:
     bool assign_written_ = false;
     uint64_t assign_next_ms_ = 0;
     uint64_t assign_deadline_ms_ = 0;
+    uint32_t samples_ = 0;
+    std::atomic<uint32_t> polls_{0};
 
     mutable std::mutex mu_;  // never held during bus I/O
     std::condition_variable cv_;

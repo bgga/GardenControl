@@ -211,7 +211,7 @@ class Manager:
         self.db.x("DELETE FROM runs WHERE device_id=?", (device_id,))
         self.db.x("DELETE FROM alarms WHERE device_id=?", (device_id,))
         self.db.x("DELETE FROM history_gaps WHERE device_id=?", (device_id,))
-        self.db.x("DELETE FROM sensor_minutes WHERE device_id=?", (device_id,))
+        sensors.forget(self.db, device_id)
         self.rt.pop(device_id, None)
         c = self._rest.pop(device_id, None)
         if c:
@@ -270,18 +270,44 @@ class Manager:
         return out
 
     def sensor_views(self, row, rt: Runtime) -> list[dict]:
-        """Sensors of the reported configuration with their live reading. Without a fresh reading the state is
-        `no_link`: an old value is never shown as the current one."""
-        names = {sid: r["name"] for sid, r in rt.sensors.items()}
+        """Sensors of the reported configuration with their live reading. Without a fresh reading the state is `no_link`:
+        an old value is never shown as the current one. `zones` are the zones the sensor is assigned to; the zone that
+        was watering when a value was measured is in the history."""
+        listed: dict[int, dict] = {sid: {k: r[k] for k in ("name", "type", "unit", "decimals")} | {"zones": []}
+                                   for sid, r in rt.sensors.items()}
         if row and row["reported_config"]:
             try:
-                cfg = json.loads(row["reported_config"]).get("sensors", [])
-                names.update({int(s["id"]): str(s.get("name", "")) for s in cfg if s.get("enabled", True)})
+                cfg = json.loads(row["reported_config"])
+                inv = json.loads(row["reported_inventory"] or "{}")
+                places = {t.get("type"): t.get("decimals", 2) for t in inv.get("sensor_types") or []}
+                zones = {z["id"]: str(z.get("name", "")) for z in cfg.get("zones", [])}
+                for s in cfg.get("sensors", []):
+                    if not s.get("enabled", True):
+                        continue
+                    kind = str(s.get("type", "pressure"))
+                    listed[int(s["id"])] = {
+                        "name": str(s.get("name", "")), "type": kind, "unit": sensors.config_unit({**s, "type": kind}),
+                        "decimals": s.get("decimals", places.get(kind, 2)),
+                        "zones": [{"id": z, "name": zones.get(z, "")} for z in s.get("zones", [])]}
             except (ValueError, KeyError, TypeError, AttributeError):
                 pass
-        live = rt.sensors if rt.sensors_at and time.monotonic() - rt.sensors_at <= SENSOR_STALE_S else {}
-        return [{"id": sid, "name": name, "state": live[sid]["state"] if sid in live else "no_link",
-                 "mbar": live[sid]["mbar"] if sid in live else None} for sid, name in sorted(names.items())]
+        fresh = rt.sensors_at and time.monotonic() - rt.sensors_at <= SENSOR_STALE_S
+        out = []
+        for sid, s in sorted(listed.items()):
+            r = rt.sensors.get(sid)
+            # Right after a change of type or unit the last reading may still belong to the old one.
+            if r and (r["type"], r["unit"]) != (s["type"], s["unit"]):
+                r = None
+            live = r if fresh else None
+            at = None
+            if r and r["age_ms"] is not None:
+                at = round(time.time() - (time.monotonic() - rt.sensors_at) - r["age_ms"] / 1000)
+            out.append({"id": sid, "name": s["name"], "state": live["state"] if live else "no_link",
+                        "mbar": live["stored"] if live and s["type"] == "pressure" else None,
+                        "type": s["type"], "unit": s["unit"], "decimals": s["decimals"], "zones": s["zones"],
+                        "quality": live["quality"] if live else "none", "value": live["value"] if live else None,
+                        "current_ua": live["current_ua"] if live else None, "alarm": r["alarm"] if r else None, "at": at})
+        return out
 
     def summary(self, device_id: str) -> dict:
         row = self.device_row(device_id)
@@ -577,7 +603,7 @@ class Manager:
             return
         rev = r.body.get("revision")
         inv = {"inventory": r.body.get("inventory"), "hard_limits": r.body.get("hard_limits"),
-               "secrets": r.body.get("secrets")}
+               "secrets": r.body.get("secrets"), "sensor_types": r.body.get("sensor_types")}
         self.db.x("""UPDATE devices SET reported_revision=?, reported_config=?, reported_config_at=?,
                      reported_inventory=? WHERE device_id=?""",
                   (rev, json.dumps(r.body["config"]), now(), json.dumps(inv), device_id))
@@ -628,8 +654,9 @@ class Manager:
                           (device_id, "device", code, str(a.get("severity", "warning"))[:16],
                            str(a.get("detail", ""))[:128], aid, active, 1 if a.get("acked") else 0,
                            _utc(a.get("raised_utc")) or now()))
+                # The code of a sensor alarm does not say which sensor it is, its detail does.
                 self.notify("critical" if a.get("severity") == "critical" else "warning", "device_alarm", device_id,
-                            code)
+                            f"{code} {str(a.get('detail', ''))[:64]}" if code.startswith("sensor_") else code)
             else:
                 self.db.x("UPDATE alarms SET active=?, acked=?, detail=?, cleared_at=NULL WHERE id=?",
                           (active, 1 if a.get("acked") else 0, str(a.get("detail", ""))[:128], prev["id"]))

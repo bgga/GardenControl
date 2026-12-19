@@ -117,6 +117,7 @@ void usage() {
         "  --inputs N         simulated inputs 1-16 (default 8)\n"
         "  --data DIR         persistent state directory (default ./sim-data)\n"
         "  --web DIR          web UI directory (default %s)\n"
+        "  --sensors-demo     first start: RS485 on with four sensors (pressure, soil, valve current, own scale)\n"
         "  --device-id ID     device id, gc-sim + 1-10 of [0-9a-z] (default gc-sim01; several simulators)\n"
         "MQTT: configured in the UI; the simulator only connects to loopback brokers.\n",
         GC_VERSION, GC_WEB_DIR);
@@ -181,6 +182,7 @@ int main(int argc, char** argv) {
     int n_out = 8, n_in = 8;
     bool use_modbus = false;
     bool allow_remote = false;
+    bool sensors_demo = false;
     std::string data_dir = "sim-data";
     std::string device_id = "gc-sim01";
     for (int i = 1; i < argc; ++i) {
@@ -209,6 +211,7 @@ int main(int argc, char** argv) {
         else if (a == "--bind") hc.bind = next();
         else if (a == "--allow-remote") allow_remote = true;
         else if (a == "--modbus") use_modbus = true;
+        else if (a == "--sensors-demo") sensors_demo = true;
         else if (a == "--outputs") n_out = static_cast<int>(num(8, 32));
         else if (a == "--inputs") n_in = static_cast<int>(num(1, 16));
         else if (a == "--data") data_dir = next();
@@ -313,10 +316,20 @@ int main(int argc, char** argv) {
         }
     } rs485_port;
     rs485_port.analog.set_value(1, 8000);  // uA, nothing connected to the other inputs
+    // --sensors-demo: the same four signals on every start. Wire break, saturation and loss of the module: POST sim/rs485.
+    static const char kDemoSensors[] = R"json({"schema_version":1,
+        "zones":[{"id":1,"name":"Trawnik","output":{"driver":"local","channel":1}},{"id":2,"name":"Szklarnia","type":"drip","output":{"driver":"local","channel":2}}],
+        "rs485":{"enabled":true,"modules":[{"address":1,"name":"Wejscia","type":"analog8"}]},"sensor_schema":2,"sensors":[
+        {"id":1,"name":"Cisnienie wody","type":"pressure","module":1,"channel":1,"min_mbar":0,"max_mbar":16000},
+        {"id":2,"name":"Gleba szklarnia","type":"soil_moisture","module":1,"channel":2,"value_4ma":0,"value_20ma":100,"alarm_low":20,"alarm_hysteresis":5,"zones":[2]},
+        {"id":3,"name":"Prad zaworow","type":"valve_current","module":1,"channel":3,"value_4ma":0,"value_20ma":2,"zones":[1,2]},
+        {"id":4,"name":"Wlasna skala","type":"generic_linear","module":1,"channel":4,"value_4ma":100,"value_20ma":0,"offset":2,"unit":"j.u.","decimals":1}]})json";
+    if (sensors_demo) {
+        rs485_port.analog.set_value(2, 12000);  // 50 % VWC
+        rs485_port.analog.set_value(3, 12000);  // 1.00 A
+        rs485_port.analog.set_value(4, 8000);   // 77
+    }
     gc::Rs485Manager rs485(rs485_port, clock);
-    std::thread rs485_th([&rs485] {
-        while (rs485.wait()) rs485.run_once();
-    });
     gc::FakeInputDriver di(static_cast<uint8_t>(n_in));
     gc::SafeOutputs outs(drivers);
     gc::EventLog log(512);
@@ -332,6 +345,13 @@ int main(int argc, char** argv) {
         fprintf(stderr, "history storage unavailable - history is RAM only\n");
     }
     gc::Engine engine(clock, outs, &di, log, static_cast<uint8_t>(n_in));
+    gc::SensorMonitor sensors(rs485, engine.bus());
+    std::thread rs485_th([&rs485, &sensors] {
+        while (rs485.wait()) {
+            rs485.run_once();
+            sensors.tick();
+        }
+    });
     gc::ConfigStore store(kv);
     gc::Inventory inv = engine.controller().inventory();
 
@@ -352,6 +372,14 @@ int main(int argc, char** argv) {
         gc::ConfigPtr cfg = lr.cfg;
         if (!bi.config_loaded) {
             auto d = std::make_shared<gc::Config>(*cfg);
+            gc::Errors derr;
+            gc::Config demo;
+            if (sensors_demo && gc::config_from_text(kDemoSensors, demo, derr)) {
+                d->zones = demo.zones;
+                d->rs485 = demo.rs485;
+                d->sensors = demo.sensors;
+            }
+            for (const gc::FieldError& fe : derr) fprintf(stderr, "sensors demo: %s %s\n", fe.path.c_str(), fe.code.c_str());
             d->mqtt.base_topic = "gardencontrol-sim";  // own namespace, never the real device's
             d->mqtt.host = "127.0.0.1";
             d->mqtt.port = 18883;
@@ -370,6 +398,8 @@ int main(int argc, char** argv) {
             fprintf(stderr, "usage counters unreadable - starting from zero\n");
         engine.boot(cfg, bi);
         rs485.configure(cfg->rs485);
+        sensors.restart();
+        sensors.configure(cfg->sensors);
     };
     std::thread mb_th;
     if (!mb_drivers.empty()) {
@@ -432,7 +462,7 @@ int main(int argc, char** argv) {
         kv.get("mqtt_pw", o.password);
         o.will_topic = mc.base_topic + "/" + info.device_id + "/availability";  // LWT, same as bridge
         mqtt.reset(new sim::MqttClient(o));
-        bridge.reset(new gc::MqttBridge(engine, info, *mqtt, &log));
+        bridge.reset(new gc::MqttBridge(engine, info, *mqtt, &log, &sensors));
         bridge->configure(mc);
         sim::MqttClient* c = mqtt.get();
         gc::MqttBridge* b = bridge.get();
@@ -465,13 +495,15 @@ int main(int argc, char** argv) {
     hooks.persist_config = [&store](const std::string& p, uint32_t rev) { return store.save(p, rev); };
     std::atomic<bool> mqtt_restart{false};
     hooks.rs485 = &rs485;
-    hooks.config_applied = [&mqtt_restart, &rs485](const gc::Config& before, const gc::Config& after) {
+    hooks.sensors = &sensors;
+    hooks.config_applied = [&mqtt_restart, &rs485, &sensors](const gc::Config& before, const gc::Config& after) {
         const gc::MqttCfg &a = before.mqtt, &b = after.mqtt;
         if (a.enabled != b.enabled || a.host != b.host || a.port != b.port || a.username != b.username ||
             a.client_id != b.client_id || a.base_topic != b.base_topic || a.discovery != b.discovery ||
             a.discovery_prefix != b.discovery_prefix || a.allow_arm != b.allow_arm)
             mqtt_restart = true;
         rs485.configure(after.rs485);
+        sensors.configure(after.sensors);
     };
     hooks.set_mqtt_password = [&kv, &mqtt_restart](const std::string& pw) {
         bool ok = pw.empty() ? kv.erase("mqtt_pw") : kv.set("mqtt_pw", pw);
@@ -671,15 +703,18 @@ int main(int argc, char** argv) {
             }
             gc::jadd_int(out.get(), "offset_s", clock.offset_s());
         } else if (sub == "rs485") {
-            // The simulated analog module: cable cut (online=false) and the reading of one input. "second": a new
-            // module with the factory address is plugged in (true) or taken away (false).
+            // The simulated analog module: cable cut (online=false), the reading of one input and the range the input is
+            // set to (vendor's codes, 2 = 0-20 mA, 3 = 4-20 mA; like the module, 3 reports nothing below 4 mA).
+            // "second": a new module with the factory address is plugged in (true) or taken away (false).
             bool online = true, second = false;
             const bool has_second = cJSON_GetObjectItemCaseSensitive(body.get(), "second") != nullptr;
             gc::jget_bool(body.get(), "second", second, errs, "", has_second);
-            int64_t ch = 1, value = 0;
+            int64_t ch = 1, value = 0, range = 2;
+            const bool has_range = cJSON_GetObjectItemCaseSensitive(body.get(), "range") != nullptr;
             const bool has_value = cJSON_GetObjectItemCaseSensitive(body.get(), "value") != nullptr;
             gc::jget_bool(body.get(), "online", online, errs, "", false);
-            gc::jget_int(body.get(), "channel", 1, 8, ch, errs, "", has_value);
+            gc::jget_int(body.get(), "channel", 1, 8, ch, errs, "", has_value || has_range);
+            gc::jget_int(body.get(), "range", 0, 4, range, errs, "", has_range);
             gc::jget_int(body.get(), "value", 0, 65535, value, errs, "", has_value);
             if (!errs.empty()) return gc::ApiRouter::error(400, "bad_request");
             rs485_port.analog.set_offline(!online);
@@ -687,6 +722,7 @@ int main(int argc, char** argv) {
                 if (second) rs485_port.second.set_address(gc::kRs485FactoryAddress);
                 rs485_port.second.set_offline(!second);
             }
+            if (has_range) rs485_port.analog.set_range(static_cast<uint8_t>(ch), static_cast<uint16_t>(range));
             if (has_value) rs485_port.analog.set_value(static_cast<uint8_t>(ch), static_cast<uint16_t>(value));
         } else if (sub == "reboot") {
             std::unique_lock<std::mutex> lk(reboot_mu);

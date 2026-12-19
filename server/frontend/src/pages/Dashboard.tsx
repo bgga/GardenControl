@@ -5,7 +5,7 @@ import { duration, time } from "@/lib/format";
 import { useApi, useTick } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 import { Link } from "@/lib/router";
-import { bar } from "@/lib/pressure";
+import { reading } from "@/lib/sensors";
 import { useStore } from "@/lib/store";
 import { remainingNow, type Device, type ServerAlarm } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -213,8 +213,9 @@ function DeviceCard({ d }: { d: Device }) {
             <div key={m.id} className="flex items-center gap-2 px-1 text-sm">
               <Gauge className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1 truncate text-muted-foreground">{m.name || `#${m.id}`}</span>
-              <span className={cn("text-right", m.state === "ok" ? "font-semibold tabular-nums" : "text-xs font-medium text-muted-foreground")}>
-                {m.state === "ok" ? bar(m.mbar, lang) : tr("sens.state", m.state)}
+              {m.alarm && <Badge variant="warning">{t(`sens.alarm.${m.alarm}`)}</Badge>}
+              <span className={cn("text-right", m.value !== null ? "font-semibold tabular-nums" : "text-xs font-medium text-muted-foreground")}>
+                {m.value !== null ? reading(m, lang) : tr("sens.state", m.state)}
               </span>
             </div>
           ))}

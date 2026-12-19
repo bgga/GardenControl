@@ -3,6 +3,7 @@ import { useState } from "react";
 import { durationText } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { dayRuleText, daysInMonth, monthDay, monthName } from "@/lib/schedule";
+import type { SensorConfig, SensorType, SensorView } from "@/lib/sensors";
 import type { ControllerConfig, DayRule, Program } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -12,11 +13,15 @@ import { Field, Input, Select, UnitInput } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Tabs } from "@/components/ui/tabs";
 import { WEEKDAYS } from "./config";
+import { SensorsEditor } from "./SensorsEditor";
 
 type Update = (fn: (c: ControllerConfig) => void) => void;
-type Part = "programs" | "zones" | "adjust";
+type Part = "programs" | "zones" | "adjust" | "sensors";
+export interface SensorContext { types: SensorType[]; max: number; live: SensorView[]; saved: SensorConfig[] }
 
-export function ConfigEditor({ cfg, onChange, onSave, onCancel }: { cfg: ControllerConfig; onChange: (c: ControllerConfig) => void; onSave: () => void; onCancel: () => void }) {
+export function ConfigEditor({ cfg, sensors, onChange, onSave, onCancel }: {
+  cfg: ControllerConfig; sensors: SensorContext; onChange: (c: ControllerConfig) => void; onSave: () => void; onCancel: () => void;
+}) {
   const { t } = useT();
   const [part, setPart] = useState<Part>("programs");
   const upd: Update = (fn) => {
@@ -35,12 +40,15 @@ export function ConfigEditor({ cfg, onChange, onSave, onCancel }: { cfg: Control
             { value: "programs", label: t("dev.programs") },
             { value: "zones", label: t("dev.zones") },
             { value: "adjust", label: t("cfg.adjust_title") },
+            // Older firmware accepts changes of this section only in its own panel.
+            ...((cfg.sensor_schema ?? 0) >= 2 ? [{ value: "sensors" as const, label: t("dev.tab.sensors") }] : []),
           ]}
         />
       </div>
       {part === "programs" && <ProgramsEditor cfg={cfg} upd={upd} />}
       {part === "zones" && <ZonesEditor cfg={cfg} upd={upd} />}
       {part === "adjust" && <AdjustEditor cfg={cfg} upd={upd} />}
+      {part === "sensors" && <SensorsEditor cfg={cfg} upd={upd} {...sensors} />}
       <div className="sticky bottom-20 z-10 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-2xl border bg-card/95 p-3 shadow-md backdrop-blur md:bottom-4">
         <p className="min-w-48 flex-1 text-xs text-muted-foreground">{t("cfg.save_note")}</p>
         <div className="flex gap-2">

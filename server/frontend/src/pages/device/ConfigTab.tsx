@@ -6,6 +6,7 @@ import { dateTime, dayTime, durationText, number } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 import { adjustedSeconds, controllerMonth, dayRuleText, monthAdjustPct, monthName } from "@/lib/schedule";
+import { scaleOf, sensorUnit, type SensorType } from "@/lib/sensors";
 import { store } from "@/lib/store";
 import type { ControllerConfig, Device, Program } from "@/lib/types";
 import { EmptyState, StatCard } from "@/components/Kit";
@@ -21,7 +22,7 @@ import { ConfigEditor } from "./ConfigEditor";
 interface FieldError { path: string; code: string }
 
 export function ConfigTab({ d, isAdmin }: { d: Device; isAdmin: boolean }) {
-  const { t, lang } = useT();
+  const { t, tr, lang } = useT();
   const c = useApi<ConfigResp>(`devices/${d.device_id}/config`, [d.config.reported_revision, d.config.draft?.status]);
   const [edit, setEdit] = useState<ControllerConfig | null>(null);
   const [fields, setFields] = useState<FieldError[]>([]);
@@ -48,7 +49,7 @@ export function ConfigTab({ d, isAdmin }: { d: Device; isAdmin: boolean }) {
       <ul className="list-disc pl-5">
         {fields.map((f) => (
           <li key={f.path} className="font-mono text-xs">
-            {f.path}: {f.code}
+            {f.path}: {tr("cfg.fe", f.code)}
           </li>
         ))}
       </ul>
@@ -60,6 +61,10 @@ export function ConfigTab({ d, isAdmin }: { d: Device; isAdmin: boolean }) {
         {errors}
         <ConfigEditor
           cfg={edit}
+          sensors={{
+            types: c.data.inventory?.sensor_types ?? [], max: c.data.inventory?.hard_limits?.max_sensors ?? 8,
+            live: d.sensors ?? [], saved: cfg.sensors ?? [],
+          }}
           onChange={setEdit}
           onCancel={() => setEdit(null)}
           onSave={() =>
@@ -103,6 +108,7 @@ export function ConfigTab({ d, isAdmin }: { d: Device; isAdmin: boolean }) {
         <Zones cfg={cfg} />
         <Adjustments cfg={cfg} />
       </div>
+      {(cfg.sensors ?? []).length > 0 && <Sensors cfg={cfg} types={c.data.inventory?.sensor_types ?? []} />}
       <p className="text-xs text-muted-foreground">{t("cfg.hardware_note")}</p>
     </div>
   );
@@ -358,6 +364,50 @@ function Zones({ cfg }: { cfg: ControllerConfig }) {
           </TBody>
         </Table>
         {cfg.zones.length === 0 && <EmptyState icon={Droplets} title={t("common.none")} />}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Sensors({ cfg, types }: { cfg: ControllerConfig; types: SensorType[] }) {
+  const { t, tr, lang } = useT();
+  const zone = (id: number) => cfg.zones.find((z) => z.id === id)?.name || `#${id}`;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{t("dev.tab.sensors")}</CardTitle>
+      </CardHeader>
+      <CardContent className="px-2 pb-3">
+        <Table>
+          <THead>
+            <TR>
+              <TH>{t("sens.sensor")}</TH>
+              <TH>{t("sens.scale")}</TH>
+              <TH className="hidden sm:table-cell">{t("sens.module_input")}</TH>
+              <TH className="hidden md:table-cell">{t("sens.zones")}</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {cfg.sensors!.map((s) => {
+              const k = scaleOf(s.type), unit = s.type === "pressure" ? "bar" : sensorUnit(s, types);
+              const end = (v: number | undefined) => number((v ?? 0) / k.per, lang, 6);
+              return (
+                <TR key={s.id} className={cn(s.enabled === false && "text-muted-foreground")}>
+                  <TD>
+                    <span className="flex flex-wrap items-center gap-x-2">
+                      <span className="font-semibold [overflow-wrap:anywhere]">{s.name}</span>
+                      {s.enabled === false && <Badge variant="muted">{t("cfg.off")}</Badge>}
+                    </span>
+                    <div className="text-xs text-muted-foreground">{tr("sens.type", s.type)}</div>
+                  </TD>
+                  <TD className="whitespace-nowrap tabular-nums">{t("sens.scale_value", { a: end(s[k.v4]), b: end(s[k.v20]), u: unit })}</TD>
+                  <TD className="hidden tabular-nums sm:table-cell">{`${s.module} / ${s.channel}`}</TD>
+                  <TD className="hidden md:table-cell">{(s.zones ?? []).map(zone).join(", ") || "—"}</TD>
+                </TR>
+              );
+            })}
+          </TBody>
+        </Table>
       </CardContent>
     </Card>
   );

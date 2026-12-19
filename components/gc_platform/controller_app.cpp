@@ -141,7 +141,10 @@ void run_controller() {
     // lwIP (18) and esp_timer (22). The engine blocks on its command bus between ticks.
     xTaskCreate(engine_task, "gc_engine", 8192, &a, 16, nullptr);
     modbus_start(b.clock);  // monitor-only, outputs locked; no-op unless CONFIG_GC_MODBUS_ENABLE
-    if (rs485_manager(b.clock)) rs485_configure(cfg->rs485);  // read-only field bus, off by default (ADR-052)
+    if (rs485_manager(b.clock)) {  // field bus, off by default (ADR-052)
+        sensor_monitor(&a.engine.bus());
+        rs485_configure(*cfg);
+    }
     signals_start(a);       // informational; reads snapshots and events only
     net_start(a);
 

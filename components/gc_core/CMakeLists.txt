@@ -4,6 +4,8 @@ set(GC_CORE_SRCS
     src/tz.cpp
     src/crypto.cpp
     src/json.cpp
+    src/sensor_profiles.cpp
+    src/sensor_config.cpp
     src/config.cpp
     src/config_boot.cpp
     src/safe_outputs.cpp
@@ -25,6 +27,7 @@ set(GC_CORE_SRCS
     src/modbus_async.cpp
     src/rs485.cpp
     src/sensors.cpp
+    src/sensor_monitor.cpp
     src/signals.cpp
     src/ota.cpp
 )

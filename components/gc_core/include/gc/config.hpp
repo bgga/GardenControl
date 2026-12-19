@@ -10,6 +10,7 @@
 
 #include "gc/common.hpp"
 #include "gc/json.hpp"
+#include "gc/sensor_profiles.hpp"
 #include "gc/tz.hpp"
 
 namespace gc {
@@ -180,22 +181,37 @@ struct Rs485Cfg {
 };
 bool rs485_baud_supported(uint32_t baud);
 
-// Analog sensor on an input of an RS485 module (ADR-054). Informational, like the bus. None by default; missing in
-// older configurations => none.
-enum class SensorType : uint8_t { Pressure };  // pressure transmitter with a 4-20 mA output
-const char* to_string(SensorType t);
-
+// Linear 4-20 mA transmitter on an input of an RS485 module (ADR-054, ADR-057). Informational, like the bus: nothing in
+// the irrigation logic reads it. None by default; missing in older configurations => none.
 struct SensorCfg {
     uint16_t id = 0;
     std::string name;
     bool enabled = true;
     SensorType type = SensorType::Pressure;
-    uint8_t module = 0;         // address of a module listed in rs485.modules
-    uint8_t channel = 0;        // input of the module, 1-based
-    int32_t min_mbar = 0;       // pressure at 4 mA
-    int32_t max_mbar = 16000;   // pressure at 20 mA
-    int32_t offset_mbar = 0;    // added to every reading (zero correction)
+    uint8_t module = 0;   // address of a module listed in rs485.modules
+    uint8_t channel = 0;  // input of the module, 1-based
+    // The scale, in counts of the profile (gc/sensor_profiles.hpp): millibars for the pressure, millionths of the unit
+    // for the rest. The JSON has one notation per type: min_mbar, max_mbar and offset_mbar, or value_4ma, value_20ma and
+    // offset in the presentation unit.
+    int64_t v4 = 0;
+    int64_t v20 = 16000;
+    int64_t offset = 0;   // added to every reading
+    std::string unit;     // GenericLinear only, the other types have a fixed unit
+    uint8_t decimals = 2;  // presentation only, readings are never rounded to it
+    uint16_t filter_s = 0;  // time constant of the smoothing, 0 = off
+    uint16_t max_age_s = kDefaultSampleAgeS;  // an older sample is no measurement
+    bool has_low = false, has_high = false;   // information alarms (warnings, they never block anything)
+    int64_t alarm_low = 0, alarm_high = 0, hysteresis = 0;  // counts
+    std::vector<uint16_t> zones;  // zones the sensor belongs to: a description for people, no effect on watering
+
+    const char* unit_text() const {
+        const char* u = sensor_profile(type).unit;
+        return u ? u : unit.c_str();
+    }
 };
+// Notation of `sensors` in the configuration JSON, sent as "sensor_schema". A client that returns it knows every field
+// and type; without it a PUT may not drop what the client cannot know (merge_old_client_sensors).
+constexpr int kSensorSchema = 2;
 
 struct Config {
     uint32_t schema_version = kSchemaVersion;
@@ -263,6 +279,10 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs);
 bool config_from_text(const std::string& text, Config& out, Errors& errs);
 // Semantic validation against hardware inventory and safety bounds.
 bool validate_config(const Config& c, const Inventory& inv, Errors& errs);
+// A configuration written by a client that may be older than the controller (PUT config): keeps from `current` the
+// sections and sensor fields the client does not know. Returns false, with an error, when the request would drop or
+// replace a sensor of a type such a client cannot show.
+bool merge_old_client_sensors(const cJSON* root, const Config& current, Config& next, Errors& errs);
 // Serialize (never contains secrets).
 Json config_to_json(const Config& c);
 

@@ -59,6 +59,8 @@ using Errors = std::vector<FieldError>;
 // Typed getters with validation; append to errs on failure. Return true when a value was read.
 bool jget_int(const cJSON* obj, const char* key, int64_t min, int64_t max, int64_t& out, Errors& errs,
               const std::string& path, bool required);
+bool jget_num(const cJSON* obj, const char* key, double min, double max, double& out, Errors& errs, const std::string& path,
+              bool required);
 bool jget_bool(const cJSON* obj, const char* key, bool& out, Errors& errs, const std::string& path, bool required);
 bool jget_str(const cJSON* obj, const char* key, size_t max_len, std::string& out, Errors& errs,
               const std::string& path, bool required, bool allow_empty = true);
@@ -69,6 +71,7 @@ bool has_control_chars(const std::string& s);
 // Builders.
 void jadd_str(cJSON* o, const char* k, const std::string& v);
 void jadd_int(cJSON* o, const char* k, int64_t v);
+void jadd_num(cJSON* o, const char* k, double v);
 void jadd_bool(cJSON* o, const char* k, bool v);
 void jadd_null(cJSON* o, const char* k);
 

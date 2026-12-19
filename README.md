@@ -55,8 +55,11 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   Modbus tylko monitoruje.
 - **RS485 (od 0.6.0, próby na płytce w toku):** osobna zakładka w panelu: wyszukiwanie modułów, lista i bieżące
   odczyty modułu 8 wejść analogowych Waveshare, domyślnie wyłączone (ADR-052). Dodawanemu modułowi sterownik sam
-  nadaje wolny adres (ADR-056). Czujnik ciśnienia
-  4–20 mA: odczyt w barach na pulpicie, wykrywanie przerwanego przewodu, korekta zera (ADR-054).
+  nadaje wolny adres (ADR-056).
+- **Czujniki 4–20 mA (od 0.6.0, wersja rozwojowa, próby na płytce w toku):** ciśnienie wody (ADR-054) oraz wilgotność,
+  temperatura i siła ssąca gleby, powietrze, wiatr, poziom wody, nasłonecznienie, prąd zaworów, EC, pH albo własna
+  skala podana w panelu, bez kompilacji (ADR-057). Wykrywanie przerwanego przewodu, wygładzanie, alarmy progowe, encje
+  w Home Assistant. Tylko informacja: odczyt nie steruje podlewaniem.
 - **Programy:** kroki, dni tygodnia, wiele godzin startu, korekta procentowa; poprawna obsługa zmiany czasu (DST)
   bez nadrabiania pominiętych startów. Od 0.5.0 Cycle & Soak: podlewanie w krótszych cyklach z przerwą na
   wsiąkanie, z opcjonalnym przeplataniem sekcji (ADR-042); podlewanie co N dni, w dni parzyste lub nieparzyste
@@ -90,8 +93,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   dostępności.
 - **Sterowanie:** ręczne, polecenia z potwierdzeniem, STOP wszystkimi kanałami, edycja konfiguracji
   z wykrywaniem konfliktów.
-- **Ciśnienie wody** (od serwera 0.6.0): bieżący odczyt czujnika ze sterownika, wykresy do roku wstecz i wartości
-  osobno dla każdej sekcji (ADR-055).
+- **Czujniki** (od serwera 0.6.0): bieżące odczyty ze sterownika, wykresy do roku wstecz, wartości osobno dla każdej
+  pracującej sekcji (ADR-055) i edycja czujników (ADR-057).
 - **Dane:** historia i statystyki zużycia wody oraz kosztów, kalendarz, mapa ogrodu (tylko informacja, bez
   sterowania), alarmy i powiadomienia (webhook).
 - **Administracja:** użytkownicy z rolami, kopie zapasowe.
@@ -103,7 +106,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - **Instalator przeglądarkowy:** osobna strona na [GitHub Pages](https://bgga.github.io/GardenControl/)
   (ESP Web Tools), nie część serwera. Instalacja z wiersza poleceń: [docs/FIRST_FLASH.md](docs/FIRST_FLASH.md).
 
-Jeszcze nie zaimplementowane: przepływomierz i czujnik ciśnienia, karta microSD, podpis obrazów firmware, mDNS, TLS.
+Wersja stabilna (0.5.0) nie obsługuje RS485 ani czujników; są w wersjach rozwojowych 0.6.0.
+Jeszcze nie zaimplementowane: przepływomierz, karta microSD, podpis obrazów firmware, mDNS, TLS.
 
 ## Zrzuty ekranu
 

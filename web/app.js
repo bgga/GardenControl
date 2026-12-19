@@ -90,10 +90,29 @@
       .filter(([n]) => n).map(([n, u]) => n + ' ' + u).join(' ') || '0 s';
   }
   const fmtNum = (v, d) => v.toLocaleString(S.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
-  // Analog sensors (ADR-054): the pressure, or why there is none.
-  const sensorValue = (s) => (s.state === 'ok' ? fmtNum(s.mbar / 1000, 2) + ' bar' : '—');
-  const sensorDot = (s) => ({ ok: 'ok', waiting: '', off: '' }[s.state] ?? 'bad');
+  // Analog sensors (ADR-054, ADR-057): the measured value, or why there is none. "+ 0" turns a rounded -0 into 0.
+  const fmtValue = (v, unit, decimals) => fmtNum(Number(v.toFixed(decimals)) + 0, decimals) + ' ' + unit;
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  // A saturated input proves only "at least that much" (at most, on a descending scale).
+  function sensorValue(s) {
+    if (s.value === undefined) return '—';
+    const c = s.quality === 'limit' && S.cfg && (S.cfg.sensors || []).find((x) => x.id === s.id);
+    return (c ? (c.value_20ma < c.value_4ma ? '≤ ' : '≥ ') : '') + fmtValue(s.value, s.unit, s.decimals);
+  }
+  const sensorDot = (s) => ({ ok: 'ok', waiting: '', off: '', saturated: 'warn' }[s.state] ?? 'bad');
   const sensorCurrent = (s) => (s.current_ua === undefined ? '' : fmtNum(s.current_ua / 1000, 2) + ' mA');
+  const sensorAge = (s) => (s.age_ms === undefined ? '' : t('sens.age', { s: fmtWords(Math.max(1, s.age_ms / 1000)) }));
+  // The scale in presentation units, whatever its notation in the configuration: pressure in millibars, the rest as is.
+  const scaleOf = (s) => (s.type === 'pressure' ? { v4: 'min_mbar', v20: 'max_mbar', offset: 'offset_mbar', per: 1000 }
+    : { v4: 'value_4ma', v20: 'value_20ma', offset: 'offset', per: 1 });
+  const sensorUnit = (s) => { const p = S.sensorTypes.find((x) => x.type === s.type); return (p && p.unit) || s.unit || ''; };
+  // Mirrors scale_current() in the firmware: the result of the form before it is saved. null = the scale is incomplete.
+  function previewValue(s, ua) {
+    const k = scaleOf(s), [v4, v20, off] = [s[k.v4], s[k.v20], s[k.offset] || 0];
+    if (v4 == null || v20 == null || v4 === v20) return null;
+    const v = v4 + (Math.min(ua, 20000) - 4000) * (v20 - v4) / 16000 + off;
+    return (s.type === 'pressure' ? Math.max(v, v4) : v) / k.per;
+  }
   function tzName() { return (S.status && S.status.time && S.status.time.tz) || undefined; }
   let fmtCache = { key: '', f: null };  // Intl.DateTimeFormat construction is expensive (history rows)
   function fmtTime(utc) {
@@ -258,6 +277,7 @@
     S.inventory = r.data.inventory;
     S.secrets = r.data.secrets;
     S.limits = r.data.hard_limits;
+    S.sensorTypes = r.data.sensor_types;
     return true;
   }
 
@@ -465,6 +485,10 @@
       alBody.append(ul, h('div', { class: 'row' }, h('button', { class: 'btn', text: t('alarm.ack_all'), onclick: () => cmd('POST', 'alarms/ack_all', {}) })));
     };
     // Analog sensors (ADR-054); the card is there only when the controller has some.
+    const sensorZones = (id) => {
+      const s = S.cfg && (S.cfg.sensors || []).find((x) => x.id === id);
+      return ((s && s.zones) || []).map((z) => (S.cfg.zones.find((x) => x.id === z) || { name: '#' + z }).name).join(', ');
+    };
     const snBody = h('div');
     const snCard = h('section', { class: 'card', hidden: true }, h('h2', { text: t('sens.title') }), snBody);
     const upSensors = () => {
@@ -472,7 +496,9 @@
       snCard.hidden = !list.length;
       clear(snBody).append(h('ul', { class: 'list' }, list.map((s) => h('li', null,
         h('div', { class: 'row between' }, h('span', { text: s.name }), h('strong', { class: 'reading', text: sensorValue(s) })),
-        s.state === 'ok' ? null : h('div', { class: 'small' + (sensorDot(s) ? ' errors' : ' muted'), text: t('sens.state.' + s.state) })))));
+        s.state === 'ok' ? null : h('div', { class: 'small' + (sensorDot(s) === 'bad' ? ' errors' : ' muted'), text: t('sens.state.' + s.state) }),
+        s.alarm === 'low' || s.alarm === 'high' ? h('div', { class: 'small errors', text: t('alarm.sensor_' + s.alarm) }) : null,
+        h('div', { class: 'small muted', text: [sensorZones(s.id), s.state === 'ok' ? '' : sensorCurrent(s), sensorAge(s)].filter(Boolean).join(' · ') })))));
     };
     // Next runs
     const nrBody = h('div');
@@ -707,13 +733,19 @@
   function bindText(obj, key, attrs) {
     return h('input', Object.assign({ type: 'text', value: obj[key] == null ? '' : obj[key], oninput: (e) => { obj[key] = e.target.value; markDirty(); } }, attrs || {}));
   }
+  // A number that may be missing: an empty field removes it. per = stored units per unit shown (millibars are edited in
+  // bars). done() is called after every change.
+  function bindOpt(obj, key, per, done, attrs) {
+    return h('input', Object.assign({ type: 'number', step: 'any', inputmode: 'text', value: obj[key] == null ? '' : String(obj[key] / per),
+      oninput: (e) => {
+        if (e.target.value === '') delete obj[key];
+        else obj[key] = per === 1 ? Number(e.target.value) : Math.round(Number(e.target.value) * per);
+        markDirty();
+        if (done) done();
+      } }, attrs || {}));
+  }
   function bindNum(obj, key, attrs) {
     return h('input', Object.assign({ type: 'number', value: String(obj[key]), oninput: (e) => { obj[key] = e.target.value === '' ? null : Number(e.target.value); markDirty(); } }, attrs || {}));
-  }
-  // Pressure is kept in millibars and edited in bars.
-  function bindBar(obj, key, attrs) {
-    return h('input', Object.assign({ type: 'number', step: 'any', value: obj[key] == null ? '' : String(obj[key] / 1000),
-      oninput: (e) => { obj[key] = e.target.value === '' ? null : Math.round(Number(e.target.value) * 1000); markDirty(); } }, attrs || {}));
   }
   function bindBool(obj, key, label) {
     return h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: !!obj[key], onchange: (e) => { obj[key] = e.target.checked; markDirty(); } }), label);
@@ -766,6 +798,21 @@
       toast(errText(r), true);
     }
   }
+  // A file from older firmware knows nothing about (some of) the sensors. Without the section they stay as they are;
+  // with it, the file decides, but sensors it cannot contain are not dropped without asking.
+  function adoptSensors(c) {
+    const now = S.cfg.sensors || [];
+    if (!Array.isArray(c.sensors)) {
+      c.sensors = clone(now);
+      if (!c.rs485) c.rs485 = clone(S.cfg.rs485);
+    } else if (!(c.sensor_schema >= 2)) {
+      const lost = now.filter((x) => x.type !== 'pressure' && !c.sensors.some((y) => y.id === x.id && y.type === x.type));
+      if (lost.length && !confirm(t('cfg.import_sensors', { list: lost.map((x) => x.name).join(', ') }))) return false;
+    }
+    for (const s of c.sensors) if (s.zones) s.zones = s.zones.filter((id) => c.zones.some((z) => z.id === id));
+    c.sensor_schema = 2;
+    return true;
+  }
   const saveButtons = () => [
     h('button', { class: 'btn primary', text: t('cfg.save'), onclick: saveConfig }),
     h('button', { class: 'btn', text: t('cfg.discard'), onclick: () => { S.edit = null; S.dirty = false; S.cfgErrors = null; render(); } })];
@@ -792,6 +839,7 @@
             ['zones', 'programs', 'inputs'].every((k) => Array.isArray(c[k])) &&
             ['limits', 'master', 'mqtt'].every((k) => c[k] && typeof c[k] === 'object');
           if (!ok) { toast(t('err.invalid_config'), true); return; }
+          if (!adoptSensors(c)) return;
           S.edit = c; S.dirty = true; S.cfgErrors = null; render();
         } catch (err) { toast(t('err.bad_json'), true); }
       } })),
@@ -872,7 +920,11 @@
     c.zones.forEach((z, i) => {
       if (z.adjust_pct == null) z.adjust_pct = 100;
       zones.append(h('div', { class: 'sub' }, h('div', { class: 'row between' }, h('strong', { text: '#' + z.id }),
-        h('button', { class: 'btn danger', text: t('cfg.remove'), onclick: () => { c.zones.splice(i, 1); markDirty(); rerender(); } })),
+        h('button', { class: 'btn danger', text: t('cfg.remove'), onclick: () => {
+          c.zones.splice(i, 1);
+          for (const s of c.sensors || []) if (s.zones) s.zones = s.zones.filter((id) => id !== z.id);
+          markDirty(); rerender();
+        } })),
       h('div', { class: 'fields' },
         F(t('cfg.name'), bindText(z, 'name', { maxlength: 32 })),
         F(t('cfg.description'), bindText(z, 'description', { maxlength: 96 })),
@@ -1010,7 +1062,6 @@
   // The form edits S.edit.rs485 like a configuration subpage; GET rs485 refreshes only the live parts (bus state,
   // readings, scan), so a field being typed in is never rebuilt.
   const RS_FACTORY = 1;  // kRs485FactoryAddress in the firmware
-  const RS_DEFAULT = { enabled: false, baud: 9600, parity: 'none', modules: [] };
   function rsReading(ch) {
     if (ch.unit === 'uA') return fmtNum(ch.value / 1000, 2) + ' mA';
     if (ch.unit === 'mV') return fmtNum(ch.value / 1000, 3) + ' V';
@@ -1020,9 +1071,7 @@
   function viewRs485(main) {
     if (!S.cfg) { main.append(h('p', { text: t('cfg.loading') })); return; }
     const c = startEdit();
-    if (!c.rs485) c.rs485 = JSON.parse(JSON.stringify(RS_DEFAULT));  // imported from older firmware
     const rs = c.rs485;
-    if (!c.sensors) c.sensors = [];
     const updates = [];  // called with the answer of GET rs485
     const tag = (el, cls, text) => { clear(el).append(h('span', { class: 'dot ' + cls, 'aria-hidden': 'true' }), text); };
 
@@ -1050,8 +1099,7 @@
       const next = JSON.parse(JSON.stringify(S.cfg));
       for (const x of [next, S.edit]) {
         if (!x) continue;
-        if (!x.rs485) x.rs485 = JSON.parse(JSON.stringify(RS_DEFAULT));
-        change(x.rs485, x.sensors || (x.sensors = []));
+        change(x.rs485, x.sensors);
       }
       const r = await api('PUT', 'config', { expected_revision: S.cfgRev, config: next });
       if (!r.ok) { markDirty(); toast(errText(r), true); render(); return; }  // the change is in the form: Save tries again
@@ -1160,10 +1208,32 @@
         h('button', { class: 'btn', disabled: !canAdd, text: t('rs.add_manual'), onclick: () => addModule(freeAddress()) })),
       rs.modules.length ? rs.modules.map(moduleBox) : h('p', { class: 'muted', text: t('rs.modules_none') }));
 
-    // Analog sensors on the module inputs (ADR-054). The firmware converts the current; this form only edits.
+    // Linear 4-20 mA transmitters on the module inputs (ADR-054, ADR-057). The firmware converts the current; the form
+    // edits, and shows what its scale makes of the present signal before it is saved.
+    const channelFree = (module, n, self) => !c.sensors.some((x) => x !== self && x.module === module && x.channel === n);
+    const typeName = (type) => t('sens.type.' + type);
+    const applyType = (s, p) => {
+      for (const k of ['min_mbar', 'max_mbar', 'offset_mbar', 'value_4ma', 'value_20ma', 'offset', 'unit', 'decimals', 'alarm_low', 'alarm_high', 'alarm_hysteresis']) delete s[k];
+      s.type = p.type;
+      const k = scaleOf(s);
+      s[k.v4] = p.example_4ma * k.per;
+      s[k.v20] = p.example_20ma * k.per;
+      s[k.offset] = 0;
+      if (k.per === 1) s.unit = p.unit;
+    };
     const sensorBox = (s, i) => {
+      const k = scaleOf(s), prof = S.sensorTypes.find((p) => p.type === s.type) || S.sensorTypes[0];
+      const relabel = [];  // labels with the unit follow the unit field
+      const U = (key) => { const el = h('span'), up = () => { el.textContent = t(key, { u: sensorUnit(s) || '…' }); }; relabel.push(up); up(); return el; };
       const state = h('span', { class: 'tag' }), value = h('strong', { class: 'reading' }), current = h('span', { class: 'muted small' });
-      let live = null;
+      const preview = h('p', { class: 'small muted', 'aria-live': 'polite' }), warn = h('p', { class: 'note small', hidden: true, text: t('sens.range_warn') });
+      const alarm = h('p', { class: 'small errors', hidden: true });
+      let live = null, raw = null;  // raw: the input chosen in the form, also before the sensor is saved
+      const showPreview = () => {
+        const v = raw === null ? null : previewValue(s, raw);
+        preview.textContent = raw === null ? t('sens.preview_none') : raw < 3600 ? t('sens.preview_open', { i: fmtNum(raw / 1000, 2) })
+          : v === null ? t('sens.preview_scale') : t('sens.preview', { i: fmtNum(raw / 1000, 2), v: fmtValue(v, sensorUnit(s), s.decimals ?? prof.decimals) });
+      };
       const zero = h('button', { class: 'btn', disabled: true, text: t('sens.zero'), onclick: () => {
         if (!live || s.min_mbar == null || s.max_mbar == null || !confirm(t('sens.zero_confirm'))) return;
         const off = -Math.round(s.min_mbar + (live.current_ua - 4000) * (s.max_mbar - s.min_mbar) / 16000);
@@ -1173,41 +1243,92 @@
       } });
       updates.push((d) => {
         live = d.sensors.find((x) => x.id === s.id) || null;
+        const m = d.modules.find((x) => x.address === s.module), ch = m && m.online && m.channels ? m.channels[s.channel - 1] : null;
+        raw = ch && ch.unit === 'uA' ? ch.value : null;
+        warn.hidden = !ch || ch.range !== 3;
         zero.disabled = !live || live.state !== 'ok';
         value.textContent = live ? sensorValue(live) : '—';
-        current.textContent = live ? sensorCurrent(live) : '';
+        current.textContent = live ? [sensorCurrent(live), sensorAge(live)].filter(Boolean).join(' · ') : '';
+        alarm.hidden = !live || !live.alarm || live.alarm === 'none';
+        if (!alarm.hidden) alarm.textContent = t('alarm.sensor_' + live.alarm);
         if (live) tag(state, sensorDot(live), t('sens.state.' + live.state));
         else tag(state, '', t(S.dirty ? 'rs.mod.unsaved' : s.enabled ? 'rs.mod.waiting' : 'sens.disabled'));
+        showPreview();
       });
+      const pick = (key, options) => h('select', { onchange: (e) => { s[key] = Number(e.target.value); markDirty(); render(); } },
+        options.map(([v, l, off]) => h('option', { value: v, text: l, selected: s[key] === v, disabled: !!off && s[key] !== v })));
       const addresses = rs.modules.map((m) => [m.address, t('rs.address_n', { a: m.address }) + ' · ' + m.name]);
       if (!rs.modules.some((m) => m.address === s.module)) addresses.unshift([s.module, t('sens.no_module', { a: s.module })]);
-      const pick = (key, options) => h('select', { onchange: (e) => { s[key] = Number(e.target.value); markDirty(); } },
-        options.map(([v, l]) => h('option', { value: v, text: l, selected: s[key] === v })));
+      const inputs = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
+        const free = channelFree(s.module, n, s);
+        return [n, t('rs.input', { n }) + (free ? '' : ' · ' + t('sens.taken')), !free];
+      });
+      const type = h('select', { onchange: (e) => {
+        const p = S.sensorTypes.find((x) => x.type === e.target.value);
+        if (s.name === typeName(s.type)) s.name = typeName(p.type);  // a name the user did not change follows the type
+        applyType(s, p);
+        markDirty(); render();
+      } }, S.sensorTypes.map((p) => h('option', { value: p.type, text: typeName(p.type), selected: s.type === p.type })));
+      const num = (key, per, attrs) => bindOpt(s, key, per, showPreview, attrs);
+      const own = !prof.unit;
+      const alarmField = (key) => bindOpt(s, key, 1, () => {
+        // The first limit brings a hysteresis of 2 % of the scale along: without one the noise would raise it again and again.
+        if (s.alarm_hysteresis == null && s[k.v4] != null && s[k.v20] != null)
+          hyst.value = String(s.alarm_hysteresis = Number((Math.abs(s[k.v20] - s[k.v4]) / k.per / 50).toPrecision(3)));
+      });
+      const hyst = bindOpt(s, 'alarm_hysteresis', 1, null, { min: 0 });
+      const zones = s.zones || [];
+      const more = h('details', { open: S.sensOpen && S.sensOpen.has(s.id), ontoggle: (e) => {
+        S.sensOpen = S.sensOpen || new Set();
+        if (e.target.open) S.sensOpen.add(s.id); else S.sensOpen.delete(s.id);
+      } }, h('summary', { text: t('sens.more') }),
+        h('div', { class: 'fields' },
+          F(U('sens.alarm_low'), alarmField('alarm_low')), F(U('sens.alarm_high'), alarmField('alarm_high')),
+          F(U('sens.alarm_hyst'), hyst),
+          F(t('sens.filter'), bindOpt(s, 'filter_s', 1, null, { min: 0, max: 600, placeholder: '0' })),
+          F(t('sens.max_age'), bindOpt(s, 'max_age_s', 1, null, { min: 2, max: 3600, placeholder: '15' })),
+          F(t('sens.decimals'), bindOpt(s, 'decimals', 1, showPreview, { min: 0, max: 4, placeholder: String(prof.decimals) }))),
+        h('p', { class: 'muted small', text: t('sens.more_note') }));
       return h('div', { class: 'sub' },
-        h('div', { class: 'row between' }, h('div', { class: 'row' }, value, current), state),
-        h('div', { class: 'fields' }, F(t('rs.name'), bindText(s, 'name', { maxlength: 32 })),
-          F(t('sens.module'), pick('module', addresses)),
-          F(t('sens.channel'), pick('channel', [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, t('rs.input', { n })]))),
-          F(t('sens.min'), bindBar(s, 'min_mbar')), F(t('sens.max'), bindBar(s, 'max_mbar')),
-          F(t('sens.offset'), bindBar(s, 'offset_mbar')), bindBool(s, 'enabled', t('rs.mod_enabled'))),
-        h('div', { class: 'row' }, zero,
+        h('div', { class: 'row between' }, h('div', { class: 'row' }, value, current), state), alarm,
+        h('div', { class: 'fields' }, F(t('rs.name'), bindText(s, 'name', { maxlength: 32 })), F(t('sens.type'), type),
+          F(t('sens.module'), pick('module', addresses)), F(t('sens.channel'), pick('channel', inputs)),
+          own ? F(t('sens.unit'), bindText(s, 'unit', { maxlength: 16, oninput: (e) => { s.unit = e.target.value; markDirty(); for (const up of relabel) up(); showPreview(); } })) : null,
+          F(U('sens.min'), num(k.v4, k.per)), F(U('sens.max'), num(k.v20, k.per)),
+          F(U('sens.offset'), num(k.offset, k.per)), bindBool(s, 'enabled', t('rs.mod_enabled'))),
+        preview, warn,
+        c.zones.length ? h('fieldset', { class: 'picks' }, h('legend', { text: t('sens.zones') }), c.zones.map((z) => h('label', null,
+          h('input', { type: 'checkbox', checked: zones.includes(z.id), onchange: (e) => {
+            const set = new Set(s.zones || []);
+            if (e.target.checked) set.add(z.id); else set.delete(z.id);
+            s.zones = [...set].sort((x, y) => x - y);
+            markDirty();
+          } }), h('span', { text: z.name })))) : null,
+        more,
+        h('div', { class: 'row' }, s.type === 'pressure' ? zero : null,
           h('button', { class: 'btn danger', text: t('sens.remove'), onclick: () => { c.sensors.splice(i, 1); markDirty(); render(); } })));
     };
+    const maxSensors = (S.limits && S.limits.max_sensors) || 8;
+    const freeInput = () => {
+      for (const m of rs.modules) for (let n = 1; n <= 8; n++) if (channelFree(m.address, n)) return { module: m.address, channel: n };
+      return null;
+    };
     const addSensor = () => {
-      let id = 1, module = rs.modules[0].address, channel = 1;
-      while (c.sensors.some((s) => s.id === id)) id++;
-      for (const m of rs.modules) {
-        channel = [1, 2, 3, 4, 5, 6, 7, 8].find((n) => !c.sensors.some((s) => s.module === m.address && s.channel === n));
-        module = m.address;
-        if (channel) break;
-      }
-      c.sensors.push({ id, name: t('sens.new_name'), enabled: true, type: 'pressure', module, channel: channel || 1, min_mbar: 0, max_mbar: 16000, offset_mbar: 0 });
+      // Above every id in use or just removed, so that a new sensor does not continue the history of another one.
+      const used = c.sensors.concat(S.cfg.sensors).map((s) => s.id);
+      let id = Math.max(0, ...used) + 1;
+      if (id > 999) for (id = 1; used.includes(id);) id++;
+      const p = S.sensorTypes.find((x) => x.type === (c.sensors.some((s) => s.type === 'pressure') ? 'soil_moisture' : 'pressure'));
+      const s = { id, name: typeName(p.type), enabled: true, ...freeInput() };
+      applyType(s, p);
+      c.sensors.push(s);
       markDirty(); render();
     };
     const sensors = h('section', { class: 'card' },
       h('div', { class: 'row between' }, h('h2', { text: t('sens.title') }),
-        h('button', { class: 'btn', disabled: !rs.modules.length || c.sensors.length >= 8, text: t('sens.add'), onclick: addSensor })),
+        h('button', { class: 'btn', disabled: !freeInput() || c.sensors.length >= maxSensors, text: t('sens.add'), onclick: addSensor })),
       c.sensors.length ? c.sensors.map(sensorBox) : h('p', { class: 'muted', text: t(rs.modules.length ? 'sens.none' : 'sens.need_module') }),
+      c.sensors.length >= maxSensors ? h('p', { class: 'muted small', text: t('sens.limit', { n: maxSensors }) }) : null,
       h('p', { class: 'muted small', text: t('sens.wiring') }));
 
     const wiring = h('section', { class: 'card' }, h('h2', { text: t('rs.wiring') }),
