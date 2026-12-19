@@ -31,6 +31,7 @@
 #include "gc/config_boot.hpp"
 #include "gc/modbus.hpp"
 #include "gc/modbus_async.hpp"
+#include "gc/rs485.hpp"
 #include "gc/mqtt_bridge.hpp"
 #include "gc/signals.hpp"
 #include "gc/storage.hpp"
@@ -282,6 +283,30 @@ int main(int argc, char** argv) {
         ext.reset(new gc::FakeOutputDriver("ext", static_cast<uint8_t>(n_out - 8), true));
         drivers.push_back(ext.get());
     }
+    // SIMULATED RS485 bus of the RS485 tab (ADR-052): an analog input module at address 1 and a relay module the
+    // firmware does not support at address 5. Faults: POST sim/rs485.
+    struct SimRs485Port : gc::IRs485Port {
+        gc::FakeAnalog8Slave analog{1};
+        gc::FakeModbusRelaySlave other{5};
+        uint32_t byte_us = 1042;
+        bool open(uint32_t baud, gc::Rs485Parity) override {
+            byte_us = 10000000u / baud;
+            return true;
+        }
+        void close() override {}
+        size_t transact(const uint8_t* q, size_t n, uint8_t* r, size_t cap, uint32_t t) override {
+            size_t got = analog.transact(q, n, r, cap, t);
+            if (!got) got = other.transact(q, n, r, cap, t);
+            if (got) std::this_thread::sleep_for(std::chrono::microseconds(byte_us * (n + got) + 4000));
+            else std::this_thread::sleep_for(std::chrono::milliseconds(t));
+            return got;
+        }
+    } rs485_port;
+    rs485_port.analog.set_value(1, 8000);  // uA, nothing connected to the other inputs
+    gc::Rs485Manager rs485(rs485_port, clock);
+    std::thread rs485_th([&rs485] {
+        while (rs485.wait()) rs485.run_once();
+    });
     gc::FakeInputDriver di(static_cast<uint8_t>(n_in));
     gc::SafeOutputs outs(drivers);
     gc::EventLog log(512);
@@ -334,6 +359,7 @@ int main(int argc, char** argv) {
         if (kv.get("op_counters", usage) && !engine.controller().usage().import_state(usage))
             fprintf(stderr, "usage counters unreadable - starting from zero\n");
         engine.boot(cfg, bi);
+        rs485.configure(cfg->rs485);
     };
     std::thread mb_th;
     if (!mb_drivers.empty()) {
@@ -428,12 +454,14 @@ int main(int argc, char** argv) {
     hooks.signals_test = [&signals] { signals.request_test(); };
     hooks.persist_config = [&store](const std::string& p, uint32_t rev) { return store.save(p, rev); };
     std::atomic<bool> mqtt_restart{false};
-    hooks.config_applied = [&mqtt_restart](const gc::Config& before, const gc::Config& after) {
+    hooks.rs485 = &rs485;
+    hooks.config_applied = [&mqtt_restart, &rs485](const gc::Config& before, const gc::Config& after) {
         const gc::MqttCfg &a = before.mqtt, &b = after.mqtt;
         if (a.enabled != b.enabled || a.host != b.host || a.port != b.port || a.username != b.username ||
             a.client_id != b.client_id || a.base_topic != b.base_topic || a.discovery != b.discovery ||
             a.discovery_prefix != b.discovery_prefix || a.allow_arm != b.allow_arm)
             mqtt_restart = true;
+        rs485.configure(after.rs485);
     };
     hooks.set_mqtt_password = [&kv, &mqtt_restart](const std::string& pw) {
         bool ok = pw.empty() ? kv.erase("mqtt_pw") : kv.set("mqtt_pw", pw);
@@ -632,6 +660,17 @@ int main(int argc, char** argv) {
                 clock.set_valid(valid);
             }
             gc::jadd_int(out.get(), "offset_s", clock.offset_s());
+        } else if (sub == "rs485") {
+            // The simulated analog module: cable cut (online=false) and the reading of one input.
+            bool online = true;
+            int64_t ch = 1, value = 0;
+            const bool has_value = cJSON_GetObjectItemCaseSensitive(body.get(), "value") != nullptr;
+            gc::jget_bool(body.get(), "online", online, errs, "", false);
+            gc::jget_int(body.get(), "channel", 1, 8, ch, errs, "", has_value);
+            gc::jget_int(body.get(), "value", 0, 65535, value, errs, "", has_value);
+            if (!errs.empty()) return gc::ApiRouter::error(400, "bad_request");
+            rs485_port.analog.set_offline(!online);
+            if (has_value) rs485_port.analog.set_value(static_cast<uint8_t>(ch), static_cast<uint16_t>(value));
         } else if (sub == "reboot") {
             std::unique_lock<std::mutex> lk(reboot_mu);
             uint32_t want = ++reboot_req;
@@ -675,6 +714,8 @@ int main(int argc, char** argv) {
         signals_th.join();
         mb_worker.stop();
         if (mb_th.joinable()) mb_th.join();
+        rs485.stop();
+        rs485_th.join();
         return 1;
     }
     printf("  UI:   http://%s:%u/   (outputs=%d inputs=%d data=%s)\n", hc.bind.c_str(), hc.port, n_out, n_in,
@@ -696,6 +737,8 @@ int main(int argc, char** argv) {
     }
     engine_th.join();
     signals_th.join();
+    rs485.stop();
+    rs485_th.join();
     // Leave every simulated output off, as the device would on shutdown.
     outs.all_off(clock.mono_ms());
     mb_worker.stop();

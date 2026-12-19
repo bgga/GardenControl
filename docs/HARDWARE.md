@@ -10,7 +10,7 @@ Waveshare ESP32-S3-ETH-8DI-8RO, bez PoE, wariant RS485, zakupiony za 249 zł. Ni
 | I2C | SDA GPIO42, SCL GPIO41 | wspólny bus z RTC; na płytce odpowiadają 0x20, 0x51 i nieopisane w dokumentacji 0x53 (do ustalenia) |
 | DI1–DI8 | GPIO4–11 | potwierdzone: zestyk bezpotencjałowy DIn–DGND aktywuje wejście, logika odwrócona (HIL-09); producent: wejście pasywne i aktywne 5–36 V, NPN/PNP, transoptor dwukierunkowy |
 | W5500 | INT12, MOSI13, MISO14, SCLK15, CS16, RST GPIO39 | potwierdzone: DHCP, odłączenie i ponowne podłączenie kabla (HIL-10); RSTn (nóżka 37) połączony z GPIO39 — pomiar ciągłości |
-| RS485 | TX17, RX18 | niesprawdzone na płytce; Modbus poza zakresem wersji stabilnej (ADR-035) |
+| RS485 | UART1: TX17, RX18, bez pinu kierunku | zgodnie z wiki i demo producenta (demo: 8N1, bez DE); niesprawdzone na płytce (HIL-34); podłączenie niżej |
 | RTC | PCF85063 (referencja ESPHome) | 0x51 potwierdzony; gniazdo baterii puste — bez baterii czas po zaniku zasilania odrzucany (flaga OS, HIL-11); typ baterii do potwierdzenia (strona produktu: akumulatorek 1220, 3–3,3 V; nie wkładać zwykłej CR1220) |
 | microSD | GPIO45/47/48 | ustalić tryb SDMMC i pinout; z kartą start poprawny, strapping `0x1b` zamiast `0x1a` (GPIO45 ignorowany dzięki eFuse VDD_SPI, HIL-14); obsługa karty niezaimplementowana |
 | LED / buzzer | GPIO38 (WS2812) / GPIO46 (PWM) | potwierdzone: dioda w kolejności RGB, brzęczyk pasywny, najlepiej 4000 Hz, przy starcie cisza (HIL-15/24/25) |
@@ -26,11 +26,39 @@ Dane z konfiguracji ESPHome są punktem startowym, nie gwarancją dla każdego P
 - Przepływomierz impulsowy: ustalić typ sygnału, poziomy, zasilanie, izolację i maksymalną częstotliwość wejścia DI. Nie zakładać, że dowolny czujnik będzie kompatybilny. Czujniki analogowe przez RS485 lub dedykowany interfejs.
 - Rozszerzenie: Waveshare Modbus RTU Relay (B) 8 kanałów, niezakupione. Wspólna magistrala A/B (terminacja/bias zgodnie z dokumentacją), unikalne adresy, wspólne parametry transmisji, niezależne zasilanie. Nie używać zewnętrznych wyjść do wody bez potwierdzonego timeoutu sprzętowego lub niezależnego odcięcia.
 
+## RS485 — podłączenie (od 0.6.0, ADR-052)
+RS485 to dwa przewody (A i B), którymi sterownik rozmawia z wieloma modułami. Sterownik pyta (jest jedynym „masterem”),
+moduł o podanym adresie odpowiada. Sterownik tylko odczytuje moduły.
+
+| Sterownik | Moduł | Uwagi |
+|---|---|---|
+| RS485 A+ | A (A+) | najlepiej skrętka; zamiana A z B nie powinna niczego uszkodzić, ale moduł nie odpowie |
+| RS485 B− | B (B−) | druga żyła tej samej pary |
+| — | zasilanie 7–36 V DC | z zasilacza sterownika lub osobnego; RS485 nie zasila modułu |
+
+1. Łączyć przy wyłączonym zasilaniu obu urządzeń. Opisy zacisków sprawdzić na obudowach: producent podaje nazwy `A+`
+   i `B-` w samouczku RS485, ale nie opisuje kolejności zacisków ani osobnego zacisku masy RS485.
+2. Ustawienia muszą być wspólne dla całej magistrali. Moduł 25821 fabrycznie: 9600 b/s, 8N1 (strona produktu), takie są
+   też domyślne ustawienia sterownika. Adres fabryczny nie jest podany; znajdzie go wyszukiwanie w panelu.
+3. Kilka modułów łączy się jeden za drugim, nie w gwiazdę; każdy z innym adresem (1–247). Dwa nowe moduły mogą mieć ten
+   sam adres, dlatego podłączać je po kolei.
+4. Płytka ma rezystor 120 Ω włączany zworką. Włączać na obu końcach magistrali przy długim przewodzie albo gdy
+   odczyty są niestabilne; przy kilku metrach zwykle nie jest potrzebny. Stan fabryczny zworki do sprawdzenia na płytce.
+5. RS485 na płytce jest izolowany (wiki producenta), moduł 25821 też (strona produktu).
+
+Moduł **Waveshare Modbus RTU Analog Input 8CH, SKU 25821:** 8 wejść 12-bit, wersja zwykła fabrycznie 0–20 mA (zworka
+przy każdym wejściu założona), wersja (B) fabrycznie 0–10 V. Rejestry: wejścia FC04 `0x0000`–`0x0007`, zakresy FC03
+`0x1000`–`0x1007` (0: 0–5 V / B 0–10 V, 1: 1–5 V / B 2–10 V, 2: 0–20 mA, 3: 4–20 mA, 4: kod 0–4096), adres `0x4000`,
+wersja `0x8000`. Opis parzystości w rejestrze `0x2000` jest na wiki sprzeczny (even i odd zamienione), więc firmware
+go nie używa. Podłączenie czujnika 4–20 mA: osobny etap, po ustaleniu jego zasilania i liczby przewodów.
+
 ## Źródła do analizy
 - https://www.waveshare.com/wiki/ESP32-S3-ETH-8DI-8RO (schemat, demo, resources)
 - https://www.waveshare.com/esp32-s3-eth-8di-8ro.htm
 - https://devices.esphome.io/devices/waveshare-esp32-s3-eth-8di-8ro/ (mapowanie referencyjne)
 - https://www.waveshare.com/wiki/Modbus_RTU_Relay_(B)
+- https://www.waveshare.com/wiki/Modbus_RTU_Analog_Input_8CH, https://www.waveshare.com/modbus-rtu-analog-input-8ch.htm (SKU 25821)
+- https://www.waveshare.com/wiki/ESP32-S3-POE-ETH-8DI-8RO-RS485 (samouczek RS485 płytki)
 - https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/
 - https://esphome.io/components/sprinkler/
 - https://github.com/OpenSprinkler/OpenSprinkler-Firmware (inspiracja, respektować licencje)

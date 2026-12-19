@@ -10,6 +10,7 @@
 #include "gc/auth.hpp"
 #include "gc/engine.hpp"
 #include "gc/json.hpp"
+#include "gc/rs485.hpp"
 #include "gc/status_json.hpp"
 
 namespace gc {
@@ -75,6 +76,8 @@ struct ApiHooks {
     // Bench test image only (CONFIG_GC_BENCH_FAULT_INJECT, ADR-036; nullptr in release images => 404): the relay
     // expander stops answering for duration_ms, then recovers. Returns "" or an error code.
     std::function<std::string(uint32_t duration_ms)> bench_i2c_fault;
+    // RS485 field bus (ADR-052; nullptr => 501 not_implemented). The platform calls configure() from config_applied.
+    Rs485Manager* rs485 = nullptr;
     // Simulator-only endpoints under /api/v1/sim/ (nullptr on the device => 404).
     std::function<HttpResponse(const HttpRequest& r, const std::string& subpath)> sim;
 };

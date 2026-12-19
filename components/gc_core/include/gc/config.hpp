@@ -150,6 +150,29 @@ struct MonthlyAdjustCfg {
     std::array<uint8_t, 12> pct{{100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100}};  // 0..200 %
 };
 
+// RS485 field bus (ADR-052): the controller is the only Modbus RTU master and only reads the modules listed here.
+// Informational: never part of the safety path, never blocks the engine. Off by default; missing in older
+// configurations => these defaults.
+enum class Rs485Parity : uint8_t { None, Even, Odd };
+enum class Rs485ModuleType : uint8_t { Analog8 };  // Waveshare Modbus RTU Analog Input 8CH (SKU 25821)
+const char* to_string(Rs485Parity p);
+const char* to_string(Rs485ModuleType t);
+
+struct Rs485ModuleCfg {
+    uint8_t address = 0;  // Modbus address 1..247, unique on the bus
+    std::string name;
+    Rs485ModuleType type = Rs485ModuleType::Analog8;
+    bool enabled = true;
+};
+
+struct Rs485Cfg {
+    bool enabled = false;
+    uint32_t baud = 9600;  // 8 data bits, 1 stop bit; every device on the bus uses the same settings
+    Rs485Parity parity = Rs485Parity::None;
+    std::vector<Rs485ModuleCfg> modules;
+};
+bool rs485_baud_supported(uint32_t baud);
+
 struct Config {
     uint32_t schema_version = kSchemaVersion;
     uint32_t revision = 0;
@@ -167,6 +190,7 @@ struct Config {
     std::vector<InputCfg> inputs;
     SignalsCfg signals;
     PowerLossCfg power_loss;
+    Rs485Cfg rs485;
 
     const Zone* zone(uint16_t id) const;
     const Program* program(uint16_t id) const;

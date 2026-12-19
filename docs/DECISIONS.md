@@ -535,3 +535,24 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Konsekwencje: obraz 0.5.0 zgłasza `HIL_VALIDATED` i `hil_report` `0.5.0-rc.7`. Bramka bez zmian: 0.5.0 zostaje
   *pre-release* do własnego raportu z sumami SHA-256 swoich obrazów i Promote. Raport wersji próbnej nie służy do Promote
   tej wersji.
+
+## ADR-052 — RS485: magistrala tylko do odczytu, wykrywanie modułów i zakładka w panelu (2026-12-19)
+- Kontekst: właściciel chce czujnik ciśnienia 4–20 mA przez moduł wejść analogowych RS485 (Waveshare 25821), a najpierw
+  samą obsługę RS485 z osobną zakładką: wykrywanie modułów i ich konfiguracja. Dotychczasowy kod Modbus dotyczył modułu
+  przekaźników, był wyłączony przy kompilacji i poza zakresem wersji stabilnej (ADR-023, ADR-035).
+- Decyzja:
+  - `gc::Rs485Manager` w rdzeniu jest jedynym właścicielem magistrali. Odpytuje skonfigurowane moduły co 1 s (nieobecne
+    co 5 s) i na żądanie szuka urządzeń. Wysyła wyłącznie odczyty FC03 i FC04; nie ma w nim drogi do zapisu.
+  - Osobne zadanie `gc_rs485` (priorytet 4, stos 4 KB), tworzone dopiero przy pierwszym włączeniu magistrali. Silnik nie
+    czeka na magistralę i nie korzysta z jej danych: awaria RS485 nie wpływa na podlewanie ani na STOP.
+  - Ustawienia w konfiguracji sterownika (`rs485`: włączenie, prędkość, parzystość, lista modułów), domyślnie wyłączone,
+    działają bez restartu. Sekcja chroniona: zmiana tylko z sesji hasła, nie tokenem API.
+  - Wyszukiwanie tylko na żądanie. Sprawdza adresy po kolei, w przerwach nadal odpytuje moduły z listy. Obecność dowodzi
+    każda poprawna odpowiedź, także wyjątek Modbus; typ modułu rozpoznawany po rejestrach wejść i zakresów.
+  - Echo własnej ramki jest wykrywane przy odczytach i pomijane; opcja `CONFIG_GC_RS485_ECHO` usunięta.
+  - Blokada modułów przekaźników bez zmian: `CONFIG_GC_MODBUS_ENABLE` zostaje wyłączone, bramka nadal wymaga dla niego
+    HIL-13. Gdy jest włączone, port należy do monitora przekaźników, a `GET rs485` zwraca `501`.
+- Nie teraz: zapis adresu i zakresów w module, czujnik (skalowanie, historia, alarm), dane w MQTT i w serwerze. Zapisy do
+  modułu mają sens dopiero, gdy odczyt na płytce jest potwierdzony.
+- Konsekwencje: RS485 jest w obrazach wydania od 0.6.0, więc wersja stabilna wymaga HIL-34. Starsze konfiguracje
+  wczytują się z wyłączoną magistralą.

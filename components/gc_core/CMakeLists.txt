@@ -23,6 +23,7 @@ set(GC_CORE_SRCS
     src/history_store.cpp
     src/modbus.cpp
     src/modbus_async.cpp
+    src/rs485.cpp
     src/signals.cpp
     src/ota.cpp
 )

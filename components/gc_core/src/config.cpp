@@ -40,6 +40,23 @@ const char* to_string(DayRule r) {
     return "weekdays";
 }
 
+const char* to_string(Rs485Parity p) {
+    switch (p) {
+        case Rs485Parity::None: return "none";
+        case Rs485Parity::Even: return "even";
+        case Rs485Parity::Odd: return "odd";
+    }
+    return "none";
+}
+
+const char* to_string(Rs485ModuleType) { return "analog8"; }
+
+bool rs485_baud_supported(uint32_t baud) {
+    for (uint32_t b : {4800u, 9600u, 19200u, 38400u, 57600u, 115200u})
+        if (b == baud) return true;
+    return false;
+}
+
 const Zone* Config::zone(uint16_t id) const {
     for (const auto& z : zones)
         if (z.id == id) return &z;
@@ -382,6 +399,36 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
             errs.push_back({"signals.quiet_end", "format"});
     }
 
+    if (const cJSON* rs = section(root, "rs485", errs)) {
+        Rs485Cfg& R = c.rs485;
+        jget_bool(rs, "enabled", R.enabled, errs, "rs485", false);
+        if (jget_int(rs, "baud", 1, 1000000, v, errs, "rs485", false)) R.baud = uint32_t(v);
+        if (jget_str(rs, "parity", 8, s, errs, "rs485", false)) {
+            if (s == "none") R.parity = Rs485Parity::None;
+            else if (s == "even") R.parity = Rs485Parity::Even;
+            else if (s == "odd") R.parity = Rs485Parity::Odd;
+            else errs.push_back({"rs485.parity", "unsupported"});
+        }
+        const cJSON* mods = cJSON_GetObjectItemCaseSensitive(rs, "modules");
+        if (mods && !cJSON_IsArray(mods)) errs.push_back({"rs485.modules", "type"});
+        else if (mods && cJSON_GetArraySize(mods) > kMaxRs485Modules) errs.push_back({"rs485.modules", "too_many"});
+        else if (mods) {
+            size_t i = 0;
+            const cJSON* mj;
+            cJSON_ArrayForEach(mj, mods) {
+                std::string p = idx("rs485.modules", i++);
+                if (!cJSON_IsObject(mj)) { errs.push_back({p, "type"}); continue; }
+                Rs485ModuleCfg mod;
+                if (jget_int(mj, "address", 1, kMaxRs485Address, v, errs, p, true)) mod.address = uint8_t(v);
+                jget_str(mj, "name", kMaxNameLen, mod.name, errs, p, true, false);
+                if (jget_str(mj, "type", 16, s, errs, p, true) && s != to_string(Rs485ModuleType::Analog8))
+                    errs.push_back({p + ".type", "unsupported"});
+                jget_bool(mj, "enabled", mod.enabled, errs, p, false);
+                R.modules.push_back(std::move(mod));
+            }
+        }
+    }
+
     const cJSON* zones = cJSON_GetObjectItemCaseSensitive(root, "zones");
     if (zones && !cJSON_IsArray(zones)) errs.push_back({"zones", "type"});
     else if (zones) {
@@ -587,6 +634,16 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
     if (P.resume_window_min < kMinResumeWindowMin || P.resume_window_min > kHardResumeWindowMaxMin)
         errs.push_back({"power_loss.resume_window_min", "range"});
     if (P.resume && !P.rearm) errs.push_back({"power_loss.resume", "requires_rearm"});
+
+    if (!rs485_baud_supported(c.rs485.baud)) errs.push_back({"rs485.baud", "unsupported"});
+    std::set<uint8_t> bus_addr;
+    for (size_t i = 0; i < c.rs485.modules.size(); ++i) {
+        const Rs485ModuleCfg& m = c.rs485.modules[i];
+        std::string p = idx("rs485.modules", i);
+        if (m.address < 1 || m.address > kMaxRs485Address) errs.push_back({p + ".address", "range"});
+        if (!bus_addr.insert(m.address).second) errs.push_back({p + ".address", "duplicate"});
+        if (has_control_chars(m.name) || !utf8_valid(m.name)) errs.push_back({p + ".name", "format"});
+    }
 
     const Limits& L = c.limits;
     if (L.zone_max_s < 60 || L.zone_max_s > kHardZoneMaxS) errs.push_back({"limits.zone_max_s", "range"});
@@ -826,6 +883,20 @@ Json config_to_json(const Config& c) {
     jadd_bool(pl, "rearm", c.power_loss.rearm);
     jadd_bool(pl, "resume", c.power_loss.resume);
     jadd_int(pl, "resume_window_min", c.power_loss.resume_window_min);
+
+    cJSON* rs = cJSON_AddObjectToObject(r, "rs485");
+    jadd_bool(rs, "enabled", c.rs485.enabled);
+    jadd_int(rs, "baud", c.rs485.baud);
+    jadd_str(rs, "parity", to_string(c.rs485.parity));
+    cJSON* ms = cJSON_AddArrayToObject(rs, "modules");
+    for (const auto& mod : c.rs485.modules) {
+        cJSON* o = cJSON_CreateObject();
+        jadd_int(o, "address", mod.address);
+        jadd_str(o, "name", mod.name);
+        jadd_str(o, "type", to_string(mod.type));
+        jadd_bool(o, "enabled", mod.enabled);
+        cJSON_AddItemToArray(ms, o);
+    }
     return root;
 }
 

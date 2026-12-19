@@ -19,7 +19,19 @@ void put16(uint8_t* p, uint16_t v) {
     p[1] = static_cast<uint8_t>(v);
 }
 uint16_t get16(const uint8_t* p) { return static_cast<uint16_t>((p[0] << 8) | p[1]); }
+
+HalStatus to_hal(ModbusReply r) {
+    if (r == ModbusReply::Ok) return HalStatus::Ok;
+    return r == ModbusReply::Timeout ? HalStatus::Timeout : HalStatus::Error;
+}
 }  // namespace
+
+size_t ModbusEchoFilter::leading_echo(const uint8_t* req, size_t req_len, const uint8_t* buf, size_t n) {
+    if (req_len < 2 || n < req_len || std::memcmp(req, buf, req_len) != 0) return 0;
+    const bool read = req[1] >= 0x01 && req[1] <= 0x04;
+    if (read) seen_ = true;
+    return seen_ ? req_len : 0;
+}
 
 ModbusMaster::ModbusMaster(IModbusTransport& t, uint32_t timeout_ms, uint8_t retries)
     : t_(t),
@@ -31,15 +43,15 @@ ModbusStats ModbusMaster::stats() const {
     return st_;
 }
 
-HalStatus ModbusMaster::exchange(uint8_t* req, size_t pdu_len, uint8_t* resp, size_t expect_len) {
+ModbusReply ModbusMaster::exchange(uint8_t* req, size_t pdu_len, uint8_t* resp, size_t expect_len) {
     const uint8_t addr = req[0], fc = req[1];
-    if (addr == 0 || addr > 247) return HalStatus::Error;  // broadcast gets no reply: never used
+    if (addr == 0 || addr > 247) return ModbusReply::Invalid;  // broadcast gets no reply: never used
     uint16_t crc = modbus_crc16(req, pdu_len);
     req[pdu_len] = static_cast<uint8_t>(crc);  // CRC low byte first
     req[pdu_len + 1] = static_cast<uint8_t>(crc >> 8);
     const size_t req_len = pdu_len + 2;
     std::lock_guard<std::mutex> lk(mu_);
-    HalStatus last = HalStatus::Timeout;
+    ModbusReply last = ModbusReply::Timeout;
     for (uint8_t attempt = 0; attempt <= retries_; ++attempt) {
         if (attempt) ++st_.retries;
         ++st_.requests;
@@ -47,35 +59,35 @@ HalStatus ModbusMaster::exchange(uint8_t* req, size_t pdu_len, uint8_t* resp, si
         size_t n = t_.transact(req, req_len, buf, sizeof buf, timeout_ms_);
         if (n == 0) {
             ++st_.timeouts;
-            last = HalStatus::Timeout;
+            last = ModbusReply::Timeout;
             continue;
         }
+        last = ModbusReply::Garbled;
         if (n < 5 || modbus_crc16(buf, n - 2) != static_cast<uint16_t>(buf[n - 2] | (buf[n - 1] << 8))) {
             ++st_.crc_errors;  // noise / truncated frame: retry
-            last = HalStatus::Error;
             continue;
         }
-        if (buf[0] != addr) {
-            ++st_.bad_replies;
-            last = HalStatus::Error;
-            continue;
-        }
-        if (buf[1] == (fc | 0x80) && n == 5) {
+        if (buf[0] == addr && buf[1] == (fc | 0x80) && n == 5) {
             // Exception: a definitive answer from the slave, retrying would not change it.
             ++st_.exceptions;
             st_.last_exception = buf[2];
-            return HalStatus::Error;
+            return ModbusReply::Exception;
         }
-        if (buf[1] != fc || n != expect_len) {
+        if (buf[0] != addr || buf[1] != fc || n != expect_len) {
             ++st_.bad_replies;
-            last = HalStatus::Error;
             continue;
         }
         std::memcpy(resp, buf, n);
         ++st_.ok;
-        return HalStatus::Ok;
+        return ModbusReply::Ok;
     }
     return last;
+}
+
+ModbusReply ModbusMaster::bad_reply() {
+    std::lock_guard<std::mutex> lk(mu_);
+    ++st_.bad_replies;
+    return ModbusReply::Garbled;
 }
 
 HalStatus ModbusMaster::write_coil(uint8_t addr, uint16_t coil, uint16_t value) {
@@ -83,15 +95,9 @@ HalStatus ModbusMaster::write_coil(uint8_t addr, uint16_t coil, uint16_t value) 
     put16(req + 2, coil);
     put16(req + 4, value);
     uint8_t resp[8];
-    HalStatus s = exchange(req, 6, resp, 8);
-    if (s != HalStatus::Ok) return s;
-    // FC05 reply echoes the request.
-    if (std::memcmp(resp, req, 8) != 0) {
-        std::lock_guard<std::mutex> lk(mu_);
-        ++st_.bad_replies;
-        return HalStatus::Error;
-    }
-    return HalStatus::Ok;
+    ModbusReply r = exchange(req, 6, resp, 8);
+    if (r == ModbusReply::Ok && std::memcmp(resp, req, 8) != 0) r = bad_reply();  // FC05 reply echoes the request
+    return to_hal(r);
 }
 
 HalStatus ModbusMaster::read_coils(uint8_t addr, uint16_t start, uint16_t qty, uint32_t& bits) {
@@ -101,33 +107,30 @@ HalStatus ModbusMaster::read_coils(uint8_t addr, uint16_t start, uint16_t qty, u
     put16(req + 4, qty);
     const size_t bytes = (qty + 7u) / 8u;
     uint8_t resp[16];
-    HalStatus s = exchange(req, 6, resp, 5 + bytes);
-    if (s != HalStatus::Ok) return s;
-    if (resp[2] != bytes) {
-        std::lock_guard<std::mutex> lk(mu_);
-        ++st_.bad_replies;
-        return HalStatus::Error;
-    }
+    ModbusReply r = exchange(req, 6, resp, 5 + bytes);
+    if (r == ModbusReply::Ok && resp[2] != bytes) r = bad_reply();
+    if (r != ModbusReply::Ok) return to_hal(r);
     bits = 0;
     for (size_t i = 0; i < bytes; ++i) bits |= static_cast<uint32_t>(resp[3 + i]) << (8 * i);
     if (qty < 32) bits &= (1u << qty) - 1u;
     return HalStatus::Ok;
 }
 
+ModbusReply ModbusMaster::read_registers(uint8_t addr, uint8_t fc, uint16_t start, uint16_t qty, uint16_t* out) {
+    if ((fc != 0x03 && fc != 0x04) || qty == 0 || qty > kMaxRegisters) return ModbusReply::Invalid;
+    uint8_t req[8] = {addr, fc};
+    put16(req + 2, start);
+    put16(req + 4, qty);
+    uint8_t resp[5 + 2 * kMaxRegisters];
+    ModbusReply r = exchange(req, 6, resp, 5u + 2u * qty);
+    if (r == ModbusReply::Ok && resp[2] != 2 * qty) r = bad_reply();
+    if (r != ModbusReply::Ok) return r;
+    for (uint16_t i = 0; i < qty; ++i) out[i] = get16(resp + 3 + 2 * i);
+    return ModbusReply::Ok;
+}
+
 HalStatus ModbusMaster::read_holding(uint8_t addr, uint16_t reg, uint16_t& value) {
-    uint8_t req[8] = {addr, 0x03};
-    put16(req + 2, reg);
-    put16(req + 4, 1);
-    uint8_t resp[7];
-    HalStatus s = exchange(req, 6, resp, 7);
-    if (s != HalStatus::Ok) return s;
-    if (resp[2] != 2) {
-        std::lock_guard<std::mutex> lk(mu_);
-        ++st_.bad_replies;
-        return HalStatus::Error;
-    }
-    value = get16(resp + 3);
-    return HalStatus::Ok;
+    return to_hal(read_registers(addr, 0x03, reg, 1, &value));
 }
 
 ModbusRelayDriver::ModbusRelayDriver(std::string id, ModbusMaster& bus, uint8_t slave_addr, uint8_t channels,

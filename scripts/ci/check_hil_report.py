@@ -27,8 +27,10 @@ SINCE = {
     # ADR-040: re-arm and resume after a power loss; ADR-041/042: quick test, Cycle & Soak; ADR-043: usage counters;
     # ADR-045: arm button and mode colours; ADR-046: firmware update with MQTT connected
     (0, 5, 0): ["HIL-28", "HIL-29", "HIL-30", "HIL-31", "HIL-32", "HIL-33"],
+    # ADR-052: RS485 bus (read-only), module search and readings with the analog input module
+    (0, 6, 0): ["HIL-34"],
 }
-# Owner decision 2026-12-13 (ADR-035): Modbus RTU is outside the stable scope from 0.4.0. Release images are built
+# Owner decision 2026-12-13 (ADR-035): relay modules on Modbus RTU are outside the stable scope from 0.4.0. Release images are built
 # without CONFIG_GC_MODBUS_ENABLE, which the gate checks in the released sdkconfig.
 NOT_REQUIRED_SINCE = {(0, 4, 0): ["HIL-13"]}
 # Owner decision 2026-12-13 (ADR-035): documented hardware limitations, accepted with the stated condition.

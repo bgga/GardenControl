@@ -30,6 +30,7 @@
 #include "gcp/app.hpp"
 #include "gcp/eth.hpp"
 #include "gcp/modbus_rtu.hpp"
+#include "gcp/rs485_port.hpp"
 #include "gcp/net.hpp"
 #include "gcp/wifi.hpp"
 #include "mqtt_client.h"
@@ -676,7 +677,9 @@ void net_start(App& a) {
             x.client_id != y.client_id || x.base_topic != y.base_topic || x.discovery != y.discovery ||
             x.discovery_prefix != y.discovery_prefix || x.allow_arm != y.allow_arm)
             s_net.mqtt_restart = true;
+        rs485_configure(after.rs485);
     };
+    hooks.rs485 = rs485_manager(a.board.clock);
     hooks.set_mqtt_password = [&a](const std::string& pw) {
         bool ok = pw.empty() ? a.kv.erase("mqtt_pw") : a.kv.set("mqtt_pw", pw);
         s_net.mqtt_restart = true;

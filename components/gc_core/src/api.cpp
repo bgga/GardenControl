@@ -482,7 +482,8 @@ HttpResponse ApiRouter::apply(ConfigPtr next, uint32_t expected, Origin origin) 
 // inputs, the master valve, safety limits, network and the MQTT connection (a token could otherwise unmap a pressed
 // STOP button, or point MQTT at its own listener and receive the stored broker password). An API token - the
 // optional server - may edit zones, programs, adjustment, names and time; it sends these sections back unchanged.
-static const char* const kSessionOnlySections[] = {"inputs", "master", "limits", "network", "mqtt", "power_loss"};
+static const char* const kSessionOnlySections[] = {"inputs", "master", "limits", "network", "mqtt", "power_loss",
+                                                   "rs485"};
 
 static std::string changed_session_only_sections(const Config& current, const Config& next) {
     Json a = config_to_json(current);
@@ -595,6 +596,8 @@ HttpResponse ApiRouter::diagnostics(uint64_t now) {
     jadd_int(o.get(), "last_stop_latency_ms", s->last_stop_latency_ms);
     jadd_str(o.get(), "reset_reason", s->boot.reset_reason);
     if (hooks_.diagnostics) hooks_.diagnostics(o.get());
+    if (hooks_.rs485)
+        cJSON_AddItemToObject(o.get(), "rs485", rs485_json(hooks_.rs485->status(), info_.simulated).release());
     return ok_json(std::move(o));
 }
 
@@ -668,6 +671,10 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
             jadd_bool(j.get(), "persistent", engine_.usage_persistent());
             return ok_json(std::move(j));
         }
+        if (n == 1 && seg[0] == "rs485") {
+            if (!hooks_.rs485) return error(501, "not_implemented");
+            return ok_json(rs485_json(hooks_.rs485->status(), info_.simulated));
+        }
         return error(404, "not_found");
     }
 
@@ -739,6 +746,19 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         // LED colour cycle + one beep, also when disabled or in quiet hours (explicit request; HIL-24/25).
         if (!hooks_.signals_test) return error(501, "not_implemented");
         hooks_.signals_test();
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", true);
+        return ok_json(std::move(o));
+    }
+    if (n == 2 && seg[0] == "rs485" && seg[1] == "scan") {
+        // Looks for Modbus devices in the background (ADR-052): read requests only, progress in GET rs485.
+        if (!hooks_.rs485) return error(501, "not_implemented");
+        int64_t first = 1, last = kMaxRs485Address;
+        jget_int(body.get(), "first", 1, kMaxRs485Address, first, errs, "", false);
+        jget_int(body.get(), "last", 1, kMaxRs485Address, last, errs, "", false);
+        std::string e = errs.empty() ? hooks_.rs485->request_scan(static_cast<uint32_t>(first), static_cast<uint32_t>(last))
+                                     : std::string("bad_request");
+        if (!e.empty()) return error(e == "bad_request" ? 400 : 409, e.c_str());
         Json o = Json::object();
         jadd_bool(o.get(), "ok", true);
         return ok_json(std::move(o));

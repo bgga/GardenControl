@@ -13,6 +13,7 @@
 #include "gc/crypto.hpp"
 #include "gcp/app.hpp"
 #include "gcp/modbus_rtu.hpp"
+#include "gcp/rs485_port.hpp"
 #include "gcp/net.hpp"
 #include "sdkconfig.h"
 
@@ -140,6 +141,7 @@ void run_controller() {
     // lwIP (18) and esp_timer (22). The engine blocks on its command bus between ticks.
     xTaskCreate(engine_task, "gc_engine", 8192, &a, 16, nullptr);
     modbus_start(b.clock);  // monitor-only, outputs locked; no-op unless CONFIG_GC_MODBUS_ENABLE
+    if (rs485_manager(b.clock)) rs485_configure(cfg->rs485);  // read-only field bus, off by default (ADR-052)
     signals_start(a);       // informational; reads snapshots and events only
     net_start(a);
 

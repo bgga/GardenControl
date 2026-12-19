@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-19 (sesja 29: przygotowanie wydania 0.5.0, firmware i serwer; sesja 28: HIL-28, HIL-29 i HIL-30 na płytce, ADR-050; sesja 27: panel sterownika w stylu serwera, ADR-049, wersja `0.5.0-rc.7`; sesja 26: mapa ogrodu z informacjami, serwer 0.5.0-rc.2; sesja 25: czytelny widok sterownika w serwerze; sesja 24: dni podlewania, okres w roku, korekta miesięczna i sekcji, ADR-047/048, wersja `0.5.0-rc.6`; sesja 23: aktualizacja firmware przy włączonym MQTT, ADR-046, wersja `0.5.0-rc.5`; sesja 22: przycisk uzbrojenia i kolory diody dla trybów, ADR-045, wydanie `v0.5.0-rc.4` (pre-release); sesja 21: serwer — domyślnie najnowszy stabilny firmware, usuwanie obrazów, gałąź `feat/server-firmware-defaults-delete`; sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-19 (sesja 30: RS485, etap 1, ADR-052, wersja `0.6.0-rc.1`; sesja 29: przygotowanie wydania 0.5.0, firmware i serwer; sesja 28: HIL-28, HIL-29 i HIL-30 na płytce, ADR-050; sesja 27: panel sterownika w stylu serwera, ADR-049, wersja `0.5.0-rc.7`; sesja 26: mapa ogrodu z informacjami, serwer 0.5.0-rc.2; sesja 25: czytelny widok sterownika w serwerze; sesja 24: dni podlewania, okres w roku, korekta miesięczna i sekcji, ADR-047/048, wersja `0.5.0-rc.6`; sesja 23: aktualizacja firmware przy włączonym MQTT, ADR-046, wersja `0.5.0-rc.5`; sesja 22: przycisk uzbrojenia i kolory diody dla trybów, ADR-045, wydanie `v0.5.0-rc.4` (pre-release); sesja 21: serwer — domyślnie najnowszy stabilny firmware, usuwanie obrazów, gałąź `feat/server-firmware-defaults-delete`; sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne firmware: 0.5.0** (tag `v0.5.0`, *Latest*, Promote 2026-12-19), raport [`hil-reports/0.5.0.json`](hil-reports/0.5.0.json): HIL-28…33 na wersjach 0.5.0-rc, obraz sterownika z wydania sprawdzony na płytce, ograniczenia HIL-04 i ADR-050. Poprzednie stabilne: 0.4.1 (Promote 2026-12-14) i 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
 - **Wydanie serwera: 0.5.0** (tag `server-v0.5.0`, 2026-12-19, zwykłe wydanie bez bramki HIL, ADR-038).
@@ -11,7 +11,9 @@ Ostatnia aktualizacja: 2026-12-19 (sesja 29: przygotowanie wydania 0.5.0, firmwa
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz w tygodniu, w niedzielę, jeśli
   bramka HIL jest zaliczona (od 2026-12-17). Pierwsze, 0.5.0, przyspieszone przez właściciela na sobotę 2026-12-19.
 - **Na płytce:** `v0.5.0` (wgrany z serwera 2026-12-19). Wcześniej `v0.5.0-rc.7` (2026-12-17; HIL-28, HIL-29 i HIL-30 pass; do 2026-12-19 10:02 ponad 37 h bez restartu), `v0.5.0-rc.6` (2026-12-17, z panelu przy połączonym MQTT — HIL-33 pass), `v0.5.0-rc.5` (2026-12-17, z serwera), `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
-- **Wersje:** firmware — `VERSION` (0.5.0), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
+- **RS485 (sesja 30, ADR-052):** magistrala tylko do odczytu, wyszukiwanie modułów i zakładka w panelu; w kodzie
+  `0.6.0-rc.1`, niewydane. Host i symulator; na płytce niesprawdzone (HIL-34). Czujnik ciśnienia: następny etap.
+- **Wersje:** firmware — `VERSION` (0.6.0-rc.1, na płytce i w wydaniu stabilnym 0.5.0), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
   na płytce HIL-28 pass z przyjętym ograniczeniem (2026-12-17, ADR-050). Pierwszy pre-release: `v0.5.0-rc.1`.
@@ -200,6 +202,7 @@ Kolumna „Stan” w tabeli to zapis z sesji 1–6 (0.1.0…0.3.0-dev), sprzed t
 | Bezpieczny start: wyjścia OFF przed wszystkim, zawsze rozbrojony, brak wznowienia cyklu | host-tested (rdzeń), compiled (płytka) | `test_controller.cpp` „boot: …” |
 | Modbus RTU master + sterownik Waveshare Modbus RTU Relay (V3) | host-tested, symulator (`--modbus`) | `test_modbus.cpp` |
 | Asynchroniczny Modbus (`ModbusWorker`, zadanie `gc_modbus`, transport UART RS485) | host-tested (także TSan), symulator, compiled (`CONFIG_GC_MODBUS_ENABLE=y`); **na urządzeniu tylko monitor, zapis zablokowany, domyślnie wyłączony** (ADR-023) | `test_modbus_async.cpp`, `tests/integration/test_fault_sim.py` |
+| RS485: magistrala tylko do odczytu, wyszukiwanie, moduł Waveshare Analog Input 8CH, zakładka w panelu (ADR-052) | host-tested (także ASan/TSan), symulator, compiled; **na płytce niesprawdzone** (HIL-34) | `test_rs485.cpp` |
 | Przepływomierz, ciśnienie, microSD, mDNS, TLS, role | not implemented | — |
 | OTA przez WWW (ADR-032), Wi-Fi (ADR-033) | zrobione w 0.4.0, hardware-validated | HIL-26, HIL-27, HIL-33 |
 | Protokół `proto` 1 w firmware: `meta`, `event`, `boot_id`, `cmd_result` z `request_id` dla STOP, tryb JSON, tokeny API | host-tested (120 testów, także ASan/TSan), symulator (E2E MQTT, test serwera), compiled (0.3.0-dev) | `test_mqtt.cpp`, `test_api.cpp`, `test_mqtt_sim.py` |
@@ -299,10 +302,11 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 - Czy potrzebna jest rola tylko-do-odczytu w panelu sterownika (P1)?
 
 ## Następne kroki
-Stan 2026-12-19, po wydaniu 0.5.0:
-1. **RS485, moduł Waveshare 25821 (8 wejść analogowych, Modbus RTU) i czujnik ciśnienia 0–16 bar, 4–20 mA** (decyzja
-   właściciela 2026-12-19): ADR, odczyt czujnika w rdzeniu i symulatorze, panel, sprawdzenie RS485 na płytce. Obrazy
-   wydania są dziś budowane bez Modbus, a bramka odrzuca Modbus bez HIL-13 (ADR-035), więc zakres i testy wymagają zmiany.
+Stan 2026-12-19, po sesji 30:
+1. **RS485 na płytce (HIL-34):** obraz 0.6.0-rc.1, moduł Waveshare 25821 podłączony według `HARDWARE.md`, rozdz.
+   „RS485 — podłączenie”; wyszukiwanie, odczyty, odpięcie przewodu, zanik zasilania modułu, STOP w trakcie wyszukiwania.
+   Potem **czujnik ciśnienia 0–16 bar, 4–20 mA** (etap 2): zakres 4–20 mA w module, przeliczenie na bary, historia
+   i alarm. Do ustalenia: zasilanie czujnika, 2 czy 3 przewody, do czego ma służyć pomiar.
 2. **Deszcz przerywa trwający program z harmonogramu** (uzgodnione 2026-12-17); dziś blokuje tylko start.
 3. Tekst panelu „Po zaniku zasilania” wspomina o restarcie z panelu, którego nie ma (ADR-050).
 4. Obserwacja `internal_min_free` przy dłuższej pracy 0.5.0 (86 636 B po pierwszym programie, 2026-12-19).
@@ -933,3 +937,21 @@ A-9, B-11, C-4 z [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md), otwarte ustalenia n
   i „Następne kroki” w tym pliku, nowe zrzuty serwera z symulatora 0.5.0.
 - **Po wydaniu (decyzja właściciela 2026-12-19):** RS485 na płytce, moduł wejść analogowych Waveshare 25821 i czujnik
   ciśnienia 0–16 bar, 4–20 mA.
+
+## Sesja 30 — RS485, etap 1: magistrala, wykrywanie modułów, zakładka (2026-12-19, gałąź `feature/rs485`, firmware 0.6.0-rc.1)
+
+- Decyzja właściciela: najpierw sama obsługa RS485 z osobną zakładką (wykrywanie i konfiguracja modułów), czujnik
+  ciśnienia później, przy płytce. Zakres i powody: ADR-052.
+- **Firmware:** `gc::Rs485Manager` (rdzeń) i `gcp::UartRs485Port` (urządzenie), zadanie `gc_rs485` tworzone przy pierwszym
+  włączeniu magistrali. Tylko odczyty FC03/FC04. Sekcja konfiguracji `rs485`, domyślnie wyłączona, zmiana tylko z sesji
+  hasła. `GET rs485`, `POST rs485/scan`, `rs485` w diagnostyce. Echo transceivera wykrywane samo.
+- **Panel:** zakładka RS485: magistrala, wyszukiwanie z postępem, moduły z odczytami ośmiu wejść, opis podłączenia. Przy
+  okazji naprawione nadpisywanie zmian z serwera przez otwartą stronę konfiguracji i dolny pasek na telefonie.
+- **Dokumentacja producenta:** GPIO17/18 bez pinu kierunku potwierdza demo (8N1); moduł 25821 fabrycznie 9600 8N1, zasilanie
+  7–36 V. Adres fabryczny, kolejność zacisków i stan zworki 120 Ω nieopisane — do sprawdzenia na płytce (`HARDWARE.md`).
+- **Testy:** `gc_tests` 223 przypadki ×3 (+9, w tym ASan+UBSan i TSan), symulacje awarii i E2E MQTT PASS, pytest 87, E2E
+  serwera PASS, vitest 43, lint i CSP PASS, firmware 0 ostrzeżeń. Obraz sterownika 1 269 728 B (+28 848 B, 60 % slotu
+  wolne). Symulator: włączenie, wyszukiwanie, dodanie, odcięcie i powrót modułu przez REST i w przeglądarce, 320–1280 px,
+  PL i EN; STOP w trakcie wyszukiwania 0–1 ms.
+- **Na płytce niesprawdzone (UNVERIFIED_HARDWARE):** nowy HIL-34, wymagany od 0.6.0.
+- **Dalej:** HIL-34 z modułem 25821, potem etap 2 (zakres 4–20 mA, bary, historia, alarm).
