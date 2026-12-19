@@ -7,6 +7,34 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-19 — stabilna po raporcie HIL 0.5.0 i Promote, do tego czasu pre-release
+
+Kod sterowania, panelu i API jest taki sam jak w 0.5.0-rc.7; zmieniły się numer wersji i status sprzętu. Na płytce
+HIL-28…33 pass na wersjach 0.5.0-rc.3…rc.7, rc.7 pracowała bez restartu ponad 37 h. Bez prób z wodą. Panel pokazuje
+„SPRZĘT ZWERYFIKOWANY (HIL 0.5.0-rc.7)”: status w obrazie pochodzi z raportu wersji próbnej (ADR-051).
+
+**Ograniczenia:** w trybie pobierania (HIL-04) i przy awarii magistrali I2C (HIL-07) przekaźnik zostaje włączony,
+a po płytkim spadku napięcia pracujące przekaźniki włączają się na chwilę, zanim firmware wystartuje (HIL-28, ADR-050).
+Przed podłączeniem zaworów obowiązkowe niezależne odcięcie ich zasilania (`docs/SAFETY.md`).
+
+### Najważniejsze zmiany od 0.4.1
+Szczegóły w sekcjach 0.4.2…0.5.0-rc.7 niżej.
+- **Harmonogram i korekty:** dni co N, parzyste i nieparzyste, program tylko w części roku, korekta miesięczna
+  i korekta sekcji (ADR-047/048).
+- **Cycle & Soak** z przeplataniem sekcji, szybki test wszystkich sekcji w trybie serwisowym, liczniki załączeń i czasu
+  pracy (ADR-041…043).
+- **Po zaniku zasilania** opcjonalne ponowne uzbrojenie i dokończenie podlewania, domyślnie wyłączone (ADR-040).
+- **Przycisk uzbrojenia** na wejściu cyfrowym i osobny kolor diody dla każdego trybu (ADR-045).
+- **Panel sterownika** z podstronami i w stylu GardenControl Server (ADR-049).
+- **MQTT:** stany i zdarzenia bez opóźnień i bez utraty w czasie podlewania (ADR-044).
+- **Wydania:** firmware i serwer mają osobne wersje (ADR-038).
+
+### Aktualizacja
+- Z 0.5.0-rc.3 i rc.4: na czas wysyłania wyłącz MQTT w panelu sterownika (ADR-046). Z 0.4.x i pozostałych
+  wersji 0.5.0-rc wystarczy rozbroić sterownik.
+- Przed powrotem do starszej wersji zrób eksport JSON i ustaw funkcję wejścia „przycisk uzbrojenia” na „brak”; firmware
+  do 0.5.0-rc.3 włącznie odrzuca taką konfigurację i startuje z domyślną.
+
 ## [0.5.0-rc.7] — 2026-12-17 — pre-release, UNVERIFIED_HARDWARE
 
 Panel sterownika w stylu GardenControl Server. Zawiera wszystko z 0.5.0-rc.6. Sterowanie, API, konfiguracja i protokół

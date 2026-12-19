@@ -524,3 +524,14 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
     rozbrojenia. Brak uzbrojenia po `sw` sprawdza `tests/test_power_loss.cpp`.
 - Konsekwencje: impuls występuje także przy wyłączonym wznawianiu. Raport HIL i noty wydania 0.5.0 muszą wymienić to
   ograniczenie. Tekst panelu „Po restarcie z panelu…” w sekcji „Po zaniku zasilania” do poprawy po 0.5.0.
+
+## ADR-051 — Raport HIL wersji próbnej ustala status sprzętu wydania stabilnego (2026-12-19)
+- Kontekst: status sprzętu wpisuje się w obraz przy buildzie (ADR-037), a raport wydania powstaje dopiero po sprawdzeniu
+  tego obrazu. Przy nowych wymaganych testach stabilny obraz pokazywałby więc „SPRZĘT NIEZWERYFIKOWANY” na zawsze, jak
+  0.4.0, choć testy przeszły na wersjach próbnych. `scripts/hil_status.py` pomijał raporty wersji z sufiksem.
+- Decyzja właściciela: raport wersji próbnej (np. `0.5.0-rc.7.json`) liczy się do statusu sprzętu na tych samych zasadach:
+  `PASS` i wszystkie testy wymagane dla budowanej wersji. Przy tej samej wersji raport końcowy ma pierwszeństwo przed
+  raportem wersji próbnej.
+- Konsekwencje: obraz 0.5.0 zgłasza `HIL_VALIDATED` i `hil_report` `0.5.0-rc.7`. Bramka bez zmian: 0.5.0 zostaje
+  *pre-release* do własnego raportu z sumami SHA-256 swoich obrazów i Promote. Raport wersji próbnej nie służy do Promote
+  tej wersji.
