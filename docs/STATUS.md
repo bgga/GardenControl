@@ -901,9 +901,12 @@ Bez sprzętu:
 ## Sesja 29 — wydanie 0.5.0 (2026-12-19, gałąź `release/0.5.0`, firmware 0.5.0, serwer 0.5.0)
 
 - Właściciel przyspieszył wydanie stabilne z niedzieli na sobotę. Kod bez zmian od `v0.5.0-rc.7` i `server-v0.5.0-rc.2`;
-  nowe są tylko numery wersji i dokumentacja.
+  nowe są tylko numery wersji, dokumentacja i status sprzętu.
+- **Status sprzętu (ADR-051, decyzja właściciela):** raport `docs/hil-reports/0.5.0-rc.7.json` z wynikami HIL-28…33 daje
+  w obrazie 0.5.0 `HIL_VALIDATED`; `check_hil_report.py` na pobranym wydaniu rc.7: zaliczony.
 - **Noc pracy zaliczona na rc.7:** 37 h 49 min bez restartu, dwie noce
   ([`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md), rozdz. 5).
 - **Dalej:** tagi `v0.5.0` i `server-v0.5.0`, obraz 0.5.0 na płytkę, krótkie sprawdzenie i diagnostyka, raport
   `docs/hil-reports/0.5.0.json`, Promote. Po Promote dopisać do notatek wydania ograniczenie z ADR-050.
-- **Po wydaniu (decyzja właściciela 2026-12-19):** RS485 na płytce, moduł wejść 4–20 mA i czujnik.
+- **Po wydaniu (decyzja właściciela 2026-12-19):** RS485 na płytce, moduł wejść analogowych Waveshare 25821 i czujnik
+  ciśnienia 0–16 bar, 4–20 mA.

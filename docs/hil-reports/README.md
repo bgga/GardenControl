@@ -24,7 +24,8 @@ po spełnieniu warunków sprawdzanych przez `scripts/ci/check_hil_report.py`:
 
 Raporty w repozytorium: [`0.4.0.json`](0.4.0.json) — pierwsze wydanie stabilne (2026-12-13);
 [`0.4.1.json`](0.4.1.json) — wyniki przeniesione z 0.4.0 (zmiany 0.4.1 tylko w raportowaniu statusu sprzętu),
-obraz sterownika sprawdzony na płytce, commissioning zamknięty decyzją właściciela (2026-12-14). Zaliczony raport wpływa też
+obraz sterownika sprawdzony na płytce, commissioning zamknięty decyzją właściciela (2026-12-14); [`0.5.0-rc.7.json`](0.5.0-rc.7.json) — testy wersji próbnych
+0.5.0 (HIL-28…33), tylko dla statusu sprzętu w obrazie 0.5.0, nie do Promote (ADR-051). Zaliczony raport wpływa też
 na status sprzętu w kolejnych buildach (`hw_status` `HIL_VALIDATED`, ADR-037, `scripts/hil_status.py`).
 
 Opcjonalne pole `board_checked_images` mówi, które obrazy z wydania uruchomiono na płytce (`controller`,

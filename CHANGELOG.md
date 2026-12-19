@@ -9,9 +9,9 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [0.5.0] — 2026-12-19 — stabilna po raporcie HIL 0.5.0 i Promote, do tego czasu pre-release
 
-Kod sterowania, panelu i API jest taki sam jak w 0.5.0-rc.7; zmienił się tylko numer wersji. Na płytce HIL-28…33 pass na
-wersjach 0.5.0-rc.3…rc.7, rc.7 pracowała bez restartu ponad 37 h. Bez prób z wodą. Obraz powstał przed raportem HIL
-0.5.0, więc panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” także po Promote (ADR-037).
+Kod sterowania, panelu i API jest taki sam jak w 0.5.0-rc.7; zmieniły się numer wersji i status sprzętu. Na płytce
+HIL-28…33 pass na wersjach 0.5.0-rc.3…rc.7, rc.7 pracowała bez restartu ponad 37 h. Bez prób z wodą. Panel pokazuje
+„SPRZĘT ZWERYFIKOWANY (HIL 0.5.0-rc.7)”: status w obrazie pochodzi z raportu wersji próbnej (ADR-051).
 
 **Ograniczenia:** w trybie pobierania (HIL-04) i przy awarii magistrali I2C (HIL-07) przekaźnik zostaje włączony,
 a po płytkim spadku napięcia pracujące przekaźniki włączają się na chwilę, zanim firmware wystartuje (HIL-28, ADR-050).
