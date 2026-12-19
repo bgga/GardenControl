@@ -896,7 +896,11 @@
         F(t('cfg.pl_window'), bindNum(c.power_loss, 'resume_window_min', { min: 5, max: 240 }))));
 
     if (!c.signals) c.signals = {};  // configuration from firmware without local signalling
-    const timeInput = (obj, key) => h('input', { type: 'time', value: obj[key] || '', oninput: (e) => { obj[key] = e.target.value; markDirty(); } });
+    // The time picker of the browser. An incomplete or cleared time never reaches the configuration: the field goes back to
+    // the last full one. No showPicker() on a click: with the list open, Chrome drops the digits typed into the field.
+    const timeInput = (obj, key, attrs) => h('input', { type: 'time', value: obj[key] || '', ...attrs,
+      oninput: (e) => { if (e.target.value) { obj[key] = e.target.value; markDirty(); } },
+      onblur: (e) => { if (!e.target.value) e.target.value = obj[key] || ''; } });
     const signals = h('section', { class: 'card' }, h('h2', { text: t('cfg.signals') }),
       h('p', { class: 'muted small', text: t('cfg.signals_note') }),
       h('details', { class: 'small' }, h('summary', { text: t('cfg.led_legend') }), h('ul', null, ['disarmed', 'manual_idle', 'service_idle',
@@ -989,13 +993,21 @@
       const season = h('div', { class: 'checks' }, h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: !!(p.season_from || p.season_to),
         onchange: (e) => { p.season_from = e.target.checked ? '05-01' : ''; p.season_to = e.target.checked ? '09-30' : ''; markDirty(); rerender(); } }), t('cfg.season')),
         p.season_from ? monthDayInput(p, 'season_from') : null, p.season_to ? monthDayInput(p, 'season_to') : null);
-      const times = h('input', { type: 'text', value: p.start_times.join(', '), oninput: (e) => {
-        p.start_times = e.target.value.split(/[,;\s]+/).filter(Boolean); markDirty(); } });
+      const times = h('div', { class: 'times', role: 'group', 'aria-label': t('cfg.start_times') }, p.start_times.map((st, si) => h('span', null,
+        timeInput(p.start_times, si, { 'aria-label': t('cfg.start_times') + ' ' + (si + 1) }),
+        h('button', { class: 'btn danger icon', text: '×', title: t('cfg.remove'), 'aria-label': t('cfg.remove') + ' ' + st,
+          onclick: () => { p.start_times.splice(si, 1); markDirty(); rerender(); } }))),
+      h('button', { class: 'btn', text: t('cfg.add_time'), disabled: p.start_times.length >= (L.max_start_times || 8), onclick: () => {
+        // An hour after the last one; a time already in the list would be refused as a duplicate.
+        const last = p.start_times[p.start_times.length - 1] || '05:00';
+        let hour = Number(last.slice(0, 2)), next;
+        do { hour = (hour + 1) % 24; next = String(hour).padStart(2, '0') + last.slice(2); } while (p.start_times.includes(next));
+        p.start_times.push(next); markDirty(); rerender(); } }));
       programs.append(h('div', { class: 'sub' }, h('div', { class: 'row between' }, h('strong', { text: '#' + p.id }),
         h('button', { class: 'btn danger', text: t('cfg.remove'), onclick: () => { c.programs.splice(i, 1); markDirty(); rerender(); } })),
       h('div', { class: 'fields' }, F(t('cfg.name'), bindText(p, 'name', { maxlength: 32 })), bindBool(p, 'enabled', t('cfg.enabled')),
-        F(t('cfg.start_times'), times), bindBool(p, 'interleave', t('cfg.interleave'))),
-      h('h3', { text: t('cfg.day_rule') }), h('div', { class: 'row' }, rule), ruleFields, season, h('h3', { text: t('cfg.steps') }), steps,
+        bindBool(p, 'interleave', t('cfg.interleave'))),
+      h('h3', { text: t('cfg.start_times') }), times, h('h3', { text: t('cfg.day_rule') }), h('div', { class: 'row' }, rule), ruleFields, season, h('h3', { text: t('cfg.steps') }), steps,
       h('button', { class: 'btn', text: t('cfg.add_step'), disabled: !c.zones.length, onclick: () => {
         p.steps.push({ zone_id: c.zones[0].id, duration_s: 600 }); markDirty(); rerender(); } })));
     });

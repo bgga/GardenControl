@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
-Wersja w `server/VERSION`: 0.6.0-rc.2, jeszcze niewydana.
+## [0.6.0-rc.2] — 2026-12-19 — pre-release
 
 ### Dodano
 - **Dowolne czujniki 4–20 mA (ADR-057, firmware od 0.6.0-rc.5):** odczyty, alarmy progowe, wykresy i zestawienia w jednostce czujnika,

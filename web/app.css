@@ -171,6 +171,9 @@ input[type=checkbox]:checked { background: radial-gradient(circle at 26px 50%, #
 .step { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
 .step > select { flex: 1 1 auto; min-width: 0; max-width: 320px; }
 .step > input[type=number] { width: 84px; flex: none; }
+/* Start times of a program: one picker each with its remove button, wrapping on a phone. */
+.times { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.times > span { display: inline-flex; align-items: center; gap: 6px; }
 /* Weekdays: buttons in the editor, small marks on the program card. */
 .days { display: flex; flex-wrap: wrap; gap: 4px; }
 .days span { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: var(--soft);
