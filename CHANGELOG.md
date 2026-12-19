@@ -7,6 +7,15 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.6.0-rc.2] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
+
+### Dodane
+- **Deszcz przerywa trwający program z harmonogramu (ADR-053):** po 60 s nieprzerwanego deszczu (ustawiane 10–600 s)
+  sekcja i zawór główny zamykają się normalnie, reszta programu przepada, sterownik zostaje uzbrojony. Pulpit pokazuje
+  odliczanie, historia powód „deszcz”. Podlewania uruchomionego ręcznie deszcz nie przerywa.
+  **Działa od razu po aktualizacji**, jeśli któreś wejście ma funkcję czujnika deszczu; wyłączenie: Konfiguracja → Wejścia.
+  Niesprawdzone na płytce (HIL-35, wymagany od 0.6.0).
+
 ## [0.6.0-rc.1] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
 
 ### Dodane

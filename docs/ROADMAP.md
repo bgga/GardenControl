@@ -34,7 +34,7 @@ Nie zaczynaj P2 przed stabilizacją P0. Realizuj P1 małymi fragmentami; nie blo
 | H16 | Panel sterownika w stylu serwera (ADR-049) — decyzja właściciela 2026-12-17 | symulator, zrzuty jasny/ciemny i telefon, build bez ostrzeżeń | zaimplementowane 2026-12-17 (sesja 27) |
 | H17 | Wydanie stabilne 0.5.0 firmware i serwera | HIL-28…33, kontrola obrazu wydania na płytce, raport HIL, Promote | ukończona 2026-12-19 (sesja 29): `v0.5.0` i `server-v0.5.0` |
 | H18 | RS485: moduł wejść analogowych Waveshare 25821 i czujnik ciśnienia 0–16 bar, 4–20 mA — decyzja właściciela 2026-12-19 | ADR, testy hosta, symulator, panel, sprawdzenie RS485 na płytce; HIL-34 | etap 1 (magistrala, wykrywanie, zakładka; ADR-052) zaimplementowany 2026-12-19, na płytce niesprawdzony; etap 2 (czujnik) nie rozpoczęty |
-| H19 | Deszcz przerywa trwający program z harmonogramu (dziś blokuje tylko start) — uzgodnione 2026-12-17 | ADR, testy hosta, symulator, próba na płytce | nie rozpoczęta, po H18 |
+| H19 | Deszcz przerywa trwający program z harmonogramu (dziś blokuje tylko start) — uzgodnione 2026-12-17 | ADR, testy hosta, symulator, próba na płytce; HIL-35 | zaimplementowane 2026-12-19 (sesja 31, ADR-053, 0.6.0-rc.2), na płytce niesprawdzone |
 
 Serwer nie przesuwa bramek bezpieczeństwa: wydanie bez własnego raportu HIL pozostaje UNVERIFIED_HARDWARE niezależnie od stanu serwera.
 

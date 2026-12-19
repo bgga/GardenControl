@@ -45,6 +45,10 @@
   umieść go tam, gdzie nie sięgną osoby postronne. Testy: `tests/test_arm_button.cpp`; na płytce HIL-32 pass
   (2026-12-17).
 - **Czujnik deszczu:** nieczytelny czujnik deszczu = start z harmonogramu pomijany (`rain_unknown`); start ręczny pozostaje możliwy.
+- **Deszcz w trakcie programu (od 0.6.0, ADR-053):** deszcz trwający `rain.delay_s` (domyślnie 60 s) kończy przebiegi
+  z harmonogramu i tylko zamyka wyjścia, nigdy niczego nie otwiera poza ręcznie zleconą sekcją, która czekała w kolejce. To
+  wygoda, nie zabezpieczenie: do zatrzymania służy STOP. Czujnik ze stykiem NC (`invert`) przy przerwanym przewodzie wygląda
+  jak deszcz, więc sterownik nie podlewa. Testy: `tests/test_rain_interrupt.cpp`; na płytce HIL-35.
 - **Potwierdzenie OFF:** po zapisie OFF wykonywany jest odczyt zwrotny; kanał, który nadal jest ON, przechodzi w UNKNOWN (alarm). Zapis OFF i `all_off` są ponawiane raz po błędzie I2C.
 - **Reset ekspandera:** samoczynny reset ekspandera wykryty przy odczycie daje alarm `output_driver_reset`; sekcja, która powinna być włączona, przechodzi w FAULT (niezgodność odczytu).
 - **UNKNOWN w Home Assistant:** encja „praca” sekcji z nieznanym stanem wyjścia ma stan `unknown`, nigdy `off`.

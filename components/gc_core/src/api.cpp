@@ -483,7 +483,7 @@ HttpResponse ApiRouter::apply(ConfigPtr next, uint32_t expected, Origin origin) 
 // STOP button, or point MQTT at its own listener and receive the stored broker password). An API token - the
 // optional server - may edit zones, programs, adjustment, names and time; it sends these sections back unchanged.
 static const char* const kSessionOnlySections[] = {"inputs", "master", "limits", "network", "mqtt", "power_loss",
-                                                   "rs485"};
+                                                   "rain",   "rs485"};
 
 static std::string changed_session_only_sections(const Config& current, const Config& next) {
     Json a = config_to_json(current);

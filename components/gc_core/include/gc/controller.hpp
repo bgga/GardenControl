@@ -51,6 +51,7 @@ struct StatusSnapshot {
     ConfigPtr config;
     bool rain_active = false;
     bool rain_configured = false;
+    int32_t rain_interrupt_in_s = -1;  // a scheduled run ends in this time unless the rain stops (-1 = no, ADR-053)
     uint32_t last_stop_latency_ms = 0;
     bool maintenance = false;  // firmware update lock: arming and configuration changes refused
     uint32_t commands_ok = 0;
@@ -150,6 +151,9 @@ private:
     void skip_resume(const char* why, uint32_t value, uint64_t now, const WallTime& wt);
     void cancel_restore(const char* why, uint64_t now, const WallTime& wt);
     void arm_button_step(uint64_t now, const WallTime& wt);
+    // Rain during a scheduled run (ADR-053): ends it normally once the rain input has been active long enough.
+    void rain_step(uint64_t now, const WallTime& wt);
+    bool scheduled_run_active() const;
 
     bool zone_active(uint16_t zone_id) const;
     bool program_active(uint16_t program_id) const;
