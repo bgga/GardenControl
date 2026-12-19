@@ -115,7 +115,7 @@ Rs485Status Rs485Manager::status() const {
     s.assign = assign_;
     for (const Module& m : modules_) {
         s.modules.push_back(m.st);
-        s.modules.back().age_ms = now > m.read_ms ? now - m.read_ms : 0;
+        s.modules.back().age_ms = now > m.st.sample_ms ? now - m.st.sample_ms : 0;
     }
     return s;
 }
@@ -185,6 +185,7 @@ void Rs485Manager::apply(const Rs485Cfg& cfg) {
     if (!cfg.enabled) state_ = Rs485BusState::Off;
     else state_ = port_open_ ? Rs485BusState::Ok : Rs485BusState::PortError;
     if (!port_open_) scan_ = Rs485ScanStatus();
+    ++polls_;
 }
 
 void Rs485Manager::poll(size_t index, uint64_t now) {
@@ -210,7 +211,9 @@ void Rs485Manager::poll(size_t index, uint64_t now) {
         m.st.ever = true;
         m.st.online = true;
         m.fails = 0;
-        m.read_ms = clock_.mono_ms();
+        m.st.sample_ms = clock_.mono_ms();
+        if (++samples_ == 0) ++samples_;  // 0 means "no sample"
+        m.st.sample = samples_;
     } else {
         ++m.st.failed_polls;
         if (m.fails < kOfflineAfter) ++m.fails;
@@ -220,6 +223,7 @@ void Rs485Manager::poll(size_t index, uint64_t now) {
     m.next_poll_ms = now + (m.st.online || m.fails < kOfflineAfter ? kPollMs : kOfflinePollMs);
     std::lock_guard<std::mutex> lk(mu_);
     modules_[index] = std::move(m);
+    ++polls_;
 }
 
 void Rs485Manager::scan_step() {

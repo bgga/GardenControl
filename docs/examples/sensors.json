@@ -1,0 +1,17 @@
+{
+  "rs485": {
+    "enabled": true,
+    "baud": 9600,
+    "parity": "none",
+    "modules": [{"address": 2, "name": "Moduł 2", "type": "analog8", "enabled": true}]
+  },
+  "sensor_schema": 2,
+  "sensors": [
+    {"id": 1, "name": "Ciśnienie wody", "type": "pressure", "module": 2, "channel": 1, "min_mbar": 0, "max_mbar": 16000, "offset_mbar": 0},
+    {"id": 2, "name": "Gleba warzywnik", "type": "soil_moisture", "module": 2, "channel": 2, "value_4ma": 0, "value_20ma": 100,
+     "filter_s": 30, "alarm_low": 20, "alarm_hysteresis": 3, "zones": [3]},
+    {"id": 3, "name": "Temperatura gleby", "type": "soil_temperature", "module": 2, "channel": 3, "value_4ma": -30, "value_20ma": 70, "zones": [3]},
+    {"id": 4, "name": "Prąd zaworów", "type": "valve_current", "module": 2, "channel": 4, "value_4ma": 0, "value_20ma": 2},
+    {"id": 5, "name": "CO₂ szklarnia", "type": "generic_linear", "module": 2, "channel": 5, "value_4ma": 0, "value_20ma": 2000, "unit": "ppm", "decimals": 0}
+  ]
+}

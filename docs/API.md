@@ -33,7 +33,7 @@ Odpowiedź błędu: `{"error":"<kod>","message":"<opcjonalnie>"}`; błędy walid
 
 Kody `config_invalid_state` i `internal` istnieją w kodzie, ale żadna ścieżka API ich obecnie nie zwraca.
 
-Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `length`, `format`, `empty`, `json`, `unsupported`, `duplicate`, `too_many`, `too_large`, `unknown_ref` (nieistniejące wyjście, sekcja lub wejście), `less_than_zone_max`, `exceeds_cycle_limit` (suma czasów programu po korekcie — od 0.5.0 w miesiącu z najwyższym procentem — + przerwy + wyprzedzenie/opóźnienie zaworu głównego > `cycle_max_s`), `remote_requires_local_master` (sekcja na wyjściu zdalnym Modbus wymaga włączonego zaworu głównego na wyjściu lokalnym), `too_many_cycles` (od 0.5.0: przebieg programu z cyklami Cycle & Soak nie mieści się w kolejce 32 pozycji). Od 0.5.0 `exceeds_cycle_limit` liczy przerwę przed każdym cyklem.
+Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `length`, `format`, `empty`, `json`, `unsupported`, `duplicate`, `too_many`, `too_large`, `unknown_ref` (nieistniejące wyjście, sekcja lub wejście), `less_than_zone_max`, `exceeds_cycle_limit` (suma czasów programu po korekcie — od 0.5.0 w miesiącu z najwyższym procentem — + przerwy + wyprzedzenie/opóźnienie zaworu głównego > `cycle_max_s`), `remote_requires_local_master` (sekcja na wyjściu zdalnym Modbus wymaga włączonego zaworu głównego na wyjściu lokalnym), `too_many_cycles` (od 0.5.0: przebieg programu z cyklami Cycle & Soak nie mieści się w kolejce 32 pozycji). Od 0.5.0 `exceeds_cycle_limit` liczy przerwę przed każdym cyklem. `too_large` z pustą ścieżką (od 0.6.0-rc.5 przed zastosowaniem): konfiguracja po zapisaniu miałaby ponad 24 KB. Kody czujników: „Czujniki na modułach RS485”.
 
 ## Bez uwierzytelnienia
 
@@ -44,7 +44,7 @@ Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `len
 | `POST auth/login` | `{"password":"…"}` → `{"token":…}`; po 5 nieudanych próbach opóźnienie 1 s·2ⁿ (maks. 300 s) |
 | `POST auth/logout` | unieważnia bieżący token |
 
-Tokeny API dla GardenControl Server (od 0.3.0, `docs/PROTOCOL.md`): `Authorization: Bearer gct_<64 hex>`. Token działa jak sesja administratora, ale **nie** pozwala na `auth/password`, `auth/tokens*` ani `secrets/mqtt` (`403 not_allowed`). Nie może też zmienić sekcji konfiguracji istotnych dla bezpieczeństwa — `inputs` (wejścia STOP i deszczu), `master`, `limits`, `network`, `mqtt`, `power_loss` (od 0.5.0) — ani wykonać `config/reset`: `PUT config` z tokenem musi przesłać te sekcje bez zmian, inaczej `403 session_required` (komunikat wymienia zmienione sekcje). Ich zmiana wymaga lokalnej sesji (hasła). Nie wygasa przy bezczynności; zmiana hasła unieważnia wszystkie tokeny, a utrata zapisu hasła (ponowny `auth/setup`) usuwa je. Zarządzanie wymaga sesji (hasła):
+Tokeny API dla GardenControl Server (od 0.3.0, `docs/PROTOCOL.md`): `Authorization: Bearer gct_<64 hex>`. Token działa jak sesja administratora, ale **nie** pozwala na `auth/password`, `auth/tokens*` ani `secrets/mqtt` (`403 not_allowed`). Nie może też zmienić sekcji konfiguracji istotnych dla bezpieczeństwa — `inputs` (wejścia STOP i deszczu), `master`, `limits`, `network`, `mqtt`, `power_loss` (od 0.5.0), `rain` i `rs485` (od 0.6.0) — ani wykonać `config/reset`: `PUT config` z tokenem musi przesłać te sekcje bez zmian, inaczej `403 session_required` (komunikat wymienia zmienione sekcje). Ich zmiana wymaga lokalnej sesji (hasła). Nie wygasa przy bezczynności; zmiana hasła unieważnia wszystkie tokeny, a utrata zapisu hasła (ponowny `auth/setup`) usuwa je. Zarządzanie wymaga sesji (hasła):
 
 | Metoda i ścieżka | Treść | Odpowiedź |
 |---|---|---|
@@ -68,7 +68,7 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 | `GET diagnostics` | urządzenie, uptime, kolejka poleceń, sesje, przyczyna resetu, latencja STOP, pamięć, sieć, MQTT (od 0.5.0 także `outbox_deleted` i `publish_lost`, `docs/MQTT.md`), historia (`persistent`, `capacity_events`, `oldest_seq`, `newest_seq`, `dropped`, `write_errors`, `torn_records`); sprzęt (`hardware`, m.in. `status_led_ok`, `buzzer_ok`, `signal_errors` od 0.3.0); w symulatorze sekcja `simulator` (m.in. `buzzer_beeps`) |
 | `GET usage` | od 0.5.0: liczniki eksploatacyjne, patrz „Liczniki eksploatacyjne” |
 | `GET rs485` | od 0.6.0: stan magistrali RS485, odczyty modułów i wynik wyszukiwania, patrz „RS485” |
-| `GET config` | `{"revision":N,"config":{…},"secrets":{"mqtt_password_set":bool,"wifi_password_set":bool},"inventory":{"outputs":[{id,channels,simulated,remote}],"inputs":N},"hard_limits":{hard_zone_max_s,hard_cycle_max_s,hard_gap_max_s,hard_service_max_s,max_zones,max_programs,max_steps,max_start_times}}` — bez sekretów |
+| `GET config` | `{"revision":N,"config":{…},"secrets":{"mqtt_password_set":bool,"wifi_password_set":bool},"inventory":{"outputs":[{id,channels,simulated,remote}],"inputs":N},"hard_limits":{hard_zone_max_s,hard_cycle_max_s,hard_gap_max_s,hard_service_max_s,max_zones,max_programs,max_steps,max_start_times,max_sensors}}` — bez sekretów; od 0.6.0-rc.5 także `sensor_types`, patrz „Czujniki na modułach RS485” |
 
 `state` wyjścia: `off`, `on`, `unknown`. `confirmation`: `register_only` (urządzenie: odczyt rejestru ekspandera — **nie** jest potwierdzeniem styków), `simulated` (symulator).
 
@@ -232,30 +232,84 @@ i wyszukiwanie wysyłają tylko odczyty (FC03, FC04); jedyny zapis to adres modu
   `bus_changed`.
 - `501 not_implemented`: obraz z `CONFIG_GC_MODBUS_ENABLE` (monitor przekaźników zajmuje port).
 
-### Czujniki na modułach RS485 (od 0.6.0-rc.3, ADR-054)
+### Czujniki na modułach RS485 (od 0.6.0-rc.3, ADR-054; dowolna wielkość od 0.6.0-rc.5, ADR-057)
 
-Konfiguracja `config.sensors[]` (sekcja chroniona: tylko sesja hasła; brak sekcji = brak czujników), najwyżej 8:
-`{id:1-999, name, enabled:true, type:"pressure", module, channel:1-8, min_mbar:0, max_mbar, offset_mbar:0}`.
-`pressure` to czujnik ciśnienia z wyjściem 4–20 mA. `module` to adres modułu z `rs485.modules` (inaczej `unknown_ref`), na
-jednym wejściu może być jeden czujnik. `min_mbar` i `max_mbar` to ciśnienie przy 4 mA i 20 mA (−1000…100000, różnica co
-najmniej 100), `offset_mbar` to stała dodawana do odczytu (±1000). Wszystko w milibarach: 16 bar = 16000.
+Konfiguracja `config.sensors[]`, najwyżej 16 (`hard_limits.max_sensors`; do 0.6.0-rc.4: 8). Od 0.6.0-rc.5 może ją zmieniać także
+token API; moduły (`rs485`) nadal tylko sesja hasła. Gotowy przykład: [`examples/sensors.json`](examples/sensors.json).
+
+| Pole | Domyślnie | Opis |
+|---|---|---|
+| `id` | wymagane | 1–999, stałe: wiąże czujnik z encją Home Assistant i historią. Nowemu czujnikowi nie nadawać numeru usuniętego |
+| `name`, `enabled` | wymagane, `true` | nazwa do 32 B |
+| `type` | wymagane | profil, tabela niżej |
+| `module`, `channel` | wymagane | adres modułu z `rs485.modules` i wejście 1–8; na jednym wejściu jeden czujnik |
+| `min_mbar`, `max_mbar`, `offset_mbar` | 0, wymagane, 0 | **tylko `pressure`**: ciśnienie przy 4 i 20 mA (−1000…100000, różnica co najmniej 100) i korekta (±1000), liczby całkowite |
+| `value_4ma`, `value_20ma`, `offset` | wymagane, wymagane, 0 | **pozostałe typy**: wartości przy 4 i 20 mA oraz korekta w jednostce pomiaru, ±1 000 000, do 6 miejsc po przecinku |
+| `unit` | z profilu | `generic_linear`: wymagana, do 16 B. Inne typy: można pominąć, inna niż w profilu daje `unit_mismatch` |
+| `decimals` | z profilu | 0–4, tylko do wyświetlania; API podaje pełną wartość |
+| `filter_s` | 0 | stała czasowa wygładzania 0–600 s, 0 = wyłączone |
+| `max_age_s` | 15 | 2–3600; starsza próbka daje stan `stale` |
+| `alarm_low`, `alarm_high` | brak | progi w jednostce pomiaru (ciśnienie w barach), wewnątrz skali; brak pola lub `null` = bez alarmu |
+| `alarm_hysteresis` | 0 | wymagana przy alarmie: co najmniej 0,1 % skali, mniejsza niż odstęp progów |
+| `zones` | `[]` | id sekcji, których czujnik dotyczy. Tylko opis, bez wpływu na podlewanie |
+
+Pola o wartości domyślnej nie są odsyłane w `GET config`. Profile podaje `GET config` → `sensor_types:[{type,unit,decimals,
+example_4ma,example_20ma}]`; przykładowa skala to propozycja dla formularza, nie ograniczenie.
+
+| `type` | Jednostka | Przykład 4 / 20 mA | | `type` | Jednostka | Przykład 4 / 20 mA |
+|---|---|---|---|---|---|---|
+| `pressure` | bar | 0 / 16 | | `water_level` | m | 0 / 2 |
+| `soil_moisture` | % VWC | 0 / 100 | | `solar_radiation` | W/m² | 0 / 1500 |
+| `soil_temperature` | °C | −30 / 70 | | `valve_current` | A | 0 / 2 |
+| `soil_suction` | kPa | 0 / 100 | | `conductivity` | mS/cm | 0 / 10 |
+| `air_temperature` | °C | −40 / 60 | | `ph` | pH | 0 / 14 |
+| `air_humidity` | % RH | 0 / 100 | | `generic_linear` | własna | 0 / 100 |
+| `wind_speed` | m/s | 0 / 30 | | | | |
+
+Wartość = v4 + (prąd − 4000 µA) × (v20 − v4) / 16000 + korekta. Tylko `generic_linear` może mieć skalę malejącą. Ciśnienie jest
+zaokrąglane do 1 mbar i nigdy nie schodzi poniżej `min_mbar`. `valve_current` to prąd cewek w amperach zmierzony przetwornikiem;
+prąd pętli 4–20 mA jest zawsze osobno, w `current_ua`.
+
+**Zapis przez starszego klienta (`PUT config`).** Konfiguracja zawiera `"sensor_schema":2`; klient, który ją odsyła, zna wszystkie
+pola i decyduje o wszystkim. Bez tego pola: brak `sensors` (i `rs485`) znaczy „bez zmian”, w czujnikach zostają pola, których klient
+nie podał, a żądanie usuwające albo zmieniające typ czujnika innego niż `pressure` dostaje `422` z kodem `old_client`. Wszystkie
+czujniki usuwa `"sensors":[]`.
 
 Odczyty: pole `sensors` w `GET status` (tylko gdy są czujniki) i w `GET rs485`, tylko czujniki z `enabled:true`:
-`[{id,name,type,state,mbar?,current_ua?,age_ms?}]`. `mbar` jest tylko przy `state:"ok"`. `current_ua` i `age_ms` to
-ostatni znany prąd i jego wiek, zostają też po utracie modułu.
+`[{id,name,type,state,mbar?,current_ua?,age_ms?,quality,value?,unit,decimals,alarm?}]`.
+- `mbar` tylko dla ciśnienia przy `state:"ok"`, jak od rc.3. `value` to ta sama liczba w jednostce `unit`, dla każdego typu.
+  Bez pomiaru nie ma ani `value`, ani `mbar`: nigdy zera i nigdy ostatniej wartości.
+- `quality`: `good` (pomiar), `limit` (koniec zakresu, wartość graniczna), `none` (brak pomiaru). Klient, który nie zna stanu,
+  może polegać na tym polu.
+- `current_ua` i `age_ms` to ostatni znany prąd pętli i jego wiek. Zostają też po utracie modułu i nie są wygładzane.
+- `alarm`: `none`, `low` albo `high`, tylko gdy czujnik ma próg.
 
-| `state` | Znaczenie |
-|---|---|
-| `ok` | pomiar; ciśnienie = `min_mbar` + (prąd − 4 mA) / 16 mA × (`max_mbar` − `min_mbar`) + `offset_mbar`, nie mniej niż `min_mbar` |
-| `waiting` | nie było jeszcze odczytu |
-| `off` | magistrala albo odczyt modułu wyłączony |
-| `offline` | moduł nie odpowiada albo błąd portu |
-| `wrong_range` | wejście modułu ustawione na napięcie lub surowy kod |
-| `open` | prąd poniżej 3,6 mA: przerwany lub zamieniony przewód, brak zasilania czujnika |
-| `over` | 20 mA lub więcej: koniec zakresu, prawdziwe ciśnienie może być wyższe |
+| `state` | `quality` | Znaczenie |
+|---|---|---|
+| `ok` | `good` | pomiar, 3600–19999 µA |
+| `waiting` | `none` | nie było jeszcze odczytu |
+| `off` | `none` | magistrala albo odczyt modułu wyłączony |
+| `offline` | `none` | moduł nie odpowiada albo błąd portu |
+| `wrong_range` | `none` | wejście modułu ustawione na napięcie lub surowy kod |
+| `open` | `none` | prąd poniżej 3600 µA: przerwany lub zamieniony przewód, brak zasilania czujnika |
+| `over` | `limit` | tylko ciśnienie: 20 mA, koniec zakresu, bez wartości; prawdziwe ciśnienie może być wyższe |
+| `saturated` | `limit` | pozostałe typy: 20 mA, `value` to koniec skali, prawdziwa wartość może być dalej. Moduł nie pokazuje więcej niż 20 mA, więc zwarcie wygląda tak samo |
+| `stale` | `none` | moduł uchodzi za działający, ale próbka jest starsza niż `max_age_s` |
+| `range_floor` | `none` | wejście modułu ustawione na 4–20 mA i pokazuje 4 mA: początek skali albo przerwany przewód, nie da się odróżnić. Ciśnienie pokazuje wtedy `ok` |
 
-Sterownik nie publikuje odczytów w MQTT i ich nie przechowuje. Zapisuje je GardenControl Server od 0.6.0
-([SERVER.md](SERVER.md), „Ciśnienie”, ADR-055).
+**3600–3999 µA** to nadal pomiar: zdrowy przetwornik może spoczywać tuż poniżej 4 mA. Ciśnienie pokazuje wtedy `min_mbar`, pozostałe
+typy liczą wprost poza początek skali (np. 3600 µA przy 0–100 % daje −2,5 %), żeby odchyłka była widoczna; usuwa ją `offset`.
+
+**Wygładzanie i alarmy** liczą się raz na nową próbkę (ok. 1 s), bez udziału przeglądarki i zapytań. Wygładzanie zaczyna od nowa po
+każdej przerwie w pomiarze oraz po zmianie skali, jednostki lub wejścia. Alarm to ostrzeżenie `sensor_low` albo `sensor_high` z `detail`
+`#<id> <nazwa>` w `GET alarms` i w historii. Kończy się, gdy wartość wróci za próg o histerezę, albo po wyłączeniu odczytu, usunięciu
+czujnika lub progu. Utrata modułu ani przerwany przewód go nie kończą. Alarm niczego nie blokuje i nie zatrzymuje podlewania.
+
+Kody walidacji: `equal_ends` (równe końce skali), `descending` (skala malejąca poza `generic_linear`), `unit_mismatch`, `outside_scale`
+(próg poza skalą), `below_low` (próg górny nie wyższy niż dolny), `old_client`, poza tym ogólne (`duplicate`, `unknown_ref`, `range`…).
+
+Sterownik publikuje odczyty w MQTT od 0.6.0-rc.5 ([MQTT.md](MQTT.md)), ale ich nie przechowuje. Historię zapisuje GardenControl Server
+([SERVER.md](SERVER.md), „Czujniki”).
 
 ### Sieć: Ethernet i Wi-Fi (od 0.4.0, ADR-033)
 
@@ -347,7 +401,7 @@ Dostępne wyłącznie w symulatorze (w firmware `404`), wymagają tokenu:
 - `POST sim/input {"channel":1-16,"active":bool}` — stan wejścia cyfrowego.
 - `POST sim/fault {"fault":"write"|"read"|"stick"|"register"|"inputs"|"clear","channel":N}` — wstrzykiwanie awarii sterownika wyjść/wejść. Przy `--modbus` dla kanałów > 8 awaria dotyczy całego modułu: `write` = moduł nie odpowiada (timeouty), `read` = błędy CRC, `stick`/`register` = moduł potwierdza zapis bez przełączenia.
 - `POST sim/time {"advance_s":N,"valid":bool}` — przesunięcie czasu / unieważnienie zegara.
-- `POST sim/rs485 {"online":bool,"channel":1-8,"value":0-65535}` — symulowany moduł analogowy (adres 1): odcięcie przewodu i odczyt wejścia. Pod adresem 5 symulator ma urządzenie nieobsługiwane przez firmware.
+- `POST sim/rs485 {"online":bool,"channel":1-8,"value":0-65535,"range":0-4}` — symulowany moduł analogowy (adres 1): odcięcie przewodu (`online:false`; pominięte = `true`), prąd wejścia w µA i jego zakres. Przerwany przewód czujnika: `value` 0, nasycenie: 20000. Opcja `--sensors-demo` symulatora daje przy pierwszym starcie cztery czujniki z zawsze takimi samymi odczytami: 4 bar, 50 % VWC, 1 A i 77 we własnej skali. Pod adresem 5 symulator ma urządzenie nieobsługiwane przez firmware.
 - `POST sim/reboot {}` — symulowany restart (rdzeń startuje ponownie, zawsze rozbrojony).
 
 ## Przykład (symulator)

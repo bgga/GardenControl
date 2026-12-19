@@ -92,17 +92,23 @@ void UartRs485Port::settle() {
 #ifdef CONFIG_GC_MODBUS_ENABLE
 
 gc::Rs485Manager* rs485_manager(EspClock&) { return nullptr; }
-void rs485_configure(const gc::Rs485Cfg&) {}
+gc::SensorMonitor* sensor_monitor(gc::CommandBus*) { return nullptr; }
+void rs485_configure(const gc::Config&) {}
+uint32_t rs485_stack_free() { return 0; }
 
 #else
 
 namespace {
 
 gc::Rs485Manager* s_manager = nullptr;
-bool s_task = false;
+gc::SensorMonitor* s_monitor = nullptr;
+TaskHandle_t s_task = nullptr;
 
 void bus_task(void*) {
-    while (s_manager->wait()) s_manager->run_once();
+    while (s_manager->wait()) {
+        s_manager->run_once();
+        if (s_monitor) s_monitor->tick();
+    }
     vTaskDelete(nullptr);
 }
 
@@ -115,16 +121,28 @@ gc::Rs485Manager* rs485_manager(EspClock& clock) {
     return s_manager;
 }
 
-void rs485_configure(const gc::Rs485Cfg& cfg) {
+gc::SensorMonitor* sensor_monitor(gc::CommandBus* commands) {
+    if (!s_monitor && s_manager && commands) {
+        static gc::SensorMonitor monitor(*s_manager, *commands);
+        s_monitor = &monitor;
+    }
+    return s_monitor;
+}
+
+void rs485_configure(const gc::Config& c) {
     if (!s_manager) return;
+    const gc::Rs485Cfg& cfg = c.rs485;
     s_manager->configure(cfg);
+    if (s_monitor) s_monitor->configure(c.sensors);
     if (!cfg.enabled || s_task) return;
     // Below the engine (16) and the network; not subscribed to the task watchdog: every bus wait is bounded and
     // nothing waits for this task.
-    s_task = xTaskCreate(bus_task, "gc_rs485", 4096, nullptr, 4, nullptr) == pdPASS;
+    if (xTaskCreate(bus_task, "gc_rs485", 4096, nullptr, 4, &s_task) != pdPASS) s_task = nullptr;
     if (s_task) ESP_LOGI(TAG, "bus task started (%u baud, read-only)", static_cast<unsigned>(cfg.baud));
     else ESP_LOGE(TAG, "bus task creation failed - RS485 stays off");
 }
+
+uint32_t rs485_stack_free() { return s_task ? uxTaskGetStackHighWaterMark(s_task) : 0; }
 
 #endif
 

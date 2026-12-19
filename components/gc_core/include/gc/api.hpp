@@ -11,6 +11,7 @@
 #include "gc/engine.hpp"
 #include "gc/json.hpp"
 #include "gc/rs485.hpp"
+#include "gc/sensor_monitor.hpp"
 #include "gc/status_json.hpp"
 
 namespace gc {
@@ -78,6 +79,8 @@ struct ApiHooks {
     std::function<std::string(uint32_t duration_ms)> bench_i2c_fault;
     // RS485 field bus (ADR-052; nullptr => 501 not_implemented). The platform calls configure() from config_applied.
     Rs485Manager* rs485 = nullptr;
+    // Smoothing and alarms of the sensors on that bus (ADR-057); nullptr => plain readings. Configured like rs485.
+    SensorMonitor* sensors = nullptr;
     // Simulator-only endpoints under /api/v1/sim/ (nullptr on the device => 404).
     std::function<HttpResponse(const HttpRequest& r, const std::string& subpath)> sim;
 };
@@ -125,6 +128,7 @@ private:
     bool authorized(const HttpRequest& r, uint64_t now) { return principal(r, now) != Principal::None; }
     Principal principal(const HttpRequest& r, uint64_t now);
     bool take_token(uint64_t now);
+    std::vector<SensorView> sensor_views(const Config& c, const Rs485Status& bus) const;
     HttpResponse apply(ConfigPtr next, uint32_t expected, Origin origin);
 
     Engine& engine_;

@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterable
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 MIGRATIONS: dict[int, str] = {
     1: """
@@ -199,6 +199,37 @@ CREATE TABLE sensor_minutes (
   max_mbar INTEGER NOT NULL,
   PRIMARY KEY (device_id, sensor_id, ts, zone_id)
 ) WITHOUT ROWID;
+""",
+    # 4 (0.6.0, ADR-057): any quantity. A series is one sensor measuring one thing in one unit, so a sensor that changes
+    # its type or unit starts a new one. Values are in the stored unit of the type (pressure: mbar, others: the unit).
+    # n_limit counts the readings at the end of the measuring range. The pressure readings are taken over as they are.
+    4: """
+ALTER TABLE sensor_minutes RENAME TO sensor_minutes_v3;
+CREATE TABLE sensor_series (
+  id INTEGER PRIMARY KEY,
+  device_id TEXT NOT NULL,
+  sensor_id INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  unit TEXT NOT NULL,
+  UNIQUE (device_id, sensor_id, type, unit)
+);
+CREATE TABLE sensor_minutes (
+  series_id INTEGER NOT NULL REFERENCES sensor_series(id) ON DELETE CASCADE,
+  ts INTEGER NOT NULL,
+  zone_id INTEGER NOT NULL DEFAULT 0,
+  n INTEGER NOT NULL,
+  sum REAL NOT NULL,
+  min REAL NOT NULL,
+  max REAL NOT NULL,
+  n_limit INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (series_id, ts, zone_id)
+) WITHOUT ROWID;
+INSERT INTO sensor_series(device_id,sensor_id,type,unit)
+  SELECT DISTINCT device_id, sensor_id, 'pressure', 'bar' FROM sensor_minutes_v3;
+INSERT INTO sensor_minutes(series_id,ts,zone_id,n,sum,min,max)
+  SELECT s.id, m.ts, m.zone_id, m.n, m.sum_mbar, m.min_mbar, m.max_mbar
+  FROM sensor_minutes_v3 m JOIN sensor_series s ON s.device_id=m.device_id AND s.sensor_id=m.sensor_id;
+DROP TABLE sensor_minutes_v3;
 """,
 }
 

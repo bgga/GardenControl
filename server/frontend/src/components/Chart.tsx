@@ -58,7 +58,7 @@ export function Chart({ option, height = 260, label, series = 1 }: { option: ECh
     const font = getComputedStyle(document.body).fontFamily;
     const theme: Obj = {
         textStyle: { color: fg, fontFamily: font },
-        // Fixed order per measure: watering time = chart-1 (green), water volume = chart-2 (blue), pressure = chart-3.
+        // Fixed order per measure: watering time = chart-1 (green), water volume = chart-2 (blue), sensor value = chart-3.
         color: [[token("--chart-1", "#007e4c")], [token("--chart-2", "#0079ba")], [token("--chart-3", "#bb2d8c")]][first.current - 1],
         grid: { left: 8, right: 12, top: 16, bottom: 4, outerBoundsMode: "same", outerBoundsContain: "axisLabel" },
         tooltip: {

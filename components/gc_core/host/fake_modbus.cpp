@@ -122,7 +122,14 @@ size_t FakeAnalog8Slave::transact(const uint8_t* q, size_t len, uint8_t* r, size
         for (uint32_t a = start; a < static_cast<uint32_t>(start) + qty && !exc; ++a) {
             uint16_t v = 0;
             if (n + 4 > cap) exc = 0x03;
-            else if (fc == 0x04 && a < 8) v = values_[a];
+            else if (fc == 0x04 && a < 8) {
+                // Output ranges of the vendor's protocol description: 0..20000 uA, or 4000..20000 uA in the 4-20 mA range,
+                // where a broken wire cannot be told from 4 mA. How the real module behaves there is not checked.
+                v = values_[a];
+                const uint16_t range = ranges_[a];
+                if (range == 2 || range == 3) v = std::min<uint16_t>(v, 20000);
+                if (range == 3) v = std::max<uint16_t>(v, 4000);
+            }
             else if (fc == 0x03 && a >= 0x1000 && a < 0x1008) v = ranges_[a - 0x1000];
             else if (fc == 0x03 && a == 0x4000) v = addr_;
             else if (fc == 0x03 && a == 0x8000) v = 100;  // V1.00

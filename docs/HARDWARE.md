@@ -11,7 +11,7 @@ Waveshare ESP32-S3-ETH-8DI-8RO, bez PoE, wariant RS485, zakupiony za 249 zł. Ni
 | DI1–DI8 | GPIO4–11 | potwierdzone: zestyk bezpotencjałowy DIn–DGND aktywuje wejście, logika odwrócona (HIL-09); producent: wejście pasywne i aktywne 5–36 V, NPN/PNP, transoptor dwukierunkowy |
 | W5500 | INT12, MOSI13, MISO14, SCLK15, CS16, RST GPIO39 | potwierdzone: DHCP, odłączenie i ponowne podłączenie kabla (HIL-10); RSTn (nóżka 37) połączony z GPIO39 — pomiar ciągłości |
 | RS485 | UART1: TX17, RX18, bez pinu kierunku | zgodnie z wiki i demo producenta (demo: 8N1, bez DE); niesprawdzone na płytce (HIL-34); podłączenie niżej |
-| RTC | PCF85063 (referencja ESPHome) | 0x51 potwierdzony; gniazdo baterii puste — bez baterii czas po zaniku zasilania odrzucany (flaga OS, HIL-11); typ baterii do potwierdzenia (strona produktu: akumulatorek 1220, 3–3,3 V; nie wkładać zwykłej CR1220) |
+| RTC | PCF85063 (referencja ESPHome) | 0x51 potwierdzony; gniazdo baterii puste — bez baterii czas po zaniku zasilania odrzucany (flaga OS, HIL-11); typ według strony produktu (odczytane dosłownie 2026-12-19): „1220 size (12mm diameter*2mm thickness), supports only rechargeable 3V~3.3V Batt”, czyli ładowalne ogniwo 3 V, np. ML1220. **Nie wkładać** zwykłej CR1220 (nieładowalna) ani LIR1220 (3,6 V, ładowana do 4,2 V). Schematu płytki producent nie publikuje, a podtrzymanie czasu z baterią nie było sprawdzane |
 | microSD | GPIO45/47/48 | ustalić tryb SDMMC i pinout; z kartą start poprawny, strapping `0x1b` zamiast `0x1a` (GPIO45 ignorowany dzięki eFuse VDD_SPI, HIL-14); obsługa karty niezaimplementowana |
 | LED / buzzer | GPIO38 (WS2812) / GPIO46 (PWM) | potwierdzone: dioda w kolejności RGB, brzęczyk pasywny, najlepiej 4000 Hz, przy starcie cisza (HIL-15/24/25) |
 | BOOT | GPIO0 | nie używać jako wyjścia; nie zamieniać z przyciskiem bezpieczeństwa |
@@ -80,6 +80,20 @@ zasilacz (−) ──┘
 - Zakres wejścia w module zostaje fabryczny, 0–20 mA: obejmuje 4–20 mA, a prąd poniżej 4 mA pokazuje przerwany przewód.
   Sterownik nie zapisuje niczego w module.
 - Odczyt bez ciśnienia (właściciel, 2026-12-19): 3,98 mA, czyli 0,02 bar poniżej zera nominalnego.
+
+### Inne przetworniki 4–20 mA (od 0.6.0-rc.5, ADR-057)
+Podłączenie jak wyżej, o ile przetwornik jest dwuprzewodowy. Typ trzy- lub czteroprzewodowy ma osobne zasilanie, a do `AIx+` idzie
+jego wyjście prądowe: decyduje karta katalogowa. Jedna wielkość zajmuje jedno wejście, więc sonda wilgotności i temperatury z dwoma
+wyjściami potrzebuje dwóch wejść i dwóch czujników w konfiguracji. Wyjście musi być liniowe.
+
+- **Tryby prądowe modułu.** Dokumentacja producenta: kod 2 (0–20 mA, fabryczny) daje 0–20000 µA, kod 3 (4–20 mA) daje
+  4000–20000 µA. W trybie 3 przerwany przewód może więc wyglądać jak 4 mA. Zalecany jest tryb 0–20 mA; panel ostrzega przy drugim.
+  Zachowanie prawdziwego modułu w trybie 3 poniżej 4 mA **nie jest sprawdzone**.
+- **Górna granica.** W obu trybach moduł kończy się na 20000 µA. Przetwornik sygnalizujący awarię prądem 21 mA albo zwarcie
+  przewodów wygląda tak samo jak koniec zakresu.
+- **Rozdzielczość.** 12 bitów na 0–20 mA to ok. 5 µA, czyli ok. 0,03 % skali.
+- **Prąd elektrozaworów.** `valve_current` wymaga przetwornika prądu przemiennego z izolowanym wyjściem 4–20 mA. Obwodu 24 V AC
+  zaworów nie wolno podłączać do wejścia modułu. Pomiar obejmuje tylko to, co przechodzi przez przetwornik.
 
 ## Źródła do analizy
 - https://www.waveshare.com/wiki/ESP32-S3-ETH-8DI-8RO (schemat, demo, resources)

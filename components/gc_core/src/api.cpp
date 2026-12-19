@@ -434,7 +434,21 @@ HttpResponse ApiRouter::get_config() {
     jadd_int(lim.get(), "max_programs", kMaxPrograms);
     jadd_int(lim.get(), "max_steps", kMaxStepsPerProgram);
     jadd_int(lim.get(), "max_start_times", kMaxStartTimes);
+    jadd_int(lim.get(), "max_sensors", kMaxSensors);
     cJSON_AddItemToObject(o.get(), "hard_limits", lim.release());
+    // The profiles of the firmware, so that forms need no copy of the table. unit "" = given per sensor.
+    Json types = Json::array();
+    for (int i = 0; i < kSensorTypes; ++i) {
+        const SensorProfile& p = sensor_profile(static_cast<SensorType>(i));
+        Json x = Json::object();
+        jadd_str(x.get(), "type", p.id);
+        jadd_str(x.get(), "unit", p.unit ? p.unit : "");
+        jadd_int(x.get(), "decimals", p.decimals);
+        jadd_int(x.get(), "example_4ma", p.example_4ma);
+        jadd_int(x.get(), "example_20ma", p.example_20ma);
+        cJSON_AddItemToArray(types.get(), x.release());
+    }
+    cJSON_AddItemToObject(o.get(), "sensor_types", types.release());
     return ok_json(std::move(o));
 }
 
@@ -453,6 +467,10 @@ static HttpResponse validation_error(const Errors& errs) {
 }
 
 HttpResponse ApiRouter::apply(ConfigPtr next, uint32_t expected, Origin origin) {
+    // The stored form spells out every default, so it can be longer than the request. Refuse what could not be saved or
+    // loaded again before anything changes, instead of running on a configuration that a restart would lose.
+    const std::string payload = config_to_json(*next).dump();
+    if (payload.size() > static_cast<size_t>(kMaxConfigJson)) return validation_error({{"", "too_large"}});
     ConfigPtr before = engine_.snapshot()->config;
     Command c;
     c.type = CmdType::ApplyConfig;
@@ -462,7 +480,7 @@ HttpResponse ApiRouter::apply(ConfigPtr next, uint32_t expected, Origin origin) 
     CommandResult cr = engine_.bus().call(c, kCallTimeoutMs);
     if (cr.err != Err::Ok) return error(cr.err);
     bool persisted = true;
-    if (hooks_.persist_config) persisted = hooks_.persist_config(config_to_json(*next).dump(), next->revision);
+    if (hooks_.persist_config) persisted = hooks_.persist_config(payload, next->revision);
     if (!persisted) {
         Command a;
         a.type = CmdType::ReportAlarm;
@@ -483,8 +501,10 @@ HttpResponse ApiRouter::apply(ConfigPtr next, uint32_t expected, Origin origin) 
 // inputs, the master valve, safety limits, network and the MQTT connection (a token could otherwise unmap a pressed
 // STOP button, or point MQTT at its own listener and receive the stored broker password). An API token - the
 // optional server - may edit zones, programs, adjustment, names and time; it sends these sections back unchanged.
+// It may also edit `sensors` (ADR-057): readings and their alarms only inform, nothing in the irrigation uses them. The
+// bus and its module list stay protected, so a token can only use modules added on site.
 static const char* const kSessionOnlySections[] = {"inputs", "master", "limits", "network", "mqtt", "power_loss",
-                                                   "rain",   "rs485",  "sensors"};
+                                                   "rain",   "rs485"};
 
 static std::string changed_session_only_sections(const Config& current, const Config& next) {
     Json a = config_to_json(current);
@@ -501,6 +521,10 @@ static std::string changed_session_only_sections(const Config& current, const Co
     return changed;
 }
 
+std::vector<SensorView> ApiRouter::sensor_views(const Config& c, const Rs485Status& bus) const {
+    return hooks_.sensors ? hooks_.sensors->read(bus) : read_sensors(c.sensors, bus);
+}
+
 HttpResponse ApiRouter::put_config(const HttpRequest& r, uint64_t now) {
     std::lock_guard<std::mutex> lk(cfg_mu_);
     Json body = Json::parse(r.body);
@@ -513,11 +537,13 @@ HttpResponse ApiRouter::put_config(const HttpRequest& r, uint64_t now) {
     if (!cJSON_IsObject(cj)) return error(400, "bad_request", "config object required");
     auto next = std::make_shared<Config>();
     if (!config_from_json(cj, *next, errs)) return validation_error(errs);
+    const ConfigPtr current = engine_.snapshot()->config;
+    // With another revision the request ends in a conflict anyway, which tells the client more.
+    if (current && current->revision == static_cast<uint32_t>(expected) && !merge_old_client_sensors(cj, *current, *next, errs)) return validation_error(errs);
     body = Json();  // release the request tree before the (heap-hungry) apply + persist
     next->revision = static_cast<uint32_t>(expected) + 1;
     if (!validate_config(*next, inv_, errs)) return validation_error(errs);
     if (principal(r, now) != Principal::Session) {
-        ConfigPtr current = engine_.snapshot()->config;
         if (!current) return error(403, "session_required", "local admin session required");
         std::string changed = changed_session_only_sections(*current, *next);
         if (!changed.empty()) return error(403, "session_required", "local admin session required for: " + changed);
@@ -660,7 +686,7 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
             Json j = status_json(*s, now, info_);
             if (hooks_.signals_status) hooks_.signals_status(j.get());
             if (hooks_.rs485 && s->config && !s->config->sensors.empty())
-                cJSON_AddItemToObject(j.get(), "sensors", sensors_json(*s->config, hooks_.rs485->status()).release());
+                cJSON_AddItemToObject(j.get(), "sensors", sensors_json(sensor_views(*s->config, hooks_.rs485->status())).release());
             return ok_json(std::move(j));
         }
         if (n == 1 && seg[0] == "zones") return ok_json(zones_json(*engine_.snapshot(), now));
@@ -679,7 +705,7 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
             const Rs485Status bus = hooks_.rs485->status();
             Json j = rs485_json(bus, info_.simulated);
             if (ConfigPtr c = engine_.snapshot()->config)
-                cJSON_AddItemToObject(j.get(), "sensors", sensors_json(*c, bus).release());
+                cJSON_AddItemToObject(j.get(), "sensors", sensors_json(sensor_views(*c, bus)).release());
             return ok_json(std::move(j));
         }
         return error(404, "not_found");

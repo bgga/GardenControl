@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gardencontrol.local/protocol/1/sensor_state.schema.json",
+  "title": "B/sensor/<id>/state (retained)",
+  "type": "object",
+  "required": ["type", "state", "quality", "value", "unit", "current_ua", "alarm"],
+  "properties": {
+    "type": {"type": "string", "maxLength": 16},
+    "state": {"enum": ["waiting", "ok", "off", "offline", "wrong_range", "open", "over", "stale", "saturated", "range_floor"]},
+    "quality": {"enum": ["none", "good", "limit"]},
+    "value": {"type": ["number", "null"]},
+    "unit": {"type": "string", "maxLength": 16},
+    "current_ua": {"type": ["integer", "null"], "minimum": 0, "maximum": 65535},
+    "alarm": {"enum": ["none", "low", "high"]}
+  },
+  "if": {"properties": {"quality": {"const": "none"}}},
+  "then": {"properties": {"value": {"type": "null"}}}
+}

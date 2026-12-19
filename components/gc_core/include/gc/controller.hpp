@@ -140,7 +140,8 @@ private:
     void enter_fault(const std::string& code, const std::string& detail, uint64_t now, const WallTime& wt);
     void raise(const std::string& code, Severity sev, const std::string& detail, uint64_t now, const WallTime& wt,
                bool latch = false);
-    void clear_alarm(const std::string& code, uint64_t now, const WallTime& wt);
+    // detail: only the alarm with this detail (sensors raise one per sensor); empty = every alarm with the code.
+    void clear_alarm(const std::string& code, uint64_t now, const WallTime& wt, const std::string& detail = std::string());
     void handle_violations(const std::vector<SupervisorViolation>& v, uint64_t now, const WallTime& wt);
     void run_scheduler(uint64_t now, const WallTime& wt);
     void recompute_next_runs(const WallTime& wt);

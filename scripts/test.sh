@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Host regression: unit tests (plain, ASan+UBSan, TSan), JS syntax check, simulator fault simulations,
-# MQTT end-to-end test, GardenControl Server tests (pytest + end-to-end/failure test with two simulators),
+# MQTT and sensor end-to-end tests, GardenControl Server tests (pytest + end-to-end/failure test with two simulators),
 # server UI tests (typecheck + vitest).
 # Usage: scripts/test.sh [--quick] [--only stage,stage,...]
 #   --quick  everything except the ASan/TSan builds
@@ -65,6 +65,7 @@ if want mqtt; then
     if [ -x .venv-mqtt/bin/python ]; then
         debug_build
         run .venv-mqtt/bin/python -I tests/integration/test_mqtt_sim.py --sim build-host/simulator/gc_simulator
+        run .venv-mqtt/bin/python -I tests/integration/test_sensors_sim.py --sim build-host/simulator/gc_simulator
     else
         skip ".venv-mqtt missing (scripts/setup-dev.sh): MQTT end-to-end test"
     fi

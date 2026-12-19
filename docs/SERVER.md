@@ -106,20 +106,31 @@ Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TL
 | Pogoda Open-Meteo | opcjonalne, domyślnie wyłączone; tylko propozycja korekty |
 | Rejestr obrazów firmware i aktualizacja OTA | od 0.4.0 (ADR-034): lista wydań firmware z repozytorium (od serwera 0.5.0, ADR-039), pobranie obrazu z wydania GitHub i sprawdzenie z SHA256SUMS, wysłanie do sterownika ≥ 0.4.0 (rozbrojonego, token z uprawnieniem `firmware`), stan w Ustawienia → Firmware; testy; sprawdzone na płytce (HIL-26, a przy połączonym MQTT HIL-33 i aktualizacja do 0.5.0) |
 | PWA, PL/EN, jasny/ciemny | zaimplementowane |
-| Czujniki ciśnienia: odczyt na żywo, wykres, zestawienie według sekcji | od 0.6.0 (ADR-055), firmware od 0.6.0-rc.3; testy, niżej |
-| Czujniki przepływu i wilgotności | **brak** — firmware ich jeszcze nie obsługuje |
+| Czujniki 4–20 mA (ciśnienie, gleba, temperatura, własna skala…): odczyt na żywo, wykres, zestawienie według sekcji, edycja | od 0.6.0 (ADR-055, ADR-057); ciśnienie z firmware od 0.6.0-rc.3, pozostałe i edycja od 0.6.0-rc.5; testy, niżej |
+| Przepływomierz impulsowy | **brak** — firmware go jeszcze nie obsługuje |
 
-### Ciśnienie (od 0.6.0, ADR-055)
-- Pulpit pokazuje bieżące ciśnienie, a sterownik ma zakładkę „Czujniki”: wykres z 1 h, 24 h, 7 dni, 30 dni lub roku
+### Czujniki (od 0.6.0, ADR-055, ADR-057)
+- Pulpit pokazuje bieżące odczyty i alarmy progowe, a sterownik ma zakładkę „Czujniki”: wykres z 1 h, 24 h, 7 dni, 30 dni lub roku
   i zestawienie średniej, najniższej i najwyższej wartości osobno dla każdej sekcji i dla czasu, gdy nic nie podlewa.
+  Wiersze to sekcje, które **podlewały w chwili pomiaru**; sekcje, do których czujnik jest **przypisany**, mają znacznik.
 - Odczyty pochodzą z `GET status` sterownika, co `GC_REST_POLL_S` (5 s), także przy działającym MQTT. Wymagany jest adres
   REST i token. Nowo dodany czujnik pojawia się w ciągu minuty.
 - Serwer zapisuje średnią, minimum i maksimum z każdej minuty, osobno dla pracującej sekcji, i trzyma je 400 dni.
   Sterownik nie przechowuje odczytów: gdy serwer nie działa albo nie ma łączności, na wykresie zostaje przerwa.
-- Bez odczytu od 30 s ciśnienie nie jest pokazywane jako aktualne („brak odczytu ze sterownika”).
-- API: `GET /api/devices/{id}/sensors/{sensor_id}/history?t_from=&t_to=` → `{step, from, to, points:[[czas, średnia, min,
-  max]], zones:[{zone_id, name, avg, min, max, minutes}], watering:[{zone_id, name, from, to}]}` w milibarach; `zone_id` 0 to
-  czas bez podlewania, `watering` tylko dla zakresu do 8 dni. Bieżący stan: pole `sensors` sterownika w `GET /api/devices`.
+- Bez odczytu od 30 s wartość nie jest pokazywana jako aktualna („brak odczytu ze sterownika”). Przy braku pomiaru widać przyczynę
+  i godzinę ostatniego sygnału.
+- Zmiana rodzaju czujnika lub jednostki zaczyna nową serię danych. Starszą można wybrać nad wykresem; nigdy nie trafia na tę samą
+  linię. Odczyty z końca zakresu (`quality` `limit`) są zapisywane i opisane pod wykresem.
+- **Edycja:** Konfiguracja → Zmień konfigurację → Czujniki (firmware od 0.6.0-rc.5). Projekt z błędem w czujnikach jest odrzucany przy
+  zapisie (`422 invalid_draft`), a sterownik i tak sprawdza wszystko ponownie. Moduły RS485 i ich adresy zmienia się w panelu sterownika.
+- API: `GET /api/devices/{id}/sensors/{sensor_id}/history?t_from=&t_to=&series=` → `{step, from, to, type, unit, per_unit,
+  points:[[czas, średnia, min, max]], limited:[czas], zones:[{zone_id, name, avg, min, max, minutes}], watering:[{zone_id, name, from,
+  to}], series_id, series:[{id, type, unit, from, to}]}`. Wartości dzieli się przez `per_unit`: ciśnienie jest nadal w milibarach
+  (1000), reszta w `unit` (1). `zone_id` 0 to czas bez podlewania, `watering` tylko dla zakresu do 8 dni, `series` wybiera starszą serię.
+- Bieżący stan: pole `sensors` sterownika w `GET /api/devices`: `{id, name, state, mbar, type, unit, decimals, quality, value, current_ua,
+  alarm, zones:[{id, name}], at}`; `mbar` tylko dla ciśnienia, `at` to czas ostatniego sygnału.
+- Od serwera 0.6.0-rc.2 baza ma schemat 4. Zapisane ciśnienie jest przenoszone bez przeliczania, ale starszy serwer takiej bazy nie
+  otworzy: przed aktualizacją zrób kopię.
 
 ### Aktualizacja firmware z serwera (od 0.4.0, ADR-034)
 

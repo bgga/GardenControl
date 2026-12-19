@@ -16,6 +16,8 @@ add_executable(gc_tests
     test_modbus_async.cpp
     test_rs485.cpp
     test_sensors.cpp
+    test_sensors_v1.cpp
+    test_sensors_linear.cpp
     test_rain_interrupt.cpp
     test_audit_regressions.cpp
     test_arm_button.cpp
@@ -29,5 +31,6 @@ add_executable(gc_tests
     test_usage.cpp
 )
 target_link_libraries(gc_tests PRIVATE gc_core gc_fake)
+target_compile_definitions(gc_tests PRIVATE GC_EXAMPLES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../docs/examples")
 target_compile_options(gc_tests PRIVATE -Wall -Wextra -fno-exceptions -fno-rtti)
 add_test(NAME gc_tests COMMAND gc_tests)

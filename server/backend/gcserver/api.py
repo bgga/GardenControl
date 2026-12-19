@@ -457,6 +457,10 @@ async def draft_save(device_id: str, body: DraftIn, request: Request, u: dict = 
     _dev_or_404(c, device_id)
     if len(json.dumps(body.config)) > 24 * 1024:
         raise ApiError(413, "payload_too_large")
+    inv = json.loads(c.manager.device_row(device_id)["reported_inventory"] or "{}")
+    errors = sensors.config_errors(body.config, (inv.get("hard_limits") or {}).get("max_sensors", 8))
+    if errors:
+        raise ApiError(422, "invalid_draft", fields=errors[:32])
     r = c.manager.save_draft(device_id, body.config, body.base_revision, u)
     if "error" in r:
         raise ApiError(409, r.pop("error"), **r)
@@ -569,7 +573,7 @@ async def stats_ep(request: Request, t_from: int = 0, t_to: int = 0, group: str 
 
 
 @router.get("/devices/{device_id}/sensors/{sensor_id}/history")
-async def sensor_history(device_id: str, sensor_id: int, request: Request, t_from: int = 0, t_to: int = 0,
+async def sensor_history(device_id: str, sensor_id: int, request: Request, t_from: int = 0, t_to: int = 0, series: int = 0,
                          _u: dict = Depends(viewer)):
     c = ctx(request)
     _dev_or_404(c, device_id)
@@ -578,7 +582,8 @@ async def sensor_history(device_id: str, sensor_id: int, request: Request, t_fro
     if not (0 <= t_from < t_to <= min(TS_MAX, t_from + CALENDAR_MAX_DAYS * 86400)):
         raise ApiError(422, "range")
     names = {zid: z["name"] for zid, z in c.manager.zone_names(device_id).items()}
-    return sensors.history(c.db, device_id, sensor_id, t_from, t_to, names)
+    now_is = next(((s["type"], s["unit"]) for s in c.manager.summary(device_id)["sensors"] if s["id"] == sensor_id), None)
+    return sensors.history(c.db, device_id, sensor_id, t_from, t_to, names, now_is, series)
 
 
 @router.get("/calendar")

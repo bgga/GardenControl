@@ -46,10 +46,10 @@ void Controller::raise(const std::string& code, Severity sev, const std::string&
     }
 }
 
-void Controller::clear_alarm(const std::string& code, uint64_t now, const WallTime& wt) {
+void Controller::clear_alarm(const std::string& code, uint64_t now, const WallTime& wt, const std::string& detail) {
     if (!alarms_.has(code)) return;
-    if (alarms_.clear(code)) {
-        log(EventType::AlarmCleared, Origin::System, 0, 0, 0, code, "", now, wt);
+    if (alarms_.clear(code, detail)) {
+        log(EventType::AlarmCleared, Origin::System, 0, 0, 0, code, detail, now, wt);
         bump();
     }
 }
@@ -350,7 +350,7 @@ CommandResult Controller::handle(const Command& c, uint64_t now, const WallTime&
             if (c.severity == Severity::Critical) enter_fault(c.code, c.detail, now, wt);
             else raise(c.code, c.severity, c.detail, now, wt);
             break;
-        case CmdType::ClearAlarm: clear_alarm(c.code, now, wt); break;
+        case CmdType::ClearAlarm: clear_alarm(c.code, now, wt, c.detail); break;
         case CmdType::SetMaintenance: r = set_maintenance(c.on, c.origin, now, wt); break;
         case CmdType::StartServiceTest: r = start_service_test(c, now, wt); break;
         case CmdType::StopServiceTest: r = stop_service_test(c.origin, now, wt); break;

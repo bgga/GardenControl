@@ -6,6 +6,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+Wersja w `server/VERSION`: 0.6.0-rc.2, jeszcze niewydana.
+
+### Dodano
+- **Dowolne czujniki 4–20 mA (ADR-057, firmware od 0.6.0-rc.5):** odczyty, alarmy progowe, wykresy i zestawienia w jednostce czujnika,
+  przypisane sekcje obok sekcji pracującej w chwili pomiaru.
+- Edycja czujników: Konfiguracja → Zmień konfigurację → Czujniki. Błędy są pokazywane już przy zapisie projektu.
+
+### Zmieniono
+- Po zmianie rodzaju czujnika lub jednostki powstaje osobna seria danych, starszą można wybrać nad wykresem.
+- Powiadomienie o alarmie czujnika podaje jego numer i nazwę.
+
+### Uwaga przy aktualizacji
+- Baza przechodzi na schemat 4 i nie otworzy się w starszym serwerze. Zapisane ciśnienie zostaje. Przed aktualizacją zrób kopię
+  (Ustawienia → Kopie).
+
 ## [0.6.0-rc.1] — 2026-12-19 — pre-release
 
 ### Dodano

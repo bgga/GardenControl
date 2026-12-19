@@ -80,6 +80,25 @@ bool jget_int(const cJSON* obj, const char* key, int64_t min, int64_t max, int64
     return true;
 }
 
+bool jget_num(const cJSON* obj, const char* key, double min, double max, double& out, Errors& errs, const std::string& path,
+              bool required) {
+    const cJSON* it = cJSON_GetObjectItemCaseSensitive(obj, key);
+    if (!it || cJSON_IsNull(it)) {
+        if (required) errs.push_back({join(path, key), "required"});
+        return false;
+    }
+    if (!cJSON_IsNumber(it)) {
+        errs.push_back({join(path, key), "type"});
+        return false;
+    }
+    if (!std::isfinite(it->valuedouble) || it->valuedouble < min || it->valuedouble > max) {
+        errs.push_back({join(path, key), "range"});
+        return false;
+    }
+    out = it->valuedouble;
+    return true;
+}
+
 bool jget_bool(const cJSON* obj, const char* key, bool& out, Errors& errs, const std::string& path, bool required) {
     const cJSON* it = cJSON_GetObjectItemCaseSensitive(obj, key);
     if (!it || cJSON_IsNull(it)) {
@@ -163,6 +182,7 @@ bool has_control_chars(const std::string& s) {
 
 void jadd_str(cJSON* o, const char* k, const std::string& v) { cJSON_AddStringToObject(o, k, v.c_str()); }
 void jadd_int(cJSON* o, const char* k, int64_t v) { cJSON_AddNumberToObject(o, k, static_cast<double>(v)); }
+void jadd_num(cJSON* o, const char* k, double v) { cJSON_AddNumberToObject(o, k, v); }
 void jadd_bool(cJSON* o, const char* k, bool v) { cJSON_AddBoolToObject(o, k, v); }
 void jadd_null(cJSON* o, const char* k) { cJSON_AddNullToObject(o, k); }
 

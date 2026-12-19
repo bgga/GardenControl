@@ -240,7 +240,7 @@ static void mqtt_start(const gc::MqttCfg& mc) {
         s_net.mqtt_state = "disabled";
         return;
     }
-    s_net.bridge.reset(new gc::MqttBridge(s_net.app->engine, s_net.info, s_transport, &s_net.app->log));
+    s_net.bridge.reset(new gc::MqttBridge(s_net.app->engine, s_net.info, s_transport, &s_net.app->log, sensor_monitor()));
     s_net.bridge->configure(mc);
     s_net.mqtt_uri_host = mc.host;
     s_net.mqtt_user = mc.username;
@@ -677,9 +677,10 @@ void net_start(App& a) {
             x.client_id != y.client_id || x.base_topic != y.base_topic || x.discovery != y.discovery ||
             x.discovery_prefix != y.discovery_prefix || x.allow_arm != y.allow_arm)
             s_net.mqtt_restart = true;
-        rs485_configure(after.rs485);
+        rs485_configure(after);
     };
     hooks.rs485 = rs485_manager(a.board.clock);
+    hooks.sensors = sensor_monitor();
     hooks.set_mqtt_password = [&a](const std::string& pw) {
         bool ok = pw.empty() ? a.kv.erase("mqtt_pw") : a.kv.set("mqtt_pw", pw);
         s_net.mqtt_restart = true;
@@ -723,6 +724,7 @@ void net_start(App& a) {
         gc::jadd_int(m, "heap_min_free", esp_get_minimum_free_heap_size());
         gc::jadd_int(m, "alloc_failures", alloc_failures());
         gc::jadd_int(m, "largest_block", static_cast<int64_t>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
+        gc::jadd_int(m, "rs485_stack_min_free", rs485_stack_free());
         cJSON* h = cJSON_AddObjectToObject(o, "hardware");
         gc::jadd_bool(h, "relays_ok", a.board.relays_ok);
         gc::jadd_int(h, "tca9554_errors", a.board.relays.error_count());
