@@ -653,3 +653,26 @@ i bez nowych alarmów poza `time_invalid` przy starcie (RTC bez baterii), skasow
 - Wejście deszczu (DI2) aktywne od 22:29:45: sześć następnych startów z harmonogramu pominiętych
   (`program_skipped rain`). Trwający program 4 dokończył pracę, bo deszcz blokuje w 0.5.0 tylko start.
 - Diagnostyki (`GET diagnostics`) z tego okresu nie odczytano.
+
+### Kontrola obrazów wydania `v0.5.0` — 2026-12-19
+
+Obrazy z wydania GitHub `v0.5.0` (pre-release, commit `5ab9224`): pliki zgodne z `SHA256SUMS`, atestacja pochodzenia
+z `release.yml` poprawna, `sdkconfig` obu obrazów bez `CONFIG_GC_BENCH_FAULT_INJECT` i bez `CONFIG_GC_MODBUS_ENABLE`. Względem
+0.5.0-rc.7 zmieniły się numer wersji i status sprzętu (ADR-051). Właściciel wykonał próbę zdalnie, bez obserwacji
+przekaźników i diody, zawory odłączone; czasy i zdarzenia z bazy serwera, diagnostyka od właściciela.
+
+- Aktualizacja rc.7 → 0.5.0 przez serwer przy połączonym MQTT: STOP i rozbrojenie 10:53:46, `ota_started` 10:53:52
+  (1 240 880 B), `ota_applied` 10:54:02, `boot sw` 10:54:05 (rozbrojony, wyjścia wyłączone), `ota_confirmed` 10:55:05,
+  bez `task_wdt`.
+- Sterownik `gardencontrol-controller-0.5.0.bin` (SHA-256 `23da9877…2aeb674`): `fw_version` 0.5.0, `build`
+  `elf:54f61bb79` zgodny z hashem ELF obrazu wydania, `ota_0`, `pending_verify` false, `hw_status` `HIL_VALIDATED`,
+  `hil_report` 0.5.0-rc.7 (ADR-051 działa na płytce).
+- Uzbrojenie z panelu, sekcja 1 ręcznie, STOP po 10 s: sekcja wyłączona i sterownik rozbrojony w tej samej sekundzie.
+- Program 1 z harmonogramu, 10:57:00–11:02:25: sekcje 1, 8, 2, 4, 6, 3 po 50 s, przerwy 5 s, `completed`. Wszystkie
+  zdarzenia przez MQTT z opóźnieniem 0 s.
+- Diagnostyka po programie (506 s od startu): `alloc_failures`, `tca9554_errors`, `signal_errors`, `write_errors`,
+  `torn_records`, `dropped` 0; MQTT `connects` 1, `outbox_deleted`, `publish_lost`, `publish_failures`, `event_gaps` 0;
+  Ethernet i Wi-Fi połączone, bez ponownych połączeń. `internal_free` 162 079 B, `internal_min_free` 86 636 B: mniej niż
+  w rc.3 (97 000 B, też tryb `both`), zapas wystarczający, do obserwacji przy dłuższej pracy.
+- Commissioning `gardencontrol-commissioning-0.5.0.bin` (SHA-256 `dd1b54b6…0aa9b99`): nie uruchomiony na płytce.
+- Raport bramki: `docs/hil-reports/0.5.0.json`; `check_hil_report.py` na pobranych plikach wydania: zaliczony.
