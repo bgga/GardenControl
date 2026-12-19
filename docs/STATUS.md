@@ -17,11 +17,10 @@ Ostatnia aktualizacja: 2026-12-19 (sesja 34: dowolny liniowy czujnik 4–20 mA, 
   1,6 bar na manometrze pompki (2026-12-19), HIL-36 w toku. Historia i wykresy
   w serwerze 0.6.0-rc.1 (sesja 33, ADR-055).
 - **Dowolny czujnik 4–20 mA (sesja 34, ADR-057):** 13 profili z własną skalą, do 16 czujników, wygładzanie, alarmy progowe,
-  MQTT/Home Assistant, edycja w panelu i z serwera. Host, symulator i kompilacja; na płytce działają: aktualizacja z istniejącym czujnikiem, własna skala, alarm i utrata modułu; **HIL-37 w toku**.
-  Niewydane.
-- **Deszcz w trakcie programu (sesja 31, ADR-053):** pre-release `v0.6.0-rc.2`; host i symulator, na płytce
-  niesprawdzone (HIL-35).
-- **Wersje:** firmware — `VERSION` (0.6.0-rc.5, niewydana; wydanie stabilne 0.5.0), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.6.0-rc.2, niewydana; wydanie 0.5.0), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
+  MQTT/Home Assistant, edycja w panelu i z serwera. Pre-release `v0.6.0-rc.5` i `server-v0.6.0-rc.2` (2026-12-19, PR #60). Host, symulator i kompilacja; na płytce działają: aktualizacja z istniejącym czujnikiem, własna skala, alarm i utrata modułu; **HIL-37 w toku**.
+- **Deszcz w trakcie programu (sesja 31, ADR-053):** pre-release `v0.6.0-rc.2`; na płytce program
+  przerwany po 60 s deszczu (2026-12-19), HIL-35 w toku.
+- **Wersje:** firmware — `VERSION` (0.6.0-rc.6, niewydana; pre-release 0.6.0-rc.5; wydanie stabilne 0.5.0), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.6.0-rc.2, pre-release; wydanie 0.5.0), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
   na płytce HIL-28 pass z przyjętym ograniczeniem (2026-12-17, ADR-050). Pierwszy pre-release: `v0.5.0-rc.1`.
@@ -210,7 +209,7 @@ Kolumna „Stan” w tabeli to zapis z sesji 1–6 (0.1.0…0.3.0-dev), sprzed t
 | Bezpieczny start: wyjścia OFF przed wszystkim, zawsze rozbrojony, brak wznowienia cyklu | host-tested (rdzeń), compiled (płytka) | `test_controller.cpp` „boot: …” |
 | Modbus RTU master + sterownik Waveshare Modbus RTU Relay (V3) | host-tested, symulator (`--modbus`) | `test_modbus.cpp` |
 | Asynchroniczny Modbus (`ModbusWorker`, zadanie `gc_modbus`, transport UART RS485) | host-tested (także TSan), symulator, compiled (`CONFIG_GC_MODBUS_ENABLE=y`); **na urządzeniu tylko monitor, zapis zablokowany, domyślnie wyłączony** (ADR-023) | `test_modbus_async.cpp`, `tests/integration/test_fault_sim.py` |
-| Deszcz przerywa program z harmonogramu (ADR-053) | host-tested (także ASan/TSan), symulator, compiled; **na płytce niesprawdzone** (HIL-35) | `test_rain_interrupt.cpp` |
+| Deszcz przerywa program z harmonogramu (ADR-053) | host-tested (także ASan/TSan), symulator, compiled; na płytce punkty 2 i 5 pass, **HIL-35 w toku** | `test_rain_interrupt.cpp` |
 | RS485: magistrala tylko do odczytu, wyszukiwanie, moduł Waveshare Analog Input 8CH, zakładka w panelu (ADR-052) | host-tested (także ASan/TSan), symulator, compiled; na płytce moduł wykryty, **HIL-34 w toku** | `test_rs485.cpp` |
 | Czujnik ciśnienia 4–20 mA: bary, przerwa w obwodzie, korekta zera, pulpit (ADR-054) | host-tested (także ASan/TSan), symulator, compiled; na płytce zgodny z manometrem w jednym punkcie, **HIL-36 w toku** | `test_sensors.cpp` |
 | Dowolny czujnik liniowy 4–20 mA: skala, wygładzanie, alarmy, MQTT/HA, edycja w panelu i serwerze (ADR-057) | host-tested (także ASan/TSan), symulator (E2E MQTT i serwera), compiled; na płytce większość punktów pass, **HIL-37 w toku** | `test_sensors_v1.cpp`, `test_sensors_linear.cpp`, `test_sensors_sim.py` |
@@ -323,7 +322,7 @@ Stan 2026-12-19, po sesji 34:
    w trakcie wyszukiwania; czujnik ciśnienia porównany z manometrem w trzech punktach, przerwa w obwodzie. Potem
    **wnioski z ciśnienia**, gdy będą dane z prawdziwej instalacji: progi alarmów, wykrywanie wycieków i zabrudzenia filtra.
    **HIL-37 (0.6.0-rc.5):** aktualizacja bez ponownej konfiguracji czujnika, własna skala na obecnym czujniku, alarm, HA.
-2. **HIL-35 na płytce:** deszcz przerywa program z harmonogramu (0.6.0-rc.2, ADR-053); wystarczy przewód na wejściu deszczu.
+2. **HIL-35 na płytce:** zostają krótki deszcz (ok. 20 s), brak wznowienia po zwolnieniu wejścia i program uruchomiony ręcznie.
 3. Tekst panelu „Po zaniku zasilania” wspomina o restarcie z panelu, którego nie ma (ADR-050).
 4. Obserwacja `internal_min_free` przy dłuższej pracy 0.5.0 (86 636 B po pierwszym programie, 2026-12-19) i 0.6.0 (77 916 B w rc.1, 71 120 B w rc.3, 69 628 B w rc.5).
 5. **Próba z wodą:** dopiero po niezależnym odcięciu zasilania zaworów (ADR-031) i sprawdzeniu instalacji, jedna sekcja
@@ -1036,3 +1035,11 @@ A-9, B-11, C-4 z [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md), otwarte ustalenia n
   pass. Stos zadania magistrali: najmniej 2524 B wolne z 4096. Zostają próby z przewodami i HA. Serwer domowy działa na 0.6.0-rc.2.
   Bez pomiaru: zachowanie modułu w zakresie 4–20 mA
   poniżej 4 mA, prawdziwe przetworniki inne niż ciśnienia, encje w prawdziwym Home Assistant.
+
+## Sesja 35 — wybierak godziny w programach (2026-12-19, gałąź `fix/panel-start-time-picker`, firmware 0.6.0-rc.6)
+
+- Prośba właściciela: godziny startu w panelu sterownika bez wpisywania dwukropka. Każda godzina ma własne pole `type="time"`,
+  przycisk usuwania i „Dodaj godzinę”, tak jak w serwerze. Zmiana tylko w `web/`, bez zmian w rdzeniu, API i konfiguracji.
+- **Przeglądarka (Chromium, symulator):** wybór z listy, wpisanie cyfr bez dwukropka, wyczyszczenie pola, usuwanie, limit 8, zapis
+  i ponowne wczytanie, 390 i 320 px bez przewijania w poziomie, jasny i ciemny. Na płytce niesprawdzone.
+- Dokumentacja: pomiar 3,45 V na gnieździe baterii RTC i wniosek, jakie ogniwo pasuje (`HARDWARE.md`).

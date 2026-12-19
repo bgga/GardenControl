@@ -7,7 +7,16 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
-Wersja w `VERSION`: 0.6.0-rc.5, jeszcze niewydana. UNVERIFIED_HARDWARE (HIL-37, wymagany od 0.6.0).
+Wersja w `VERSION`: 0.6.0-rc.6, jeszcze niewydana.
+
+### Zmienione
+- Panel, Konfiguracja → Programy: każda godzina startu ma własne pole z wybierakiem i przycisk usuwania, nowe dodaje „Dodaj
+  godzinę” (do 8). Dotąd było jedno pole tekstowe i godziny trzeba było wpisywać z dwukropkiem.
+- Pole godziny (programy i cisza nocna) po wyczyszczeniu wraca do ostatniej poprawnej wartości.
+
+## [0.6.0-rc.5] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
+
+Nowy test HIL-37 jest wymagany od 0.6.0.
 
 ### Dodane
 - **Dowolny czujnik z liniowym wyjściem 4–20 mA (ADR-057):** RS485 → „Dodaj czujnik” → „Co mierzy”: gleba (wilgotność, temperatura,
