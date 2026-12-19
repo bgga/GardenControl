@@ -17,6 +17,7 @@ constexpr int kMinRainDelayS = 10;
 constexpr int kMaxRainDelayS = 600;
 constexpr int kMaxRs485Modules = 8;
 constexpr int kMaxRs485Address = 247;    // highest Modbus slave address
+constexpr int kRs485FactoryAddress = 1;  // new modules answer here: never given to a module, kept free (ADR-056)
 constexpr int kRs485ModuleInputs = 8;    // inputs of an analog input module
 constexpr int kMaxSensors = 8;           // analog sensors on RS485 modules
 constexpr int kMinPressureMbar = -1000;  // vacuum

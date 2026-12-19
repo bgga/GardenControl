@@ -36,8 +36,8 @@ private:
     std::atomic<bool> ignore_writes_{false};
 };
 
-// Simulated Waveshare Modbus RTU Analog Input 8CH (SKU 25821, protocol V2 subset). Any write is answered with an
-// exception and counted: the firmware must never send one (ADR-052).
+// Simulated Waveshare Modbus RTU Analog Input 8CH (SKU 25821, protocol V2 subset). Writes are counted; only the device
+// address can be written (ADR-056), everything else is answered with an exception.
 class FakeAnalog8Slave : public IModbusTransport {
 public:
     explicit FakeAnalog8Slave(uint8_t address = 1) : addr_(address) {}
@@ -48,9 +48,13 @@ public:
     void set_offline(bool v) { offline_ = v; }
     void corrupt_replies(uint32_t n) { corrupt_ = n; }
     uint32_t writes() const { return writes_; }
+    uint8_t address() const { return addr_; }
+    void set_address(uint8_t a) { addr_ = a; }
+    void ignore_writes(bool v) { ignore_writes_ = v; }  // acknowledges a new address without taking it
 
 private:
-    uint8_t addr_;
+    std::atomic<uint8_t> addr_;
+    std::atomic<bool> ignore_writes_{false};
     std::atomic<uint16_t> values_[8] = {};
     std::atomic<uint16_t> ranges_[8] = {{2}, {2}, {2}, {2}, {2}, {2}, {2}, {2}};  // 0-20 mA, as in the vendor's example
     std::atomic<bool> offline_{false};

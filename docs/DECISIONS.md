@@ -612,3 +612,25 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   historia w sterowniku (pamięć flash jest potrzebna zdarzeniom); osobna baza szeregów czasowych.
 - Konsekwencje: historia powstaje tylko, gdy serwer działa i ma REST. Baza w schemacie 3 nie otworzy się w starszym serwerze:
   przed aktualizacją potrzebna kopia bazy. Alarmy i wykrywanie wycieków: osobna decyzja, gdy będą dane z instalacji.
+
+## ADR-056 — Sterownik sam nadaje adresy modułom RS485 (2026-12-19)
+- Kontekst: każdy nowy moduł Waveshare ma adres 1, więc drugi nowy moduł zderzyłby się z pierwszym. Propozycja właściciela:
+  przy dodawaniu sterownik od razu zmienia adres na wolny i go zapisuje. Odczyt na płytce jest potwierdzony, czyli warunek
+  zapisu z ADR-052 jest spełniony.
+- Decyzja:
+  - „Dodaj” przy module z adresem 1 przenosi go na najniższy wolny adres od 2 i zapisuje w konfiguracji jednym kliknięciem.
+    Moduł z innym adresem jest dodawany bez zmiany. Adres 1 nigdy nie jest przydzielany, zostaje wolny dla nowych modułów.
+  - Moduł, który już jest na liście pod adresem 1, ma przycisk „Nadaj wolny adres”; jego czujniki przechodzą razem z nim.
+  - Zmiana to jeden zapis FC06 do rejestru `0x4000`, wysłany pod dotychczasowy adres, nigdy rozgłoszeniowo i bez
+    ponawiania. Wcześniej pięć odczytów wejść, odczyt zakresów i adresu: zapis idzie tylko do jednoznacznie rozpoznanego
+    modułu wejść analogowych. Adres jest wolny, gdy nie ma go na liście i dwa razy nikt na nim nie odpowiada.
+  - Sukcesem jest dopiero odczyt adresu spod nowego numeru (do 3 s), a nie odpowiedź na zapis. Konfiguracja zmienia się
+    po tym potwierdzeniu. Gdy przeglądarka zniknie między tymi krokami, moduł znajdzie wyszukiwanie.
+  - `POST rs485/assign` tylko z sesji hasła i nie w trakcie podlewania, bo nie dałoby się wtedy zapisać konfiguracji.
+- Ograniczenie: dwa nowe moduły podłączone naraz mogą odpowiadać identycznie i razem dostać ten sam adres. Różne odczyty
+  wykrywa kontrola przed zapisem (`address_conflict`), jednakowych nie da się odróżnić. Dlatego nowe moduły podłącza się po
+  jednym; mówi o tym panel.
+- Odrzucone: adres rozgłoszeniowy z przykładu producenta (zmieniłby wszystkie moduły na magistrali); samoczynna zmiana
+  adresu bez kliknięcia (sterownik nie wie, czy moduł jest jego); zmiana prędkości i zakresów wejść (niepotrzebna).
+- Konsekwencje: zastępuje w ADR-052 zasadę „tylko odczyt”: odpytywanie i wyszukiwanie nadal niczego nie zapisują. HIL-34 ma
+  nowe punkty 8 i 9.

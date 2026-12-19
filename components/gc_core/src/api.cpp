@@ -770,6 +770,21 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         jadd_bool(o.get(), "ok", true);
         return ok_json(std::move(o));
     }
+    if (n == 2 && seg[0] == "rs485" && seg[1] == "assign") {
+        // Moves an analog input module to a free address in the background (ADR-056), progress in GET rs485. The panel
+        // stores the new address in the configuration, so refuse whenever that could not be saved.
+        if (!hooks_.rs485) return error(501, "not_implemented");
+        if (principal(r, now) != Principal::Session) return error(403, "session_required", "local admin session required");
+        int64_t address = 0;
+        if (!jget_int(body.get(), "address", 1, kMaxRs485Address, address, errs, "", true)) return validation_error(errs);
+        auto s = engine_.snapshot();
+        if (s->phase != Phase::Idle || s->has_current || !s->queue.empty()) return error(409, "busy");
+        std::string e = hooks_.rs485->request_assign(static_cast<uint32_t>(address));
+        if (!e.empty()) return error(e == "bad_request" ? 400 : 409, e.c_str());
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", true);
+        return ok_json(std::move(o));
+    }
     if (n >= 2 && seg[0] == "service" && seg[1] == "test") {
         // Quick test of every enabled zone in service mode (ADR-041).
         if (n == 3 && seg[2] == "stop") {

@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-19 (sesja 33: ciśnienie w serwerze, historia i wykresy, ADR-055, serwer `0.6.0-rc.1`, firmware `0.6.0-rc.4`; sesja 32: czujnik ciśnienia 4–20 mA, ADR-054, wersja `0.6.0-rc.3`; sesja 31: deszcz przerywa program z harmonogramu, ADR-053, wersja `0.6.0-rc.2`; sesja 30: RS485, etap 1, ADR-052, wersja `0.6.0-rc.1`; sesja 29: przygotowanie wydania 0.5.0, firmware i serwer; sesja 28: HIL-28, HIL-29 i HIL-30 na płytce, ADR-050; sesja 27: panel sterownika w stylu serwera, ADR-049, wersja `0.5.0-rc.7`; sesja 26: mapa ogrodu z informacjami, serwer 0.5.0-rc.2; sesja 25: czytelny widok sterownika w serwerze; sesja 24: dni podlewania, okres w roku, korekta miesięczna i sekcji, ADR-047/048, wersja `0.5.0-rc.6`; sesja 23: aktualizacja firmware przy włączonym MQTT, ADR-046, wersja `0.5.0-rc.5`; sesja 22: przycisk uzbrojenia i kolory diody dla trybów, ADR-045, wydanie `v0.5.0-rc.4` (pre-release); sesja 21: serwer — domyślnie najnowszy stabilny firmware, usuwanie obrazów, gałąź `feat/server-firmware-defaults-delete`; sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-19 (sesja 33: ciśnienie w serwerze, historia i wykresy, ADR-055, automatyczne adresy modułów RS485, ADR-056, serwer `0.6.0-rc.1`, firmware `0.6.0-rc.4`; sesja 32: czujnik ciśnienia 4–20 mA, ADR-054, wersja `0.6.0-rc.3`; sesja 31: deszcz przerywa program z harmonogramu, ADR-053, wersja `0.6.0-rc.2`; sesja 30: RS485, etap 1, ADR-052, wersja `0.6.0-rc.1`; sesja 29: przygotowanie wydania 0.5.0, firmware i serwer; sesja 28: HIL-28, HIL-29 i HIL-30 na płytce, ADR-050; sesja 27: panel sterownika w stylu serwera, ADR-049, wersja `0.5.0-rc.7`; sesja 26: mapa ogrodu z informacjami, serwer 0.5.0-rc.2; sesja 25: czytelny widok sterownika w serwerze; sesja 24: dni podlewania, okres w roku, korekta miesięczna i sekcji, ADR-047/048, wersja `0.5.0-rc.6`; sesja 23: aktualizacja firmware przy włączonym MQTT, ADR-046, wersja `0.5.0-rc.5`; sesja 22: przycisk uzbrojenia i kolory diody dla trybów, ADR-045, wydanie `v0.5.0-rc.4` (pre-release); sesja 21: serwer — domyślnie najnowszy stabilny firmware, usuwanie obrazów, gałąź `feat/server-firmware-defaults-delete`; sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne firmware: 0.5.0** (tag `v0.5.0`, *Latest*, Promote 2026-12-19), raport [`hil-reports/0.5.0.json`](hil-reports/0.5.0.json): HIL-28…33 na wersjach 0.5.0-rc, obraz sterownika z wydania sprawdzony na płytce, ograniczenia HIL-04 i ADR-050. Poprzednie stabilne: 0.4.1 (Promote 2026-12-14) i 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
 - **Wydanie serwera: 0.5.0** (tag `server-v0.5.0`, 2026-12-19, zwykłe wydanie bez bramki HIL, ADR-038).
@@ -315,7 +315,7 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 
 ## Następne kroki
 Stan 2026-12-19, po sesji 33:
-1. **HIL-34 i HIL-36 na płytce (0.6.0-rc.3):** diagnostyka po 10 min, odłączenie przewodu A i zasilania modułu, STOP
+1. **HIL-34 i HIL-36 na płytce (0.6.0-rc.4):** nadanie modułowi wolnego adresu, diagnostyka po 10 min, odłączenie przewodu A i zasilania modułu, STOP
    w trakcie wyszukiwania; czujnik ciśnienia porównany z manometrem w trzech punktach, przerwa w obwodzie. Potem
    **wnioski z ciśnienia**, gdy będą dane z prawdziwej instalacji: alarmy, wykrywanie wycieków i zabrudzenia filtra;
    MQTT/Home Assistant.
@@ -997,12 +997,17 @@ A-9, B-11, C-4 z [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md), otwarte ustalenia n
 - **Na płytce (UNVERIFIED_HARDWARE):** właściciel wgrał lokalny build 0.6.0-rc.3 i nabił ciśnienie w zamkniętej rurze:
   1,61 bar przy 1,6 bar na manometrze pompki (`HARDWARE_VALIDATION.md`, rozdz. 5). Nowy HIL-36, wymagany od 0.6.0, w toku.
 
-## Sesja 33 — ciśnienie w serwerze i kopiowanie diagnostyki (2026-12-19, gałąź `feature/pressure-sensor`, serwer 0.6.0-rc.1, firmware 0.6.0-rc.4)
+## Sesja 33 — ciśnienie w serwerze, kopiowanie diagnostyki, adresy modułów (2026-12-19, gałąź `feature/pressure-sensor`, serwer 0.6.0-rc.1, firmware 0.6.0-rc.4)
 
 - Prośby właściciela: przycisk kopiujący całą diagnostykę oraz ciśnienie w serwerze, z historią i wykresami.
-- **Firmware:** tylko panel, „Skopiuj wszystko” w System → Diagnostyka; kod sterowania jak w 0.6.0-rc.3.
+- **Firmware:** „Skopiuj wszystko” w System → Diagnostyka; nadawanie wolnych adresów modułom RS485 przy dodawaniu (prośba
+  właściciela, ADR-056): `Rs485Manager::request_assign`, `POST rs485/assign`, w panelu „Dodaj” i „Nadaj wolny adres”.
+  Silnik podlewania bez zmian.
 - **Serwer (ADR-055):** odczyt z `GET status` co 5 s dla sterowników z czujnikami, tabela `sensor_minutes` (schemat 3), API
   historii, ciśnienie na pulpicie i zakładka „Czujniki” z wykresem i zestawieniem według sekcji.
 - **Na płytce:** diagnostyka 0.6.0-rc.3 z modułem bez błędów, 379 z 379 zapytań (`HARDWARE_VALIDATION.md`, rozdz. 5).
-- **Testy:** @@TESTS@@
-- Nowa część serwera sprawdzona tylko z symulatorem.
+- **Testy:** `gc_tests` 245 przypadków ×3 (+3), symulacje awarii i E2E MQTT PASS, pytest 93 (+6), E2E serwera PASS
+  (z czujnikiem), vitest 46 (+3), lint i CSP PASS, firmware 0 ostrzeżeń. Obraz sterownika 1 283 568 B (+4 528 B, 59 %
+  slotu wolne). W przeglądarce: wykres i tabela na telefonie i komputerze, jasny i ciemny; kopiowanie z API schowka i bez
+  niego; przeniesienie modułu z czujnikiem z adresu 1 na 2 i dodanie drugiego nowego pod adresem 3.
+- **Na płytce niesprawdzone (UNVERIFIED_HARDWARE):** nadawanie adresów (HIL-34, punkty 8 i 9) i nowa część serwera.

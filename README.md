@@ -54,7 +54,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   eksperymentalne i poza zakresem wersji stabilnej (ADR-035): obrazy wydania są budowane bez niego, a na urządzeniu
   Modbus tylko monitoruje.
 - **RS485 (od 0.6.0, próby na płytce w toku):** osobna zakładka w panelu: wyszukiwanie modułów, lista i bieżące
-  odczyty modułu 8 wejść analogowych Waveshare; tylko odczyt, domyślnie wyłączone (ADR-052). Czujnik ciśnienia
+  odczyty modułu 8 wejść analogowych Waveshare, domyślnie wyłączone (ADR-052). Dodawanemu modułowi sterownik sam
+  nadaje wolny adres (ADR-056). Czujnik ciśnienia
   4–20 mA: odczyt w barach na pulpicie, wykrywanie przerwanego przewodu, korekta zera (ADR-054).
 - **Programy:** kroki, dni tygodnia, wiele godzin startu, korekta procentowa; poprawna obsługa zmiany czasu (DST)
   bez nadrabiania pominiętych startów. Od 0.5.0 Cycle & Soak: podlewanie w krótszych cyklach z przerwą na

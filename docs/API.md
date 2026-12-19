@@ -209,7 +209,8 @@ requires_rearm`).
 Konfiguracja `config.rs485` (sekcja chroniona: tylko sesja hasła; brak sekcji = magistrala wyłączona), działa bez restartu:
 `{enabled:false, baud:9600, parity:"none"|"even"|"odd", modules:[{address:1-247, name, type:"analog8", enabled}]}`.
 `baud`: 4800, 9600, 19200, 38400, 57600 lub 115200; zawsze 8 bitów danych i 1 bit stopu. Najwyżej 8 modułów, adresy bez
-powtórzeń. `analog8` to Waveshare Modbus RTU Analog Input 8CH. Sterownik wysyła tylko odczyty (FC03, FC04).
+powtórzeń. `analog8` to Waveshare Modbus RTU Analog Input 8CH. Odpytywanie
+i wyszukiwanie wysyłają tylko odczyty (FC03, FC04); jedyny zapis to adres modułu (`rs485/assign`).
 
 - `GET rs485` → `{"bus":"off"|"starting"|"ok"|"port_error","simulated","baud","parity","echo","stats":{requests,ok,
   timeouts,crc_errors,bad_replies,exceptions},"modules":[{address,name,type,enabled,online,version,failed_polls,age_ms?,
@@ -222,6 +223,13 @@ powtórzeń. `analog8` to Waveshare Modbus RTU Analog Input 8CH. Sterownik wysy�
 - `POST rs485/scan` sprawdza adresy `first`…`last` (domyślnie 1–247, przy 9600 b/s do ok. 40 s); postęp w `GET rs485`.
   `409 rs485_disabled` — magistrala wyłączona lub błąd portu, `409 rs485_busy` — wyszukiwanie trwa. `garbled` to liczba
   adresów z nieczytelną odpowiedzią (zła prędkość, zakłócenia, dwa moduły o tym samym adresie).
+- `POST rs485/assign` `{"address":1-247}` (od 0.6.0-rc.4, ADR-056, tylko sesja hasła): przenosi moduł `analog8` spod podanego
+  adresu na najniższy wolny od 2, w tle. Wynik w `GET rs485` → `"assign":{state:"idle"|"running"|"done"|"failed",from,to?,
+  error?}`. Nie zmienia konfiguracji: po `done` klient zapisuje nowy adres w `rs485.modules` (i `sensors[].module`).
+  `409 busy` w trakcie podlewania, `409 rs485_busy` w trakcie wyszukiwania lub innej zmiany. `error`: `no_module` (nikt nie
+  odpowiada), `unsupported` (to nie moduł `analog8`), `address_conflict` (nieczytelne odpowiedzi, zwykle dwa moduły pod tym
+  adresem), `no_free_address`, `not_changed` (moduł został przy starym adresie), `module_lost` (nie odpowiada pod żadnym),
+  `bus_changed`.
 - `501 not_implemented`: obraz z `CONFIG_GC_MODBUS_ENABLE` (monitor przekaźników zajmuje port).
 
 ### Czujniki na modułach RS485 (od 0.6.0-rc.3, ADR-054)
@@ -284,6 +292,7 @@ zapisuje konfigurację i hasło, w diagnostyce `wifi{simulated:true}`.
 | `POST service/test`, `POST service/test/stop` | `{"request_id":"…","duration_s":N?}`, `{}` | od 0.5.0: szybki test sekcji w trybie serwisowym, patrz „Szybki test sekcji” |
 | `POST usage/reset` | `{"target":"…"}` | od 0.5.0: zerowanie liczników, tylko sesja hasła, patrz „Liczniki eksploatacyjne” |
 | `POST rs485/scan` | `{"first":1,"last":247}` | od 0.6.0: wyszukiwanie urządzeń na RS485 w tle, patrz „RS485” |
+| `POST rs485/assign` | `{"address":N}` | od 0.6.0-rc.4: nadanie modułowi wolnego adresu, tylko sesja hasła, patrz „RS485” |
 | `POST auth/password` | `{"current":"…","new":"…"}` | unieważnia wszystkie sesje |
 | `PUT config` | `{"expected_revision":N,"config":{…}}` | walidacja atomowa; `409 revision_conflict`; `409 busy` w trakcie podlewania; zapis A/B z CRC |
 | `POST config/reset` | `{"confirm":"RESET","expected_revision":N}` | przywraca bezpieczną konfigurację domyślną (nie usuwa hasła administratora) |

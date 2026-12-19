@@ -28,7 +28,7 @@ Dane z konfiguracji ESPHome są punktem startowym, nie gwarancją dla każdego P
 
 ## RS485 — podłączenie (od 0.6.0, ADR-052)
 RS485 to dwa przewody (A i B), którymi sterownik rozmawia z wieloma modułami. Sterownik pyta (jest jedynym „masterem”),
-moduł o podanym adresie odpowiada. Sterownik tylko odczytuje moduły.
+moduł o podanym adresie odpowiada. Sterownik odczytuje moduły; zapisuje w nich tylko adres, gdy dodaje nowy moduł (ADR-056).
 
 | Sterownik | Moduł | Uwagi |
 |---|---|---|
@@ -39,9 +39,11 @@ moduł o podanym adresie odpowiada. Sterownik tylko odczytuje moduły.
 1. Łączyć przy wyłączonym zasilaniu obu urządzeń. Opisy zacisków sprawdzić na obudowach: producent podaje nazwy `A+`
    i `B-` w samouczku RS485, ale nie opisuje kolejności zacisków ani osobnego zacisku masy RS485.
 2. Ustawienia muszą być wspólne dla całej magistrali. Moduł 25821 fabrycznie: 9600 b/s, 8N1 (strona produktu), takie są
-   też domyślne ustawienia sterownika. Adres fabryczny nie jest podany; znajdzie go wyszukiwanie w panelu.
-3. Kilka modułów łączy się jeden za drugim, nie w gwiazdę; każdy z innym adresem (1–247). Dwa nowe moduły mogą mieć ten
-   sam adres, dlatego podłączać je po kolei.
+   też domyślne ustawienia sterownika. Adres fabryczny to 1 (egzemplarz właściciela i opis
+   projektu orimslav/modbus_8ch_ai_waveshare; producent go nie podaje).
+3. Kilka modułów łączy się jeden za drugim, nie w gwiazdę; każdy z innym adresem (1–247). Nowe moduły mają ten sam adres,
+   więc podłączać je **po jednym**: podłączyć, wyszukać, „Dodaj” (sterownik nada wolny adres), dopiero potem następny.
+   Pierwszy moduł też musi opuścić adres 1 (przycisk „Nadaj wolny adres”).
 4. Płytka ma rezystor 120 Ω włączany zworką. Włączać na obu końcach magistrali przy długim przewodzie albo gdy
    odczyty są niestabilne; przy kilku metrach zwykle nie jest potrzebny. Stan fabryczny zworki do sprawdzenia na płytce.
 5. RS485 na płytce jest izolowany (wiki producenta), moduł 25821 też (strona produktu).

@@ -1009,6 +1009,7 @@
   // ---------------------------------------------------------------- RS485 field bus (ADR-052)
   // The form edits S.edit.rs485 like a configuration subpage; GET rs485 refreshes only the live parts (bus state,
   // readings, scan), so a field being typed in is never rebuilt.
+  const RS_FACTORY = 1;  // kRs485FactoryAddress in the firmware
   const RS_DEFAULT = { enabled: false, baud: 9600, parity: 'none', modules: [] };
   function rsReading(ch) {
     if (ch.unit === 'uA') return fmtNum(ch.value / 1000, 2) + ' mA';
@@ -1041,10 +1042,51 @@
         F(t('rs.parity'), bindSelect(rs, 'parity', ['none', 'even', 'odd'].map((p) => [p, t('rs.parity.' + p)])))),
       h('p', { class: 'muted small', text: t('rs.bus_note') }), busStats);
 
-    const addModule = (address) => {
-      rs.modules.push({ address, name: t('rs.new_name', { a: address }), type: 'analog8', enabled: true });
-      markDirty(); render();
+    const newModule = (address) => ({ address, name: t('rs.new_name', { a: address }), type: 'analog8', enabled: true });
+    const addModule = (address) => { rs.modules.push(newModule(address)); markDirty(); render(); };
+    // Saves one change at once, on top of the stored configuration; unsaved edits in the form get it too and stay unsaved.
+    const saveNow = async (change, done) => {
+      if (!S.dirty) await loadConfig();  // with unsaved edits a change made elsewhere must still end in a conflict
+      const next = JSON.parse(JSON.stringify(S.cfg));
+      for (const x of [next, S.edit]) {
+        if (!x) continue;
+        if (!x.rs485) x.rs485 = JSON.parse(JSON.stringify(RS_DEFAULT));
+        change(x.rs485, x.sensors || (x.sensors = []));
+      }
+      const r = await api('PUT', 'config', { expected_revision: S.cfgRev, config: next });
+      if (!r.ok) { markDirty(); toast(errText(r), true); render(); return; }  // the change is in the form: Save tries again
+      await loadConfig();
+      if (!S.dirty) S.edit = null;
+      toast(done); render();
     };
+    // New modules all answer at the factory address, so the controller moves each one to a free address (ADR-056). It
+    // confirms the new address on the bus before the configuration changes.
+    const moveModule = async (from, change, done) => {
+      if (S.rsMoving) return;
+      S.rsMoving = true;
+      apply();
+      let a = null;
+      const r = await api('POST', 'rs485/assign', { address: from });
+      if (!r.ok) toast(errText(r), true);
+      for (let i = 0; r.ok && i < 40; i++) {
+        await new Promise((ok) => setTimeout(ok, 500));
+        const s = await api('GET', 'rs485');
+        if (s.ok) { S.rsLive = s.data; a = s.data.assign; if (a.state !== 'running') break; }
+      }
+      S.rsMoving = false;
+      if (a && a.state === 'done') await saveNow((bus2, sens) => change(bus2, sens, a.to), t(done, { a: a.to }));
+      else if (r.ok) toast(t('rs.assign.' + ((a && a.error) || 'module_lost')), true);
+      apply();
+    };
+    const addFound = (address) => {
+      const add = (b, to) => { if (!b.modules.some((m) => m.address === to)) b.modules.push(newModule(to)); };
+      if (address === RS_FACTORY) moveModule(address, (b, sens, to) => add(b, to), 'rs.added_at');
+      else saveNow((b) => add(b, address), t('rs.added_at', { a: address }));
+    };
+    const leaveFactory = () => moveModule(RS_FACTORY, (b, sens, to) => {
+      for (const m of b.modules) if (m.address === RS_FACTORY) m.address = to;
+      for (const s of sens) if (s.module === RS_FACTORY) s.module = to;
+    }, 'rs.moved_to');
     const inList = (a) => rs.modules.some((m) => m.address === a);
     const canAdd = rs.modules.length < 8;
 
@@ -1059,7 +1101,8 @@
     updates.push((d) => {
       const s = d.scan, on = d.bus === 'ok';
       quick.disabled = full.disabled = !on || s.state === 'running';
-      const key = JSON.stringify([on, s]);
+      if (S.rsMoving) quick.disabled = full.disabled = true;
+      const key = JSON.stringify([on, s, !!S.rsMoving]);
       if (key === scanKey) return;
       scanKey = key;
       clear(scanOut);
@@ -1076,7 +1119,7 @@
             h('div', { class: 'small muted', text: t('rs.type.' + f.type) + rsVersion(f.version) })),
           f.type !== 'analog8' ? h('span', { class: 'badge', text: t('rs.unsupported') })
             : inList(f.address) ? h('span', { class: 'badge ok', text: t('rs.listed') })
-              : h('button', { class: 'btn', disabled: !canAdd, text: t('rs.add'), onclick: () => addModule(f.address) }))))));
+              : h('button', { class: 'btn', disabled: !canAdd || !!S.rsMoving, text: t(S.rsMoving ? 'rs.assigning' : 'rs.add'), onclick: () => addFound(f.address) }))))));
       } else if (s.state === 'done') scanOut.append(h('p', { text: t('rs.scan_none') }));
       if (s.garbled) scanOut.append(h('p', { class: 'errors', text: t('rs.scan_garbled', { n: s.garbled }) }));
     });
@@ -1085,8 +1128,14 @@
 
     const moduleBox = (m, i) => {
       const state = h('span', { class: 'tag' }), body = h('div');
+      // Only for the saved module: the button moves what answers on the bus, not what is typed in the form.
+      const move = h('button', { class: 'btn', text: t('rs.move'), onclick: leaveFactory });
+      const factory = h('div', { class: 'note', hidden: true }, h('p', { class: 'small', text: t('rs.factory_note') }), move);
       updates.push((d) => {
         const l = d.modules.find((x) => x.address === m.address);
+        factory.hidden = m.address !== RS_FACTORY || !l || !l.online;
+        move.disabled = !!S.rsMoving;
+        move.textContent = t(S.rsMoving ? 'rs.assigning' : 'rs.move');
         clear(body);
         if (!l) { tag(state, '', t(S.dirty ? 'rs.mod.unsaved' : d.bus === 'off' ? 'rs.mod.bus_off' : 'rs.mod.waiting')); return; }
         if (!l.enabled) { tag(state, '', t('rs.mod.disabled')); return; }
@@ -1103,7 +1152,7 @@
         h('div', { class: 'row between' }, h('strong', { text: t('rs.address_n', { a: m.address }) + ' · ' + t('rs.type.' + m.type) }), state),
         h('div', { class: 'fields' }, F(t('rs.name'), bindText(m, 'name', { maxlength: 32 })),
           F(t('rs.address'), bindNum(m, 'address', { min: 1, max: 247 })), bindBool(m, 'enabled', t('rs.mod_enabled'))),
-        body, h('div', { class: 'row' }, h('button', { class: 'btn danger', text: t('rs.remove'), onclick: () => { rs.modules.splice(i, 1); markDirty(); render(); } })));
+        factory, body, h('div', { class: 'row' }, h('button', { class: 'btn danger', text: t('rs.remove'), onclick: () => { rs.modules.splice(i, 1); markDirty(); render(); } })));
     };
     const freeAddress = () => { let a = 1; while (inList(a)) a++; return a; };
     const modules = h('section', { class: 'card' },

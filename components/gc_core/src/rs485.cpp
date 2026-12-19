@@ -30,6 +30,16 @@ const char* to_string(Rs485ScanState s) {
     return "idle";
 }
 
+const char* to_string(Rs485AssignState s) {
+    switch (s) {
+        case Rs485AssignState::Idle: return "idle";
+        case Rs485AssignState::Running: return "running";
+        case Rs485AssignState::Done: return "done";
+        case Rs485AssignState::Failed: return "failed";
+    }
+    return "idle";
+}
+
 }  // namespace
 
 const char* to_string(Rs485BusState s) {
@@ -49,7 +59,13 @@ void Rs485Manager::configure(const Rs485Cfg& cfg) {
     {
         std::lock_guard<std::mutex> lk(mu_);
         // Results of a scan with other line settings would mislead; a changed module list keeps them.
-        if (!cfg.enabled || cfg.baud != cfg_.baud || cfg.parity != cfg_.parity) scan_ = Rs485ScanStatus();
+        if (!cfg.enabled || cfg.baud != cfg_.baud || cfg.parity != cfg_.parity) {
+            scan_ = Rs485ScanStatus();
+            if (assign_.state == Rs485AssignState::Running) {
+                assign_.state = Rs485AssignState::Failed;
+                assign_.error = "bus_changed";
+            }
+        }
         if (cfg.enabled && state_ != Rs485BusState::Ok) state_ = Rs485BusState::Starting;
         cfg_ = cfg;
         cfg_pending_ = true;
@@ -62,11 +78,25 @@ std::string Rs485Manager::request_scan(uint32_t first, uint32_t last) {
     {
         std::lock_guard<std::mutex> lk(mu_);
         if (!cfg_.enabled || state_ == Rs485BusState::PortError) return "rs485_disabled";
-        if (scan_.state == Rs485ScanState::Running) return "rs485_busy";
+        if (scan_.state == Rs485ScanState::Running || assign_.state == Rs485AssignState::Running) return "rs485_busy";
         scan_ = Rs485ScanStatus();
         scan_.state = Rs485ScanState::Running;
         scan_.first = scan_.next = static_cast<uint8_t>(first);
         scan_.last = static_cast<uint8_t>(last);
+    }
+    cv_.notify_all();
+    return std::string();
+}
+
+std::string Rs485Manager::request_assign(uint32_t address) {
+    if (address < 1 || address > static_cast<uint32_t>(kMaxRs485Address)) return "bad_request";
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (!cfg_.enabled || state_ == Rs485BusState::PortError) return "rs485_disabled";
+        if (scan_.state == Rs485ScanState::Running || assign_.state == Rs485AssignState::Running) return "rs485_busy";
+        assign_ = Rs485AssignStatus();
+        assign_.state = Rs485AssignState::Running;
+        assign_.from = static_cast<uint8_t>(address);
     }
     cv_.notify_all();
     return std::string();
@@ -82,6 +112,7 @@ Rs485Status Rs485Manager::status() const {
     s.baud = cfg_.baud;
     s.parity = cfg_.parity;
     s.scan = scan_;
+    s.assign = assign_;
     for (const Module& m : modules_) {
         s.modules.push_back(m.st);
         s.modules.back().age_ms = now > m.read_ms ? now - m.read_ms : 0;
@@ -92,9 +123,12 @@ Rs485Status Rs485Manager::status() const {
 bool Rs485Manager::wait() {
     std::unique_lock<std::mutex> lk(mu_);
     if (!stop_ && !cfg_pending_ && scan_.state != Rs485ScanState::Running) {
-        const bool polling = state_ == Rs485BusState::Ok && !modules_.empty();
-        cv_.wait_for(lk, std::chrono::milliseconds(polling ? 100 : 1000),
-                     [this] { return stop_ || cfg_pending_ || scan_.state == Rs485ScanState::Running; });
+        const bool assigning = assign_.state == Rs485AssignState::Running;
+        const bool polling = assigning || (state_ == Rs485BusState::Ok && !modules_.empty());
+        cv_.wait_for(lk, std::chrono::milliseconds(polling ? 100 : 1000), [this, assigning] {
+            return stop_ || cfg_pending_ || scan_.state == Rs485ScanState::Running ||
+                   (!assigning && assign_.state == Rs485AssignState::Running);
+        });
     }
     return !stop_;
 }
@@ -122,6 +156,7 @@ void Rs485Manager::run_once() {
     for (size_t i = 0; i < modules_.size(); ++i)
         if (modules_[i].st.cfg.enabled && now >= modules_[i].next_poll_ms) poll(i, now);
     scan_step();
+    assign_step(now);
 }
 
 void Rs485Manager::apply(const Rs485Cfg& cfg) {
@@ -215,6 +250,79 @@ void Rs485Manager::scan_step() {
     else ++scan_.next;
 }
 
+void Rs485Manager::finish_assign(const char* error) {
+    assign_written_ = false;
+    std::lock_guard<std::mutex> lk(mu_);
+    if (assign_.state != Rs485AssignState::Running) return;  // the bus was reconfigured meanwhile
+    assign_.state = *error ? Rs485AssignState::Failed : Rs485AssignState::Done;
+    assign_.error = error;
+    if (*error) return;
+    for (Rs485Found& f : scan_.found)
+        if (f.address == assign_.from) f.address = assign_.to;
+    std::sort(scan_.found.begin(), scan_.found.end(),
+              [](const Rs485Found& a, const Rs485Found& b) { return a.address < b.address; });
+}
+
+// Checks the module, finds a free address and sends the change. Returns "" or the reason it was not sent.
+const char* Rs485Manager::start_assign(uint8_t from, uint8_t& to) {
+    std::array<uint16_t, kRs485Channels> a{};
+    uint16_t v = 0;
+    // Two modules at one address answer together. Their readings differ sooner or later, so ask several times.
+    for (int i = 0; i < 5; ++i) {
+        const ModbusReply r = scan_bus_.read_registers(from, kReadInput, kRegInputs, kQty, a.data());
+        if (r == ModbusReply::Timeout) return "no_module";
+        if (r == ModbusReply::Exception) return "unsupported";
+        if (r != ModbusReply::Ok) return "address_conflict";
+    }
+    if (scan_bus_.read_registers(from, kReadHolding, kRegRanges, kQty, a.data()) != ModbusReply::Ok || !ranges_valid(a) ||
+        scan_bus_.read_registers(from, kReadHolding, kRegAddress, 1, &v) != ModbusReply::Ok || v != from)
+        return "unsupported";
+    for (int cand = kRs485FactoryAddress + 1; cand <= kMaxRs485Address && !to; ++cand) {
+        const auto addr = static_cast<uint8_t>(cand);
+        if (std::any_of(modules_.begin(), modules_.end(), [addr](const Module& m) { return m.st.cfg.address == addr; })) continue;
+        // Free only when nobody answers, not even with noise; asked twice, because one lost frame proves nothing.
+        if (scan_bus_.read_registers(addr, kReadHolding, kRegAddress, 1, &v) == ModbusReply::Timeout &&
+            scan_bus_.read_registers(addr, kReadHolding, kRegAddress, 1, &v) == ModbusReply::Timeout)
+            to = addr;
+    }
+    if (!to) return "no_free_address";
+    // The reply is not trusted: whether it comes from the old or the new address is not documented. The module is
+    // looked up at the new address instead. Sent once, scan_bus_ does not retry.
+    return scan_bus_.write_register(from, kRegAddress, to) == ModbusReply::Exception ? "not_changed" : "";
+}
+
+void Rs485Manager::assign_step(uint64_t now) {
+    uint8_t from = 0, to = 0;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (assign_.state != Rs485AssignState::Running) {
+            assign_written_ = false;
+            return;
+        }
+        if (cfg_pending_) return;
+        from = assign_.from;
+        to = assign_.to;
+    }
+    if (!assign_written_) {
+        to = 0;
+        const char* e = start_assign(from, to);
+        if (*e) return finish_assign(e);
+        assign_written_ = true;
+        assign_next_ms_ = now + kAssignCheckMs;
+        assign_deadline_ms_ = now + kAssignGiveUpMs;
+        std::lock_guard<std::mutex> lk(mu_);
+        assign_.to = to;
+        return;
+    }
+    if (now < assign_next_ms_) return;
+    assign_next_ms_ = now + kAssignCheckMs;
+    uint16_t v = 0;
+    if (scan_bus_.read_registers(to, kReadHolding, kRegAddress, 1, &v) == ModbusReply::Ok && v == to) return finish_assign("");
+    if (now < assign_deadline_ms_) return;
+    const bool stayed = scan_bus_.read_registers(from, kReadHolding, kRegAddress, 1, &v) == ModbusReply::Ok;
+    finish_assign(stayed ? "not_changed" : "module_lost");
+}
+
 Json rs485_json(const Rs485Status& s, bool simulated) {
     Json root = Json::object();
     cJSON* o = root.get();
@@ -270,6 +378,13 @@ Json rs485_json(const Rs485Status& s, bool simulated) {
             jadd_int(x, "version", f.version);
             cJSON_AddItemToArray(fs, x);
         }
+    }
+    cJSON* as = cJSON_AddObjectToObject(o, "assign");
+    jadd_str(as, "state", to_string(s.assign.state));
+    if (s.assign.state != Rs485AssignState::Idle) {
+        jadd_int(as, "from", s.assign.from);
+        if (s.assign.to) jadd_int(as, "to", s.assign.to);
+        if (*s.assign.error) jadd_str(as, "error", s.assign.error);
     }
     return root;
 }

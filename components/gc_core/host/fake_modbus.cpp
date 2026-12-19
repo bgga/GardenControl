@@ -1,5 +1,6 @@
 #include "gc/fake_modbus.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 namespace gc {
@@ -108,6 +109,12 @@ size_t FakeAnalog8Slave::transact(const uint8_t* q, size_t len, uint8_t* r, size
     r[0] = addr_;
     uint8_t exc = 0;
     size_t n = 3;
+    if (fc == 0x06 && start == 0x4000 && qty >= 1 && qty <= 255) {  // new device address, echoed from the old one
+        ++writes_;
+        if (!ignore_writes_) addr_ = static_cast<uint8_t>(qty);
+        std::copy(q, q + 6, r);
+        return finish(r, 6);
+    }
     if (fc != 0x03 && fc != 0x04) {
         if (fc == 0x05 || fc == 0x06) ++writes_;
         exc = 0x01;

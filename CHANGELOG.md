@@ -10,6 +10,10 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 ## [0.6.0-rc.4] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
 
 ### Dodane
+- **Automatyczne adresy modułów RS485 (ADR-056):** „Dodaj” nadaje nowemu modułowi (fabrycznie adres 1) pierwszy wolny adres,
+  sprawdza go na magistrali i od razu zapisuje w konfiguracji. Moduł już dodany pod adresem 1 ma przycisk „Nadaj wolny
+  adres”; czujniki przechodzą razem z nim. Nowe moduły podłączaj po jednym. `POST rs485/assign`. Na płytce niesprawdzone
+  (HIL-34, punkty 8 i 9).
 - Panel, System → Diagnostyka: przycisk „Skopiuj wszystko” (działa też po zwykłym HTTP).
 
 ## [0.6.0-rc.3] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
