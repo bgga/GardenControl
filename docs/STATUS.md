@@ -298,8 +298,9 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 ## Pytania do użytkownika (nieblokujące)
 - Czy instalacja ma zawór główny NC lub wyłącznik zasilania zaworów sterowany niezależnie? (warunek prób z wodą)
 - Jakie napięcie zaworów (24 VAC?) i czy przewidziano tłumiki RC/warystory na stykach?
-- Czujnik ciśnienia (dwuprzewodowy, odpowiedź właściciela 2026-12-19): dopuszczalne napięcie zasilania z tabliczki? Miejsce
-  montażu względem zaworu głównego i filtra? Moduł 25821: wersja zwykła czy (B) — do odczytania z obudowy lub opisu.
+- Czujnik ciśnienia (odpowiedzi właściciela 2026-12-19): dwuprzewodowy, zasilanie 8–32 V według aukcji, montaż za filtrem,
+  a przed zaworem. Czy będzie zawór główny i czy przed filtrem? Tylko wtedy odcinek z czujnikiem da się zamknąć i sprawdzić
+  na wycieki spadkiem ciśnienia. Woda z sieci czy z pompy? Moduł 25821: wersja zwykła czy (B) — do odczytania z obudowy.
 - Czy potrzebna jest rola tylko-do-odczytu w panelu sterownika (P1)?
 
 ## Następne kroki
