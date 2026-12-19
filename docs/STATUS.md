@@ -1032,7 +1032,7 @@ A-9, B-11, C-4 z [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md), otwarte ustalenia n
 - **Zasoby:** obraz sterownika 1 306 848 B (+23 280 B względem 0.6.0-rc.4, 58 % slotu wolne). Z 16 czujnikami o najdłuższych
   ustawieniach: pełna konfiguracja płytki 20,7 KB z 24 KB, `GET status` 5,5 KB, `GET rs485` 3,7 KB (symulator). Zajętość stosu zadania
   magistrali oszacowana z kompilatora (ok. 0,6 KB z 4 KB, bez bibliotek); pomiar na płytce w HIL-37.
-- **Na płytce (UNVERIFIED_HARDWARE do zamknięcia HIL-37, wymaganego od 0.6.0):** właściciel wgrał 0.6.0-rc.5, punkty 1, 2, 3, 6, 7 i 9
-  pass. Stos zadania magistrali: najmniej 2524 B wolne z 4096. Zostają koniec alarmu przez histerezę, próby z przewodami i HA.
+- **Na płytce (UNVERIFIED_HARDWARE do zamknięcia HIL-37, wymaganego od 0.6.0):** właściciel wgrał 0.6.0-rc.5, punkty 1–4, 6, 7 i 9
+  pass. Stos zadania magistrali: najmniej 2524 B wolne z 4096. Zostają próby z przewodami i HA. Serwer domowy działa na 0.6.0-rc.2.
   Bez pomiaru: zachowanie modułu w zakresie 4–20 mA
   poniżej 4 mA, prawdziwe przetworniki inne niż ciśnienia, encje w prawdziwym Home Assistant.
