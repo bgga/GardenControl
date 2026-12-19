@@ -7,11 +7,11 @@ po spełnieniu warunków sprawdzanych przez `scripts/ci/check_hil_report.py`:
 - plik `docs/hil-reports/<wersja>.json` na gałęzi `master`,
 - `result: PASS`, wypełnione `tester`, `date`, `board`,
 - wszystkie testy wymagane dla wersji z wynikiem `PASS`: HIL-01…HIL-20, a od 0.3.0 (także `0.3.0-dev`) również
-  HIL-21…HIL-25 (protokół `proto` 1, tokeny API, obciążenie serwerem, dioda stanu i brzęczyk), od 0.4.0 także HIL-26 i HIL-27,
+  HIL-21…HIL-25 (protokół `proto` 1, tokeny API, obciążenie serwerem, dioda stanu i brzęczyk), od 0.4.0 także HIL-26
+  i HIL-27 (aktualizacja firmware, Wi-Fi i PSRAM),
   a od 0.5.0 HIL-28 (uzbrojenie i wznowienie po zaniku zasilania), HIL-29 (szybki test sekcji, Cycle & Soak), HIL-30
   (liczniki eksploatacyjne), HIL-31 (MQTT w czasie podlewania), HIL-32 (przycisk uzbrojenia, kolory trybów)
-  i HIL-33 (aktualizacja przy połączonym MQTT)
-  (aktualizacja firmware, Wi-Fi i PSRAM); każdy inny wymieniony
+  i HIL-33 (aktualizacja przy połączonym MQTT); każdy inny wymieniony
   test też musi mieć `PASS`.
 - wyjątki (ADR-035): HIL-04 może mieć `ACCEPTED` (przyjęte ograniczenie sprzętu z warunkiem niezależnego odcięcia
   zasilania zaworów); od 0.4.0 HIL-13 (Modbus) nie jest wymagany, jeśli `sdkconfig` obrazów w paczce wydania nie

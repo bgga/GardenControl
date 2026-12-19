@@ -47,7 +47,7 @@ Baza `B = <base_topic>/<device_id>` (domyślnie `gardencontrol/gc-a1b2c3`; symul
 | `B/event` | nie | 1 | zdarzenie historii: `{"boot_id","seq","utc","mono_ms","type","origin","zone_id"?,"program_id"?,"value"?,"code","detail"}` (pola jak w `GET history`), w kolejności `seq`, od chwili połączenia (starsze — przez REST); maks. 8 na cykl publikacji. Strumień jest „best effort” — luki uzupełnia REST |
 | `B/cmd_result` | nie | 0 | `{"command","result","request_id"?}`; od `proto` 1 także `"proto":1,"boot_id","ts"` (UTC sterownika, 0 = nieznany) i `request_id` dla STOP |
 
-`caps` (`proto` 1): `cmd_json` (polecenia JSON, także `mode`), `cmd_result_v1`, `event_stream`, `api_tokens`, `history_rest`, `config_rest`.
+`caps` (`proto` 1): `cmd_json` (polecenia JSON, także `mode`), `cmd_result_v1`, `event_stream`, `api_tokens`, `history_rest`, `config_rest`; od 0.4.0 `ota_v1`, gdy urządzenie przyjmuje aktualizację (`GET info`).
 
 ### 4.2 Serwer → sterownik
 

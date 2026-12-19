@@ -34,7 +34,7 @@
 - Wymagany czujnik nieważny/przedawniony: blokuj start lub zatrzymuj według jawnej polityki. Czujnik opcjonalny brak = funkcja ochrony niedostępna i wyświetlana jako taka. Przepływ i ciśnienie: rozruchowe okno stabilizacji, progi i histereza, kalibracja per zone. Wykrycie przepływu przy zamkniętych sekcjach to alarm, nie dowód konkretnego uszkodzenia.
 - Sprzętowy STOP/odcięcie zasilania zaworów lub niezależny master valve przewidzieć w projekcie instalacji. Programowy STOP, odczyt ekspandera i watchdog nie zastępują fizycznego bezpieczeństwa, w szczególności gdy styk się sklei.
 
-## Realizacja w firmware (od v0.2.0; na płytce sprawdzone w 0.4.0)
+## Realizacja w firmware (od v0.2.0; na płytce sprawdzone w 0.4.0 i 0.5.0)
 - **STOP a kolejka poleceń:** STOP anuluje wszystkie starty i zmiany trybu, które czekały w kolejce przed nim (`cancelled_by_stop`); polecenie, na które klient przestał czekać (timeout), nie wykona się później.
 - **Wejście STOP:** aktywne **albo nieczytelne** wejście STOP zatrzymuje pracę także w trakcie podlewania i blokuje starty (`stop_input_active`).
 - **Przycisk uzbrojenia (od 0.5.0, ADR-045):** wejście z funkcją `arm`, domyślnie nieprzypisane; przypisać je można
@@ -56,18 +56,19 @@
   tylko sesją hasłem w panelu. Uzbrojenie przechodzi te same warunki co ręczne i czeka na ustabilizowane wejścia;
   samo nic nie włącza i nie nadrabia harmonogramu. Wznowienie tylko przy znanym czasie (RTC z baterią albo SNTP)
   i w limicie od przerwania; reguła deszczu jak w harmonogramie. Testy: `tests/test_power_loss.cpp`; na płytce
-  HIL-28 (jeszcze nie wykonany — UNVERIFIED_HARDWARE).
+  HIL-28 pass (2026-12-17, z ograniczeniem ADR-050).
 - **Szybki test sekcji (od 0.5.0, ADR-041):** tylko w trybie serwisowym (świadome uzbrojenie), na czas
   ≤ `limits.service_max_s`. Jedyny przypadek bez przerwy `gap_s` między sekcjami — break-before-make zostaje: kolejna
   sekcja dopiero po zapisie OFF poprzedniej potwierdzonym odczytem rejestru, nigdy dwie sekcje naraz, limit cyklu
   i nadzór wyjść jak zawsze. Z wodą test otwiera po kolei wszystkie włączone sekcje — jak próba z wodą. Na płytce
-  HIL-29 (UNVERIFIED_HARDWARE).
+  HIL-29 pass (2026-12-17, bez zaworów).
 - **Cycle & Soak (od 0.5.0, ADR-042):** w czasie wsiąkania wszystkie wyjścia, także zawór główny, są zamknięte
   (faza `soak`); limit cyklu liczy każdy nieprzerwany okres pracy, a walidacja programu — sumę wszystkich cykli
-  z przerwami, bez odliczania wsiąkania. STOP, rozbrojenie i FAULT czyszczą przebieg jak zawsze.
+  z przerwami, bez odliczania wsiąkania. STOP, rozbrojenie i FAULT czyszczą przebieg jak zawsze. Na płytce HIL-29 pass
+  (2026-12-17, bez zaworów).
 - **Liczniki eksploatacyjne (od 0.5.0, ADR-043)** są tylko informacją: nie wpływają na sterowanie i nie są
   pomiarem styków.
-- Wszystkie powyższe zachowania mają testy regresji na hoście (`tests/test_audit_regressions.cpp`). Na płytce (bez obciążeń, `HARDWARE_VALIDATION.md` rozdz. 5) sprawdzone: wejście STOP (HIL-19), pomijanie harmonogramu przy deszczu (HIL-09), UNKNOWN i alarm przy awarii I2C (HIL-07), start rozbrojony z wyłączonymi wyjściami po resecie, watchdogu, panice i zaniku zasilania (HIL-05, HIL-06, HIL-20), sygnalizacja (HIL-15, HIL-24, HIL-25). Modbus RTU poza zakresem wersji stabilnej (ADR-035), obrazy wydania bez niego.
+- Wszystkie powyższe zachowania mają testy regresji na hoście (`tests/test_audit_regressions.cpp`). Na płytce (bez obciążeń, `HARDWARE_VALIDATION.md` rozdz. 5) sprawdzone: wejście STOP (HIL-19), pomijanie harmonogramu przy deszczu (HIL-09), UNKNOWN i alarm przy awarii I2C (HIL-07), start rozbrojony z wyłączonymi wyjściami po resecie, watchdogu, panice i zaniku zasilania (HIL-05, HIL-06, HIL-20), sygnalizacja (HIL-15, HIL-24, HIL-25), a od 0.5.0 także zanik zasilania, szybki test i Cycle & Soak, liczniki, przycisk uzbrojenia (HIL-28, HIL-29, HIL-30, HIL-32). Modbus RTU poza zakresem wersji stabilnej (ADR-035), obrazy wydania bez niego.
 
 ## Serwer centralny (architektura hybrydowa, ADR-024)
 - Serwer jest klientem sterownika: każde jego polecenie przechodzi przez tę samą walidację, kolejkę i `SafeOutputs`. Nie istnieje polecenie przekaźnika ani obejście trybu rozbrojenia, FAULT, UNKNOWN, limitów czasu i STOP.
@@ -86,6 +87,6 @@
 ## Bramki
 P0 host/build → READY_FOR_BENCH_TESTS tylko po rzeczywistych testach i kompilacji. HIL → dopiero po sprawdzeniu wszystkich ośmiu wyjść i zachowania w awarii. Próba z wodą → tylko po potwierdzeniu instalacji, zabezpieczeń i testu pojedynczej sekcji pod nadzorem. Nie utożsamiać stanu testowego z gotowością produkcyjną.
 
-Stan 2026-12-13: bramka HIL zaliczona dla 0.4.0 (bez obciążeń, `docs/hil-reports/0.4.0.json`). Próba z wodą
+Stan 2026-12-19: bramka HIL zaliczona dla 0.4.0, 0.4.1 i 0.5.0 (bez obciążeń, `docs/hil-reports/`). Próba z wodą
 — jeszcze nie: wymaga niezależnego odcięcia zasilania zaworów, sprawdzonej instalacji elektrycznej i testu
 pojedynczej sekcji pod nadzorem.

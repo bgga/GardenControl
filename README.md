@@ -9,27 +9,32 @@ Lokalny, autonomiczny sterownik nawadniania ogrodu na płytce **Waveshare ESP32-
 - opcjonalny **GardenControl Server** do zarządzania wieloma sterownikami z jednego miejsca.
 
 [![Licencja: Apache-2.0](https://img.shields.io/badge/licencja-Apache--2.0-blue)](LICENSE)
-[![Sprzęt: HIL 0.4.1](https://img.shields.io/badge/sprz%C4%99t-HIL%200.4.1%20zaliczony-green)](docs/hil-reports/0.4.1.json)
+[![Sprzęt: HIL 0.5.0](https://img.shields.io/badge/sprz%C4%99t-HIL%200.5.0%20zaliczony-green)](docs/hil-reports/0.5.0.json)
 [![ESP-IDF v5.5.6](https://img.shields.io/badge/ESP--IDF-v5.5.6-red)](https://github.com/espressif/esp-idf/tree/v5.5.6)
 [![CI](https://github.com/bgga/GardenControl/actions/workflows/ci.yml/badge.svg)](https://github.com/bgga/GardenControl/actions/workflows/ci.yml)
 
 > [!WARNING]
-> **Wydanie stabilne: 0.4.1 (2026-12-14); pierwsze wydanie stabilne: 0.4.0 (2026-12-13).**
+> **Wydanie stabilne firmware: 0.5.0 (2026-12-19); pierwsze wydanie stabilne: 0.4.0 (2026-12-13).**
 > - Firmware przeszedł testy na komputerze (testy jednostkowe, sanitizery, symulacje awarii), w symulatorze i na
->   fizycznej płytce: bramka testów sprzętowych (HIL) zaliczona dla 0.4.0 i 0.4.1 (raporty
+>   fizycznej płytce: bramka testów sprzętowych (HIL) zaliczona dla 0.4.0, 0.4.1 i 0.5.0 (raporty
 >   [0.4.0](docs/hil-reports/0.4.0.json), [0.4.1](docs/hil-reports/0.4.1.json),
->   [wyniki](docs/HARDWARE_VALIDATION.md#5-wyniki-z-płytki)).
+>   [0.5.0](docs/hil-reports/0.5.0.json), [wyniki](docs/HARDWARE_VALIDATION.md#5-wyniki-z-płytki)).
 > - Testy sprzętowe wykonano **bez obciążeń**: do przekaźników nie były podłączone elektrozawory, transformator
 >   24 VAC ani instalacja wodna. Próba z wodą jeszcze się nie odbyła.
-> - Przyjęte ograniczenie sprzętu (HIL-04, HIL-07): w trybie pobierania i przy awarii magistrali I2C przekaźnik
->   zostaje włączony. Instalacja z wodą wymaga **niezależnego odcięcia zasilania zaworów**
+> - Przyjęte ograniczenia sprzętu: w trybie pobierania i przy awarii magistrali I2C przekaźnik zostaje włączony
+>   (HIL-04, HIL-07), a po płytkim spadku napięcia pracujące przekaźniki włączają się na chwilę przed startem
+>   firmware (HIL-28, ADR-050). Instalacja z wodą wymaga **niezależnego odcięcia zasilania zaworów**
 >   ([SAFETY.md](docs/SAFETY.md)); zacznij od jednej sekcji pod nadzorem.
 > - Nowe wydania są najpierw *pre-release* `UNVERIFIED_HARDWARE`; stabilne stają się dopiero po własnym raporcie HIL.
 
 **In English:** GardenControl is a local, autonomous garden irrigation controller for the Waveshare
 ESP32-S3-ETH-8DI-8RO board. It has its own ESP-IDF firmware with a web panel, REST API and MQTT/Home Assistant
 integration, plus an optional server (FastAPI + React PWA, Docker) to manage several controllers. Watering never
-depends on the server, the network or the Internet. The current stable release is 0.4.1 (2026-12-14; the first stable release was 0.4.0, 2026-12-13): it passed the hardware-in-the-loop gate on the real board, tested without valves or other relay loads. A relay that is on stays on in ROM download mode and during a relay-expander I2C failure, so an independent valve power cut-off is required before connecting valves.
+depends on the server, the network or the Internet. The current stable
+firmware is 0.5.0 (2026-12-19; the first stable release was 0.4.0, 2026-12-13): it passed the hardware-in-the-loop gate
+on the real board, tested without valves or other relay loads. A relay that is on stays on in ROM download mode and
+during a relay-expander I2C failure, and relays that were on pulse briefly after a supply brownout, so an independent
+valve power cut-off is required before connecting valves.
 Documentation is in Polish; code and commit messages are in English. Licensed under Apache-2.0.
 
 ## Spis treści
@@ -70,8 +75,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - **Sygnalizacja na płytce:** dioda RGB pokazuje stan (osobny kolor dla trybu rozbrojonego, ręcznego, serwisowego
   i automatu, podlewanie, awaria, STOP), opcjonalnie płynnie pulsuje; brzęczyk potwierdza STOP i uzbrojenie przyciskiem
   oraz alarmuje o awarii; jasność, cisza nocna i test z panelu. Tylko informacyjnie.
-- **Status sprzętu w panelu** (od 0.4.1): „SPRZĘT ZWERYFIKOWANY (HIL 0.4.0)”, gdy build obejmuje zaliczony raport
-  HIL (ADR-037).
+- **Status sprzętu w panelu** (od 0.4.1): „SPRZĘT ZWERYFIKOWANY” z numerem raportu, gdy build obejmuje zaliczony raport
+  HIL (ADR-037, ADR-051).
 - **Obraz `commissioning`** do testów płytki na stole: przekaźniki, wejścia, RTC, Ethernet, dioda i brzęczyk,
   testy restartów.
 
@@ -80,8 +85,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   dostępności.
 - **Sterowanie:** ręczne, polecenia z potwierdzeniem, STOP wszystkimi kanałami, edycja konfiguracji
   z wykrywaniem konfliktów.
-- **Dane:** historia i statystyki zużycia wody oraz kosztów, kalendarz, mapa ogrodu, alarmy i powiadomienia
-  (webhook).
+- **Dane:** historia i statystyki zużycia wody oraz kosztów, kalendarz, mapa ogrodu (tylko informacja, bez
+  sterowania), alarmy i powiadomienia (webhook).
 - **Administracja:** użytkownicy z rolami, kopie zapasowe.
 - **Aplikacja:** PWA na telefon, PL/EN, tryb jasny i ciemny; działa za Traefikiem.
 
@@ -179,21 +184,23 @@ albo z serwera. **Nowa płytka: najpierw obraz `commissioning` i testy na stole,
 ## Bezpieczeństwo
 
 Nadrzędne zasady ([SAFETY.md](docs/SAFETY.md)):
-- po starcie i każdym restarcie wszystkie wyjścia są wyłączone, a sterownik rozbrojony;
+- po starcie i każdym restarcie wszystkie wyjścia są wyłączone, a sterownik rozbrojony (wyjątek po zaniku zasilania
+  trzeba świadomie włączyć, ADR-040);
 - naraz pracuje co najwyżej jedna sekcja, z twardym limitem czasu;
 - STOP ma pierwszeństwo przed wszystkim;
 - polecenie startu nigdy nie jest ponawiane automatycznie.
 
-Znane ograniczenie sprzętowe (potwierdzone na płytce, HIL-04 i HIL-07): ekspander wyjść nie ma linii resetu
+Znane ograniczenie sprzętowe (potwierdzone na płytce, HIL-04, HIL-07 i HIL-28): ekspander wyjść nie ma linii resetu
 i trzyma stan przez restart procesora. Przekaźnik włączony przed resetem wyłącza się dopiero po starcie firmware,
-a w trybie pobierania i przy awarii magistrali I2C nie wyłącza się wcale. Dlatego **niezależny zawór główny lub
+a w trybie pobierania i przy awarii magistrali I2C nie wyłącza się wcale. Po płytkim spadku napięcia przekaźniki,
+które pracowały, włączają się na chwilę, zanim firmware wystartuje. Dlatego **niezależny zawór główny lub
 wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SECURITY.md](SECURITY.md).
 
 ## Stan projektu
 
 | Wersja | Gdzie | Status |
 |---|---|---|
-| 0.5.0 | tag `v0.5.0`, *pre-release* do Promote | kod jak w 0.5.0-rc.7; stabilna po sprawdzeniu obrazu na płytce i własnym raporcie HIL. Panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.5.0-rc.7)” (ADR-051) |
+| 0.5.0 | tag `v0.5.0`, wydanie *Latest* | **stabilna** — Promote 2026-12-19 ([raport](docs/hil-reports/0.5.0.json): testy na wersjach 0.5.0-rc, obraz sterownika sprawdzony na płytce), bez prób z wodą; panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.5.0-rc.7)” (ADR-051) |
 | 0.5.0-rc.7 | tag `v0.5.0-rc.7`, *pre-release* | zastąpiona przez 0.5.0 — panel sterownika w stylu serwera (ADR-049); na płytce HIL-28…30 pass, ponad 37 h pracy bez restartu |
 | 0.5.0-rc.6 | tag `v0.5.0-rc.6`, *pre-release* | zastąpiona przez 0.5.0-rc.7 — reguły dni podlewania, okres w roku, korekta miesięczna i sekcji (ADR-047/048); na płytce HIL-33 pass |
 | 0.5.0-rc.5 | tag `v0.5.0-rc.5`, *pre-release* | zastąpiona przez 0.5.0-rc.6 — poprawka aktualizacji firmware przy włączonym MQTT (ADR-046); na płytce HIL-31 i HIL-32 pass, HIL-33 częściowo (z serwera) |
@@ -201,9 +208,9 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 | 0.5.0-rc.3 | tag `v0.5.0-rc.3`, *pre-release* | zastąpiona przez 0.5.0-rc.4 — poprawka MQTT w czasie podlewania (ADR-044), HIL-31 pass. **Aktualizacja z tej wersji wymaga wyłączenia MQTT na czas wysyłania** |
 | 0.5.0-rc.2 | tag `v0.5.0-rc.2`, *pre-release* | zastąpiona przez 0.5.0-rc.3 — szybki test sekcji, Cycle & Soak z przeplataniem sekcji, liczniki eksploatacyjne (ADR-041…043) |
 | 0.5.0-rc.1 | tag `v0.5.0-rc.1`, *pre-release* | zastąpiona przez 0.5.0-rc.2 — opcjonalne uzbrojenie i wznowienie podlewania po zaniku zasilania (ADR-040, domyślnie wyłączone) |
-| 0.4.3 | tag `v0.4.3`, *pre-release* | `UNVERIFIED_HARDWARE` do własnego raportu HIL i Promote; względem 0.4.1 zmieniony tylko panel sterownika (podstrony konfiguracji i zakładki System); panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.4.1)” |
+| 0.4.3 | tag `v0.4.3`, *pre-release* | zastąpiona przez 0.5.0 — podstrony w zakładce System panelu sterownika |
 | 0.4.2 | tag `v0.4.2`, *pre-release* | zastąpiona przez 0.4.3 — podstrony konfiguracji w panelu |
-| 0.4.1 | tag `v0.4.1`, wydanie *Latest* | **stabilna** — Promote 2026-12-14 ([raport](docs/hil-reports/0.4.1.json): wyniki przeniesione z 0.4.0, obraz sterownika sprawdzony na płytce), bez prób z wodą; panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.4.0)” (obraz zbudowany przed raportem 0.4.1) |
+| 0.4.1 | tag `v0.4.1` | stabilna, zastąpiona przez 0.5.0 — Promote 2026-12-14 ([raport](docs/hil-reports/0.4.1.json): wyniki przeniesione z 0.4.0, obraz sterownika sprawdzony na płytce), bez prób z wodą; panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.4.0)” (obraz zbudowany przed raportem 0.4.1) |
 | 0.4.0 | tag `v0.4.0` | stabilna, zastąpiona przez 0.4.1 — bramka HIL zaliczona 2026-12-13 ([raport](docs/hil-reports/0.4.0.json)); panel pokazuje „SPRZĘT NIEZWERYFIKOWANY” (obraz zbudowany przed raportem) |
 | 0.4.0-rc.1, 0.3.0-rc.1, 0.2.0 | tagi | wersje pośrednie z testów na płytce, zastąpione |
 
