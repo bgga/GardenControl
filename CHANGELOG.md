@@ -7,6 +7,22 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.6.0-rc.1] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
+
+### Dodane
+- **RS485 (ADR-052):** nowa zakładka panelu: ustawienia magistrali, wyszukiwanie modułów, lista modułów z bieżącymi
+  odczytami i opis podłączenia. Obsługiwany moduł: Waveshare Modbus RTU Analog Input 8CH. Tylko odczyt, domyślnie
+  wyłączone, bez wpływu na podlewanie. `GET rs485`, `POST rs485/scan`, sekcja konfiguracji `rs485`.
+  Niesprawdzone na płytce (HIL-34, wymagany od 0.6.0).
+
+### Zmienione
+- Echo transceivera RS485 jest wykrywane samo; usunięta opcja `CONFIG_GC_RS485_ECHO`.
+- Dolny pasek panelu na telefonie: szerokość zakładek zależy od ich nazw (zakładek jest teraz siedem).
+
+### Naprawione
+- Panel: otwarta, niezmieniana strona konfiguracji pokazywała stare wartości po zmianie zrobionej z serwera lub innej
+  przeglądarki, a „Zapisz” po cichu przywracało je na sterowniku. Teraz strona odświeża się sama.
+
 ## [0.5.0] — 2026-12-19 — wydanie stabilne (raport HIL 0.5.0, Promote 2026-12-19)
 
 Kod sterowania, panelu i API jest taki sam jak w 0.5.0-rc.7; zmieniły się numer wersji i status sprzętu. Na płytce

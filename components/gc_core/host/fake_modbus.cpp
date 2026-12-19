@@ -100,4 +100,44 @@ size_t FakeModbusRelaySlave::transact(const uint8_t* q, size_t len, uint8_t* r, 
     return n;
 }
 
+size_t FakeAnalog8Slave::transact(const uint8_t* q, size_t len, uint8_t* r, size_t cap, uint32_t) {
+    if (offline_ || len != 8 || cap < 40 || q[0] != addr_) return 0;
+    if (modbus_crc16(q, 6) != static_cast<uint16_t>(q[6] | (q[7] << 8))) return 0;
+    const uint8_t fc = q[1];
+    const uint16_t start = static_cast<uint16_t>((q[2] << 8) | q[3]), qty = static_cast<uint16_t>((q[4] << 8) | q[5]);
+    r[0] = addr_;
+    uint8_t exc = 0;
+    size_t n = 3;
+    if (fc != 0x03 && fc != 0x04) {
+        if (fc == 0x05 || fc == 0x06) ++writes_;
+        exc = 0x01;
+    } else {
+        for (uint32_t a = start; a < static_cast<uint32_t>(start) + qty && !exc; ++a) {
+            uint16_t v = 0;
+            if (n + 4 > cap) exc = 0x03;
+            else if (fc == 0x04 && a < 8) v = values_[a];
+            else if (fc == 0x03 && a >= 0x1000 && a < 0x1008) v = ranges_[a - 0x1000];
+            else if (fc == 0x03 && a == 0x4000) v = addr_;
+            else if (fc == 0x03 && a == 0x8000) v = 100;  // V1.00
+            else exc = 0x02;
+            r[n++] = static_cast<uint8_t>(v >> 8);
+            r[n++] = static_cast<uint8_t>(v);
+        }
+    }
+    if (exc) {
+        r[1] = static_cast<uint8_t>(fc | 0x80);
+        r[2] = exc;
+        n = 3;
+    } else {
+        r[1] = fc;
+        r[2] = static_cast<uint8_t>(2 * qty);
+    }
+    n = finish(r, n);
+    if (corrupt_ > 0) {
+        --corrupt_;
+        r[n - 1] ^= 0x55;
+    }
+    return n;
+}
+
 }  // namespace gc

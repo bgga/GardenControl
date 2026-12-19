@@ -47,6 +47,7 @@
     zones: 'M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4M5 21h14',
     programs: 'M16 2v3M17 15.5v1.7l1 .625M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935M3 9h9.873M8 2v3M12 17a5 5 0 1 0 10 0a5 5 0 1 0 -10 0',
     history: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2',
+    rs485: 'M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1zM17 21v-2M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10M21 21v-2M3 5V3M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2zM7 5V3',
     config: 'M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3',
     system: 'M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
     logo: 'M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05M12.56 6.6A11 11 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97',
@@ -204,7 +205,11 @@
       S.online = true;
       S.status = r.data;
       S.statusAt = Date.now();
-      if (S.cfg && r.data.revision !== S.cfgRev && !S.dirty) await loadConfig();
+      if (S.cfg && r.data.revision !== S.cfgRev && !S.dirty) {
+        await loadConfig();
+        // Changed elsewhere (server, another browser): an untouched editor copy would overwrite it on the next save.
+        if (S.edit && !S.dirty) { S.edit = null; if (EDIT_TABS.includes(S.tab)) { render(); return; } }
+      }
       for (const u of S.updaters) u();
     } else if (r.status === 0 || r.status >= 500) {
       S.online = false;
@@ -681,49 +686,58 @@
   let dirtyEl = null;
   function markDirty() { S.dirty = true; if (dirtyEl) dirtyEl.hidden = false; }
 
-  // All configuration subpages edit one copy of the configuration (S.edit) and one Save sends all of it.
+  // The configuration subpages and the RS485 tab edit one copy of the configuration (S.edit); one Save sends all of it.
   // Validation paths look like "programs[1].steps[0].duration_s" or "mqtt.host": the first segment names the card.
   function cfgPageOf(path) {
     const head = String(path || '').split(/[.[]/)[0];
-    return { zones: 'zones', programs: 'programs', inputs: 'inputs', network: 'net', mqtt: 'net', signals: 'signals' }[head] || 'general';
+    return { zones: 'zones', programs: 'programs', inputs: 'inputs', network: 'net', mqtt: 'net', signals: 'signals', rs485: 'rs485' }[head] || 'general';
   }
+  const EDIT_TABS = ['config', 'rs485'];
+  function startEdit() {
+    if (!S.edit) { S.edit = JSON.parse(JSON.stringify(S.cfg)); S.dirty = false; }
+    dirtyEl = h('span', { class: 'badge warn', text: t('cfg.unsaved'), hidden: !S.dirty });
+    return S.edit;
+  }
+  // Save errors stay listed in both tabs until the next save or discard; each one links to its page.
+  function cfgErrorBox() {
+    if (!S.cfgErrors) return null;
+    return h('div', { class: 'errors' }, h('strong', { text: t('cfg.errors') }),
+      h('ul', null, S.cfgErrors.map((f) => { const pg = cfgPageOf(f.path); return h('li', null,
+        h('button', { type: 'button', class: 'linkbtn', text: t(pg === 'rs485' ? 'tab.rs485' : 'cfg.sub.' + pg), onclick: () => {
+          if (pg === 'rs485') { S.tab = 'rs485'; location.hash = 'rs485'; render(); } else { S.tab = 'config'; showSub('config', pg); }
+        } }), ' — ' + f.path + ': ' + t('fe.' + f.code)); })));
+  }
+  async function saveConfig() {
+    const hadErrors = !!S.cfgErrors;  // a new attempt replaces the old list, as before the split
+    S.cfgErrors = null;
+    const r = await api('PUT', 'config', { expected_revision: S.cfgRev, config: S.edit });
+    if (r.ok) {
+      toast(r.data.persisted ? t('cfg.saved', { rev: r.data.revision }) : t('cfg.not_persisted'), !r.data.persisted);
+      await loadConfig();
+      S.edit = null; S.dirty = false;
+      render();
+    } else if (r.data && r.data.fields) {
+      S.cfgErrors = r.data.fields;
+      render();
+      const box = $('view').querySelector('.errors');
+      if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+      if (hadErrors) render();
+      toast(errText(r), true);
+    }
+  }
+  const saveButtons = () => [
+    h('button', { class: 'btn primary', text: t('cfg.save'), onclick: saveConfig }),
+    h('button', { class: 'btn', text: t('cfg.discard'), onclick: () => { S.edit = null; S.dirty = false; S.cfgErrors = null; render(); } })];
+
   function viewConfig(main) {
     if (!S.cfg) { main.append(h('p', { text: t('cfg.loading') })); return; }
-    if (!S.edit) { S.edit = JSON.parse(JSON.stringify(S.cfg)); S.dirty = false; }
-    const c = S.edit;
-    dirtyEl = h('span', { class: 'badge warn', text: t('cfg.unsaved'), hidden: !S.dirty });
+    const c = startEdit();
     const rerender = () => render();
-
-    // Save errors stay listed on every subpage until the next save or discard; each one links to its subpage.
     const errCount = {};
     for (const f of S.cfgErrors || []) { const pg = cfgPageOf(f.path); errCount[pg] = (errCount[pg] || 0) + 1; }
-    const errBox = S.cfgErrors ? h('div', { class: 'errors' }, h('strong', { text: t('cfg.errors') }),
-      h('ul', null, S.cfgErrors.map((f) => { const pg = cfgPageOf(f.path); return h('li', null,
-        h('button', { type: 'button', class: 'linkbtn', text: t('cfg.sub.' + pg), onclick: () => showSub('config', pg) }),
-        ' — ' + f.path + ': ' + t('fe.' + f.code)); }))) : null;
-
-    const save = async () => {
-      const hadErrors = !!S.cfgErrors;  // a new attempt replaces the old list, as before the split
-      S.cfgErrors = null;
-      const r = await api('PUT', 'config', { expected_revision: S.cfgRev, config: c });
-      if (r.ok) {
-        toast(r.data.persisted ? t('cfg.saved', { rev: r.data.revision }) : t('cfg.not_persisted'), !r.data.persisted);
-        await loadConfig();
-        S.edit = null; S.dirty = false;
-        render();
-      } else if (r.data && r.data.fields) {
-        S.cfgErrors = r.data.fields;
-        render();
-        const box = $('view').querySelector('.errors');
-        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      } else {
-        if (hadErrors) render();
-        toast(errText(r), true);
-      }
-    };
-    const toolbar = h('div', { class: 'row' },
-      h('button', { class: 'btn primary', text: t('cfg.save'), onclick: save }),
-      h('button', { class: 'btn', text: t('cfg.discard'), onclick: () => { S.edit = null; S.dirty = false; S.cfgErrors = null; render(); } }),
+    const errBox = cfgErrorBox();
+    const toolbar = h('div', { class: 'row' }, saveButtons(),
       h('button', { class: 'btn', text: t('cfg.export'), onclick: () => {
         const blob = new Blob([JSON.stringify(S.cfg, null, 2)], { type: 'application/json' });
         const a = h('a', { href: URL.createObjectURL(blob), download: 'gardencontrol-config-r' + S.cfgRev + '.json' });
@@ -947,6 +961,135 @@
     main.append(subTabs('config', errCount), h('div', { class: 'card' }, toolbar, errBox), (pages[S.sub.config] || pages.general)());
   }
 
+  // ---------------------------------------------------------------- RS485 field bus (ADR-052)
+  // The form edits S.edit.rs485 like a configuration subpage; GET rs485 refreshes only the live parts (bus state,
+  // readings, scan), so a field being typed in is never rebuilt.
+  const RS_DEFAULT = { enabled: false, baud: 9600, parity: 'none', modules: [] };
+  function rsReading(ch) {
+    const n = (v, d) => v.toLocaleString(S.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
+    if (ch.unit === 'uA') return n(ch.value / 1000, 2) + ' mA';
+    if (ch.unit === 'mV') return n(ch.value / 1000, 3) + ' V';
+    return String(ch.value) + (ch.unit ? '' : ' ?');  // raw code; "?" = range not read yet
+  }
+  const rsVersion = (v) => (v ? ' · ' + t('rs.version', { v: (v / 100).toFixed(2) }) : '');
+  function viewRs485(main) {
+    if (!S.cfg) { main.append(h('p', { text: t('cfg.loading') })); return; }
+    const c = startEdit();
+    if (!c.rs485) c.rs485 = JSON.parse(JSON.stringify(RS_DEFAULT));  // imported from older firmware
+    const rs = c.rs485;
+    const updates = [];  // called with the answer of GET rs485
+    const tag = (el, cls, text) => { clear(el).append(h('span', { class: 'dot ' + cls, 'aria-hidden': 'true' }), text); };
+
+    const busTag = h('span', { class: 'tag' }), busStats = h('p', { class: 'muted small' });
+    updates.push((d) => {
+      tag(busTag, { ok: 'ok', starting: 'warn', port_error: 'bad' }[d.bus] || '', t('rs.bus.' + d.bus));
+      const s = d.stats;
+      busStats.textContent = d.bus === 'off' ? '' : t('rs.stats', { n: s.requests, lost: s.timeouts, bad: s.crc_errors + s.bad_replies }) +
+        (d.echo ? ' · ' + t('rs.echo') : '');
+    });
+    const bus = h('section', { class: 'card' },
+      h('div', { class: 'row between' }, h('h2', { text: t('rs.bus') }), busTag),
+      h('div', { class: 'checks' }, bindBool(rs, 'enabled', t('rs.enable'))),
+      h('div', { class: 'fields' },
+        F(t('rs.baud'), h('select', { onchange: (e) => { rs.baud = Number(e.target.value); markDirty(); } },
+          [4800, 9600, 19200, 38400, 57600, 115200].map((b) => h('option', { value: b, text: String(b), selected: rs.baud === b })))),
+        F(t('rs.parity'), bindSelect(rs, 'parity', ['none', 'even', 'odd'].map((p) => [p, t('rs.parity.' + p)])))),
+      h('p', { class: 'muted small', text: t('rs.bus_note') }), busStats);
+
+    const addModule = (address) => {
+      rs.modules.push({ address, name: t('rs.new_name', { a: address }), type: 'analog8', enabled: true });
+      markDirty(); render();
+    };
+    const inList = (a) => rs.modules.some((m) => m.address === a);
+    const canAdd = rs.modules.length < 8;
+
+    const scanBtn = (label, last) => h('button', { class: 'btn', disabled: true, text: t(label), onclick: async () => {
+      const r = await api('POST', 'rs485/scan', { first: 1, last });
+      if (!r.ok) toast(errText(r), true);
+      refresh();
+    } });
+    const quick = scanBtn('rs.scan_quick', 32), full = scanBtn('rs.scan_full', 247);
+    const scanOut = h('div', { 'aria-live': 'polite' });
+    let scanKey = null;
+    updates.push((d) => {
+      const s = d.scan, on = d.bus === 'ok';
+      quick.disabled = full.disabled = !on || s.state === 'running';
+      const key = JSON.stringify([on, s]);
+      if (key === scanKey) return;
+      scanKey = key;
+      clear(scanOut);
+      if (!on) { scanOut.append(h('p', { class: 'muted small', text: t('rs.scan_off') })); return; }
+      if (s.state === 'idle') return;
+      if (s.state === 'running') {
+        const bar = h('div');
+        bar.style.width = (100 * (s.next - s.first) / (s.last - s.first + 1)).toFixed(0) + '%';
+        scanOut.append(h('p', { class: 'small', text: t('rs.scanning', { a: s.next, last: s.last }) }), h('div', { class: 'progress' }, bar));
+      }
+      if (s.found.length) {
+        scanOut.append(h('ul', { class: 'list' }, s.found.map((f) => h('li', null, h('div', { class: 'row between' },
+          h('div', null, h('strong', { text: t('rs.address_n', { a: f.address }) }),
+            h('div', { class: 'small muted', text: t('rs.type.' + f.type) + rsVersion(f.version) })),
+          f.type !== 'analog8' ? h('span', { class: 'badge', text: t('rs.unsupported') })
+            : inList(f.address) ? h('span', { class: 'badge ok', text: t('rs.listed') })
+              : h('button', { class: 'btn', disabled: !canAdd, text: t('rs.add'), onclick: () => addModule(f.address) }))))));
+      } else if (s.state === 'done') scanOut.append(h('p', { text: t('rs.scan_none') }));
+      if (s.garbled) scanOut.append(h('p', { class: 'errors', text: t('rs.scan_garbled', { n: s.garbled }) }));
+    });
+    const scan = h('section', { class: 'card' }, h('h2', { text: t('rs.scan') }),
+      h('p', { class: 'muted small', text: t('rs.scan_note') }), h('div', { class: 'row' }, quick, full), scanOut);
+
+    const moduleBox = (m, i) => {
+      const state = h('span', { class: 'tag' }), body = h('div');
+      updates.push((d) => {
+        const l = d.modules.find((x) => x.address === m.address);
+        clear(body);
+        if (!l) { tag(state, '', t(S.dirty ? 'rs.mod.unsaved' : d.bus === 'off' ? 'rs.mod.bus_off' : 'rs.mod.waiting')); return; }
+        if (!l.enabled) { tag(state, '', t('rs.mod.disabled')); return; }
+        if (l.online) tag(state, 'ok', t('rs.mod.online') + rsVersion(l.version));
+        else if (!l.channels && l.failed_polls < 3) tag(state, '', t('rs.mod.waiting'));
+        else tag(state, 'bad', t('rs.mod.offline'));
+        if (!l.channels) return;
+        if (!l.online) body.append(h('p', { class: 'small errors', text: t('rs.stale', { s: fmtWords(l.age_ms / 1000) }) }));
+        body.append(h('div', { class: 'chans' + (l.online ? '' : ' dim') }, l.channels.map((ch, k) => h('div', { class: 'chan' },
+          h('span', { class: 'muted small', text: t('rs.input', { n: k + 1 }) }), h('strong', { text: rsReading(ch) }),
+          h('span', { class: 'muted small', text: ch.range === undefined ? t('rs.range.unknown') : t('rs.range.' + ch.range) })))));
+      });
+      return h('div', { class: 'sub' },
+        h('div', { class: 'row between' }, h('strong', { text: t('rs.address_n', { a: m.address }) + ' · ' + t('rs.type.' + m.type) }), state),
+        h('div', { class: 'fields' }, F(t('rs.name'), bindText(m, 'name', { maxlength: 32 })),
+          F(t('rs.address'), bindNum(m, 'address', { min: 1, max: 247 })), bindBool(m, 'enabled', t('rs.mod_enabled'))),
+        body, h('div', { class: 'row' }, h('button', { class: 'btn danger', text: t('rs.remove'), onclick: () => { rs.modules.splice(i, 1); markDirty(); render(); } })));
+    };
+    const freeAddress = () => { let a = 1; while (inList(a)) a++; return a; };
+    const modules = h('section', { class: 'card' },
+      h('div', { class: 'row between' }, h('h2', { text: t('rs.modules') }),
+        h('button', { class: 'btn', disabled: !canAdd, text: t('rs.add_manual'), onclick: () => addModule(freeAddress()) })),
+      rs.modules.length ? rs.modules.map(moduleBox) : h('p', { class: 'muted', text: t('rs.modules_none') }));
+
+    const wiring = h('section', { class: 'card' }, h('h2', { text: t('rs.wiring') }),
+      h('ol', { class: 'steps' }, [1, 2, 3, 4, 5].map((n) => h('li', { text: t('rs.wiring.' + n) }))));
+
+    main.append(h('div', { class: 'card' }, h('div', { class: 'row' }, saveButtons(), dirtyEl), cfgErrorBox()),
+      h('div', { class: 'grid two' }, bus, scan), modules, wiring);
+
+    const gen = S.rsGen = (S.rsGen || 0) + 1;
+    const apply = () => { if (S.rsLive) for (const u of updates) u(S.rsLive); };
+    const refresh = async () => {
+      const r = await api('GET', 'rs485');
+      if (gen !== S.rsGen) return false;
+      if (r.ok) { S.rsLive = r.data; apply(); }
+      else if (r.status === 501) tag(busTag, 'bad', errText(r));
+      return true;
+    };
+    const loop = async () => {
+      if (gen !== S.rsGen || S.tab !== 'rs485' || !S.token) return;
+      if (!document.hidden && !(await refresh())) return;
+      setTimeout(loop, S.rsLive && S.rsLive.scan.state === 'running' ? 1000 : 2000);
+    };
+    apply();  // the last answer, so a rebuilt form does not flash empty
+    loop();
+  }
+
   // ---------------------------------------------------------------- system
   // Only the current subpage is built: the tokens and diagnostics cards fetch from the device when built.
   function viewSystem(main) {
@@ -1161,7 +1304,7 @@
   }
 
   // ---------------------------------------------------------------- shell
-  const TABS = ['dash', 'zones', 'programs', 'history', 'config', 'system'];
+  const TABS = ['dash', 'zones', 'programs', 'history', 'rs485', 'config', 'system'];
   const viewKey = () => (SUBPAGES[S.tab] ? S.tab + '/' + S.sub[S.tab] : S.tab);
   function render() {
     S.updaters = [];
@@ -1176,12 +1319,12 @@
     clear(nav);
     for (const tab of TABS) {
       nav.append(h('button', { type: 'button', class: S.tab === tab ? 'active' : '', 'aria-current': S.tab === tab ? 'page' : null, onclick: () => {
-        if (S.tab === 'config' && tab !== 'config' && S.dirty && !confirm(t('cfg.unsaved') + '?')) return;
+        if (EDIT_TABS.includes(S.tab) && !EDIT_TABS.includes(tab) && S.dirty && !confirm(t('cfg.unsaved') + '?')) return;
         S.tab = tab; location.hash = viewKey(); render();
       } }, ico(tab), t('tab.' + tab)));
     }
     main.append(h('h1', { text: t('tab.' + S.tab) }));
-    ({ dash: viewDash, zones: viewZones, programs: viewPrograms, history: viewHistory, config: viewConfig, system: viewSystem }[S.tab] || viewDash)(main);
+    ({ dash: viewDash, zones: viewZones, programs: viewPrograms, history: viewHistory, rs485: viewRs485, config: viewConfig, system: viewSystem }[S.tab] || viewDash)(main);
     for (const u of S.updaters) u();
     S.renderedTab = viewKey();
     window.scrollTo(0, keepY);

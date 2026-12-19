@@ -67,6 +67,7 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 | `GET history` | patrz niżej |
 | `GET diagnostics` | urządzenie, uptime, kolejka poleceń, sesje, przyczyna resetu, latencja STOP, pamięć, sieć, MQTT (od 0.5.0 także `outbox_deleted` i `publish_lost`, `docs/MQTT.md`), historia (`persistent`, `capacity_events`, `oldest_seq`, `newest_seq`, `dropped`, `write_errors`, `torn_records`); sprzęt (`hardware`, m.in. `status_led_ok`, `buzzer_ok`, `signal_errors` od 0.3.0); w symulatorze sekcja `simulator` (m.in. `buzzer_beeps`) |
 | `GET usage` | od 0.5.0: liczniki eksploatacyjne, patrz „Liczniki eksploatacyjne” |
+| `GET rs485` | od 0.6.0: stan magistrali RS485, odczyty modułów i wynik wyszukiwania, patrz „RS485” |
 | `GET config` | `{"revision":N,"config":{…},"secrets":{"mqtt_password_set":bool,"wifi_password_set":bool},"inventory":{"outputs":[{id,channels,simulated,remote}],"inputs":N},"hard_limits":{hard_zone_max_s,hard_cycle_max_s,hard_gap_max_s,hard_service_max_s,max_zones,max_programs,max_steps,max_start_times}}` — bez sekretów |
 
 `state` wyjścia: `off`, `on`, `unknown`. `confirmation`: `register_only` (urządzenie: odczyt rejestru ekspandera — **nie** jest potwierdzeniem styków), `simulated` (symulator).
@@ -191,6 +192,26 @@ requires_rearm`).
   (`403 session_required` dla tokenu API); `404 not_found` dla licznika, którego nie ma; zdarzenie `info`
   `usage_reset`.
 
+### RS485 (od 0.6.0, ADR-052)
+
+Konfiguracja `config.rs485` (sekcja chroniona: tylko sesja hasła; brak sekcji = magistrala wyłączona), działa bez restartu:
+`{enabled:false, baud:9600, parity:"none"|"even"|"odd", modules:[{address:1-247, name, type:"analog8", enabled}]}`.
+`baud`: 4800, 9600, 19200, 38400, 57600 lub 115200; zawsze 8 bitów danych i 1 bit stopu. Najwyżej 8 modułów, adresy bez
+powtórzeń. `analog8` to Waveshare Modbus RTU Analog Input 8CH. Sterownik wysyła tylko odczyty (FC03, FC04).
+
+- `GET rs485` → `{"bus":"off"|"starting"|"ok"|"port_error","simulated","baud","parity","echo","stats":{requests,ok,
+  timeouts,crc_errors,bad_replies,exceptions},"modules":[{address,name,type,enabled,online,version,failed_polls,age_ms?,
+  channels?:[{value,range?,unit?}]}],"scan":{state:"idle"|"running"|"done",first,last,next,garbled,found:[{address,
+  type:"analog8"|"unknown",version}]}}`. Ta sama treść jest w `GET diagnostics` → `rs485`.
+- `age_ms` i `channels` pojawiają się po pierwszym odczycie i zostają po utracie modułu (`online:false` po 3 nieudanych
+  odczytach) — o aktualności decyduje `online` i `age_ms`. `range` to kod z modułu (0–4), `unit`: `mV`, `uA` albo `raw`;
+  bez nich zakres nie został jeszcze odczytany. `version` × 0,01 = wersja oprogramowania modułu, `0` = nieznana.
+- `stats` liczy odpytywanie modułów z listy, bez wyszukiwania. `echo:true`: układ RS485 zwraca własne ramki (pomijane).
+- `POST rs485/scan` sprawdza adresy `first`…`last` (domyślnie 1–247, przy 9600 b/s do ok. 40 s); postęp w `GET rs485`.
+  `409 rs485_disabled` — magistrala wyłączona lub błąd portu, `409 rs485_busy` — wyszukiwanie trwa. `garbled` to liczba
+  adresów z nieczytelną odpowiedzią (zła prędkość, zakłócenia, dwa moduły o tym samym adresie).
+- `501 not_implemented`: obraz z `CONFIG_GC_MODBUS_ENABLE` (monitor przekaźników zajmuje port).
+
 ### Sieć: Ethernet i Wi-Fi (od 0.4.0, ADR-033)
 
 Konfiguracja `config.network` (sekcja chroniona: tylko sesja hasła): dotychczasowe `hostname`, `dhcp`, `ip`, `netmask`,
@@ -225,6 +246,7 @@ zapisuje konfigurację i hasło, w diagnostyce `wifi{simulated:true}`.
 | `POST programs/{id}/stop` | `{}` | |
 | `POST service/test`, `POST service/test/stop` | `{"request_id":"…","duration_s":N?}`, `{}` | od 0.5.0: szybki test sekcji w trybie serwisowym, patrz „Szybki test sekcji” |
 | `POST usage/reset` | `{"target":"…"}` | od 0.5.0: zerowanie liczników, tylko sesja hasła, patrz „Liczniki eksploatacyjne” |
+| `POST rs485/scan` | `{"first":1,"last":247}` | od 0.6.0: wyszukiwanie urządzeń na RS485 w tle, patrz „RS485” |
 | `POST auth/password` | `{"current":"…","new":"…"}` | unieważnia wszystkie sesje |
 | `PUT config` | `{"expected_revision":N,"config":{…}}` | walidacja atomowa; `409 revision_conflict`; `409 busy` w trakcie podlewania; zapis A/B z CRC |
 | `POST config/reset` | `{"confirm":"RESET","expected_revision":N}` | przywraca bezpieczną konfigurację domyślną (nie usuwa hasła administratora) |
@@ -279,6 +301,7 @@ Dostępne wyłącznie w symulatorze (w firmware `404`), wymagają tokenu:
 - `POST sim/input {"channel":1-16,"active":bool}` — stan wejścia cyfrowego.
 - `POST sim/fault {"fault":"write"|"read"|"stick"|"register"|"inputs"|"clear","channel":N}` — wstrzykiwanie awarii sterownika wyjść/wejść. Przy `--modbus` dla kanałów > 8 awaria dotyczy całego modułu: `write` = moduł nie odpowiada (timeouty), `read` = błędy CRC, `stick`/`register` = moduł potwierdza zapis bez przełączenia.
 - `POST sim/time {"advance_s":N,"valid":bool}` — przesunięcie czasu / unieważnienie zegara.
+- `POST sim/rs485 {"online":bool,"channel":1-8,"value":0-65535}` — symulowany moduł analogowy (adres 1): odcięcie przewodu i odczyt wejścia. Pod adresem 5 symulator ma urządzenie nieobsługiwane przez firmware.
 - `POST sim/reboot {}` — symulowany restart (rdzeń startuje ponownie, zawsze rozbrojony).
 
 ## Przykład (symulator)

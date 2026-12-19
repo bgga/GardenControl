@@ -14,6 +14,7 @@ add_executable(gc_tests
     test_history.cpp
     test_modbus.cpp
     test_modbus_async.cpp
+    test_rs485.cpp
     test_audit_regressions.cpp
     test_arm_button.cpp
     test_signals.cpp

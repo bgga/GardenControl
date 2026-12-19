@@ -11,6 +11,7 @@
 // (docs/SAFETY.md, ADR-022). On the device the driver is not wired in this release.
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -29,6 +30,29 @@ public:
     // timeout. Returns the number of reply bytes (0 = no reply). Must return within ~timeout_ms.
     virtual size_t transact(const uint8_t* req, size_t req_len, uint8_t* resp, size_t resp_cap,
                             uint32_t timeout_ms) = 0;
+};
+
+// Some RS485 transceivers return the master's own frame before the reply. A read request is never a valid reply
+// to itself, so the first echoed read proves the echo. A reply to a write (FC05/06) does equal the request: there
+// the copy is dropped only once reads have shown that this transceiver echoes.
+class ModbusEchoFilter {
+public:
+    // Call when the line went idle after n received bytes. Returns the number of leading echo bytes to drop.
+    size_t leading_echo(const uint8_t* req, size_t req_len, const uint8_t* buf, size_t n);
+    bool seen() const { return seen_; }
+    void reset() { seen_ = false; }
+
+private:
+    std::atomic<bool> seen_{false};
+};
+
+// Outcome of one exchange (after the retries).
+enum class ModbusReply : uint8_t {
+    Ok,
+    Timeout,    // nobody answered
+    Garbled,    // bytes arrived, but not a valid frame of the addressed slave (noise, line settings, two slaves)
+    Exception,  // the slave answered and refused the request
+    Invalid,    // bad arguments, nothing was sent
 };
 
 struct ModbusStats {
@@ -54,11 +78,15 @@ public:
     HalStatus write_coil(uint8_t addr, uint16_t coil, uint16_t value);                // FC05
     HalStatus read_coils(uint8_t addr, uint16_t start, uint16_t qty, uint32_t& bits);  // FC01, qty 1..32
     HalStatus read_holding(uint8_t addr, uint16_t reg, uint16_t& value);               // FC03, one register
+    // FC03 (holding) or FC04 (input): qty 1..kMaxRegisters registers into out; untouched unless Ok.
+    static constexpr uint16_t kMaxRegisters = 16;
+    ModbusReply read_registers(uint8_t addr, uint8_t fc, uint16_t start, uint16_t qty, uint16_t* out);
     ModbusStats stats() const;
 
 private:
     // Sends req (6 bytes + CRC appended here), validates the reply and copies it to resp.
-    HalStatus exchange(uint8_t* req, size_t pdu_len, uint8_t* resp, size_t expect_len);
+    ModbusReply exchange(uint8_t* req, size_t pdu_len, uint8_t* resp, size_t expect_len);
+    ModbusReply bad_reply();
     IModbusTransport& t_;
     uint32_t timeout_ms_;
     uint8_t retries_;
