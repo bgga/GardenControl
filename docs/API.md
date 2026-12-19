@@ -224,6 +224,30 @@ powtórzeń. `analog8` to Waveshare Modbus RTU Analog Input 8CH. Sterownik wysy�
   adresów z nieczytelną odpowiedzią (zła prędkość, zakłócenia, dwa moduły o tym samym adresie).
 - `501 not_implemented`: obraz z `CONFIG_GC_MODBUS_ENABLE` (monitor przekaźników zajmuje port).
 
+### Czujniki na modułach RS485 (od 0.6.0-rc.3, ADR-054)
+
+Konfiguracja `config.sensors[]` (sekcja chroniona: tylko sesja hasła; brak sekcji = brak czujników), najwyżej 8:
+`{id:1-999, name, enabled:true, type:"pressure", module, channel:1-8, min_mbar:0, max_mbar, offset_mbar:0}`.
+`pressure` to czujnik ciśnienia z wyjściem 4–20 mA. `module` to adres modułu z `rs485.modules` (inaczej `unknown_ref`), na
+jednym wejściu może być jeden czujnik. `min_mbar` i `max_mbar` to ciśnienie przy 4 mA i 20 mA (−1000…100000, różnica co
+najmniej 100), `offset_mbar` to stała dodawana do odczytu (±1000). Wszystko w milibarach: 16 bar = 16000.
+
+Odczyty: pole `sensors` w `GET status` (tylko gdy są czujniki) i w `GET rs485`, tylko czujniki z `enabled:true`:
+`[{id,name,type,state,mbar?,current_ua?,age_ms?}]`. `mbar` jest tylko przy `state:"ok"`. `current_ua` i `age_ms` to
+ostatni znany prąd i jego wiek, zostają też po utracie modułu.
+
+| `state` | Znaczenie |
+|---|---|
+| `ok` | pomiar; ciśnienie = `min_mbar` + (prąd − 4 mA) / 16 mA × (`max_mbar` − `min_mbar`) + `offset_mbar`, nie mniej niż `min_mbar` |
+| `waiting` | nie było jeszcze odczytu |
+| `off` | magistrala albo odczyt modułu wyłączony |
+| `offline` | moduł nie odpowiada albo błąd portu |
+| `wrong_range` | wejście modułu ustawione na napięcie lub surowy kod |
+| `open` | prąd poniżej 3,6 mA: przerwany lub zamieniony przewód, brak zasilania czujnika |
+| `over` | 20 mA lub więcej: koniec zakresu, prawdziwe ciśnienie może być wyższe |
+
+Odczyty nie są jeszcze publikowane w MQTT ani zapisywane w historii.
+
 ### Sieć: Ethernet i Wi-Fi (od 0.4.0, ADR-033)
 
 Konfiguracja `config.network` (sekcja chroniona: tylko sesja hasła): dotychczasowe `hostname`, `dhcp`, `ip`, `netmask`,

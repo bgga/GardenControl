@@ -24,6 +24,7 @@ set(GC_CORE_SRCS
     src/modbus.cpp
     src/modbus_async.cpp
     src/rs485.cpp
+    src/sensors.cpp
     src/signals.cpp
     src/ota.cpp
 )

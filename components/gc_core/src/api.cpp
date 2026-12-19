@@ -2,6 +2,7 @@
 
 #include "gc/crypto.hpp"
 #include "gc/ota.hpp"
+#include "gc/sensors.hpp"
 
 #include <algorithm>
 
@@ -483,7 +484,7 @@ HttpResponse ApiRouter::apply(ConfigPtr next, uint32_t expected, Origin origin) 
 // STOP button, or point MQTT at its own listener and receive the stored broker password). An API token - the
 // optional server - may edit zones, programs, adjustment, names and time; it sends these sections back unchanged.
 static const char* const kSessionOnlySections[] = {"inputs", "master", "limits", "network", "mqtt", "power_loss",
-                                                   "rain",   "rs485"};
+                                                   "rain",   "rs485",  "sensors"};
 
 static std::string changed_session_only_sections(const Config& current, const Config& next) {
     Json a = config_to_json(current);
@@ -658,6 +659,8 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
             auto s = engine_.snapshot();
             Json j = status_json(*s, now, info_);
             if (hooks_.signals_status) hooks_.signals_status(j.get());
+            if (hooks_.rs485 && s->config && !s->config->sensors.empty())
+                cJSON_AddItemToObject(j.get(), "sensors", sensors_json(*s->config, hooks_.rs485->status()).release());
             return ok_json(std::move(j));
         }
         if (n == 1 && seg[0] == "zones") return ok_json(zones_json(*engine_.snapshot(), now));
@@ -673,7 +676,11 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         }
         if (n == 1 && seg[0] == "rs485") {
             if (!hooks_.rs485) return error(501, "not_implemented");
-            return ok_json(rs485_json(hooks_.rs485->status(), info_.simulated));
+            const Rs485Status bus = hooks_.rs485->status();
+            Json j = rs485_json(bus, info_.simulated);
+            if (ConfigPtr c = engine_.snapshot()->config)
+                cJSON_AddItemToObject(j.get(), "sensors", sensors_json(*c, bus).release());
+            return ok_json(std::move(j));
         }
         return error(404, "not_found");
     }

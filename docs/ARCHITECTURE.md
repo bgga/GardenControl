@@ -30,7 +30,7 @@ flowchart TD
 ```
 
 Sygnalizacja (ADR-030) jest konsumentem migawek i zdarzeń, tak jak UI i MQTT: osobne zadanie o priorytecie 2 (engine 16, sieć/MQTT wyżej, zadanie serwisowe 3), bez wpływu na silnik. Logika `gc::SignalPlanner`/`gc::SignalRunner` jest wspólna dla firmware, symulatora i testów.
-RS485 (od 0.6.0, ADR-052): `gc::Rs485Manager` w osobnym zadaniu `gc_rs485` (priorytet 4) jest jedynym użytkownikiem magistrali i tylko odczytuje moduły. Wyniki trafiają do REST i panelu; silnik z nich nie korzysta i na nie nie czeka.
+RS485 (od 0.6.0, ADR-052): `gc::Rs485Manager` w osobnym zadaniu `gc_rs485` (priorytet 4) jest jedynym użytkownikiem magistrali i tylko odczytuje moduły. Wyniki trafiają do REST i panelu; silnik z nich nie korzysta i na nie nie czeka. Czujniki (ADR-054): `gc::read_sensor` przelicza ostatni odczyt modułu na ciśnienie dopiero przy zapytaniu API, bez własnego stanu i zadania.
 Tylko jedno zadanie/aktor silnika ma prawo zmieniać stan nawadniania. STOP ma osobny priorytetowy mechanizm, nie może zginąć przy pełnej kolejce. Oddzielić czas monotoniczny od zegara kalendarzowego. Nie blokować pętli bezpieczeństwa podczas zapisu Flash/SD, DNS, HTTP czy Modbus; ograniczyć timeouty. HAL ma zwracać wynik i stan known/unknown; odczyt rejestru nie oznacza potwierdzenia fizycznych styków. Snapshoty bez wyścigów, ograniczone kolejki i rozmiary payloadów. NVS zapis poza krytyczną ścieżką. Restart przy watchdog nie może sam uzbrajać systemu.
 
 ## Model danych (propozycja)

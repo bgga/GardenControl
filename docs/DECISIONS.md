@@ -577,3 +577,21 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   (opóźniałby też blokadę startu, a jego zakres kończy się na 10 s).
 - Konsekwencje: po aktualizacji program z harmonogramu może się skończyć wcześniej niż dotąd, jeśli skonfigurowano czujnik
   deszczu. Nowy HIL-35, wymagany od 0.6.0. Opcja „ignoruj deszcz” dla sekcji pozostaje w backlogu.
+
+## ADR-054 — Czujnik ciśnienia 4–20 mA na module RS485 (2026-12-19)
+- Kontekst: moduł Waveshare 25821 właściciela jest wykrywany i czyta czujnik ciśnienia 0–16 bar (3,98 mA bez ciśnienia).
+  Panel pokazywał tylko miliampery. Cel właściciela: kalibracja sekcji, wykrywanie wycieków i zabrudzenia filtra.
+- Decyzja:
+  - Osobna lista `sensors` w konfiguracji (najwyżej 8): moduł, wejście, ciśnienie przy 4 i 20 mA, korekta. Moduł opisuje
+    sprzęt na magistrali, czujnik to, co jest do niego podłączone; później dojdą inne rodzaje i źródła.
+  - Przeliczanie w rdzeniu (`gc::read_sensor`), bez stanu, przy odczycie API. Liczby całkowite w milibarach, panel pokazuje
+    bary. Silnik nadal nie korzysta z magistrali: czujnik nie uruchamia ani nie zatrzymuje podlewania.
+  - Wejście modułu zostaje na 0–20 mA. Dzięki temu nie trzeba nic zapisywać w module (ADR-052), a przerwany przewód widać
+    jako prąd poniżej 3,6 mA (granica według NAMUR NE 43).
+  - Przy przerwie, końcu zakresu (20 mA, więcej moduł nie pokaże), złym zakresie i braku modułu nie ma wartości ciśnienia,
+    jest przyczyna. Odczyt minimalnie poniżej 4 mA to dolna granica zakresu, nie ciśnienie ujemne.
+  - Korekta zera jednym przyciskiem w panelu, najwyżej ±1 bar, zapisywana w konfiguracji sterownika.
+- Odrzucone: zakres 4–20 mA w module (wymaga zapisu, a producent nie opisuje, co wtedy widać przy przerwie); uśrednianie
+  (rozdzielczość to ok. 5 mbar, a wygładzanie ukryłoby szybkie zmiany przy otwieraniu zaworu).
+- Nie teraz: historia ciśnienia z pracującą sekcją, alarmy, MQTT/Home Assistant i serwer.
+- Konsekwencje: nowy HIL-36, wymagany od 0.6.0. Starsze konfiguracje wczytują się bez czujników.

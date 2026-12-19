@@ -50,13 +50,34 @@ Moduł **Waveshare Modbus RTU Analog Input 8CH, SKU 25821:** 8 wejść 12-bit, w
 przy każdym wejściu założona), wersja (B) fabrycznie 0–10 V. Rejestry: wejścia FC04 `0x0000`–`0x0007`, zakresy FC03
 `0x1000`–`0x1007` (0: 0–5 V / B 0–10 V, 1: 1–5 V / B 2–10 V, 2: 0–20 mA, 3: 4–20 mA, 4: kod 0–4096), adres `0x4000`,
 wersja `0x8000`. Opis parzystości w rejestrze `0x2000` jest na wiki sprzeczny (even i odd zamienione), więc firmware
-go nie używa. Podłączenie czujnika 4–20 mA: osobny etap (czujnik dwuprzewodowy, zasilanie 8–32 V według aukcji).
+go nie używa.
 
 Egzemplarz właściciela (zdjęcia obudowy i płytki, 2026-12-19): naklejka „V3”, na PCB „Rev 3.0”. Wersja zwykła, nie (B):
 tabela na obudowie podaje 0–5 V, 1–5 V, 0–20 mA i 4–20 mA, a rezystory pomiarowe mają oznaczenie `2490` (249 Ω; (B) ma
 499 Ω). Wszystkie 8 zworek wejść w pozycji `ON`, czyli pomiar prądu. Na złączu `120R` nie ma zworki, więc rezystor
 końcowy jest odłączony. Zaciski: góra `7~36V`, `GND`, `AI1+`…`AI4-`; dół `A+`, `B-`, `AI5-`…`AI8+`; osobnego zacisku masy
 RS485 nie ma. Wiki nie opisuje różnic między rewizjami sprzętu i podaje jeden protokół („V2”).
+
+### Czujnik ciśnienia 4–20 mA, dwuprzewodowy (od 0.6.0-rc.3, ADR-054)
+Czujnik właściciela: 0–16 bar, zasilanie 8–32 V według aukcji. Łączyć przy wyłączonym zasilaniu:
+
+```
+zasilacz (+) ──┬── 7~36V modułu
+               └── czujnik (+)
+czujnik (−) ────── AI1+
+AI1− ──────┬────── GND modułu
+zasilacz (−) ──┘
+```
+
+- Schemat na wiki modułu pokazuje prąd wpływający w `AIx+` i wypływający z `AIx-`; przy wejściu względem masy `AIN-` łączy
+  się z masą, a osobne zasilacze muszą mieć wspólną masę.
+- **Nigdy nie łączyć plusa zasilacza bezpośrednio z `AIx+`:** przez 249 Ω popłynie przy 24 V prawie 100 mA (producent
+  zaleca najwyżej 5 V i 20 mA).
+- Na wejściu modułu odkłada się do 5 V (249 Ω × 20 mA). Przy zasilaczu 24 V czujnik ma zapas, przy 12 V zostaje mu 8 V
+  do ok. 16 mA, czyli do ok. 12 bar dla zakresu 0–16 bar.
+- Zakres wejścia w module zostaje fabryczny, 0–20 mA: obejmuje 4–20 mA, a prąd poniżej 4 mA pokazuje przerwany przewód.
+  Sterownik nie zapisuje niczego w module.
+- Odczyt bez ciśnienia (właściciel, 2026-12-19): 3,98 mA, czyli 0,02 bar poniżej zera nominalnego.
 
 ## Źródła do analizy
 - https://www.waveshare.com/wiki/ESP32-S3-ETH-8DI-8RO (schemat, demo, resources)

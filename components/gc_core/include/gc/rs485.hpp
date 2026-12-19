@@ -34,7 +34,7 @@ public:
     virtual bool echo() const { return false; }  // the transceiver returns our own frames (dropped by the port)
 };
 
-constexpr size_t kRs485Channels = 8;
+constexpr size_t kRs485Channels = kRs485ModuleInputs;
 
 struct Rs485ModuleStatus {
     Rs485ModuleCfg cfg;
