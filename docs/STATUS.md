@@ -299,8 +299,10 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 - Czy instalacja ma zawór główny NC lub wyłącznik zasilania zaworów sterowany niezależnie? (warunek prób z wodą)
 - Jakie napięcie zaworów (24 VAC?) i czy przewidziano tłumiki RC/warystory na stykach?
 - Czujnik ciśnienia (odpowiedzi właściciela 2026-12-19): dwuprzewodowy, zasilanie 8–32 V według aukcji, montaż za filtrem,
-  a przed zaworem. Czy będzie zawór główny i czy przed filtrem? Tylko wtedy odcinek z czujnikiem da się zamknąć i sprawdzić
-  na wycieki spadkiem ciśnienia. Woda z sieci czy z pompy? Moduł 25821: wersja zwykła czy (B) — do odczytania z obudowy.
+  a przed zaworem; woda z wodociągu, w przyszłości może też zbiornik na deszczówkę z pompą; „jakiś zawór na pewno będzie”.
+  Czy zawór główny będzie elektrozaworem sterowanym przez sterownik i czy przed filtrem? Tylko wtedy odcinek z czujnikiem
+  da się sam zamknąć i sprawdzić na wycieki spadkiem ciśnienia. Punkt odniesienia ciśnienia osobny dla każdego źródła
+  wody. Moduł 25821: wersja zwykła czy (B) — do odczytania z obudowy.
 - Czy potrzebna jest rola tylko-do-odczytu w panelu sterownika (P1)?
 
 ## Następne kroki
