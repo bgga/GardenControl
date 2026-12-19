@@ -318,7 +318,8 @@ Stan 2026-12-19, po sesji 30:
 5. **Próba z wodą:** dopiero po niezależnym odcięciu zasilania zaworów (ADR-031) i sprawdzeniu instalacji, jedna sekcja
    pod nadzorem.
 
-Backlog: przepływomierz na wejściu DI (pomiar wody zamiast wydatku nominalnego), zawieszenie harmonogramu do daty
+Backlog: przepływomierz impulsowy na wejściu DI (pomiar wody zamiast wydatku nominalnego, przepływ przy zamkniętych
+zaworach jako znak wycieku; czujnik zamówiony przez właściciela, prace po jego dostawie), zawieszenie harmonogramu do daty
 i opóźnienie po deszczu, widok liczników i szybki test w serwerze, test nakładki Traefik w docelowym środowisku, A-6, A-8,
 A-9, B-11, C-4 z [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md), otwarte ustalenia niskie z
 [`AUDIT_REPORT.md`](AUDIT_REPORT.md) (SCHED-4, ARCH-11, PERF-6, PERF-7, MEM-5/6/7, RACE-3), migracja firmware do `firmware/`
