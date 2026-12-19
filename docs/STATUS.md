@@ -9,7 +9,7 @@ Ostatnia aktualizacja: 2026-12-19 (sesja 29: przygotowanie wydania 0.5.0, firmwa
   i Promote; obraz zgłasza `HIL_VALIDATED` z raportem 0.4.1 (ADR-037). Decyzja właściciela: pre-release do wgrania
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz w tygodniu, w niedzielę, jeśli
   bramka HIL jest zaliczona (od 2026-12-17). Pierwsze, 0.5.0, przyspieszone przez właściciela na sobotę 2026-12-19.
-- **Na płytce:** pre-release `v0.5.0-rc.7` (wgrany z serwera 2026-12-17; HIL-28, HIL-29 i HIL-30 pass; do 2026-12-19 10:02 ponad 37 h bez restartu). Wcześniej `v0.5.0-rc.6` (2026-12-17, z panelu przy połączonym MQTT — HIL-33 pass), `v0.5.0-rc.5` (2026-12-17, z serwera), `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
+- **Na płytce:** `v0.5.0` (wgrany z serwera 2026-12-19). Wcześniej `v0.5.0-rc.7` (2026-12-17; HIL-28, HIL-29 i HIL-30 pass; do 2026-12-19 10:02 ponad 37 h bez restartu), `v0.5.0-rc.6` (2026-12-17, z panelu przy połączonym MQTT — HIL-33 pass), `v0.5.0-rc.5` (2026-12-17, z serwera), `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
 - **Wersje:** firmware — `VERSION` (0.5.0), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
@@ -906,7 +906,12 @@ Bez sprzętu:
   w obrazie 0.5.0 `HIL_VALIDATED`; `check_hil_report.py` na pobranym wydaniu rc.7: zaliczony.
 - **Noc pracy zaliczona na rc.7:** 37 h 49 min bez restartu, dwie noce
   ([`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md), rozdz. 5).
-- **Dalej:** tagi `v0.5.0` i `server-v0.5.0`, obraz 0.5.0 na płytkę, krótkie sprawdzenie i diagnostyka, raport
-  `docs/hil-reports/0.5.0.json`, Promote. Po Promote dopisać do notatek wydania ograniczenie z ADR-050.
+- PR #54 scalony (`5ab9224`), CI na `master` zielone. `server-v0.5.0` opublikowany (wydanie zwykłe), `v0.5.0`
+  opublikowany jako pre-release; obrazy bajtowo identyczne z lokalnym buildem, strona instalatora przebudowana.
+- **Obraz 0.5.0 na płytce (zdalnie, 2026-12-19):** aktualizacja z serwera przy połączonym MQTT, sekcja ze STOP, program
+  z harmonogramu, diagnostyka bez błędów (`HARDWARE_VALIDATION.md`, rozdz. 5). Raport
+  [`hil-reports/0.5.0.json`](hil-reports/0.5.0.json), bramka na plikach wydania zaliczona.
+- **Dalej:** Promote `v0.5.0`. Po nim dopisać do notatek wydania ograniczenie z ADR-050 i oznaczyć 0.5.0 jako stabilną
+  w dokumentacji.
 - **Po wydaniu (decyzja właściciela 2026-12-19):** RS485 na płytce, moduł wejść analogowych Waveshare 25821 i czujnik
   ciśnienia 0–16 bar, 4–20 mA.
