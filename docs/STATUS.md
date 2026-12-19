@@ -298,15 +298,17 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 ## Pytania do użytkownika (nieblokujące)
 - Czy instalacja ma zawór główny NC lub wyłącznik zasilania zaworów sterowany niezależnie? (warunek prób z wodą)
 - Jakie napięcie zaworów (24 VAC?) i czy przewidziano tłumiki RC/warystory na stykach?
-- Czujnik ciśnienia: dwu- czy trzyprzewodowy i jakie zasilanie? Moduł 25821 w wersji zwykłej czy (B)? Czy sprzęt już jest?
+- Czujnik ciśnienia (dwuprzewodowy, odpowiedź właściciela 2026-12-19): dopuszczalne napięcie zasilania z tabliczki? Miejsce
+  montażu względem zaworu głównego i filtra? Moduł 25821: wersja zwykła czy (B) — do odczytania z obudowy lub opisu.
 - Czy potrzebna jest rola tylko-do-odczytu w panelu sterownika (P1)?
 
 ## Następne kroki
 Stan 2026-12-19, po sesji 30:
 1. **RS485 na płytce (HIL-34):** obraz 0.6.0-rc.1, moduł Waveshare 25821 podłączony według `HARDWARE.md`, rozdz.
    „RS485 — podłączenie”; wyszukiwanie, odczyty, odpięcie przewodu, zanik zasilania modułu, STOP w trakcie wyszukiwania.
-   Potem **czujnik ciśnienia 0–16 bar, 4–20 mA** (etap 2): zakres 4–20 mA w module, przeliczenie na bary, historia
-   i alarm. Do ustalenia: zasilanie czujnika, 2 czy 3 przewody, do czego ma służyć pomiar.
+   Potem **czujnik ciśnienia 0–16 bar, 4–20 mA, dwuprzewodowy** (etap 2): zakres 4–20 mA w module, przeliczenie na bary,
+   wykrycie przerwy w obwodzie, historia. Cel pomiaru (właściciel, 2026-12-19): kalibracja sekcji, wykrywanie wycieków
+   i zabrudzenia filtra, więc ciśnienie trzeba zapisywać razem z pracującą sekcją i przy zamkniętych zaworach.
 2. **Deszcz przerywa trwający program z harmonogramu** (uzgodnione 2026-12-17); dziś blokuje tylko start.
 3. Tekst panelu „Po zaniku zasilania” wspomina o restarcie z panelu, którego nie ma (ADR-050).
 4. Obserwacja `internal_min_free` przy dłuższej pracy 0.5.0 (86 636 B po pierwszym programie, 2026-12-19).
