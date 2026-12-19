@@ -10,11 +10,11 @@ Ostatnia aktualizacja: 2026-12-19 (sesja 32: czujnik ciśnienia 4–20 mA, ADR-0
   i Promote; obraz zgłasza `HIL_VALIDATED` z raportem 0.4.1 (ADR-037). Decyzja właściciela: pre-release do wgrania
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz w tygodniu, w niedzielę, jeśli
   bramka HIL jest zaliczona (od 2026-12-17). Pierwsze, 0.5.0, przyspieszone przez właściciela na sobotę 2026-12-19.
-- **Na płytce:** `v0.6.0-rc.1` (2026-12-19; RS485 bez modułu: port działa, wyszukiwanie bez błędów). Wcześniej `v0.5.0` (wgrany z serwera 2026-12-19), `v0.5.0-rc.7` (2026-12-17; HIL-28, HIL-29 i HIL-30 pass; do 2026-12-19 10:02 ponad 37 h bez restartu), `v0.5.0-rc.6` (2026-12-17, z panelu przy połączonym MQTT — HIL-33 pass), `v0.5.0-rc.5` (2026-12-17, z serwera), `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
+- **Na płytce:** `0.6.0-rc.3` (lokalny build, wgrany 2026-12-19; moduł RS485 i czujnik ciśnienia działają). Wcześniej `v0.6.0-rc.1` (2026-12-19; RS485 bez modułu: port działa, wyszukiwanie bez błędów). Wcześniej `v0.5.0` (wgrany z serwera 2026-12-19), `v0.5.0-rc.7` (2026-12-17; HIL-28, HIL-29 i HIL-30 pass; do 2026-12-19 10:02 ponad 37 h bez restartu), `v0.5.0-rc.6` (2026-12-17, z panelu przy połączonym MQTT — HIL-33 pass), `v0.5.0-rc.5` (2026-12-17, z serwera), `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
 - **RS485 (sesja 30, ADR-052):** magistrala tylko do odczytu, wyszukiwanie modułów i zakładka w panelu; pre-release
   `v0.6.0-rc.1`. Na płytce moduł Waveshare 25821 wykryty i odczytywany (2026-12-19), HIL-34 w toku.
-- **Czujnik ciśnienia (sesja 32, ADR-054):** odczyt w barach w panelu, wersja `0.6.0-rc.3`; host i symulator. Na płytce
-  znany tylko prąd bez ciśnienia, 3,98 mA (HIL-36 w toku). Bez historii, alarmów, MQTT i serwera.
+- **Czujnik ciśnienia (sesja 32, ADR-054):** odczyt w barach w panelu, wersja `0.6.0-rc.3`. Na płytce 1,61 bar przy
+  1,6 bar na manometrze pompki (2026-12-19), HIL-36 w toku. Bez historii, alarmów, MQTT i serwera.
 - **Deszcz w trakcie programu (sesja 31, ADR-053):** pre-release `v0.6.0-rc.2`; host i symulator, na płytce
   niesprawdzone (HIL-35).
 - **Wersje:** firmware — `VERSION` (0.6.0-rc.3; wydanie stabilne 0.5.0), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.5.0), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
@@ -208,7 +208,7 @@ Kolumna „Stan” w tabeli to zapis z sesji 1–6 (0.1.0…0.3.0-dev), sprzed t
 | Asynchroniczny Modbus (`ModbusWorker`, zadanie `gc_modbus`, transport UART RS485) | host-tested (także TSan), symulator, compiled (`CONFIG_GC_MODBUS_ENABLE=y`); **na urządzeniu tylko monitor, zapis zablokowany, domyślnie wyłączony** (ADR-023) | `test_modbus_async.cpp`, `tests/integration/test_fault_sim.py` |
 | Deszcz przerywa program z harmonogramu (ADR-053) | host-tested (także ASan/TSan), symulator, compiled; **na płytce niesprawdzone** (HIL-35) | `test_rain_interrupt.cpp` |
 | RS485: magistrala tylko do odczytu, wyszukiwanie, moduł Waveshare Analog Input 8CH, zakładka w panelu (ADR-052) | host-tested (także ASan/TSan), symulator, compiled; na płytce moduł wykryty, **HIL-34 w toku** | `test_rs485.cpp` |
-| Czujnik ciśnienia 4–20 mA: bary, przerwa w obwodzie, korekta zera, pulpit (ADR-054) | host-tested (także ASan/TSan), symulator, compiled; **na płytce niesprawdzone** (HIL-36) | `test_sensors.cpp` |
+| Czujnik ciśnienia 4–20 mA: bary, przerwa w obwodzie, korekta zera, pulpit (ADR-054) | host-tested (także ASan/TSan), symulator, compiled; na płytce zgodny z manometrem w jednym punkcie, **HIL-36 w toku** | `test_sensors.cpp` |
 | Przepływomierz, historia i alarmy ciśnienia, microSD, mDNS, TLS, role | not implemented | — |
 | OTA przez WWW (ADR-032), Wi-Fi (ADR-033) | zrobione w 0.4.0, hardware-validated | HIL-26, HIL-27, HIL-33 |
 | Protokół `proto` 1 w firmware: `meta`, `event`, `boot_id`, `cmd_result` z `request_id` dla STOP, tryb JSON, tokeny API | host-tested (120 testów, także ASan/TSan), symulator (E2E MQTT, test serwera), compiled (0.3.0-dev) | `test_mqtt.cpp`, `test_api.cpp`, `test_mqtt_sim.py` |
@@ -992,4 +992,5 @@ A-9, B-11, C-4 z [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md), otwarte ustalenia n
   serwera PASS, vitest 43, lint i CSP PASS, firmware 0 ostrzeżeń. Obraz sterownika 1 279 040 B (+6 256 B, 59 % slotu
   wolne). Symulator przez REST i w przeglądarce: wszystkie stany, dodanie, usunięcie i wyzerowanie czujnika, bez
   przewijania w poziomie przy 320, 390 i 768 px, bez błędów w konsoli.
-- **Na płytce niesprawdzone (UNVERIFIED_HARDWARE):** nowy HIL-36, wymagany od 0.6.0.
+- **Na płytce (UNVERIFIED_HARDWARE):** właściciel wgrał lokalny build 0.6.0-rc.3 i nabił ciśnienie w zamkniętej rurze:
+  1,61 bar przy 1,6 bar na manometrze pompki (`HARDWARE_VALIDATION.md`, rozdz. 5). Nowy HIL-36, wymagany od 0.6.0, w toku.
