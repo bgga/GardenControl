@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-19
+
+Pierwsze wydanie serwera z własną wersją (ADR-038). Kod taki sam jak w 0.5.0-rc.2; zmienił się tylko numer wersji.
+Reguły dni, okres w roku i korekty wymagają firmware od 0.5.0-rc.6, aktualizacja sterownika z serwera firmware od 0.4.0.
+
+### Najważniejsze zmiany od 0.4.3
+Szczegóły w sekcjach 0.5.0-rc.1 i 0.5.0-rc.2 niżej.
+- Mapa ogrodu z informacjami o sekcjach, celowo bez sterowania.
+- Czytelny widok sterownika: konfiguracja, dane sekcji i polecenia.
+- Lista wydań firmware z GitHub i usuwanie pobranych obrazów.
+- Reguły dni, okres w roku i korekty w edytorze, podglądzie i kalendarzu.
+
 ## [0.5.0-rc.2] — 2026-12-17 — pre-release
 
 ### Zmieniono

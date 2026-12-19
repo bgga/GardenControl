@@ -644,3 +644,12 @@ na K8; limit wznowienia 5 min, sieć tylko Ethernet, RTC bez baterii; przed każ
 
 **Korekta miesięczna (ADR-048) na płytce, 0.5.0-rc.6, 2026-12-17, z historii zdarzeń serwera:** program 2 z harmonogramu
 o 12:00:00, 8 kroków po 600 s, grudzień 10 % → każda sekcja 60 s, `completed` o 12:08:35.
+
+**Praca ciągła 0.5.0-rc.7, 2026-12-17 20:12 – 2026-12-19 10:02 (37 h 49 min, dwie noce), z bazy serwera:** bez restartu
+(jeden `boot_id`), MQTT połączone do końca, zdarzenia na żywo z opóźnieniem 0–1 s, bez luk w historii po starcie
+i bez nowych alarmów poza `time_invalid` przy starcie (RTC bez baterii), skasowanym po SNTP.
+- Programy 2026-12-17: program 4 trzy razy (20:45 i 22:28 z harmonogramu, 20:54 z panelu) po 7 sekcji, każda 30–65 s,
+  `completed`; program 2 z panelu (Cycle & Soak, 16 cykli) zatrzymany ręcznie po 19 min. Każda sekcja zgodnie z planem.
+- Wejście deszczu (DI2) aktywne od 22:29:45: sześć następnych startów z harmonogramu pominiętych
+  (`program_skipped rain`). Trwający program 4 dokończył pracę, bo deszcz blokuje w 0.5.0 tylko start.
+- Diagnostyki (`GET diagnostics`) z tego okresu nie odczytano.
