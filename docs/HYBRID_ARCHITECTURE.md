@@ -17,6 +17,8 @@ Konsekwencje:
 
 ## 2. Analiza istniejących komponentów
 
+Stan z 2026-12-11, sprzed rozpoczęcia prac nad serwerem; późniejsze zmiany opisują [DECISIONS.md](DECISIONS.md) i [CHANGELOG.md](../CHANGELOG.md).
+
 | Komponent | Plik(i) | Decyzja |
 |---|---|---|
 | Rdzeń `gc_core`: silnik, `CommandBus`, `SafeOutputs`, scheduler, TZ, walidacja konfiguracji, alarmy | `components/gc_core/src/{controller,commands,safe_outputs,scheduler,tz,config}.cpp` | **bez zmian** — to fundament bezpieczeństwa; serwer korzysta wyłącznie z istniejących poleceń |
@@ -47,7 +49,7 @@ Wszystkie rozszerzenia firmware są addytywne: urządzenie z nowym firmware dzia
 | Alarmy | wykrywa, zatrzaskuje, blokuje uzbrojenie | agreguje z wielu sterowników + alarmy serwera (np. sterownik offline), powiadomienia |
 | Użytkownicy | jedno hasło administratora + tokeny API | konta z rolami `admin` / `operator` / `viewer` |
 | Kopie zapasowe | eksport konfiguracji (bez sekretów) | kopia bazy SQLite i konfiguracji wszystkich sterowników |
-| Firmware | rollback z kontrolą zdrowia; OTA przez WWW = P1 (nie zaimplementowane) | rejestr obrazów (SHA-256, wersja, status walidacji); wysyłka OTA dopiero gdy firmware ją obsłuży |
+| Firmware | aktualizacja z panelu lub z serwera, kontrola obrazu, rollback z kontrolą zdrowia (od 0.4.0, ADR-032) | lista wydań GitHub, rejestr obrazów zgodnych z SHA256SUMS, wysyłka tokenem z uprawnieniem `firmware` (ADR-034, ADR-039) |
 | OTA | tylko rozbrojony, zawory zamknięte | nie może wymusić |
 
 ## 4. Topologia wdrożenia
@@ -84,7 +86,7 @@ flowchart LR
 | Serwer wyłączony / restart | pracuje dalej; harmonogramy, deadline i STOP bez zmian | po starcie: odczyt `meta` (retained), dociągnięcie historii od ostatniego `seq`, odświeżenie konfiguracji |
 | Broker MQTT niedostępny | pracuje dalej; esp-mqtt łączy się ponownie z backoffem; polecenia startu w ciągu 3 s po połączeniu odrzucane | stan „MQTT niedostępny”, odpytywanie REST, polecenia przez REST |
 | LAN niedostępny | pracuje dalej (SAFETY.md); STOP lokalny: przycisk DI, panel na miejscu, odcięcie zasilania zaworów | sterownik „offline” po LWT lub przeterminowaniu stanu; polecenia odrzucane od razu (`device_offline`), nie kolejkowane |
-| Restart sterownika | zawsze rozbrojony, wyjścia OFF (ADR-013); nowy `boot_id` | wykrywa nowy `boot_id`, oznacza oczekiwane stany jako nieaktualne, dociąga historię (luka numeracji po restarcie jest normalna) |
+| Restart sterownika | wyjścia OFF, rozbrojony (ADR-013); po zaniku zasilania może sam wrócić do pracy, jeśli włączono tę opcję (ADR-040); nowy `boot_id` | wykrywa nowy `boot_id`, oznacza oczekiwane stany jako nieaktualne, dociąga historię (luka numeracji po restarcie jest normalna) |
 | Konflikt edycji konfiguracji (lokalne WWW i serwer) | przyjmuje tylko zapis z aktualnym `expected_revision` | `409 revision_conflict` → projekt oznaczony jako konflikt; użytkownik wybiera wersję sterownika albo przenosi zmiany na nową wersję |
 | Zegar sterownika nieważny | brak startów z harmonogramu; polecenia MQTT z `ts` odrzucane jako `stale` | pokazuje `time_valid=false`; polecenia przez REST nadal możliwe (silnik i tak wymaga uzbrojenia) |
 | Przepełnienie historii w sterowniku przy długim braku serwera | ring nadpisuje najstarsze zdarzenia | wykrywa lukę (`oldest_seq` > ostatni zsynchronizowany `seq` + 1) i oznacza ją w archiwum |
@@ -104,29 +106,28 @@ flowchart LR
 server/
   backend/            # Python 3.13, FastAPI, SQLite (stdlib sqlite3), aiomqtt, httpx
     gcserver/
-      app.py          # FastAPI, cykl życia, routery
+      app.py          # FastAPI, cykl życia
+      api.py          # endpointy REST serwera, role, CSRF, WebSocket
       db.py           # schemat, migracje (PRAGMA user_version)
-      auth.py         # użytkownicy, sesje, role, CSRF
-      devices.py      # rejestr sterowników, dostępność, tokeny
-      link_mqtt.py    # subskrypcja meta/state/event/cmd_result, publikacja cmd
-      link_rest.py    # klient REST v1 sterownika
-      commands.py     # polecenia: request_id, potwierdzenia, timeouty, audyt
-      configsync.py   # desired/reported, revision, konflikty
-      historysync.py  # synchronizacja przyrostowa historii, wykrywanie luk
-      stats.py, weather.py, notify.py, backup.py, firmware.py
-      ws.py           # WebSocket: zmiany stanu do przeglądarek
+      security.py     # hasła, tokeny, kod konfiguracyjny, limit prób logowania
+      manager.py      # sterowniki: dostępność, polecenia, synchronizacja konfiguracji i historii
+      mqtt_link.py    # subskrypcja meta/state/event/cmd_result, publikacja cmd
+      rest_client.py  # klient REST v1 sterownika
+      protocol.py     # wiadomości protokołu proto 1
+      hub.py          # rozsyłanie zmian stanu do przeglądarek (WebSocket)
+      settings.py, stats.py, weather.py, notify.py, backup.py, firmware.py
     tests/            # pytest
   frontend/           # React + TypeScript + Vite + Tailwind CSS + komponenty w stylu shadcn/ui + ECharts
   Dockerfile          # wieloetapowy: build frontendu → obraz Pythona
-compose.yaml          # server (+ profile: mqtt, simulator)
+compose.yaml          # server (+ profile: mqtt, sim)
 compose.traefik.yaml  # etykiety Traefik (nakładka)
 shared/protocol/      # schematy JSON protokołu (wspólne dla testów firmware i serwera)
 ```
 
-- Baza: SQLite w trybie WAL w wolumenie `/data`. Tabele: `users`, `sessions`, `devices`, `device_state` (ostatni reported), `zones_meta` (dane serwera: wydatek, mapa, ikona), `config_drafts`, `commands` (audyt i potwierdzenia), `events` (archiwum, klucz `(device_id, seq)`), `history_gaps`, `runs` (zrekonstruowane cykle podlewania), `alarms`, `notifications`, `settings`, `firmware_images`.
+- Baza: SQLite w trybie WAL w wolumenie `/data`. Tabele: `users`, `sessions`, `devices`, `zone_meta` (dane serwera: wydatek, powierzchnia, kolor, obszar na mapie), `garden_map`, `config_drafts`, `commands` (audyt i potwierdzenia), `events` (archiwum, klucz `(device_id, seq)`), `history_gaps`, `runs` (zrekonstruowane cykle podlewania), `alarms`, `notifications`, `audit`, `settings`, `firmware_images`.
 - Aktualizacje na żywo: WebSocket `/api/ws` wysyła zmiany stanu urządzeń, wyniki poleceń i nowe alarmy; frontend przy braku WebSocket odpytuje REST.
 - Interfejs: PL/EN, jasny/ciemny, responsywny, PWA (manifest + service worker cache'ujący wyłącznie zasoby aplikacji, nigdy odpowiedzi API).
-- Funkcje bez pokrycia w firmware (OTA, przepływomierz) są w UI jawnie oznaczone jako niedostępne — nie udajemy działania.
+- Funkcje bez pokrycia w firmware (czujniki przepływu, ciśnienia i wilgotności) są w UI jawnie oznaczone jako niedostępne — nie udajemy działania.
 
 ## 8. Monorepo
 
@@ -138,7 +139,7 @@ Analiza układu docelowego `firmware/`, `server/`, `simulator/`, `installer/`, `
 | `simulator/`, `host/`, `tests/`, `web/` | zależne od ścieżek CMake rdzenia | bez zmian |
 | `server/` | nowy katalog | **utworzony** |
 | `shared/protocol/` | nowy katalog, schematy JSON | **utworzony** |
-| `installer/` | brak treści (instalacja = `compose.yaml` + instrukcja) | odłożony; `docs/SERVER.md` opisuje instalację |
+| `installer/` | strona instalatora firmware (ESP Web Tools, GitHub Pages) | **utworzony** w sesji 4 (ADR-028) |
 
 Repozytorium jest więc już monorepo w sensie logicznym (firmware w katalogu głównym + `server/` + `shared/`); fizyczna reorganizacja firmware nastąpi dopiero, gdy nie będzie zagrażać wydaniu przeznaczonemu do testów sprzętowych.
 
@@ -146,4 +147,4 @@ Repozytorium jest więc już monorepo w sensie logicznym (firmware w katalogu g�
 
 1. Wydanie 0.2.0 (tag `v0.2.0`) było wersją pierwszych testów HIL; bramkę HIL zamknięto na 0.4.0 (pierwsze wydanie stabilne, 2026-12-13).
 2. Prace hybrydowe na `master` (od scalenia 2026-12-11, wcześniej gałąź `feature/hybrid-server`); rozszerzenia firmware wchodzą tylko z pełną regresją (`scripts/test.sh`) i buildem ESP32-S3 bez ostrzeżeń.
-3. Serwer nie zmienia statusu bezpieczeństwa: każde wydanie (firmware + serwer) jest UNVERIFIED_HARDWARE do przejścia własnego raportu HIL.
+3. Serwer nie zmienia statusu bezpieczeństwa: każde wydanie firmware jest UNVERIFIED_HARDWARE do przejścia własnego raportu HIL. Serwer ma osobne wydania bez bramki HIL (ADR-038).

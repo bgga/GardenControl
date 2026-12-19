@@ -7,7 +7,7 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
-## [0.5.0] — 2026-12-19 — stabilna po raporcie HIL 0.5.0 i Promote, do tego czasu pre-release
+## [0.5.0] — 2026-12-19 — wydanie stabilne (raport HIL 0.5.0, Promote 2026-12-19)
 
 Kod sterowania, panelu i API jest taki sam jak w 0.5.0-rc.7; zmieniły się numer wersji i status sprzętu. Na płytce
 HIL-28…33 pass na wersjach 0.5.0-rc.3…rc.7, rc.7 pracowała bez restartu ponad 37 h. Bez prób z wodą. Panel pokazuje

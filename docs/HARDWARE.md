@@ -37,4 +37,4 @@ Dane z konfiguracji ESPHome są punktem startowym, nie gwarancją dla każdego P
 - https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery
 - https://open-meteo.com/en/docs
 
-Weryfikacja dokumentacyjna wstępna: 2026-12-10. Weryfikacja na płytce: sesje stołowe 1–3, 2026-12-12/13 (`HARDWARE_VALIDATION.md`, rozdz. 5; raport `docs/hil-reports/0.4.0.json`). Rewizja PCB nie jest nadrukowana; schemat konkretnej rewizji nieustalony. Adres 0x53 na magistrali I2C nadal nieopisany.
+Weryfikacja dokumentacyjna wstępna: 2026-12-10. Weryfikacja na płytce: sesje stołowe 1–3, 2026-12-12/13, i próby 0.5.0, 2026-12-15…19 (`HARDWARE_VALIDATION.md`, rozdz. 5; raporty `docs/hil-reports/`). Rewizja PCB nie jest nadrukowana; schemat konkretnej rewizji nieustalony. Adres 0x53 na magistrali I2C nadal nieopisany.

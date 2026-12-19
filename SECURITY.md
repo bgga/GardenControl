@@ -18,7 +18,7 @@ Szczególnie ważne są błędy, które mogą:
 
 ## Wspierane wersje
 
-Poprawki bezpieczeństwa dostaje najnowsze wydanie stabilne firmware (obecnie 0.4.x, wydanie *Latest*), najnowsze
+Poprawki bezpieczeństwa dostaje najnowsze wydanie stabilne firmware (obecnie 0.5.x, wydanie *Latest*), najnowsze
 wydanie serwera (tagi `server-vX.Y.Z`; do 0.4.3 serwer był w wydaniach łączonych) i gałąź `master`. Nowe wydania
 firmware są najpierw *pre-release* `UNVERIFIED_HARDWARE` i stają się stabilne po raporcie HIL. Starsze wersje nie
 dostają poprawek.

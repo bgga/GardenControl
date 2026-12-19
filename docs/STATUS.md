@@ -2,9 +2,10 @@
 
 Ostatnia aktualizacja: 2026-12-19 (sesja 29: przygotowanie wydania 0.5.0, firmware i serwer; sesja 28: HIL-28, HIL-29 i HIL-30 na płytce, ADR-050; sesja 27: panel sterownika w stylu serwera, ADR-049, wersja `0.5.0-rc.7`; sesja 26: mapa ogrodu z informacjami, serwer 0.5.0-rc.2; sesja 25: czytelny widok sterownika w serwerze; sesja 24: dni podlewania, okres w roku, korekta miesięczna i sekcji, ADR-047/048, wersja `0.5.0-rc.6`; sesja 23: aktualizacja firmware przy włączonym MQTT, ADR-046, wersja `0.5.0-rc.5`; sesja 22: przycisk uzbrojenia i kolory diody dla trybów, ADR-045, wydanie `v0.5.0-rc.4` (pre-release); sesja 21: serwer — domyślnie najnowszy stabilny firmware, usuwanie obrazów, gałąź `feat/server-firmware-defaults-delete`; sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
-- **Wydanie stabilne: 0.4.1** (tag `v0.4.1`, *Latest*, Promote 2026-12-14); pierwsze stabilne 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
+- **Wydanie stabilne firmware: 0.5.0** (tag `v0.5.0`, *Latest*, Promote 2026-12-19), raport [`hil-reports/0.5.0.json`](hil-reports/0.5.0.json): HIL-28…33 na wersjach 0.5.0-rc, obraz sterownika z wydania sprawdzony na płytce, ograniczenia HIL-04 i ADR-050. Poprzednie stabilne: 0.4.1 (Promote 2026-12-14) i 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
+- **Wydanie serwera: 0.5.0** (tag `server-v0.5.0`, 2026-12-19, zwykłe wydanie bez bramki HIL, ADR-038).
 - **0.4.1:** status sprzętu `HIL_VALIDATED` z raportów HIL (ADR-037) i poprawki Promote; kod sterowania jak w 0.4.0. Raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) (2026-12-14): wyniki przeniesione z 0.4.0, obraz sterownika z wydania sprawdzony na płytce (10,5 h pracy, test sekcji 1–8, program z harmonogramu, diagnostyka bez błędów), commissioning 0.4.1 nie uruchomiony — zamknięte decyzją właściciela (`board_checked_images`: `controller`).
-- **0.4.3 (pre-release):** podstrony w zakładkach Konfiguracja (od 0.4.2) i System panelu sterownika (sesja 16);
+- **0.4.3 (pre-release, zastąpiona przez 0.5.0):** podstrony w zakładkach Konfiguracja (od 0.4.2) i System panelu sterownika (sesja 16);
   kod sterowania, API i format konfiguracji jak w 0.4.1. Wydania pre-release zostają takie do własnego raportu HIL
   i Promote; obraz zgłasza `HIL_VALIDATED` z raportem 0.4.1 (ADR-037). Decyzja właściciela: pre-release do wgrania
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz w tygodniu, w niedzielę, jeśli
@@ -167,7 +168,16 @@ Pełny raport: [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md). 27 ustaleń: 1 wysoki
 - `ruff.toml`: wykluczenie zawężone do `.claude/worktrees`, a skrypty skilli dostały reguły per-plik jak harnessy testowe. `scripts/lint.sh` sprawdza je shellcheckiem.
 
 ## Stan funkcji
-Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu. **hardware-validated: nic.**
+Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hardware-validated. „Symulator” = sprawdzone ręcznie lub testem E2E w symulatorze na tym samym rdzeniu.
+
+Kolumna „Stan” w tabeli to zapis z sesji 1–6 (0.1.0…0.3.0-dev), sprzed testów na płytce. Stan 2026-12-19 dla 0.5.0:
+- **hardware-validated (bez obciążeń):** funkcje P0 tabeli w zakresie raportów HIL oraz dodane później: dioda i brzęczyk,
+  OTA z panelu i z serwera, Wi-Fi i PSRAM, zanik zasilania, szybki test, Cycle & Soak, liczniki, przycisk uzbrojenia,
+  MQTT z serwerem. Wyjątki i ograniczenia: [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md), rozdz. 4 i 5.
+- **zaimplementowane, na płytce niesprawdzone:** statyczny adres IP, reguły dni i okres w roku, przerwana aktualizacja
+  i rollback, podtrzymanie RTC z baterii.
+- **tylko symulator, w obrazach wydania wyłączone:** Modbus RTU (RS485).
+- **not implemented:** przepływomierz, czujnik ciśnienia, microSD, mDNS, TLS, role w panelu sterownika, podpis obrazów.
 
 | Obszar (REQUIREMENTS) | Stan | Dowód |
 |---|---|---|
@@ -190,14 +200,16 @@ Poziomy (ROADMAP): not implemented / implemented / host-tested / compiled / hard
 | Bezpieczny start: wyjścia OFF przed wszystkim, zawsze rozbrojony, brak wznowienia cyklu | host-tested (rdzeń), compiled (płytka) | `test_controller.cpp` „boot: …” |
 | Modbus RTU master + sterownik Waveshare Modbus RTU Relay (V3) | host-tested, symulator (`--modbus`) | `test_modbus.cpp` |
 | Asynchroniczny Modbus (`ModbusWorker`, zadanie `gc_modbus`, transport UART RS485) | host-tested (także TSan), symulator, compiled (`CONFIG_GC_MODBUS_ENABLE=y`); **na urządzeniu tylko monitor, zapis zablokowany, domyślnie wyłączony** (ADR-023) | `test_modbus_async.cpp`, `tests/integration/test_fault_sim.py` |
-| Przepływomierz, ciśnienie, microSD, OTA przez WWW, Wi-Fi, mDNS, TLS, role | not implemented | — |
+| Przepływomierz, ciśnienie, microSD, mDNS, TLS, role | not implemented | — |
+| OTA przez WWW (ADR-032), Wi-Fi (ADR-033) | zrobione w 0.4.0, hardware-validated | HIL-26, HIL-27, HIL-33 |
 | Protokół `proto` 1 w firmware: `meta`, `event`, `boot_id`, `cmd_result` z `request_id` dla STOP, tryb JSON, tokeny API | host-tested (120 testów, także ASan/TSan), symulator (E2E MQTT, test serwera), compiled (0.3.0-dev) | `test_mqtt.cpp`, `test_api.cpp`, `test_mqtt_sim.py` |
 | GardenControl Server: rejestr i wykrywanie sterowników, dostępność, polecenia z potwierdzeniami, synchronizacja konfiguracji/historii/alarmów, konflikty | host-tested (pytest 32), symulator (E2E + awarie), Docker (profil `sim`) | `server/backend/tests`, `test_server_sim.py` |
 | Serwer: użytkownicy i role, CSRF, kopie, rejestr firmware, statystyki/koszty, kalendarz, pogoda (wyłączona), webhook | host-tested | `server/backend/tests` |
 | Serwer: UI (pulpit, sterowniki, konfiguracja, historia, statystyki, kalendarz, mapa, alarmy, ustawienia), PWA | typecheck + build, ręcznie Playwright z 2 symulatorami | `server/frontend` |
 | Serwer: Docker Compose, Mosquitto, profil symulatora | obrazy zbudowane i uruchomione (profil `sim`: wykrycie, rejestracja, polecenia, UI; profil `mqtt`: logowanie hasłem, odmowa anonimowych) | `compose.yaml` |
 | Serwer: nakładka Traefik | tylko `docker compose config` (na hoście nie działa Traefik) | `compose.traefik.yaml` |
-| Serwer: OTA sterowników, czujniki przepływu/ciśnienia/wilgotności | not implemented (brak w firmware) — w UI oznaczone jako niedostępne | — |
+| Serwer: OTA sterowników (ADR-034) | zrobione w 0.4.0, sprawdzone na płytce | HIL-26, HIL-33 |
+| Serwer: czujniki przepływu/ciśnienia/wilgotności | not implemented (brak w firmware) — w UI oznaczone jako niedostępne | — |
 
 ## Wyniki testów — 0.2.0 (2026-12-10, rzeczywiste przebiegi)
 Szczegóły i tabele: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 5–6.
@@ -252,6 +264,8 @@ Dostęp do symulatora z innego komputera: `ssh -L 18080:127.0.0.1:18080 <użytko
 - `.venv-server`: zależności z `server/backend/requirements.lock` (FastAPI 0.167, uvicorn 0.56, aiomqtt 2.5.1, httpx 0.29, pytest 9.2). Node 24.21 / npm 11.19; UI: `server/frontend/package-lock.json` (47 pakietów, `ignore-scripts`).
 
 ## Ryzyka i ograniczenia (otwarte)
+Punkty 1, 4, 5, 8 i 10 powstały przed testami na płytce; wyniki pomiarów: [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md), rozdz. 4.
+
 Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Najważniejsze:
 1. **TCA9554 nie ma linii reset (HW-1)**: przekaźnik może pozostać ON podczas resetu MCU/bootloadera (przy panic/WDT także na czas zapisu core dump) aż do `board_early_init()`. Nieusuwalne programowo — HIL-03/04/05 (`restart_raw`, EN, panic, wdt) + niezależne odcięcie wody (zawór główny NC / wyłącznik 24 VAC).
 2. Odczyt rejestru ekspandera ≠ stan styków; sklejony styk jest niewykrywalny bez czujnika przepływu.
@@ -272,33 +286,34 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 15. amqtt 0.12 (broker testowy) nadmiarowo dopasowuje filtr `+/cmd/#` — test filtruje tematy; produkcyjnie zalecany Mosquitto z ACL.
 
 ### Ryzyka CI/CD
-16. `ci.yml`, `codeql.yml`, `security.yml` i publikacja obrazu działają na GitHubie (`master` zielony); *Release*, *Pages* i *Promote* zweryfikowane tylko lokalnie — pierwszy przebieg do obserwacji.
+16. `ci.yml`, `codeql.yml`, `security.yml` i publikacja obrazu działają na GitHubie (`master` zielony); *Release*, *Pages* i *Promote* działają od wydań `v0.3.0-rc.1` i `v0.4.0`.
 17. Obraz serwera z `apt-get upgrade` nie jest bit-po-bicie odtwarzalny (zależy od dnia budowy); pochodzenie dokumentują atestacja i SBOM.
 18. UI-1 (kosmetyczne, panel sterownika): na karcie programu włączonego i niedziałającego widać pusty znaczek stanu (`web/app.js`, `viewPrograms`). Poprawka zmienia obraz firmware (panel jest wbudowany) — przy następnej zmianie firmware.
 19. SA-1 (niskie): `Scheduler::import_fired` parsuje własny zapis `sscanf` bez kontroli przepełnienia (zakres sprawdzany po odczycie) — oznaczone `NOLINT`, do poprawy po HIL. clang-tidy `performance-*` (10 wskazówek: kopie zamiast referencji/`std::move`) — nieblokujące, poza bramką, do przeglądu po HIL.
 20. Ustawienia repozytorium (ruleset `master`, środowiska z zatwierdzaniem, Pages ze źródłem „GitHub Actions”, Dependency graph, Dependabot alerts, Private vulnerability reporting) wykonuje właściciel — bez nich publikacja obrazu i wydania nie wymagają dodatkowego zatwierdzenia, a każdy PR ma czerwone `ci-ok` przez *Dependency review* (`docs/CI_CD.md` rozdz. 7). Stan 2026-12-11: zrobione — ruleset `master`, secret scanning, push protection, Dependency graph, Dependabot alerts, Private vulnerability reporting; do zrobienia — środowiska `ghcr`/`release`/`stable-release` z zatwierdzaniem, Pages (źródło *GitHub Actions*, tagi `v*` w `github-pages`), *Workflow permissions* tylko do odczytu (rozdz. 7 pkt 2, 3, 5).
 
 ## Pytania do użytkownika (nieblokujące)
-- Czy instalacja ma zawór główny NC lub wyłącznik zasilania zaworów sterowany niezależnie? (wpływa na dopuszczenie do prób z wodą)
+- Czy instalacja ma zawór główny NC lub wyłącznik zasilania zaworów sterowany niezależnie? (warunek prób z wodą)
 - Jakie napięcie zaworów (24 VAC?) i czy przewidziano tłumiki RC/warystory na stykach?
-- Czy MQTT ma być testowany z urządzeniem na osobnym brokerze w LAN (np. rootless podman/VM)?
-- Czy potrzebna jest rola tylko-do-odczytu w panelu (P1)?
-- Czy zbudować wydanie `v0.2.0` przez Actions → Release (ręcznie, tag istniejący) — da pre-release z instalatorem ESP Web Tools dla HIL i pierwszą weryfikację *Release*/*Pages*?
-- Czy usunąć z `origin` scalone gałęzie `feature/hybrid-server` i `feature/ci-cd`?
+- Czujnik ciśnienia: dwu- czy trzyprzewodowy i jakie zasilanie? Moduł 25821 w wersji zwykłej czy (B)? Czy sprzęt już jest?
+- Czy potrzebna jest rola tylko-do-odczytu w panelu sterownika (P1)?
 
 ## Następne kroki
-**Z płytką (bez zmian):** prompt sesji sprzętowej na wydaniu `v0.2.0` (HIL-01…HIL-20) — na tagu `v0.2.0` plik `PROMPT_HARDWARE.md` w katalogu głównym, na `master` `docs/development/PROMPT_HARDWARE.md`. Po HIL firmware 0.3.0-dev: HIL-21…HIL-25 (tokeny API, `meta`/`event` z brokerem testowym, serwer w LAN, dioda stanu i brzęczyk).
+Stan 2026-12-19, po wydaniu 0.5.0:
+1. **RS485, moduł Waveshare 25821 (8 wejść analogowych, Modbus RTU) i czujnik ciśnienia 0–16 bar, 4–20 mA** (decyzja
+   właściciela 2026-12-19): ADR, odczyt czujnika w rdzeniu i symulatorze, panel, sprawdzenie RS485 na płytce. Obrazy
+   wydania są dziś budowane bez Modbus, a bramka odrzuca Modbus bez HIL-13 (ADR-035), więc zakres i testy wymagają zmiany.
+2. **Deszcz przerywa trwający program z harmonogramu** (uzgodnione 2026-12-17); dziś blokuje tylko start.
+3. Tekst panelu „Po zaniku zasilania” wspomina o restarcie z panelu, którego nie ma (ADR-050).
+4. Obserwacja `internal_min_free` przy dłuższej pracy 0.5.0 (86 636 B po pierwszym programie, 2026-12-19).
+5. **Próba z wodą:** dopiero po niezależnym odcięciu zasilania zaworów (ADR-031) i sprawdzeniu instalacji, jedna sekcja
+   pod nadzorem.
 
-Bez sprzętu:
-0. CI/CD: pozostałe ustawienia repozytorium (`docs/CI_CD.md` rozdz. 7 pkt 2, 3, 5 — przed pierwszym wydaniem); ewentualne wydanie `v0.2.0` przez workflow (porównanie SHA-256 z lokalnym `dist/0.2.0` — niezależne potwierdzenie odtwarzalności buildu).
-0c. Instrukcja pierwszego wgrania firmware: [`FIRST_FLASH.md`](FIRST_FLASH.md) (esptool 4.14.0, kopia fabryczna, NVS, commissioning, konsola). Instalator ESP Web Tools na GitHub Pages — odłożony przez właściciela (2026-12-11).
-0b. Z audytu sesji 6: odrzucenie 3 fałszywych alertów CodeQL (#4, #5, #6) — po zgodzie właściciela; backlog A-6 (wykrywanie protokołu po downgradzie), A-8 (venvy z hashami), A-9 (`Origin::Api`), B-11 (ACL dla Home Assistant), C-4 (CodeQL dla buildu ESP-IDF).
-0a. Przygotowanie dnia HIL (propozycje z sesji 5): interaktywny przewodnik po HIL-01…20 zapisujący logi i obserwacje do `docs/hil-reports/`, lista sprzętu na stół, opcjonalny (domyślnie wyłączony) wariant zerujący TCA9554 w bootloaderze i w obsłudze panic (HW-1) do porównania w HIL-04/05.
-1. Test nakładki Traefik w docelowym środowisku właściciela (na tym hoście Traefik nie działa); wdrożenie serwera z rzeczywistym brokerem — po HIL.
-2. W firmware: OTA przez WWW (P1) → potem dystrybucja firmware z serwera. (Tokeny API w lokalnym panelu — zrobione, `f0ca748`.)
-3. Przepływomierz (impulsy DI) w firmware i symulatorze → pomiar wody zamiast wydatku nominalnego w serwerze.
-4. Otwarte ustalenia niskie z [`AUDIT_REPORT.md`](AUDIT_REPORT.md) (SCHED-4, ARCH-11, PERF-6, PERF-7, MEM-5/6/7, RACE-3).
-5. Ewentualna migracja firmware do `firmware/` (ADR-026) — dopiero po HIL.
+Backlog: przepływomierz na wejściu DI (pomiar wody zamiast wydatku nominalnego), zawieszenie harmonogramu do daty
+i opóźnienie po deszczu, widok liczników i szybki test w serwerze, test nakładki Traefik w docelowym środowisku, A-6, A-8,
+A-9, B-11, C-4 z [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md), otwarte ustalenia niskie z
+[`AUDIT_REPORT.md`](AUDIT_REPORT.md) (SCHED-4, ARCH-11, PERF-6, PERF-7, MEM-5/6/7, RACE-3), migracja firmware do `firmware/`
+(ADR-026).
 
 ## Domknięcie wydania 0.2.0 (2026-12-11) — zakończone
 1. `scripts/test.sh` na `0a7705a`: `gc_tests` 112/112 (Debug, ASan+UBSan, TSan), `node --check` OK, symulacje awarii 22/22 PASS, E2E MQTT PASS.
@@ -911,7 +926,10 @@ Bez sprzętu:
 - **Obraz 0.5.0 na płytce (zdalnie, 2026-12-19):** aktualizacja z serwera przy połączonym MQTT, sekcja ze STOP, program
   z harmonogramu, diagnostyka bez błędów (`HARDWARE_VALIDATION.md`, rozdz. 5). Raport
   [`hil-reports/0.5.0.json`](hil-reports/0.5.0.json), bramka na plikach wydania zaliczona.
-- **Dalej:** Promote `v0.5.0`. Po nim dopisać do notatek wydania ograniczenie z ADR-050 i oznaczyć 0.5.0 jako stabilną
-  w dokumentacji.
+- PR #55 z raportem scalony, Promote `v0.5.0` zatwierdzony przez właściciela: wydanie stabilne (*Latest*). Notatki wydania
+  uzupełnione o ograniczenie z ADR-050.
+- **Przegląd dokumentacji (prośba właściciela):** 0.5.0 jako wersja stabilna we wszystkich dokumentach, wyniki HIL-28…33
+  w `SAFETY.md` i `TESTING.md`, OTA w `HYBRID_ARCHITECTURE.md`, stan P1 w `REQUIREMENTS.md`, sekcje „Stan funkcji”
+  i „Następne kroki” w tym pliku, nowe zrzuty serwera z symulatora 0.5.0.
 - **Po wydaniu (decyzja właściciela 2026-12-19):** RS485 na płytce, moduł wejść analogowych Waveshare 25821 i czujnik
   ciśnienia 0–16 bar, 4–20 mA.

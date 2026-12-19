@@ -56,7 +56,7 @@ setup/test/lint, `tools/ci`, `tools/host`) uruchamia wszystko.
   wyłącznie jednorazowej maszyny GitHuba).
 - **Integracja MQTT:** `tests/integration/test_mqtt_sim.py` i `test_server_sim.py` — symulatory, testowy broker
   amqtt i serwer, wszystko na 127.0.0.1. Testy obejmują awarie brokera, serwera i sterownika.
-- **Backend:** pytest (32). **Frontend:** `tsc --noEmit`, vitest (i18n — każdy kod błędu backendu ma tłumaczenie PL/EN,
+- **Backend:** pytest. **Frontend:** `tsc --noEmit`, vitest (i18n — każdy kod błędu backendu ma tłumaczenie PL/EN,
   formatowanie, klient API: CSRF, 401, kody błędów).
 - **Analiza statyczna (`scripts/lint.sh`):**
   - Python: ruff (`ruff.toml`) — reguły błędów i bezpieczeństwa (pyflakes, bugbear, async, bandit), bez stylu;
