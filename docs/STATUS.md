@@ -10,7 +10,7 @@ Ostatnia aktualizacja: 2026-12-19 (sesja 33: ciśnienie w serwerze, historia i w
   i Promote; obraz zgłasza `HIL_VALIDATED` z raportem 0.4.1 (ADR-037). Decyzja właściciela: pre-release do wgrania
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz w tygodniu, w niedzielę, jeśli
   bramka HIL jest zaliczona (od 2026-12-17). Pierwsze, 0.5.0, przyspieszone przez właściciela na sobotę 2026-12-19.
-- **Na płytce:** `0.6.0-rc.3` (lokalny build, wgrany 2026-12-19; moduł RS485 i czujnik ciśnienia działają). Wcześniej `v0.6.0-rc.1` (2026-12-19; RS485 bez modułu: port działa, wyszukiwanie bez błędów). Wcześniej `v0.5.0` (wgrany z serwera 2026-12-19), `v0.5.0-rc.7` (2026-12-17; HIL-28, HIL-29 i HIL-30 pass; do 2026-12-19 10:02 ponad 37 h bez restartu), `v0.5.0-rc.6` (2026-12-17, z panelu przy połączonym MQTT — HIL-33 pass), `v0.5.0-rc.5` (2026-12-17, z serwera), `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
+- **Na płytce:** `0.6.0-rc.4` (lokalny build, wgrany 2026-12-19; moduł RS485 pod adresem 2, czujnik ciśnienia działa), przed nim `0.6.0-rc.3`. Wcześniej `v0.6.0-rc.1` (2026-12-19; RS485 bez modułu: port działa, wyszukiwanie bez błędów). Wcześniej `v0.5.0` (wgrany z serwera 2026-12-19), `v0.5.0-rc.7` (2026-12-17; HIL-28, HIL-29 i HIL-30 pass; do 2026-12-19 10:02 ponad 37 h bez restartu), `v0.5.0-rc.6` (2026-12-17, z panelu przy połączonym MQTT — HIL-33 pass), `v0.5.0-rc.5` (2026-12-17, z serwera), `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
 - **RS485 (sesja 30, ADR-052):** magistrala tylko do odczytu, wyszukiwanie modułów i zakładka w panelu; pre-release
   `v0.6.0-rc.1`. Na płytce moduł Waveshare 25821 wykryty i odczytywany (2026-12-19), HIL-34 w toku.
 - **Czujnik ciśnienia (sesja 32, ADR-054):** odczyt w barach w panelu, wersja `0.6.0-rc.3`. Na płytce 1,61 bar przy
@@ -219,7 +219,7 @@ Kolumna „Stan” w tabeli to zapis z sesji 1–6 (0.1.0…0.3.0-dev), sprzed t
 | Serwer: Docker Compose, Mosquitto, profil symulatora | obrazy zbudowane i uruchomione (profil `sim`: wykrycie, rejestracja, polecenia, UI; profil `mqtt`: logowanie hasłem, odmowa anonimowych) | `compose.yaml` |
 | Serwer: nakładka Traefik | tylko `docker compose config` (na hoście nie działa Traefik) | `compose.traefik.yaml` |
 | Serwer: OTA sterowników (ADR-034) | zrobione w 0.4.0, sprawdzone na płytce | HIL-26, HIL-33 |
-| Serwer: ciśnienie na żywo, historia co minutę z pracującą sekcją, wykresy (ADR-055) | host-tested (pytest, vitest), E2E z symulatorem; z prawdziwym sterownikiem niesprawdzone | `test_sensors.py`, `pressure.test.ts`, `test_server_sim.py` |
+| Serwer: ciśnienie na żywo, historia co minutę z pracującą sekcją, wykresy (ADR-055) | host-tested (pytest, vitest), E2E z symulatorem; z prawdziwym sterownikiem pierwsze odczyty zapisane 2026-12-19 | `test_sensors.py`, `pressure.test.ts`, `test_server_sim.py` |
 | Serwer: czujniki przepływu i wilgotności | not implemented (brak w firmware) | — |
 
 ## Wyniki testów — 0.2.0 (2026-12-10, rzeczywiste przebiegi)
@@ -1010,4 +1010,5 @@ A-9, B-11, C-4 z [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md), otwarte ustalenia n
   (z czujnikiem), vitest 46 (+3), lint i CSP PASS, firmware 0 ostrzeżeń. Obraz sterownika 1 283 568 B (+4 528 B, 59 %
   slotu wolne). W przeglądarce: wykres i tabela na telefonie i komputerze, jasny i ciemny; kopiowanie z API schowka i bez
   niego; przeniesienie modułu z czujnikiem z adresu 1 na 2 i dodanie drugiego nowego pod adresem 3.
-- **Na płytce niesprawdzone (UNVERIFIED_HARDWARE):** nadawanie adresów (HIL-34, punkty 8 i 9) i nowa część serwera.
+- **Na płytce (UNVERIFIED_HARDWARE do zamknięcia HIL-34 i HIL-36):** moduł właściciela przeniesiony z adresu 1 na 2 razem
+  z czujnikiem. Serwer domowy przebudowany (zgoda właściciela, wcześniej kopia bazy), zapisuje ciśnienie ze sterownika.
