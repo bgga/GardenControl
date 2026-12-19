@@ -7,6 +7,8 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.6.0-rc.1] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
+
 ### Dodane
 - **RS485 (ADR-052):** nowa zakładka panelu: ustawienia magistrali, wyszukiwanie modułów, lista modułów z bieżącymi
   odczytami i opis podłączenia. Obsługiwany moduł: Waveshare Modbus RTU Analog Input 8CH. Tylko odczyt, domyślnie
