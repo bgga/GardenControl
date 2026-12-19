@@ -32,6 +32,8 @@ public:
     const std::vector<InputState>& states() const { return st_; }
     bool function_active(InputFunction f) const;
     bool function_configured(InputFunction f) const;
+    // How long an input with this function has been active without a break (0 = none is active or readable).
+    uint64_t function_active_ms(InputFunction f, uint64_t now_ms) const;
     // True when an enabled input with this function is active OR its state is unknown (fail-safe).
     bool function_active_or_unknown(InputFunction f) const;
     // True when every enabled input with a function has a debounced state (after start or a read error).

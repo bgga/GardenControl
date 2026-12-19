@@ -1117,6 +1117,30 @@ void Controller::arm_button_step(uint64_t now, const WallTime& wt) {
     else if (already) log(EventType::Info, Origin::Input, 0, 0, 0, "arm_button", "already_armed", now, wt);
 }
 
+bool Controller::scheduled_run_active() const {
+    if (has_current_ && current_.origin == Origin::Schedule) return true;
+    return std::any_of(queue_.begin(), queue_.end(), [](const RunItem& q) { return q.origin == Origin::Schedule; });
+}
+
+// Not a STOP: outputs close in the normal order (zone, then the master valve after its lag), the mode stays and no
+// alarm is raised. Runs started by hand ignore the rain, as their start does. An unreadable sensor interrupts nothing:
+// it proves no rain, and a read error already raises input_read_failed.
+void Controller::rain_step(uint64_t now, const WallTime& wt) {
+    if (!cfg_->rain.interrupt || !scheduled_run_active()) return;
+    if (inputs_.function_active_ms(InputFunction::Rain, now) < cfg_->rain.delay_s * 1000ull) return;
+    const bool current = has_current_ && current_.origin == Origin::Schedule;
+    std::map<uint32_t, uint16_t> waiting;  // runs without an open zone: run -> program
+    for (const RunItem& q : queue_)
+        if (q.origin == Origin::Schedule && !(current && q.program_run == current_.program_run))
+            waiting[q.program_run] = q.program_id;
+    queue_.erase(std::remove_if(queue_.begin(), queue_.end(), [](const RunItem& q) { return q.origin == Origin::Schedule; }),
+                 queue_.end());
+    if (phase_ == Phase::Soak) phase_deadline_ms_ = now;  // nothing left to wait for (Cycle & Soak)
+    if (current) close_current(now, wt, "rain");
+    for (const auto& w : waiting) log(EventType::ProgramFinished, Origin::Schedule, 0, w.second, 0, "rain", "", now, wt);
+    bump();
+}
+
 void Controller::tick(uint64_t now, const WallTime& wt) {
     std::vector<SupervisorViolation> v;
     outs_.supervise(now, v);
@@ -1159,6 +1183,7 @@ void Controller::tick(uint64_t now, const WallTime& wt) {
 
     usage_.set_time(wt);
     if (rearm_pending_ || resume_pending_) restore_step(now, wt);
+    rain_step(now, wt);  // before advance(): no further zone opens once the rain is confirmed
     advance(now, wt);
     if (test_total_ && test_items_left() == 0) end_test("completed", now, wt);  // last test zone was skipped
     if (resumes_ && !busy_ && !has_current_ && queue_.empty()) resumes_ = 0;  // the resumed run has ended
@@ -1198,6 +1223,11 @@ void Controller::fill(StatusSnapshot& s, uint64_t now, const WallTime& wt) const
     s.config = cfg_;
     s.rain_active = inputs_.function_active(InputFunction::Rain);
     s.rain_configured = inputs_.function_configured(InputFunction::Rain);
+    if (s.rain_active && cfg_->rain.interrupt && scheduled_run_active()) {
+        const uint64_t left = cfg_->rain.delay_s * 1000ull - std::min<uint64_t>(cfg_->rain.delay_s * 1000ull,
+                                                                               inputs_.function_active_ms(InputFunction::Rain, now));
+        s.rain_interrupt_in_s = static_cast<int32_t>((left + 999) / 1000);
+    }
     s.last_stop_latency_ms = last_stop_latency_ms_;
     s.maintenance = maintenance_;
     s.commands_ok = commands_ok_;

@@ -63,7 +63,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   jest rozbrojony, a wszystkie wyjścia wyłączone. Opcjonalnie (od 0.5.0, domyślnie wyłączone) po zaniku zasilania
   wraca do poprzedniego trybu i dokańcza przerwane podlewanie, jeżeli przerwa była krótka (ADR-040).
 - **Zabezpieczenia:** jedna sekcja naraz, przerwa między zaworami, twardy limit czasu włączenia, priorytetowy STOP
-  (także przyciskiem), czujnik deszczu. Od 0.5.0 także przycisk uzbrojenia (przytrzymanie 1 s, ADR-045).
+  (także przyciskiem), czujnik deszczu. Od 0.6.0 dłuższy deszcz przerywa też trwający program z harmonogramu
+  (ADR-053). Od 0.5.0 także przycisk uzbrojenia (przytrzymanie 1 s, ADR-045).
 - **Serwis i eksploatacja** (od 0.5.0): szybki test wszystkich sekcji jednym przyciskiem w trybie serwisowym
   (po 10 s, bez przerw, ADR-041); liczniki załączeń i czasu pracy przekaźników, zaworów i zaworu głównego
   (ADR-043).

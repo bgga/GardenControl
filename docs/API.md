@@ -123,6 +123,18 @@ Sygnały dźwiękowe: potwierdzenie STOP ALL (400 ms, także w ciszy nocnej; nie
 - Historia (źródło `input`): `mode_changed`/`auto`, `info`/`arm_button` (`already_armed`) albo `command_rejected`
   z kodem przyczyny i `detail` = `arm_button`. Sygnalizacja: patrz wyżej (`armed`, `arm_refused`).
 
+### Deszcz w trakcie programu (od 0.6.0-rc.2, ADR-053)
+
+Konfiguracja `config.rain` (sekcja chroniona: tylko sesja hasła; brak sekcji = wartości domyślne):
+`{interrupt:true, delay_s:60 (10–600)}`. Gdy wejście z funkcją `rain` jest aktywne bez przerwy przez `delay_s`, kończą się
+wszystkie przebiegi uruchomione z harmonogramu, także czekające w kolejce. Sekcja i zawór główny zamykają się jak po
+normalnym końcu, tryb się nie zmienia, alarmu nie ma, przebieg nie jest wznawiany. Uruchomione ręcznie ignorują deszcz,
+a nieczytelny czujnik niczego nie przerywa. Start z harmonogramu w deszczu jest pomijany niezależnie od tej opcji.
+
+- `GET status` → `rain{configured, active, interrupt_in_s?}`; `interrupt_in_s` (sekundy do przerwania) pojawia się, gdy pada
+  i trwa przebieg z harmonogramu.
+- Historia: `zone_stopped` i `program_finished` z kodem `rain` (źródło `schedule`).
+
 ### Po zaniku zasilania (od 0.5.0, ADR-040)
 
 Konfiguracja `config.power_loss` (sekcja chroniona: tylko sesja hasła; brak sekcji = wartości domyślne):

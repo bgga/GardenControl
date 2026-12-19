@@ -315,9 +315,13 @@
     // State card
     const stBody = h('div');
     const stateCard = h('section', { class: 'card' }, h('h2', { text: t('dash.state') }), stBody);
-    let stVersion = null, remEl = null, barEl = null;
+    let stVersion = null, remEl = null, barEl = null, rainEl = null;
+    // Rain during a scheduled run (ADR-053): time until the run is ended, unless the rain stops.
+    const rainText = (r) => (!r.active ? t('dash.rain_off') : r.interrupt_in_s === undefined ? t('dash.rain_on')
+      : t('dash.rain_interrupt', { s: r.interrupt_in_s }));
     // Countdown between polls: text and bar only, buttons stay in place (no lost taps).
     const tickState = () => {
+      if (rainEl && S.status && S.status.rain) rainEl.textContent = rainText(S.status.rain);
       if (remEl && S.status && S.status.phase === 'soak' && !S.status.current) { remEl.textContent = fmtDur(soakLeft()); return; }
       const z = S.status && S.status.current;
       if (!z || !remEl) return;
@@ -332,7 +336,7 @@
       const ver = st ? st.version + '|' + st.time.valid + '|' + sv : null;
       if (ver !== null && ver === stVersion) { tickState(); return; }
       stVersion = ver;
-      remEl = barEl = null;
+      remEl = barEl = rainEl = null;
       clear(stBody);
       if (!st) return;
       const watering = !!st.current && st.phase === 'watering';
@@ -367,7 +371,7 @@
       }
       const dl = h('dl', { class: 'kv' });
       dl.append(h('dt', { text: t('dash.time') }), h('dd', { text: st.time.valid ? fmtTime(st.time.utc) : t('dash.time_invalid') }));
-      if (st.rain && st.rain.configured) dl.append(h('dt', { text: t('dash.rain') }), h('dd', { text: st.rain.active ? t('dash.rain_on') : t('dash.rain_off') }));
+      if (st.rain && st.rain.configured) dl.append(h('dt', { text: t('dash.rain') }), rainEl = h('dd', { text: rainText(st.rain) }));
       const bt = st.boot || {};  // power-loss policy (ADR-040): restore steps still waiting after this start
       if (bt.rearm_pending || bt.resume_pending) {
         dl.append(h('dt', { text: t('dash.power_restore') }), h('dd', { text: bt.rearm_pending ? t('dash.pl_rearm_pending')
@@ -575,9 +579,10 @@
     const CAP = 1000;  // events kept and rendered (DOM size on phones)
     const zname = (id) => { const z = S.cfg && S.cfg.zones.find((x) => x.id === id); return z ? z.name : '#' + id; };
     const pname = (id) => { const p = S.cfg && S.cfg.programs.find((x) => x.id === id); return p ? p.name : '#' + id; };
+    const codeText = (c) => { const k = 'code.' + c, s = t(k); return s === k ? c : s; };  // others stay technical codes
     const row = (e) => {
       const what = [e.zone_id ? zname(e.zone_id) : '', e.program_id ? pname(e.program_id) : '',
-        e.type.startsWith('alarm') ? t('alarm.' + e.code) : e.code, e.detail, e.value ? String(e.value) : ''].filter(Boolean).join(' · ');
+        e.type.startsWith('alarm') ? t('alarm.' + e.code) : codeText(e.code), e.detail, e.value ? String(e.value) : ''].filter(Boolean).join(' · ');
       return h('tr', null, h('td', { class: 'muted', text: e.utc ? fmtTime(e.utc) : '+' + Math.round(e.mono_ms / 1000) + ' s' }),
         h('td', null, h('span', { class: 'dot ' + (EVENT_TONE[e.type] || ''), 'aria-hidden': 'true' }), t('ev.' + e.type)), h('td', { text: t('origin.' + e.origin) }), h('td', { text: what }));
     };
@@ -690,7 +695,7 @@
   // Validation paths look like "programs[1].steps[0].duration_s" or "mqtt.host": the first segment names the card.
   function cfgPageOf(path) {
     const head = String(path || '').split(/[.[]/)[0];
-    return { zones: 'zones', programs: 'programs', inputs: 'inputs', network: 'net', mqtt: 'net', signals: 'signals', rs485: 'rs485' }[head] || 'general';
+    return { zones: 'zones', programs: 'programs', inputs: 'inputs', network: 'net', mqtt: 'net', signals: 'signals', rain: 'inputs', rs485: 'rs485' }[head] || 'general';
   }
   const EDIT_TABS = ['config', 'rs485'];
   function startEdit() {
@@ -916,6 +921,11 @@
 
     const inputs = h('section', { class: 'card' }, h('h2', { text: t('cfg.inputs') }),
       h('p', { class: 'muted small', text: t('cfg.inputs_note') }));
+    if (!c.rain) c.rain = { interrupt: true, delay_s: 60 };  // imported from older firmware
+    inputs.append(h('div', { class: 'sub' }, h('strong', { text: t('cfg.rain') }),
+      h('div', { class: 'fields' }, bindBool(c.rain, 'interrupt', t('cfg.rain_interrupt')),
+        F(t('cfg.rain_delay'), bindNum(c.rain, 'delay_s', { min: 10, max: 600 }))),
+      h('p', { class: 'muted small', text: t('cfg.rain_note') })));
     for (const inp of c.inputs) {
       inputs.append(h('div', { class: 'sub' }, h('strong', { text: 'DI' + inp.channel }), h('div', { class: 'fields' },
         F(t('cfg.name'), bindText(inp, 'name', { maxlength: 32 })),

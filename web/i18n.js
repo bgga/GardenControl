@@ -213,6 +213,11 @@ window.GC_I18N = {
     'usage.deleted': 'usunięta sekcja #{id}', 'usage.on_now': 'pracuje', 'usage.reset': 'Zeruj', 'usage.reset_all': 'Zeruj wszystkie',
     'usage.all': 'wszystkie liczniki', 'usage.reset_confirm': 'Wyzerować: {what}?', 'usage.reset_done': 'Wyzerowano',
     'usage.not_persistent': 'Liczniki nie są zapisywane w pamięci nieulotnej — znikną po restarcie.',
+    // Rain during a scheduled run (ADR-053)
+    'dash.rain_interrupt': 'wykryty — program z harmonogramu zostanie przerwany za {s} s', 'cfg.rain': 'Deszcz w trakcie programu',
+    'cfg.rain_interrupt': 'Deszcz przerywa program', 'cfg.rain_delay': 'Po ilu sekundach deszczu (10–600)',
+    'cfg.rain_note': 'Dotyczy programów uruchomionych z harmonogramu i działa, gdy któreś wejście ma funkcję „czujnik deszczu”. Krótsze zadziałanie czujnika, np. ochlapanie przez zraszacz, jest pomijane. Przerwany program nie jest wznawiany, następny rusza według harmonogramu. Podlewania uruchomionego ręcznie deszcz nie przerywa.',
+    'code.rain': 'deszcz', 'code.rain_unknown': 'nieczytelny czujnik deszczu',
     // RS485 field bus (ADR-052)
     'tab.rs485': 'RS485', 'err.rs485_disabled': 'Magistrala RS485 jest wyłączona', 'err.rs485_busy': 'Wyszukiwanie już trwa',
     'rs.bus': 'Magistrala', 'rs.enable': 'Magistrala włączona', 'rs.baud': 'Prędkość (b/s)', 'rs.parity': 'Parzystość',
@@ -441,6 +446,11 @@ window.GC_I18N = {
     'usage.deleted': 'deleted zone #{id}', 'usage.on_now': 'on', 'usage.reset': 'Reset', 'usage.reset_all': 'Reset all',
     'usage.all': 'all counters', 'usage.reset_confirm': 'Reset: {what}?', 'usage.reset_done': 'Reset done',
     'usage.not_persistent': 'Counters are not saved to non-volatile memory — they are lost on restart.',
+    // Rain during a scheduled run (ADR-053)
+    'dash.rain_interrupt': 'detected — the scheduled program ends in {s} s', 'cfg.rain': 'Rain during a program',
+    'cfg.rain_interrupt': 'Rain ends the program', 'cfg.rain_delay': 'After how many seconds of rain (10–600)',
+    'cfg.rain_note': 'Applies to programs started by the schedule, when an input has the "rain sensor" function. Shorter activations, such as a sprinkler splashing the sensor, are ignored. An interrupted program is not resumed; the next one starts by the schedule. Rain does not end watering started by hand.',
+    'code.rain': 'rain', 'code.rain_unknown': 'rain sensor unreadable',
     // RS485 field bus (ADR-052)
     'tab.rs485': 'RS485', 'err.rs485_disabled': 'The RS485 bus is off', 'err.rs485_busy': 'A search is already running',
     'rs.bus': 'Bus', 'rs.enable': 'Bus enabled', 'rs.baud': 'Baud rate', 'rs.parity': 'Parity',

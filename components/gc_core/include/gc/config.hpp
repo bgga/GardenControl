@@ -144,6 +144,13 @@ struct PowerLossCfg {
     uint16_t resume_window_min = kDefaultResumeWindowMin;  // latest resume, counted from the interruption
 };
 
+// Rain during a running scheduled program (ADR-053). Scheduled starts are skipped in the rain regardless of this.
+// On by default, also for older configurations without the section.
+struct RainCfg {
+    bool interrupt = true;   // end the run when the rain input stays active for delay_s
+    uint16_t delay_s = 60;   // shorter activations (a sprinkler splashing the sensor) are ignored
+};
+
 // Adjustment by calendar month (ADR-048), e.g. 60 % in April and 120 % in July. Off by default.
 struct MonthlyAdjustCfg {
     bool enabled = false;
@@ -190,6 +197,7 @@ struct Config {
     std::vector<InputCfg> inputs;
     SignalsCfg signals;
     PowerLossCfg power_loss;
+    RainCfg rain;
     Rs485Cfg rs485;
 
     const Zone* zone(uint16_t id) const;

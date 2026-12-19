@@ -399,6 +399,10 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
             errs.push_back({"signals.quiet_end", "format"});
     }
 
+    if (const cJSON* rn = section(root, "rain", errs)) {
+        jget_bool(rn, "interrupt", c.rain.interrupt, errs, "rain", false);
+        if (jget_int(rn, "delay_s", kMinRainDelayS, kMaxRainDelayS, v, errs, "rain", false)) c.rain.delay_s = uint16_t(v);
+    }
     if (const cJSON* rs = section(root, "rs485", errs)) {
         Rs485Cfg& R = c.rs485;
         jget_bool(rs, "enabled", R.enabled, errs, "rs485", false);
@@ -634,6 +638,8 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
     if (P.resume_window_min < kMinResumeWindowMin || P.resume_window_min > kHardResumeWindowMaxMin)
         errs.push_back({"power_loss.resume_window_min", "range"});
     if (P.resume && !P.rearm) errs.push_back({"power_loss.resume", "requires_rearm"});
+
+    if (c.rain.delay_s < kMinRainDelayS || c.rain.delay_s > kMaxRainDelayS) errs.push_back({"rain.delay_s", "range"});
 
     if (!rs485_baud_supported(c.rs485.baud)) errs.push_back({"rs485.baud", "unsupported"});
     std::set<uint8_t> bus_addr;
@@ -883,6 +889,10 @@ Json config_to_json(const Config& c) {
     jadd_bool(pl, "rearm", c.power_loss.rearm);
     jadd_bool(pl, "resume", c.power_loss.resume);
     jadd_int(pl, "resume_window_min", c.power_loss.resume_window_min);
+
+    cJSON* rn = cJSON_AddObjectToObject(r, "rain");
+    jadd_bool(rn, "interrupt", c.rain.interrupt);
+    jadd_int(rn, "delay_s", c.rain.delay_s);
 
     cJSON* rs = cJSON_AddObjectToObject(r, "rs485");
     jadd_bool(rs, "enabled", c.rs485.enabled);

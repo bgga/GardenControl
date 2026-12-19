@@ -556,3 +556,24 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   modułu mają sens dopiero, gdy odczyt na płytce jest potwierdzony.
 - Konsekwencje: RS485 jest w obrazach wydania od 0.6.0, więc wersja stabilna wymaga HIL-34. Starsze konfiguracje
   wczytują się z wyłączoną magistralą.
+
+## ADR-053 — Deszcz przerywa trwający program z harmonogramu (2026-12-19)
+- Kontekst: wejście deszczu blokowało tylko start z harmonogramu. Program, który już ruszył, podlewał w deszczu do końca,
+  a z Cycle & Soak trwa to godzinami. Zwykłe czujniki deszczu odcinają zawory od razu, a po zaniku zasilania sterownik
+  i tak nie wznawia takiego programu, gdy pada (ADR-040). Zachowanie uzgodnione z właścicielem 2026-12-17.
+- Decyzja:
+  - Wejście z funkcją `rain` aktywne bez przerwy przez `rain.delay_s` (domyślnie 60 s, zakres 10–600) kończy wszystkie
+    przebiegi z harmonogramu: trwający i czekające w kolejce. Krótsze zadziałania się nie sumują, bo czujnik może ochlapać
+    zraszacz.
+  - To normalny koniec, nie STOP: najpierw zamyka się sekcja, potem zawór główny po swoim opóźnieniu. Tryb zostaje, alarmu
+    nie ma, w historii `zone_stopped` i `program_finished` z kodem `rain`. Przebieg nie jest wznawiany.
+  - Uruchomione ręcznie (panel, API, MQTT) sekcje i programy ignorują deszcz, tak jak ich start. Ręczna sekcja czekająca
+    za przerwanym programem rusza.
+  - Nieczytelny czujnik nie przerywa podlewania i zeruje odliczanie: brak odczytu nie dowodzi deszczu, a program ma własne
+    limity czasu. Startu z harmonogramu nadal nie dopuszcza (`rain_unknown`).
+  - Ustawienie `rain.interrupt` jest domyślnie włączone, także po aktualizacji ze starszej wersji (decyzja właściciela).
+    Sekcja `rain` jest chroniona jak wejścia: zmiana tylko z sesji hasła.
+- Odrzucone: wstrzymanie i dokończenie po deszczu (podlewanie mokrej ziemi), dłuższy filtr wejścia zamiast osobnego czasu
+  (opóźniałby też blokadę startu, a jego zakres kończy się na 10 s).
+- Konsekwencje: po aktualizacji program z harmonogramu może się skończyć wcześniej niż dotąd, jeśli skonfigurowano czujnik
+  deszczu. Nowy HIL-35, wymagany od 0.6.0. Opcja „ignoruj deszcz” dla sekcji pozostaje w backlogu.

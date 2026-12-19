@@ -1,5 +1,7 @@
 #include "gc/inputs.hpp"
 
+#include <algorithm>
+
 namespace gc {
 
 void InputProcessor::configure(const std::vector<InputCfg>& cfg, uint8_t channels, uint64_t now_ms) {
@@ -87,6 +89,14 @@ bool InputProcessor::function_active_or_unknown(InputFunction f) const {
     for (const auto& s : st_)
         if (s.configured && s.enabled && s.function == f && (!s.valid || s.active)) return true;
     return false;
+}
+
+uint64_t InputProcessor::function_active_ms(InputFunction f, uint64_t now_ms) const {
+    uint64_t longest = 0;
+    for (const auto& s : st_)
+        if (s.configured && s.enabled && s.function == f && s.valid && s.active && now_ms > s.changed_ms)
+            longest = std::max(longest, now_ms - s.changed_ms);
+    return longest;
 }
 
 bool InputProcessor::all_valid() const {

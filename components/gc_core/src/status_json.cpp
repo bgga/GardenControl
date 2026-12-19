@@ -196,6 +196,7 @@ Json status_json(const StatusSnapshot& s, uint64_t now_ms, const DeviceInfo& d) 
     Json rain = Json::object();
     jadd_bool(rain.get(), "configured", s.rain_configured);
     jadd_bool(rain.get(), "active", s.rain_active);
+    if (s.rain_interrupt_in_s >= 0) jadd_int(rain.get(), "interrupt_in_s", s.rain_interrupt_in_s);
     cJSON_AddItemToObject(r, "rain", rain.release());
 
     Json nr = Json::array();
