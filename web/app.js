@@ -144,6 +144,21 @@
     const pct = (v) => (v == null ? 100 : v);
     return Math.min(z.max_s, Math.floor((step.duration_s * pct(c.adjust_pct) * pct(z.adjust_pct) * m + 500000) / 1000000));
   }
+  // The panel is served over plain HTTP, where browsers offer no navigator.clipboard: select a hidden field instead.
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall through */ }
+    }
+    const ta = h('textarea', { readonly: true, 'aria-hidden': 'true', class: 'offscreen' });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);  // iOS
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
   let toastTimer = null;
   function toast(msg, bad) {
     const el = $('toast');
@@ -1190,7 +1205,14 @@
     };
     const diag = () => {
       const pre = h('pre');
-      const load = async () => { const r = await api('GET', 'diagnostics'); pre.textContent = JSON.stringify(r.data, null, 2); };
+      const copy = h('button', { class: 'btn', disabled: true, text: t('sys.copy_all'), onclick: async () => {
+        if (await copyText(pre.textContent)) toast(t('sys.copied')); else toast(t('sys.copy_failed'), true);
+      } });
+      const load = async () => {
+        const r = await api('GET', 'diagnostics');
+        pre.textContent = JSON.stringify(r.data, null, 2);
+        copy.disabled = !r.ok;
+      };
       load();
       return [
         h('section', { class: 'card' }, h('h2', { text: t('sys.signals') }), h('p', { class: 'muted small', text: t('sys.signals_note') }),
@@ -1198,7 +1220,7 @@
         S.info && S.info.device.simulated ? simPanel() : null,
         S.info && (S.info.caps || []).includes('bench_i2c_fault') ? benchPanel() : null,
         h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: t('sys.diag') }),
-          h('button', { class: 'btn', text: t('sys.refresh'), onclick: load })), pre)];
+          h('div', { class: 'row' }, copy, h('button', { class: 'btn', text: t('sys.refresh'), onclick: load }))), pre)];
     };
     const pages = { general, usage: usagePanel, tokens: tokensPanel, ota: otaPanel, diag };
     main.append(subTabs('system'), ...[(pages[S.sub.system] || general)()].flat().filter(Boolean));

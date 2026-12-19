@@ -186,6 +186,9 @@ async def main(sim_bin: str) -> int:
                             {"id": 2, "name": "Beds", "description": "", "type": "drip",
                              "output": {"driver": "local", "channel": 2}, "enabled": True, "default_s": 30, "max_s": 600}]
             cfg["mqtt"].update({"enabled": True, "host": "127.0.0.1", "port": BROKER_PORT})
+            if s.dev == "gc-simit2":  # the simulated analog module answers with 8 mA on input 1 = 4 bar
+                cfg["rs485"].update({"enabled": True, "modules": [{"address": 1, "name": "AI", "type": "analog8"}]})
+                cfg["sensors"] = [{"id": 1, "name": "Water", "type": "pressure", "module": 1, "channel": 1, "max_mbar": 16000}]
             st, _ = await s.call("PUT", "config", {"expected_revision": r["revision"], "config": cfg})
             check(st == 200, f"{s.dev}: zones + MQTT configured")
             st, r = await s.call("POST", "auth/tokens", {"name": "server"})
@@ -222,6 +225,15 @@ async def main(sim_bin: str) -> int:
         rev0 = c1["revision"]
         check(d1["config"]["reported_revision"] == rev0 and len(d1["zones"]) == 2,
               f"reported config synced (revision {rev0}, 2 zones)")
+
+        # --- sensors (ADR-055): read over REST although MQTT is up --------------------------------------------
+        async def _pressure():
+            d = await device("gc-simit2")
+            return d if [(x["state"], x["mbar"]) for x in d["sensors"]] == [("ok", 4000)] else None
+
+        d2 = await until(_pressure, 10)
+        check(bool(d2) and d2["link"]["mqtt"] == "up", "pressure of gc-simit2 read by the server with MQTT up")
+        check((await device("gc-simit1"))["sensors"] == [], "controller without sensors shows none")
 
         # --- commands -----------------------------------------------------------------------------------------
         st, r = await spost("devices/gc-simit1/commands", {"command": "zone_start", "object_id": 1, "duration_s": 30})
@@ -328,6 +340,10 @@ async def main(sim_bin: str) -> int:
         check(bool(on), "after broker restart both controllers are online again")
         ev = await until(lambda: _events(sget, "gc-simit2", "zone_stopped"), 10)
         check(bool(ev), "events from the broker outage were backfilled over REST")
+        hist = await sget("devices/gc-simit2/sensors/1/history")
+        zones = {z["zone_id"]: (z["name"], z["avg"]) for z in hist["zones"]}
+        check(zones == {0: ("", 4000), 2: ("Beds", 4000)} and [b["name"] for b in hist["watering"]] == ["Beds"],
+              f"pressure recorded while idle and while zone 2 watered: {zones}")
 
         # --- failure: server down while watering ---------------------------------------------------------------
         await sims["gc-simit2"].call("POST", "arm", {"mode": "manual"})

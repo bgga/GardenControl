@@ -7,6 +7,11 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.6.0-rc.4] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
+
+### Dodane
+- Panel, System → Diagnostyka: przycisk „Skopiuj wszystko” (działa też po zwykłym HTTP).
+
 ## [0.6.0-rc.3] — 2026-12-19 — pre-release, UNVERIFIED_HARDWARE
 
 ### Dodane

@@ -595,3 +595,20 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   (rozdzielczość to ok. 5 mbar, a wygładzanie ukryłoby szybkie zmiany przy otwieraniu zaworu).
 - Nie teraz: historia ciśnienia z pracującą sekcją, alarmy, MQTT/Home Assistant i serwer.
 - Konsekwencje: nowy HIL-36, wymagany od 0.6.0. Starsze konfiguracje wczytują się bez czujników.
+
+## ADR-055 — Ciśnienie w serwerze: odczyt przez REST, zapis co minutę z pracującą sekcją (2026-12-19)
+- Kontekst: właściciel chce historii i wykresów ciśnienia. Cel: kalibracja sekcji, wycieki, zabrudzenie filtra, więc liczy
+  się ciśnienie przy każdej sekcji z osobna i przy zamkniętych zaworach.
+- Decyzja:
+  - Źródłem jest `GET status` sterownika. Ten sam dokument podaje ciśnienie i pracującą sekcję, więc przypisanie jest
+    pewne. Sterownik z czujnikami jest odpytywany co 5 s także przy działającym MQTT, tak często jak dotąd bez MQTT;
+    podczas wysyłania firmware co 60 s.
+  - Tabela `sensor_minutes` (schemat bazy 3): suma, liczba, minimum i maksimum na minutę i sekcję, 0 = nic nie podlewa.
+    Ok. 0,5 mln wierszy na czujnik rocznie, trzymane 400 dni, żeby porównać te same miesiące.
+  - Minuty bez odczytu nie istnieją: wykres ma przerwę, nic nie jest uzupełniane ani interpolowane. Odczyt starszy niż 15 s
+    i każdy stan inny niż `ok` nie jest zapisywany.
+  - Wykres pokazuje jedną miarę; podlewanie to zacieniowane okresy, wartości według sekcji są w tabeli.
+- Odrzucone na teraz: publikacja w MQTT (wymaga zmian w firmware i protokole; potrzebna dopiero dla Home Assistant);
+  historia w sterowniku (pamięć flash jest potrzebna zdarzeniom); osobna baza szeregów czasowych.
+- Konsekwencje: historia powstaje tylko, gdy serwer działa i ma REST. Baza w schemacie 3 nie otworzy się w starszym serwerze:
+  przed aktualizacją potrzebna kopia bazy. Alarmy i wykrywanie wycieków: osobna decyzja, gdy będą dane z instalacji.

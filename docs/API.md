@@ -246,7 +246,8 @@ ostatni znany prąd i jego wiek, zostają też po utracie modułu.
 | `open` | prąd poniżej 3,6 mA: przerwany lub zamieniony przewód, brak zasilania czujnika |
 | `over` | 20 mA lub więcej: koniec zakresu, prawdziwe ciśnienie może być wyższe |
 
-Odczyty nie są jeszcze publikowane w MQTT ani zapisywane w historii.
+Sterownik nie publikuje odczytów w MQTT i ich nie przechowuje. Zapisuje je GardenControl Server od 0.6.0
+([SERVER.md](SERVER.md), „Ciśnienie”, ADR-055).
 
 ### Sieć: Ethernet i Wi-Fi (od 0.4.0, ADR-033)
 

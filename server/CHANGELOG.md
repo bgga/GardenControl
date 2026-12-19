@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+## [0.6.0-rc.1] — 2026-12-19 — pre-release
+
+### Dodano
+- **Ciśnienie ze sterownika (ADR-055, firmware od 0.6.0-rc.3):** bieżąca wartość na pulpicie i zakładka „Czujniki” przy
+  sterowniku: wykres z 1 h, 24 h, 7 dni, 30 dni lub roku z zaznaczonym podlewaniem oraz średnia, najniższa i najwyższa
+  wartość według sekcji. Odczyt co 5 s przez REST, zapis co minutę, 400 dni. Brak odczytu to przerwa na wykresie.
+
+### Uwaga przy aktualizacji
+- Baza przechodzi na schemat 3 i nie otworzy się w starszym serwerze. Przed aktualizacją zrób kopię (Ustawienia → Kopie).
+
 ## [0.5.0] — 2026-12-19
 
 Pierwsze wydanie serwera z własną wersją (ADR-038). Kod taki sam jak w 0.5.0-rc.2; zmienił się tylko numer wersji.

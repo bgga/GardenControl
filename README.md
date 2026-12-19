@@ -89,6 +89,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   dostępności.
 - **Sterowanie:** ręczne, polecenia z potwierdzeniem, STOP wszystkimi kanałami, edycja konfiguracji
   z wykrywaniem konfliktów.
+- **Ciśnienie wody** (od serwera 0.6.0): bieżący odczyt czujnika ze sterownika, wykresy do roku wstecz i wartości
+  osobno dla każdej sekcji (ADR-055).
 - **Dane:** historia i statystyki zużycia wody oraz kosztów, kalendarz, mapa ogrodu (tylko informacja, bez
   sterowania), alarmy i powiadomienia (webhook).
 - **Administracja:** użytkownicy z rolami, kopie zapasowe.

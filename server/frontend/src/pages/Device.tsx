@@ -21,9 +21,10 @@ import { Tabs } from "@/components/ui/tabs";
 import { CommandsTab } from "@/pages/device/CommandsTab";
 import { useProgramNames } from "@/pages/device/config";
 import { ConfigTab } from "@/pages/device/ConfigTab";
+import { SensorsTab } from "@/pages/device/SensorsTab";
 import { ZoneMetaTab } from "@/pages/device/ZoneMetaTab";
 
-type Tab = "control" | "config" | "zones" | "commands";
+type Tab = "control" | "sensors" | "config" | "zones" | "commands";
 
 export function DevicePage({ id }: { id: string }) {
   const { t, lang } = useT();
@@ -82,12 +83,14 @@ export function DevicePage({ id }: { id: string }) {
         onChange={setTab}
         items={[
           { value: "control", label: t("dev.tab.control") },
+          ...(d.sensors?.length ? [{ value: "sensors" as const, label: t("dev.tab.sensors") }] : []),
           { value: "config", label: t("dev.tab.config") },
           { value: "zones", label: t("dev.tab.zones") },
           { value: "commands", label: t("dev.tab.commands") },
         ]}
       />
       {tab === "control" && <Control d={d} canControl={user?.role !== "viewer" && d.adopted} />}
+      {tab === "sensors" && <SensorsTab d={d} />}
       {tab === "config" && <ConfigTab d={d} isAdmin={isAdmin} />}
       {tab === "zones" && <ZoneMetaTab d={d} isAdmin={isAdmin} />}
       {tab === "commands" && <CommandsTab d={d} />}

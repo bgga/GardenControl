@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 
 from . import protocol as P
+from . import sensors
 from .db import Database, now
 from .hub import Hub
 from .rest_client import DeviceNoAnswer, DeviceRest, DeviceUnreachable
@@ -26,6 +27,7 @@ UTC_MIN = 1577836800         # 2020-01-01 .. 2100-01-01: controller timestamps o
 UTC_MAX = 4102444800         # (a clock running ahead keeps its data; absurd values cannot break statistics)
 STALE_IDLE_S = 150.0         # state topic: 60 s idle period + margin
 STALE_ACTIVE_S = 10.0        # state topic: 1 s while watering + margin
+SENSOR_STALE_S = 30.0         # live sensor readings older than this are not shown as current
 HISTORY_PAGE = 100
 HISTORY_MAX_PAGES = 200      # per sync run
 DRAFT_RETRY_S = 30
@@ -54,6 +56,8 @@ class Runtime:
     last_status: str = "unknown"
     sync_requested: bool = False
     alarms: list[dict] = field(default_factory=list)
+    sensors: dict[int, dict] = field(default_factory=dict)  # last GET status
+    sensors_at: float = 0.0             # monotonic
 
 
 class Manager:
@@ -207,6 +211,7 @@ class Manager:
         self.db.x("DELETE FROM runs WHERE device_id=?", (device_id,))
         self.db.x("DELETE FROM alarms WHERE device_id=?", (device_id,))
         self.db.x("DELETE FROM history_gaps WHERE device_id=?", (device_id,))
+        self.db.x("DELETE FROM sensor_minutes WHERE device_id=?", (device_id,))
         self.rt.pop(device_id, None)
         c = self._rest.pop(device_id, None)
         if c:
@@ -264,6 +269,20 @@ class Manager:
                 pass
         return out
 
+    def sensor_views(self, row, rt: Runtime) -> list[dict]:
+        """Sensors of the reported configuration with their live reading. Without a fresh reading the state is
+        `no_link`: an old value is never shown as the current one."""
+        names = {sid: r["name"] for sid, r in rt.sensors.items()}
+        if row and row["reported_config"]:
+            try:
+                cfg = json.loads(row["reported_config"]).get("sensors", [])
+                names.update({int(s["id"]): str(s.get("name", "")) for s in cfg if s.get("enabled", True)})
+            except (ValueError, KeyError, TypeError, AttributeError):
+                pass
+        live = rt.sensors if rt.sensors_at and time.monotonic() - rt.sensors_at <= SENSOR_STALE_S else {}
+        return [{"id": sid, "name": name, "state": live[sid]["state"] if sid in live else "no_link",
+                 "mbar": live[sid]["mbar"] if sid in live else None} for sid, name in sorted(names.items())]
+
     def summary(self, device_id: str) -> dict:
         row = self.device_row(device_id)
         rt = self.rt.get(device_id) or Runtime(device_id)
@@ -293,6 +312,7 @@ class Manager:
             "zones": zones,
             "programs": programs,
             "alarms": rt.alarms,
+            "sensors": self.sensor_views(row, rt),
             "expected": rt.expected,
             "divergence": self.divergence(rt),
             "config": {"reported_revision": row["reported_revision"] if row else None,
@@ -589,6 +609,10 @@ class Manager:
         if hw and any(rt.meta.get(k) != v for k, v in hw.items()):
             rt.meta = {**rt.meta, **hw}
             self.hub.publish("device", self.summary(device_id))
+        rt.sensors = sensors.parse(st)
+        rt.sensors_at = time.monotonic()
+        if row is not None and row["adopted"]:
+            sensors.store(self.db, device_id, rt.sensors, sensors.watering_zone(st), now())
         alarms = [a for a in st.get("alarms", []) if isinstance(a, dict)][:MAX_DEVICE_ALARMS]
         seen = set()
         for a in alarms:
@@ -880,17 +904,25 @@ class Manager:
 
     # ---- background loops ------------------------------------------------------------------------------------
     async def _rest_loop(self) -> None:
-        """REST status polling: every rest_poll_s while MQTT is not up for the device, otherwise every 60 s
-        (keeps the REST channel status honest). Also periodic full sync."""
+        """REST status polling: every rest_poll_s while MQTT is not up for the device or it has sensors (their readings
+        come only over REST, ADR-055), otherwise every 60 s (keeps the REST channel status honest). Also periodic
+        full sync."""
         last_sync: dict[str, float] = {}
+        last_prune = 0.0
         while True:
             await asyncio.sleep(1.0)
+            if not last_prune or time.monotonic() - last_prune >= 86400:
+                last_prune = time.monotonic()
+                sensors.prune(self.db, now())
             for dev in self.adopted_ids():
                 rt = self.rt.setdefault(dev, Runtime(dev))
                 rest = self.rest_client(dev)
                 if rest is None or rt.rest_inflight:
                     continue
-                interval = 60.0 if self.mqtt_channel(rt) == "up" else self.s.rest_poll_s
+                # A controller busy receiving firmware answers nothing else: no fast polling meanwhile.
+                uploading = self.fw_jobs.get(dev, {}).get("state") == "uploading"
+                slow = self.mqtt_channel(rt) == "up" and (uploading or not rt.sensors)
+                interval = 60.0 if slow else self.s.rest_poll_s
                 if time.monotonic() - rt.rest_at >= interval:
                     rt.rest_inflight = True
                     self.spawn(self._poll_status(dev, rt, rest), f"poll-{dev}")
