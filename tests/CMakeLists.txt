@@ -20,6 +20,7 @@ add_executable(gc_tests
     test_sensors_linear.cpp
     test_rain_interrupt.cpp
     test_audit_regressions.cpp
+    test_audit_c.cpp
     test_arm_button.cpp
     test_signals.cpp
     test_ota.cpp

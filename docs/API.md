@@ -6,7 +6,7 @@ Ten sam kod (`components/gc_core/src/api.cpp`, klasa `ApiRouter`) obsługuje API
 - Uwierzytelnianie: nagłówek `Authorization: Bearer <token>` (bez ciasteczek → brak wektora CSRF).
 - Żądania `POST`/`PUT` z niepustą treścią muszą mieć `Content-Type: application/json` → inaczej `415` (od v0.2.0; zwykły formularz HTML z innej strony nie może wysłać takiego żądania bez CORS preflight).
 - `Host` musi być adresem IP (IPv4 lub IPv6 w nawiasach), `localhost`, nazwą jednoczłonową (np. `gardencontrol`) albo nazwą w domenie `.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain` → inaczej `403 forbidden_host` (ochrona przed DNS rebinding). Nagłówek `Origin`, jeśli obecny, musi wskazywać ten sam host → inaczej `403 forbidden_origin`. Reverse proxy musi przekazywać oryginalny `Host` z jednej z tych postaci.
-- Limity: treść ≤ 2 KB (≤ 24 KB dla `PUT config`) → `413`; dokument JSON maks. 4096 wartości i głębokość 16, bez znaków NUL → `400 bad_json`; polecenia mutujące: token bucket 20 żądań, uzupełnianie 5/s → `429` z `Retry-After`. `POST stop` nie podlega limitowi.
+- Limity: treść ≤ 2 KB (dla `PUT config`: konfiguracja do 24 KB i 256 B na resztę żądania) → `413`; dokument JSON maks. 4096 wartości i głębokość 16, bez znaków NUL → `400 bad_json`; polecenia mutujące: token bucket 20 żądań, uzupełnianie 5/s → `429` z `Retry-After`. `POST stop` nie podlega limitowi.
 - Nagłówki: `Content-Security-Policy` (bez inline, `default-src 'self'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`.
 - HTTP bez TLS — używać wyłącznie w zaufanym LAN/VLAN albo za reverse proxy z TLS (ADR-007).
 
@@ -27,11 +27,11 @@ Odpowiedź błędu: `{"error":"<kod>","message":"<opcjonalnie>"}`; błędy walid
 | 415 | `unsupported_media_type` (brak `Content-Type: application/json`; przy aktualizacji firmware: `application/octet-stream`) |
 | 422 | `invalid_duration`, `invalid_mode`, `invalid_config`, `program_empty`, `weak_password`, `ota_wrong_image`, `ota_not_gardencontrol`, `ota_sha256_mismatch`, `ota_image_invalid` |
 | 429 | `rate_limited` (także backoff logowania; `Retry-After` w sekundach) |
-| 500 | `hal_error`, `storage_error`, `ota_write_failed`, `ota_unavailable` |
+| 500 | `hal_error`, `storage_error`, `ota_write_failed`, `ota_unavailable`, `internal` |
 | 501 | `not_implemented` |
 | 503 | `timeout` (silnik nie podjął polecenia w 3 s — polecenie jest wtedy anulowane i **nie** wykona się później; STOP: 2 s) |
 
-Kody `config_invalid_state` i `internal` istnieją w kodzie, ale żadna ścieżka API ich obecnie nie zwraca.
+`internal` (od 0.6.0-rc.6): zabrakło pamięci przy zapisie konfiguracji; działa nadal poprzednia.
 
 Kody walidacji konfiguracji (`fields[].code`): `required`, `type`, `range`, `length`, `format`, `empty`, `json`, `unsupported`, `duplicate`, `too_many`, `too_large`, `unknown_ref` (nieistniejące wyjście, sekcja lub wejście), `less_than_zone_max`, `exceeds_cycle_limit` (suma czasów programu po korekcie — od 0.5.0 w miesiącu z najwyższym procentem — + przerwy + wyprzedzenie/opóźnienie zaworu głównego > `cycle_max_s`), `remote_requires_local_master` (sekcja na wyjściu zdalnym Modbus wymaga włączonego zaworu głównego na wyjściu lokalnym), `too_many_cycles` (od 0.5.0: przebieg programu z cyklami Cycle & Soak nie mieści się w kolejce 32 pozycji). Od 0.5.0 `exceeds_cycle_limit` liczy przerwę przed każdym cyklem. `too_large` z pustą ścieżką (od 0.6.0-rc.5 przed zastosowaniem): konfiguracja po zapisaniu miałaby ponad 24 KB. Kody czujników: „Czujniki na modułach RS485”.
 
@@ -155,7 +155,7 @@ requires_rearm`).
 - Historia: `zone_stopped`/`interrupted` (`detail` = przyczyna resetu, `value` = sekundy z ostatniego zapisu
   postępu) i `program_finished`/`interrupted` — zawsze, także przy wyłączonych opcjach; `info` z kodem
   `power_rearmed` (`detail` = tryb), `power_rearm_skipped` / `power_resume_skipped` (`detail` = przyczyna, np.
-  `config_changed`, `fault`, `stop_input_active`, `stopped`, `time_unknown`, `expired`, `rain`, `too_many_restarts`)
+  `config_changed`, `fault`, `stop_input_active`, `stopped`, `disarmed`, `time_unknown`, `expired`, `rain`, `too_many_restarts`)
   i `power_resumed` (`value` = opóźnienie w sekundach, `detail` = liczba kroków).
 
 ### Cycle & Soak (od 0.5.0, ADR-042)
@@ -172,7 +172,8 @@ requires_rearm`).
 - Gdy nic nie może podlewać: zawór główny zamyka się po `lag_s`, `phase` = `soak`, `phase_remaining_s` = czas do
   najbliższego cyklu. W tej fazie `PUT config` i zmiana trybu na serwisowy dają `409 busy`; STOP czyści przebieg.
 - Historia: `zone_started` z `detail` `cycle K/N`, `program_queued` z `detail` `N steps M cycles`; jeden
-  `program_started` i jeden `program_finished` na przebieg.
+  `program_started` i jeden `program_finished` na przebieg. Od 0.6.0-rc.6 także wtedy, gdy ostatnią sekcję zatrzymano przed startem
+  (`stopped`) albo pominięto (`skipped_unavailable`, `skipped_output_unavailable`).
 
 ### Szybki test sekcji (od 0.5.0, ADR-041)
 
@@ -380,8 +381,8 @@ Odpowiedź polecenia: `{"ok":true,…}` lub błąd z tabeli powyżej.
   - Podpisu obrazu nie ma (decyzja właściciela 2026-12-13): każdy, kto zna hasło panelu albo ma token z uprawnieniem
     `firmware`, może wgrać dowolny obraz z tym znacznikiem.
 - **Wynik:** `{"ok":true,"version":"…","bytes":N,"restarting":true}`. Restart po 2 s. Nowa wersja startuje **na próbę**: po
-  `CONFIG_GC_OTA_CONFIRM_AFTER_S` (60 s) poprawnej pracy (przekaźniki zainicjowane i wyłączone, NVS, konfiguracja, serwer
-  WWW, silnik) zatwierdza się sama (zdarzenie `ota_confirmed`). Jeśli przed `CONFIG_GC_OTA_CONFIRM_DEADLINE_S` (180 s) nie
+  `CONFIG_GC_OTA_CONFIRM_AFTER_S` (60 s) poprawnej pracy (przekaźniki zainicjowane i w znanym stanie, NVS, konfiguracja, serwer
+  WWW, silnik) zatwierdza się sama (zdarzenie `ota_confirmed`). Podlewanie w tym czasie nie przeszkadza (od 0.6.0-rc.6). Jeśli przed `CONFIG_GC_OTA_CONFIRM_DEADLINE_S` (180 s) nie
   jest zdrowa albo zrestartuje się wcześniej, bootloader wraca do poprzedniej wersji (`ota_rollback`).
 - **W trakcie** (kilka sekund na 1 MB) jedyny wątek serwera WWW jest zajęty: panel i REST nie odpowiadają. STOP z wejścia
   DI i z MQTT działa.

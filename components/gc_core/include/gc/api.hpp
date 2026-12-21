@@ -87,7 +87,8 @@ struct ApiHooks {
 
 class ApiRouter {
 public:
-    static constexpr size_t kMaxBody = 24 * 1024;
+    // The largest configuration the controller can store, plus the request around it.
+    static constexpr size_t kMaxBody = static_cast<size_t>(kMaxConfigJson) + 256;
     // Body size accepted for a route; transports must enforce it before reading the body.
     static size_t body_limit(const std::string& method, const std::string& path);
     // Host header policy against DNS rebinding: IP literals, localhost, single-label names and local

@@ -7,7 +7,24 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
-Wersja w `VERSION`: 0.6.0-rc.6, jeszcze niewydana.
+Wersja w `VERSION`: 0.6.0-rc.6, jeszcze niewydana. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
+Nowy test HIL-38 jest wymagany od 0.6.0.
+
+### Naprawione
+- **Aktualizacja firmware (ADR-059):**
+  - Nowa wersja zostaje dopiero po pełnej kontroli po 60 s. Dotąd starszy kod zatwierdzał ją po około 32 s, nawet bez działającego
+    panelu (F-1).
+  - Podlewanie w pierwszych minutach po aktualizacji nie cofa już wersji (F-2).
+- **Panel, konfiguracja:** zapis nie nadpisuje już po cichu zmian zrobionych w tym czasie gdzie indziej, na przykład z serwera, jeśli
+  w trakcie edycji ustawiono hasło MQTT lub Wi-Fi (F-4). Import przyjmuje każdy plik wyeksportowany z panelu, także większy niż 24 KB
+  przez same wcięcia (F-9).
+- „Rozbrój” tuż po powrocie zasilania anuluje oczekujące ponowne uzbrojenie (F-3).
+- Program, którego ostatnią sekcję zatrzymano przed startem albo pominięto, ma w historii koniec (F-10).
+- Panel sam ponawia wczytanie konfiguracji, jeśli pierwsza próba się nie udała (F-5), pokazuje programy także przy nietypowej nazwie strefy
+  czasowej (F-7), a przyciski trybu i alarmów nie są już podmieniane przy każdym odświeżeniu (F-8).
+- Brakujące teksty alarmów i błędów w panelu; nowy test pilnuje, żeby każdy kod miał opis (F-6).
+- API (F-12): `429` podaje `Retry-After`, konfiguracja o największym dozwolonym rozmiarze mieści się w żądaniu, strona historii nie gubi
+  zdarzeń dopisywanych w tym czasie, brak pamięci przy zapisie konfiguracji daje błąd `internal` zamiast zapisania pustej.
 
 ### Zmienione
 - Panel, Konfiguracja → Programy: każda godzina startu ma własne pole z wybierakiem i przycisk usuwania, nowe dodaje „Dodaj

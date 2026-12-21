@@ -8,6 +8,8 @@
 
 namespace gc {
 
+struct StatusSnapshot;
+
 // Every GardenControl image embeds one marker "GC-IMAGE-KIND:<kind>;" (controller or commissioning). The scanner
 // finds it in the uploaded byte stream. It keeps its own copies of the markers obfuscated, so the plaintext marker
 // of the *other* kind never appears in an image.
@@ -30,12 +32,16 @@ private:
 // Decision after booting a new image that the bootloader runs on trial (pending verification).
 struct OtaHealthInput {
     uint64_t uptime_ms = 0;
-    bool relays_ok = false;     // relay expander initialised and outputs confirmed off
+    bool relays_ok = false;     // relay expander initialised and no output in an unknown state
     bool storage_ok = false;    // NVS usable
     bool config_ok = false;     // configuration loaded (or empty on first start), not corrupt
     bool http_ok = false;       // local web server started (the only way to upload a fix)
     bool engine_alive = false;  // engine snapshot refreshed recently
 };
+// Judges a running image from the engine's snapshot (nullptr: nothing published yet). An output that is on is no fault:
+// the user may be watering during the trial, and a rollback would close the valve and drop the new version (audit F-2).
+OtaHealthInput ota_health_input(const StatusSnapshot* snap, uint64_t now_ms, bool relays_initialised, bool storage_ok,
+                                bool http_ok);
 enum class OtaVerdict : uint8_t { Wait, Valid, Invalid };
 const char* to_string(OtaVerdict v);
 // Valid once every check holds for confirm_after_ms of uptime; Invalid when a check still fails at the deadline.

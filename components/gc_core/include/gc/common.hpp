@@ -109,7 +109,6 @@ enum class Err : uint8_t {
     Unauthorized,
     BadRequest,
     StorageError,
-    ConfigInvalidState,
     StopInputActive,
     CancelledByStop,
     MustDisarm,   // the operation needs a disarmed controller (firmware update)

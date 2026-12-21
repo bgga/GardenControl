@@ -51,6 +51,7 @@ fi
 if want js; then
     if command -v node > /dev/null; then
         for f in web/app.js web/i18n.js; do run node --check "$f"; done
+        run node tests/js/check_panel_texts.mjs
     else
         skip "node not found: JS syntax check"
     fi

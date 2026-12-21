@@ -1,5 +1,9 @@
 #include "gc/ota.hpp"
 
+#include <algorithm>
+
+#include "gc/controller.hpp"
+
 namespace gc {
 
 namespace {
@@ -58,6 +62,22 @@ ImageKind ImageKindScanner::kind() const {
     if (found_[0]) return ImageKind::Controller;
     if (found_[1]) return ImageKind::Commissioning;
     return ImageKind::Unknown;
+}
+
+OtaHealthInput ota_health_input(const StatusSnapshot* snap, uint64_t now_ms, bool relays_initialised, bool storage_ok,
+                                bool http_ok) {
+    constexpr uint64_t kSnapshotMaxAgeMs = 5000;  // the engine publishes at least once per second
+    OtaHealthInput in;
+    in.uptime_ms = now_ms;
+    in.relays_ok = relays_initialised && snap &&
+                   std::none_of(snap->outputs.begin(), snap->outputs.end(),
+                                [](const OutputChannelState& c) { return c.state == OutState::Unknown; });
+    in.storage_ok = storage_ok;
+    in.config_ok = snap && !snap->boot.config_corrupt;
+    in.http_ok = http_ok;
+    // Published by another thread: it may be newer than now_ms.
+    in.engine_alive = snap && (snap->taken_ms >= now_ms || now_ms - snap->taken_ms < kSnapshotMaxAgeMs);
+    return in;
 }
 
 OtaVerdict ota_health(const OtaHealthInput& in, uint64_t confirm_after_ms, uint64_t deadline_ms) {

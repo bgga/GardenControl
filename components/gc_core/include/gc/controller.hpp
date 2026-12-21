@@ -136,6 +136,8 @@ private:
     uint64_t ready_at(const RunItem& it) const;
     RunItem take_queued(int idx);
     void note_started(uint64_t now, const WallTime& wt);  // program_started once per run
+    // Logs the end of a program run after `last` left it, unless other zones of the run still water or wait.
+    void note_finished(const RunItem& last, const char* reason, uint64_t now, const WallTime& wt);
     uint16_t open_program() const;
     void enter_fault(const std::string& code, const std::string& detail, uint64_t now, const WallTime& wt);
     void raise(const std::string& code, Severity sev, const std::string& detail, uint64_t now, const WallTime& wt,
