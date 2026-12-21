@@ -113,7 +113,18 @@
     const v = v4 + (Math.min(ua, 20000) - 4000) * (v20 - v4) / 16000 + off;
     return (s.type === 'pressure' ? Math.max(v, v4) : v) / k.per;
   }
-  function tzName() { return (S.status && S.status.time && S.status.time.tz) || undefined; }
+  // The time zone of the controller, or undefined (= the zone of the browser) when Intl does not know its name: the
+  // name is free text in the configuration, the controller itself only uses the POSIX rule.
+  let tzKnown = { name: '', ok: false };
+  function tzName() {
+    const name = (S.status && S.status.time && S.status.time.tz) || '';
+    if (name !== tzKnown.name) {
+      let ok = true;
+      try { new Intl.DateTimeFormat('en-GB', { timeZone: name }); } catch (e) { ok = false; }
+      tzKnown = { name, ok };
+    }
+    return tzKnown.ok ? name : undefined;
+  }
   let fmtCache = { key: '', f: null };  // Intl.DateTimeFormat construction is expensive (history rows)
   function fmtTime(utc) {
     if (!utc) return '—';
@@ -244,7 +255,9 @@
       S.online = true;
       S.status = r.data;
       S.statusAt = Date.now();
-      if (S.cfg && r.data.revision !== S.cfgRev && !S.dirty) {
+      if (!S.cfg) {  // the request at start failed: try again until the views have something to show
+        if (await loadConfig()) { render(); return; }
+      } else if (r.data.revision !== S.cfgRev && !S.dirty) {
         await loadConfig();
         // Changed elsewhere (server, another browser): an untouched editor copy would overwrite it on the next save.
         if (S.edit && !S.dirty) { S.edit = null; if (EDIT_TABS.includes(S.tab)) { render(); return; } }
@@ -430,9 +443,13 @@
     // Mode card
     const modeBody = h('div', { class: 'modes' });
     const modeCard = h('section', { class: 'card' }, h('h2', { text: t('dash.mode') }), modeBody);
+    // Rebuilt only when something changed: a poll every second would take the button away under the finger or the focus.
+    let modeShown = null;
     const upMode = () => {
-      clear(modeBody);
       const m = S.status ? S.status.mode : '';
+      if (m === modeShown) return;
+      modeShown = m;
+      clear(modeBody);
       const btn = (mode, label) => h('button', { class: 'btn' + (m === mode ? ' sel' : ''), text: t(label), onclick: async () => {
         if (mode === 'auto' && !confirm(t('arm.confirm_auto'))) return;
         await cmd('POST', 'arm', { mode });
@@ -469,9 +486,13 @@
     // Alarms
     const alBody = h('div');
     const alCard = h('section', { class: 'card' }, h('h2', { text: t('dash.alarms') }), alBody);
+    let alarmsShown = null;
     const upAlarms = () => {
-      clear(alBody);
       const al = (S.status && S.status.alarms) || [];
+      const key = JSON.stringify(al);
+      if (key === alarmsShown) return;
+      alarmsShown = key;
+      clear(alBody);
       if (!al.length) { alBody.append(h('p', { class: 'muted', text: t('alarm.none') })); return; }
       const ul = h('ul', { class: 'list' });
       for (const a of al) {
@@ -766,7 +787,7 @@
   }
   const EDIT_TABS = ['config', 'rs485'];
   function startEdit() {
-    if (!S.edit) { S.edit = JSON.parse(JSON.stringify(S.cfg)); S.dirty = false; }
+    if (!S.edit) { S.edit = clone(S.cfg); S.editRev = S.cfgRev; S.dirty = false; }
     dirtyEl = h('span', { class: 'badge warn', text: t('cfg.unsaved'), hidden: !S.dirty });
     return S.edit;
   }
@@ -782,7 +803,9 @@
   async function saveConfig() {
     const hadErrors = !!S.cfgErrors;  // a new attempt replaces the old list, as before the split
     S.cfgErrors = null;
-    const r = await api('PUT', 'config', { expected_revision: S.cfgRev, config: S.edit });
+    // The revision the edit started from, not the newest one known: S.cfg may have been read again since then, and
+    // changes made elsewhere must end in a conflict instead of being overwritten.
+    const r = await api('PUT', 'config', { expected_revision: S.editRev, config: S.edit });
     if (r.ok) {
       toast(r.data.persisted ? t('cfg.saved', { rev: r.data.revision }) : t('cfg.not_persisted'), !r.data.persisted);
       await loadConfig();
@@ -832,15 +855,18 @@
       } }),
       h('label', { class: 'btn' }, t('cfg.import'), h('input', { type: 'file', accept: 'application/json', hidden: true, onchange: async (e) => {
         const f = e.target.files[0];
-        if (!f || f.size > 24576) { toast(t('err.payload_too_large'), true); return; }
+        // The exported file is indented; the limit applies to the compact form that is sent and stored.
+        const tooLarge = (bytes, max) => { if (bytes > max) toast(t('err.payload_too_large'), true); return bytes > max; };
+        if (!f || tooLarge(f.size, 262144)) return;
         try {
           const c = JSON.parse(await f.text());
+          if (tooLarge(new Blob([JSON.stringify(c)]).size, 24576)) return;
           const ok = c && typeof c === 'object' && !Array.isArray(c) &&
             ['zones', 'programs', 'inputs'].every((k) => Array.isArray(c[k])) &&
             ['limits', 'master', 'mqtt'].every((k) => c[k] && typeof c[k] === 'object');
           if (!ok) { toast(t('err.invalid_config'), true); return; }
           if (!adoptSensors(c)) return;
-          S.edit = c; S.dirty = true; S.cfgErrors = null; render();
+          S.edit = c; S.editRev = S.cfgRev; S.dirty = true; S.cfgErrors = null; render();
         } catch (err) { toast(t('err.bad_json'), true); }
       } })),
       h('button', { class: 'btn danger', text: t('cfg.reset'), onclick: async () => {
@@ -1107,16 +1133,20 @@
     const addModule = (address) => { rs.modules.push(newModule(address)); markDirty(); render(); };
     // Saves one change at once, on top of the stored configuration; unsaved edits in the form get it too and stay unsaved.
     const saveNow = async (change, done) => {
-      if (!S.dirty) await loadConfig();  // with unsaved edits a change made elsewhere must still end in a conflict
-      const next = JSON.parse(JSON.stringify(S.cfg));
+      if (!S.dirty) {  // with unsaved edits a change made elsewhere must still end in a conflict
+        await loadConfig();
+        if (S.editRev !== S.cfgRev) { S.edit = clone(S.cfg); S.editRev = S.cfgRev; }
+      }
+      const next = clone(S.cfg), base = S.cfgRev;
       for (const x of [next, S.edit]) {
         if (!x) continue;
         change(x.rs485, x.sensors);
       }
-      const r = await api('PUT', 'config', { expected_revision: S.cfgRev, config: next });
+      const r = await api('PUT', 'config', { expected_revision: base, config: next });
       if (!r.ok) { markDirty(); toast(errText(r), true); render(); return; }  // the change is in the form: Save tries again
       await loadConfig();
       if (!S.dirty) S.edit = null;
+      else if (S.editRev === base) S.editRev = r.data.revision;  // the unsaved edits contain this change too
       toast(done); render();
     };
     // New modules all answer at the factory address, so the controller moves each one to a free address (ADR-056). It
