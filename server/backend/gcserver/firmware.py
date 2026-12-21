@@ -282,9 +282,6 @@ async def precheck(mgr, db: Database, device_id: str, image_id: int) -> tuple[di
         return None, {"error": "image_not_verified"}
     if img["kind"] != "controller":
         return None, {"error": "not_ota_image", "kind": img["kind"]}
-    job = mgr.fw_jobs.get(device_id)
-    if job and job.get("state") == "uploading":
-        return None, {"error": "update_in_progress"}
     rest = mgr.rest_client(device_id)
     if rest is None:
         return None, {"error": "rest_not_configured"}
@@ -301,14 +298,36 @@ async def precheck(mgr, db: Database, device_id: str, image_id: int) -> tuple[di
     except (DeviceUnreachable, DeviceNoAnswer) as e:
         return None, {"error": "device_unreachable", "detail": str(e)}
     return {"image_id": image_id, "version": img["version"], "sha256": img["sha256"], "filename": img["filename"],
-            "from_version": str((info.body.get("device") or {}).get("fw_version", ""))[:32]}, None
+            "from_version": str((info.body.get("device") or {}).get("fw_version", ""))[:32],
+            "boot_id": str(body.get("boot_id", ""))[:16]}, None
+
+
+NOT_CONFIRMED = "firmware_not_confirmed"
+CONFIRM_TIMEOUT_S = 900  # the controller decides within 3 minutes of its start; the rest is for the network and the sync
+
+
+def new_job(spec: dict) -> dict:
+    return {"state": "uploading", "version": spec["version"], "from_version": spec["from_version"],
+            "image_id": spec["image_id"], "started": int(time.time()), "error": "", "detail": ""}
+
+
+def trial_result(job: dict | None, boot_before: str, boot_id: str, fw_version: str, event: dict | None = None) -> str | None:
+    """How the trial start of a sent image ended: "" confirmed, an error code, None = not known yet. The controller
+    confirms a new version after about a minute (event ota_confirmed) or goes back to the previous one: on its own
+    (ota_rollback) or, without any event, when it restarts before that (ADR-032, ADR-059)."""
+    if not job or (job["state"] != "restarting" and job["error"] != NOT_CONFIRMED):
+        return None
+    if event is not None:
+        ours = str(event.get("detail", "")) == job["version"] and event.get("boot_id") != boot_before
+        return {"ota_confirmed": "", "ota_rollback": "firmware_rolled_back"}.get(str(event.get("code", ""))) if ours else None
+    back = job["from_version"] and fw_version == job["from_version"] != job["version"]
+    return "firmware_rolled_back" if back and boot_id and boot_id != boot_before else None
 
 
 async def upload(mgr, data_dir: Path, device_id: str, spec: dict, user: dict | None) -> None:
     """Background job: sends the image; the controller answers only after validating and activating it."""
-    job = {"state": "uploading", "version": spec["version"], "from_version": spec["from_version"],
-           "image_id": spec["image_id"], "started": int(time.time()), "error": "", "detail": ""}
-    mgr.fw_jobs[device_id] = job
+    job = mgr.fw_jobs[device_id] = new_job(spec)
+    mgr.fw_boot[device_id] = spec["boot_id"]
     mgr.hub.publish("firmware_job", {"device_id": device_id, **job})
     rest = mgr.rest_client(device_id)
     try:

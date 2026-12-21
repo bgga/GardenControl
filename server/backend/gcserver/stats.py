@@ -6,7 +6,7 @@ import json
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .db import Database
+from .db import Database, Reader
 
 
 def tz_or_utc(name: str | None) -> ZoneInfo | timezone:
@@ -29,7 +29,7 @@ def _bucket(ts: int, group: str, tz) -> str | None:
     return d.strftime("%Y-%m-%d")
 
 
-def stats(db: Database, t_from: int, t_to: int, group: str, device_id: str | None, tz_name: str) -> dict:
+def stats(db: Database | Reader, t_from: int, t_to: int, group: str, device_id: str | None, tz_name: str) -> dict:
     tz = tz_or_utc(tz_name)
     price = db.get_setting("water_price_per_m3", None)
     currency = db.get_setting("currency", "PLN")
@@ -86,7 +86,7 @@ def _round(d: dict) -> dict:
     return {k: (round(v, 2) if isinstance(v, float) else v) for k, v in d.items()}
 
 
-def _zone_names(db: Database) -> dict[tuple[str, int], str]:
+def _zone_names(db: Database | Reader) -> dict[tuple[str, int], str]:
     out = {}
     for r in db.q("SELECT device_id, reported_config FROM devices WHERE reported_config IS NOT NULL"):
         try:

@@ -1,20 +1,23 @@
 import { History as HistoryIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { api, ApiError } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { EmptyState, StatusDot, type Tone } from "@/components/Kit";
+import { LoadError } from "@/components/LoadError";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 
-interface Ev { device_id: string; seq: number; utc: number | null; type: string; origin: string; zone_id: number | null; program_id: number | null; value: number | null; code: string; detail: string }
+interface Ev { device_id: string; epoch: number; seq: number; utc: number | null; type: string; origin: string; zone_id: number | null; program_id: number | null; value: number | null; code: string; detail: string }
 const TYPES = ["", "zone_started", "zone_stopped", "program_started", "program_finished", "program_skipped", "mode_changed", "stop_all", "alarm_raised", "alarm_cleared", "config_applied", "boot", "command_rejected"];
 const PAGE = 100;
+const MAX_PAGE = 500; // the server's limit
+const rowKey = (e: Ev) => `${e.device_id}-${e.epoch}-${e.seq}`;
 
 /** Category colour of a controller event (paired with its translated name, never colour alone). */
 function eventTone(type: string): Tone {
@@ -35,16 +38,38 @@ export function HistoryPage() {
   const [rows, setRows] = useState<Ev[]>([]);
   const [more, setMore] = useState(false);
   const gaps = useApi<{ gaps: unknown[] }>(`history/gaps${dev ? `?device_id=${dev}` : ""}`);
-  const load = async (offset: number) => {
-    const q = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
+  const [error, setError] = useState<ApiError | null>(null);
+  const [loading, setLoading] = useState(false);
+  const seq = useRef(0);
+  const shown = useRef("");
+  const load = async (offset: number, limit = PAGE) => {
+    const my = ++seq.current; // answers may arrive in another order than the questions
+    const q = new URLSearchParams({ limit: String(limit), offset: String(offset) });
     if (dev) q.set("device_id", dev);
     if (type) q.set("type", type);
-    const r = await api.get<{ events: Ev[] }>(`events?${q}`);
-    setRows((prev) => (offset ? [...prev, ...r.events] : r.events));
-    setMore(r.events.length === PAGE);
+    setLoading(true);
+    try {
+      const r = await api.get<{ events: Ev[] }>(`events?${q}`);
+      if (my !== seq.current) return;
+      shown.current = `${dev}|${type}`;
+      setRows((prev) => {
+        if (!offset) return r.events;
+        const known = new Set(prev.map(rowKey)); // new events move the pages
+        return [...prev, ...r.events.filter((e) => !known.has(rowKey(e)))];
+      });
+      setMore(r.events.length === limit);
+      setError(null);
+    } catch (e) {
+      if (my !== seq.current) return;
+      setError(e instanceof ApiError ? e : new ApiError(0, { error: "network" }));
+      if (shown.current !== `${dev}|${type}`) setRows([]); // rows of another filter would be a wrong answer
+    } finally {
+      if (my === seq.current) setLoading(false);
+    }
   };
   useEffect(() => {
-    load(0).catch(() => {});
+    // A new event reloads what is shown, including the pages added with "more".
+    load(0, shown.current === `${dev}|${type}` ? Math.min(MAX_PAGE, Math.max(PAGE, rows.length)) : PAGE);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dev, type, tick]);
   return (
@@ -67,6 +92,7 @@ export function HistoryPage() {
           ))}
         </Select>
       </div>
+      <LoadError q={{ data: rows.length ? rows : null, error, loading, reload: () => load(0) }} />
       {!!gaps.data?.gaps.length && <Alert kind="warn">{t("hist.gaps", { n: gaps.data.gaps.length })}</Alert>}
       <Card>
         <CardContent className="pt-3">
@@ -84,7 +110,7 @@ export function HistoryPage() {
             </THead>
             <TBody>
               {rows.map((e) => (
-                <TR key={`${e.device_id}-${e.seq}`}>
+                <TR key={rowKey(e)}>
                   <TD className="whitespace-nowrap">{e.utc ? dateTime(e.utc, lang) : <span className="text-muted-foreground">{t("hist.unknown_time")}</span>}</TD>
                   <TD>{devices.get(e.device_id)?.name ?? e.device_id}</TD>
                   <TD title={e.type}>
@@ -104,9 +130,9 @@ export function HistoryPage() {
               ))}
             </TBody>
           </Table>
-          {rows.length === 0 && <EmptyState icon={HistoryIcon} title={t("common.none")} />}
+          {rows.length === 0 && !error && !loading && <EmptyState icon={HistoryIcon} title={t("common.none")} />}
           {more && (
-            <Button variant="outline" className="mt-3" onClick={() => load(rows.length)}>
+            <Button variant="outline" className="mt-3" onClick={() => load(rows.length)} disabled={loading}>
               {t("hist.more")}
             </Button>
           )}

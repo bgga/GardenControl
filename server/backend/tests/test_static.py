@@ -53,5 +53,7 @@ def test_spa_routes_fall_back_to_index(client):
 ])
 def test_never_serves_outside_the_ui_directory(client, path):
     r = client.get(path)
-    assert r.status_code == 200
-    assert r.text == "INDEX"
+    if path.startswith("/assets/"):  # a missing script is an error, not the page (audit S-9)
+        assert r.status_code == 404 and r.json() == {"error": "not_found"}
+    else:
+        assert r.status_code == 200 and r.text == "INDEX"

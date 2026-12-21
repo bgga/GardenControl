@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n";
 import { store, useStore } from "@/lib/store";
 import type { CommandResult, Notification, ServerAlarm } from "@/lib/types";
 import { EmptyState } from "@/components/Kit";
+import { LoadError } from "@/components/LoadError";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,8 +21,9 @@ export function AlarmsPage() {
   const devices = useStore((s) => s.devices);
   const user = useStore((s) => s.user);
   const tick = useStore((s) => s.unread);
+  const alarmTick = useStore((s) => s.alarmTick);
   const [scope, setScope] = useState<"1" | "0">("1");
-  const al = useApi<{ alarms: ServerAlarm[] }>(`alarms?active=${scope}`, [tick, scope]);
+  const al = useApi<{ alarms: ServerAlarm[] }>(`alarms?active=${scope}`, [alarmTick]);
   const no = useApi<{ notifications: Notification[]; unread: number }>("notifications?limit=100", [tick]);
   const ack = async (a: ServerAlarm) => {
     try {
@@ -33,8 +35,12 @@ export function AlarmsPage() {
     }
   };
   const markRead = async () => {
-    await api.post("notifications/read", { all: true });
-    store.setUnread(0);
+    try {
+      await api.post("notifications/read", { all: true });
+      store.setUnread(0);
+    } catch (e) {
+      store.toast("error", errorText(lang, e));
+    }
     no.reload();
   };
   return (
@@ -44,6 +50,8 @@ export function AlarmsPage() {
         <Tabs<"1" | "0"> value={scope} onChange={setScope} items={[{ value: "1", label: t("al.active") }, { value: "0", label: t("al.history") }]} />
       </div>
       <Alert>{t("al.ack_note")}</Alert>
+      <LoadError q={al} />
+      <LoadError q={no} />
       <Card>
         <CardContent className="pt-4">
           <Table>

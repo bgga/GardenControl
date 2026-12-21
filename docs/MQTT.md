@@ -33,6 +33,7 @@ Baza: `B = <base_topic>/<device_id>` (np. `gardencontrol/gc-a1b2c3`).
 | `B/cmd/#` | subskr. | — | polecenia (niżej) |
 | `homeassistant/status` | subskr. | — | `online` od HA → ponowna publikacja discovery i stanu |
 | `homeassistant/sensor/<device_id>_sensor/+/config` | subskr. | — | od 0.6.0-rc.5: własne encje czujników pozostawione na brokerze; nieznane są kasowane |
+| `homeassistant/binary_sensor/<device_id>/+/config`, `homeassistant/select/<device_id>/+/config` | subskr. | — | od 0.6.0-rc.7: to samo dla sekcji, programów, wejścia deszczu i wyboru trybu |
 
 Utrata wiadomości (od 0.5.0, ADR-044): gdy esp-mqtt usunie z kolejki wiadomość, której nie zdążył wysłać (starszą
 niż 30 s), sterownik najwyżej raz na 10 s wysyła ponownie `B/state`, `B/meta` i stany wszystkich sekcji i programów.
@@ -84,7 +85,8 @@ Publikowane (retained, QoS1) pod `homeassistant/<component>/<device_id>/<object>
 - `select`: tryb — **tylko** gdy `allow_arm=true`.
 - Brak encji `switch` dla przekaźników (ADR-010).
 
-Po zmianie konfiguracji encje usuniętych sekcji/programów są czyszczone (pusty retained payload).
+Po zmianie konfiguracji encje usuniętych sekcji/programów są czyszczone (pusty retained payload), a od 0.6.0-rc.7 także ich tematy
+stanu. Jeśli usunięto je bez połączenia z brokerem, sterownik zrobi to przy następnym połączeniu, także po restarcie.
 
 ### Czujniki (od 0.6.0-rc.5, ADR-057)
 Każdy skonfigurowany czujnik 4–20 mA ma encję `sensor` na tym samym urządzeniu, pod

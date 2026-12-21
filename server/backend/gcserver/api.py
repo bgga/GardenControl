@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+import math
 import os
 import tempfile
 import time
@@ -13,6 +14,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
@@ -38,6 +40,14 @@ class ApiError(Exception):
 
 async def api_error_handler(_request: Request, exc: ApiError) -> JSONResponse:
     return JSONResponse({"error": exc.code, **exc.extra}, status_code=exc.status)
+
+
+async def invalid_request_handler(_request: Request, exc: Exception) -> JSONResponse:
+    """Input that does not fit the model or the database. The rejected value is not repeated in the answer: it may be a
+    password, or a number JSON cannot express."""
+    detail = [{"loc": [str(x) for x in e["loc"]], "type": e["type"]} for e in exc.errors()] \
+        if isinstance(exc, RequestValidationError) else [{"loc": [], "type": type(exc).__name__}]
+    return JSONResponse({"error": "invalid_request", "detail": detail}, status_code=422)
 
 
 def ctx(request: Request):
@@ -70,7 +80,8 @@ def require(role: str):
         if u is None:
             raise ApiError(401, "unauthorized")
         if request.method not in ("GET", "HEAD", "OPTIONS"):
-            if not hmac.compare_digest(request.headers.get("x-csrf-token", ""), u["csrf"]):
+            # As bytes: compare_digest() refuses text with characters outside ASCII.
+            if not hmac.compare_digest(request.headers.get("x-csrf-token", "").encode("utf-8", "replace"), u["csrf"].encode()):
                 raise ApiError(403, "csrf")
         if ROLE_RANK[u["role"]] < ROLE_RANK[role]:
             raise ApiError(403, "forbidden", required=role)
@@ -151,6 +162,7 @@ class CommandIn(BaseModel):
 class DraftIn(BaseModel):
     base_revision: int = Field(ge=0)
     config: dict
+    base_config: dict | None = None  # what the edit started from: lets an outdated edit be kept as a conflict
 
 
 class ZoneMetaIn(BaseModel):
@@ -390,9 +402,8 @@ async def device_patch(device_id: str, body: DevicePatch, request: Request, u: d
     if body.name:
         c.db.x("UPDATE devices SET name=? WHERE device_id=?", (body.name, device_id))
         c.db.audit("device_renamed", u, device_id, body.name)
-    s = c.manager.summary(device_id)
-    c.hub.publish("device", s)
-    return s
+    c.manager.publish_device(device_id)
+    return c.manager.summary(device_id)
 
 
 @router.delete("/devices/{device_id}")
@@ -458,16 +469,19 @@ async def device_config(device_id: str, request: Request, _u: dict = Depends(vie
 async def draft_save(device_id: str, body: DraftIn, request: Request, u: dict = Depends(admin)):
     c = ctx(request)
     _dev_or_404(c, device_id)
-    if len(json.dumps(body.config)) > 24 * 1024:
-        raise ApiError(413, "payload_too_large")
+    try:
+        if any(len(json.dumps(x, allow_nan=False)) > 24 * 1024 for x in (body.config, body.base_config)):
+            raise ApiError(413, "payload_too_large")
+    except ValueError:  # NaN or Infinity: no controller could read it
+        raise ApiError(422, "invalid_draft") from None
     inv = json.loads(c.manager.device_row(device_id)["reported_inventory"] or "{}")
     errors = sensors.config_errors(body.config, (inv.get("hard_limits") or {}).get("max_sensors", 8))
     if errors:
         raise ApiError(422, "invalid_draft", fields=errors[:32])
-    r = c.manager.save_draft(device_id, body.config, body.base_revision, u)
+    r = c.manager.save_draft(device_id, body.config, body.base_revision, u, body.base_config)
     if "error" in r:
         raise ApiError(409, r.pop("error"), **r)
-    c.hub.publish("device", c.manager.summary(device_id))
+    c.manager.publish_device(device_id)
     return r
 
 
@@ -488,7 +502,7 @@ async def draft_rebase(device_id: str, request: Request, u: dict = Depends(admin
     r = c.manager.rebase_draft(device_id, u)
     if "error" in r:
         raise ApiError(409, r.pop("error"))
-    c.hub.publish("device", c.manager.summary(device_id))
+    c.manager.publish_device(device_id)
     return r
 
 
@@ -496,8 +510,10 @@ async def draft_rebase(device_id: str, request: Request, u: dict = Depends(admin
 async def draft_discard(device_id: str, request: Request, u: dict = Depends(admin)):
     c = ctx(request)
     _dev_or_404(c, device_id)
-    c.manager.discard_draft(device_id, u)
-    c.hub.publish("device", c.manager.summary(device_id))
+    r = c.manager.discard_draft(device_id, u)
+    if "error" in r:
+        raise ApiError(409, r.pop("error"))
+    c.manager.publish_device(device_id)
     return {"ok": True}
 
 
@@ -572,7 +588,13 @@ async def stats_ep(request: Request, t_from: int = 0, t_to: int = 0, group: str 
     t_from = t_from or t_to - 30 * 86400
     if not (0 <= t_from < t_to <= TS_MAX):
         raise ApiError(422, "range")
-    return stats.stats(c.db, t_from, t_to, group, device_id or None, c.db.get_setting("timezone", "Europe/Warsaw"))
+    tz = c.db.get_setting("timezone", "Europe/Warsaw")
+
+    def read() -> dict:
+        with c.db.reader() as db:
+            return stats.stats(db, t_from, t_to, group, device_id or None, tz)
+
+    return await asyncio.to_thread(read)
 
 
 @router.get("/devices/{device_id}/sensors/{sensor_id}/history")
@@ -586,7 +608,12 @@ async def sensor_history(device_id: str, sensor_id: int, request: Request, t_fro
         raise ApiError(422, "range")
     names = {zid: z["name"] for zid, z in c.manager.zone_names(device_id).items()}
     now_is = next(((s["type"], s["unit"]) for s in c.manager.summary(device_id)["sensors"] if s["id"] == sensor_id), None)
-    return sensors.history(c.db, device_id, sensor_id, t_from, t_to, names, now_is, series)
+
+    def read() -> dict:
+        with c.db.reader() as db:
+            return sensors.history(db, device_id, sensor_id, t_from, t_to, names, now_is, series)
+
+    return await asyncio.to_thread(read)
 
 
 @router.get("/calendar")
@@ -614,13 +641,13 @@ async def alarm_ack(alarm_id: int, request: Request, u: dict = Depends(operator)
     if a is None:
         raise ApiError(404, "not_found")
     if a["source"] == "server":
-        c.db.x("UPDATE alarms SET acked=1 WHERE id=?", (alarm_id,))
+        c.manager.write_alarms("UPDATE alarms SET acked=1 WHERE id=?", (alarm_id,))
         c.db.audit("alarm_ack", u, a["device_id"], a["code"])
         return {"ok": True}
     if a["cleared_at"] is not None:
         # The controller no longer lists this alarm (its alarm list lives in RAM and a restart empties it), so there
         # is nothing to acknowledge there: forwarding would only return not_found and the record would stay open.
-        c.db.x("UPDATE alarms SET acked=1 WHERE id=?", (alarm_id,))
+        c.manager.write_alarms("UPDATE alarms SET acked=1 WHERE id=?", (alarm_id,))
         c.db.audit("alarm_ack", u, a["device_id"], f"{a['code']} cleared_on_device")
         return {"ok": True}
     # Device alarms are acknowledged on the controller (acknowledging never arms it).
@@ -683,7 +710,7 @@ async def settings_put(body: SettingsIn, request: Request, u: dict = Depends(adm
     c = ctx(request)
     try:
         ZoneInfo(body.timezone)
-    except (ZoneInfoNotFoundError, ValueError):
+    except (ZoneInfoNotFoundError, ValueError, OSError):  # OSError: "Europe" is a directory of the database
         raise ApiError(422, "timezone") from None
     n = body.notifications
     url = str(n.get("webhook_url", "") or "")
@@ -702,6 +729,8 @@ async def settings_put(body: SettingsIn, request: Request, u: dict = Depends(adm
                 raise ValueError("longitude")
         for k in ("reference_et0_mm", "rain_skip_mm", "frost_c"):
             w[k] = float(w[k])
+        if not all(math.isfinite(v) for v in w.values() if isinstance(v, float)):
+            raise ValueError("not a number")
         w["enabled"] = bool(w["enabled"])
     except (TypeError, ValueError):
         raise ApiError(422, "weather") from None
@@ -742,14 +771,17 @@ async def weather_drafts(body: WeatherDraftsIn, request: Request, u: dict = Depe
             out[dev] = "no_reported_config"
             continue
         d = c.db.one("SELECT config, base_revision FROM config_drafts WHERE device_id=?", (dev,))
-        if d and d["base_revision"] == row["reported_revision"]:
+        if d and d["base_revision"] != row["reported_revision"]:
+            out[dev] = "draft_conflict"  # someone's edit waits for a decision: never replace it (audit S-12)
+            continue
+        if d:
             cfg, base = json.loads(d["config"]), d["base_revision"]
         else:
             cfg, base = json.loads(row["reported_config"]), row["reported_revision"]
         cfg["adjust_pct"] = body.adjust_pct
         r = c.manager.save_draft(dev, cfg, base, u)
         out[dev] = "draft_saved" if r.get("ok") else r.get("error", "error")
-        c.hub.publish("device", c.manager.summary(dev))
+        c.manager.publish_device(dev)
     return {"results": out}
 
 
@@ -840,6 +872,8 @@ async def backup_create(request: Request, secrets: int = 0, u: dict = Depends(ad
 async def backup_download(name: str, request: Request, u: dict = Depends(admin)):
     c = ctx(request)
     d = backup.backups_dir(c.settings.data_dir)
+    if "\0" in name:
+        raise ApiError(404, "not_found")
     p = (d / name).resolve()
     if p.parent != d.resolve() or not p.name.startswith("gcserver-") or not p.exists():
         raise ApiError(404, "not_found")
@@ -922,14 +956,20 @@ async def firmware_send(device_id: str, body: FirmwareSend, request: Request, u:
     c = ctx(request)
     if c.manager.device_row(device_id) is None:
         raise ApiError(404, "not_found")
-    spec, err = await firmware.precheck(c.manager, c.db, device_id, body.image_id)
-    if err:
-        code = err.pop("error")
-        raise ApiError(404 if code == "not_found" else 409, code, **err)
-    if firmware.is_older(spec["version"], spec["from_version"]) and not body.allow_downgrade:
-        raise ApiError(409, "downgrade_not_confirmed", version=spec["version"], from_version=spec["from_version"])
-    c.manager.fw_jobs[device_id] = {"state": "uploading", "version": spec["version"], "from_version": spec["from_version"],
-                                    "started": int(time.time()), "error": "", "detail": ""}
+    # Reserved before the first await: a second click must not start a second upload (audit S-15).
+    if device_id in c.manager.fw_checking or c.manager.fw_jobs.get(device_id, {}).get("state") == "uploading":
+        raise ApiError(409, "update_in_progress")
+    c.manager.fw_checking.add(device_id)
+    try:
+        spec, err = await firmware.precheck(c.manager, c.db, device_id, body.image_id)
+        if err:
+            code = err.pop("error")
+            raise ApiError(404 if code == "not_found" else 409, code, **err)
+        if firmware.is_older(spec["version"], spec["from_version"]) and not body.allow_downgrade:
+            raise ApiError(409, "downgrade_not_confirmed", version=spec["version"], from_version=spec["from_version"])
+        c.manager.fw_jobs[device_id] = firmware.new_job(spec)
+    finally:
+        c.manager.fw_checking.discard(device_id)
     c.manager.spawn(firmware.upload(c.manager, c.settings.data_dir, device_id, spec, u), "firmware_upload")
     c.db.audit("firmware_send", u, device_id, spec["version"])
     return {"ok": True, "job": c.manager.fw_jobs[device_id]}
@@ -987,6 +1027,7 @@ CALENDAR_MAX_DAYS = 400
 TS_MAX = 4102444800  # 2100-01-01
 WS_RECHECK_S = 5   # a revoked session (logout, disabled/deleted user, password change, expiry) loses the feed
 WS_PING_S = 25
+WS_SEND_TIMEOUT_S = 20  # a client that takes nothing for this long is closed; it connects again and reloads
 
 
 async def ws_endpoint(websocket: WebSocket) -> None:
@@ -1034,9 +1075,9 @@ async def ws_endpoint(websocket: WebSocket) -> None:
                 if t - last_sent < WS_PING_S:
                     continue
                 msg = json.dumps({"type": "ping", "data": int(time.time())})
-            await websocket.send_text(msg)
+            await asyncio.wait_for(websocket.send_text(msg), timeout=WS_SEND_TIMEOUT_S)
             last_sent = t
-    except (WebSocketDisconnect, RuntimeError):
+    except (WebSocketDisconnect, RuntimeError, asyncio.TimeoutError):
         pass
     finally:
         c.hub.unsubscribe(q)

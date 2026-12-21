@@ -7,8 +7,9 @@ import json
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 SCHEMA_VERSION = 4
 
@@ -249,6 +250,8 @@ class Database:
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.execute("PRAGMA synchronous=NORMAL")
         self.migrate()
+        # Not a migration: an index changes nothing for an older server, so going back stays possible.
+        self.conn.execute("CREATE INDEX IF NOT EXISTS events_by_time ON events(COALESCE(utc, received_at) DESC, seq DESC)")
         try:
             path.chmod(0o600)
         except OSError:
@@ -283,6 +286,17 @@ class Database:
         with self._lock:
             return self.conn.execute(sql, tuple(args))
 
+    @contextmanager
+    def reader(self) -> Iterator["Reader"]:
+        """A connection of its own for one long query in a worker thread: with the shared one, its lock would stop the
+        event loop (MQTT, STOP) until the query is done (audit S-22). WAL lets it read beside the writes."""
+        conn = sqlite3.connect(f"file:{self.path}?mode=ro", uri=True, timeout=10)
+        try:
+            conn.row_factory = sqlite3.Row
+            yield Reader(conn)
+        finally:
+            conn.close()
+
     def tx(self) -> "_Tx":
         return _Tx(self)
 
@@ -311,20 +325,46 @@ class Database:
             src.close()
 
 
+class Reader:
+    """The reading half of Database on a connection of its own."""
+
+    def __init__(self, conn: sqlite3.Connection):
+        self.conn = conn
+
+    def q(self, sql: str, args: Iterable[Any] = ()) -> list[sqlite3.Row]:
+        return self.conn.execute(sql, tuple(args)).fetchall()
+
+    def one(self, sql: str, args: Iterable[Any] = ()) -> sqlite3.Row | None:
+        return self.conn.execute(sql, tuple(args)).fetchone()
+
+    get_setting = Database.get_setting
+
+
 class _Tx:
     def __init__(self, db: Database):
         self.db = db
 
     def __enter__(self) -> sqlite3.Connection:
         self.db._lock.acquire()
-        self.db.conn.execute("BEGIN IMMEDIATE")
+        try:
+            self.db.conn.execute("BEGIN IMMEDIATE")
+        except BaseException:
+            self.db._lock.release()  # __exit__ does not run: every other thread would wait for the lock forever
+            raise
         return self.db.conn
 
     def __exit__(self, exc_type, exc, tb) -> None:
+        conn = self.db.conn
         try:
-            self.db.conn.execute("COMMIT" if exc_type is None else "ROLLBACK")
+            if exc_type is None:
+                conn.execute("COMMIT")
         finally:
-            self.db._lock.release()
+            try:
+                # Also after a failed COMMIT (full disk). Some errors end the transaction by themselves.
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+            finally:
+                self.db._lock.release()
 
 
 def _split_sql(script: str) -> list[str]:

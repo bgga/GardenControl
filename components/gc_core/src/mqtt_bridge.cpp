@@ -95,6 +95,12 @@ void MqttBridge::on_connected(uint64_t now_ms) {
     // The retained entities of our own sensors: one that is no longer configured (removed while MQTT was down, followed
     // by a restart) is found here and cleared, see on_message().
     if (cfg_.discovery && sensors_) t_.subscribe(sensor_node() + "+/config", 1);
+    // The same for zones, programs and optional entities. One kind is enough to find them all: every zone and program has
+    // one binary_sensor. Asking for every entity would send up to 200 messages through the small receive buffer.
+    if (cfg_.discovery) {
+        t_.subscribe(own_node("binary_sensor") + "+/config", 1);
+        t_.subscribe(own_node("select") + "+/config", 1);
+    }
     subscribed_ms_ = now_ms;
     // Live event stream starts now; older events are fetched by the server over REST (history?since=).
     event_seq_ = log_ ? log_->last_seq() : 0;
@@ -153,6 +159,14 @@ void MqttBridge::on_message(const std::string& topic, const std::string& payload
         const auto& list = s->config->sensors;
         if (std::none_of(list.begin(), list.end(), [id](const SensorCfg& x) { return x.id == id; })) remove_sensor(id);
         return;
+    }
+    if (cfg_.discovery) {
+        for (const char* component : {"binary_sensor", "select"}) {
+            const std::string own = own_node(component);
+            if (topic.compare(0, own.size(), own) != 0) continue;
+            if (!payload.empty()) check_own_entity(topic);
+            return;
+        }
     }
     std::string prefix = base_ + "/cmd/";
     if (topic.compare(0, prefix.size(), prefix) != 0) return;
@@ -378,6 +392,58 @@ void MqttBridge::add_device(cJSON* o) const {
     jadd_str(o, "availability_topic", base_ + "/availability");
 }
 
+// "<own node>zone7_running/config" -> zone, 7
+static bool parse_item(const std::string& topic, const std::string& node, bool& zone, uint16_t& id) {
+    static const std::string kTail = "_running/config";
+    if (topic.size() <= node.size() + kTail.size() || topic.compare(0, node.size(), node) != 0 ||
+        topic.compare(topic.size() - kTail.size(), kTail.size(), kTail) != 0)
+        return false;
+    const std::string item = topic.substr(node.size(), topic.size() - node.size() - kTail.size());
+    for (const char* kind : {"zone", "program"}) {
+        const size_t n = std::strlen(kind);
+        if (item.compare(0, n, kind) != 0 || !parse_id(item.substr(n), id)) continue;
+        zone = kind[0] == 'z';
+        return true;
+    }
+    return false;
+}
+
+// A retained entity of this controller on the broker: cleared unless the configuration still has what it stands for.
+void MqttBridge::check_own_entity(const std::string& topic) {
+    const auto s = engine_.snapshot();
+    if (!s || !s->config) return;
+    const Config& c = *s->config;
+    bool zone = false;
+    uint16_t id = 0;
+    if (parse_item(topic, own_node("binary_sensor"), zone, id)) {
+        if (zone ? !c.zone(id) : !c.program(id)) remove_item(zone, id);
+        return;
+    }
+    const bool rain = std::any_of(c.inputs.begin(), c.inputs.end(), [](const InputCfg& i) {
+        return i.enabled && i.function == InputFunction::Rain;
+    });
+    if ((topic == disc_topic("binary_sensor", "rain") && !rain) ||
+        (topic == disc_topic("select", "mode_select") && !cfg_.allow_arm))
+        discovery_queue_.emplace_back(topic, std::string());
+}
+
+// Everything publish_discovery() announces for one zone or program, and its retained state.
+void MqttBridge::remove_item(bool zone, uint16_t id) {
+    const std::string pre = (zone ? "zone" : "program") + std::to_string(id) + "_";
+    std::set<std::string> topics = {disc_topic("binary_sensor", pre + "running"), disc_topic("button", pre + "start"),
+                                    disc_topic("button", pre + "stop"),
+                                    disc_topic("sensor", pre + (zone ? "remaining" : "next_run"))};
+    if (zone) topics.insert(disc_topic("number", pre + "duration"));
+    remove_discovery(topics);
+    remove_item_state(zone, id);
+}
+
+void MqttBridge::remove_item_state(bool zone, uint16_t id) {
+    const std::string t = base_ + (zone ? "/zone/" : "/program/") + std::to_string(id) + "/state";
+    last_zone_state_.erase(t);
+    discovery_queue_.emplace_back(t, std::string());
+}
+
 void MqttBridge::publish_discovery(const Config& c) {
     const Names& N = c.language == "en" ? kEn : kPl;
     std::set<std::string> topics;
@@ -528,6 +594,11 @@ void MqttBridge::publish_discovery(const Config& c) {
         if (!topics.count(t)) gone.insert(t);
     }
     remove_discovery(gone);
+    for (const std::string& t : gone) {
+        bool zone = false;
+        uint16_t id = 0;
+        if (parse_item(t, own_node("binary_sensor"), zone, id)) remove_item_state(zone, id);
+    }
     discovery_topics_ = topics;
 }
 

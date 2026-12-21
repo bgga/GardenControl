@@ -127,6 +127,12 @@ Model w serwerze dla każdego sterownika: `reported` (`revision` + JSON z `GET c
 3. Dane wyłącznie serwerowe (wydatek sekcji l/min, powierzchnia, położenie na mapie, kolor, cena wody) nie trafiają do sterownika; klucz `(device_id, zone_id)`.
 4. Sekrety (hasło MQTT) nie są synchronizowane — w sterowniku są tylko do zapisu.
 
+Zasady projektu (od serwera 0.6.0-rc.4, ADR-060):
+
+- Projekt jest stosowany pojedynczo i w tym czasie nie można go zmienić (`apply_in_progress`).
+- Zapis projektu opartego na starszej rewizji: bez `base_config` → `409 stale_base`, z `base_config` (konfiguracja, od której zaczęto edycję) → projekt w stanie `conflict`, do porównania i decyzji użytkownika.
+- Przeniesienie projektu na nową wersję zostawia zmiany użytkownika, ale sekcje zmieniane tylko w panelu sterownika (`inputs`, `master`, `limits`, `network`, `mqtt`, `power_loss`, `rain`, `rs485`) bierze ze sterownika.
+
 ## 8. Synchronizacja historii
 
 Serwer przechowuje zdarzenia z kluczem unikalnym `(device_id, seq)` (wstawianie idempotentne) i `synced_seq` (najwyższy `seq` pobrany przez REST bez oczekującej luki).

@@ -43,8 +43,9 @@ class Hub:
             try:
                 q.put_nowait(msg)
             except asyncio.QueueFull:
+                # The queue is full, so the message that tells the sender loop to close needs room first. The backlog is
+                # worthless: the client reloads everything when it connects again (audit S-20).
                 self._clients.discard(q)
-                try:
-                    q.put_nowait(None)  # tells the sender loop to close
-                except asyncio.QueueFull:
-                    pass
+                while not q.empty():
+                    q.get_nowait()
+                q.put_nowait(None)

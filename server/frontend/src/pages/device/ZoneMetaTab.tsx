@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n";
 import { store } from "@/lib/store";
 import type { Device } from "@/lib/types";
 import { EmptyState } from "@/components/Kit";
+import { Loading } from "@/components/LoadError";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, UnitInput } from "@/components/ui/input";
@@ -20,7 +21,7 @@ export function ZoneMetaTab({ d, isAdmin }: { d: Device; isAdmin: boolean }) {
   const c = useApi<ConfigResp>(`devices/${d.device_id}/config`);
   const [edits, setEdits] = useState<Record<number, Partial<Row>>>({});
   const [saving, setSaving] = useState(false);
-  if (!c.data) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
+  if (!c.data) return <Loading q={c} />;
   const meta = c.data.zone_meta;
   const saved = (id: number): Row => {
     const m = meta[String(id)];

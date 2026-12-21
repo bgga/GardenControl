@@ -10,10 +10,11 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from . import __version__, backup, firmware, weather
-from .api import ApiError, api_error_handler, router, ws_endpoint
+from .api import ApiError, api_error_handler, invalid_request_handler, router, ws_endpoint
 from .db import Database, now
 from .hub import Hub
 from .manager import Manager
@@ -28,6 +29,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
        "form-action 'self'; manifest-src 'self'; worker-src 'self'")
 BODY_LIMIT = 1024 * 1024
+BACKUP_RETRY_S = 3600.0
 # Routes that stream their body and enforce their own, larger caps. Exact routes only: a prefix would also exempt JSON
 # routes below it, whose body FastAPI reads as a whole before it checks the session (audit S-3).
 UPLOAD_ROUTES = frozenset({("POST", "/api/firmware"), ("PUT", "/api/map/image"), ("POST", "/api/backups/restore")})
@@ -142,6 +144,9 @@ def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | No
     app = FastAPI(title="GardenControl Server", version=__version__, lifespan=lifespan, docs_url=None,
                   redoc_url=None, openapi_url="/api/openapi.json")
     app.add_exception_handler(ApiError, api_error_handler)
+    app.add_exception_handler(RequestValidationError, invalid_request_handler)
+    for exc in (OverflowError, UnicodeEncodeError):  # a number too large or text that is no text for the database
+        app.add_exception_handler(exc, invalid_request_handler)
     app.include_router(router)
     app.add_api_websocket_route("/api/ws", ws_endpoint)
 
@@ -184,6 +189,10 @@ def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | No
                 headers = {"Cache-Control": "no-cache"} if os.path.basename(target) in ("sw.js", "manifest.webmanifest") \
                     else {"Cache-Control": "public, max-age=31536000, immutable"} if "/assets/" in f"/{path}" else {}
                 return FileResponse(target, headers=headers)
+            if path.startswith("assets/"):
+                # A script of an older version, asked for by a page opened before the update. The page itself as the
+                # answer would be stored as that script by the browser (audit S-9).
+                return JSONResponse({"error": "not_found"}, status_code=404, headers={"Cache-Control": "no-store"})
             return FileResponse(index, headers={"Cache-Control": "no-cache"})
     return app
 
@@ -191,11 +200,12 @@ def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | No
 async def _maintenance(c: Ctx) -> None:
     """Daily automatic backup (with secrets, local volume only), retention purge, weather refresh."""
     last_backup = c.db.get_setting("last_auto_backup", 0) or 0
-    last_weather = 0.0
+    tried_backup = last_weather = None  # monotonic; it starts near zero with the host, so 0 is no "long ago"
     while True:
         await asyncio.sleep(60)
         try:
-            if now() - last_backup >= 86400:
+            if now() - last_backup >= 86400 and (tried_backup is None or time.monotonic() - tried_backup >= BACKUP_RETRY_S):
+                tried_backup = time.monotonic()
                 # Off the event loop: a large database must not stall MQTT, REST polling and STOP commands (B-12).
                 await asyncio.to_thread(backup.create, c.db, c.settings.data_dir, True, "auto")
                 await asyncio.to_thread(backup.prune, c.settings.data_dir, c.settings.backup_keep)
@@ -208,7 +218,11 @@ async def _maintenance(c: Ctx) -> None:
                     c.db.x("DELETE FROM runs WHERE ended_utc < ?", (cutoff,))
                     c.db.x("DELETE FROM notifications WHERE created_at < ?", (cutoff,))
                     c.db.x("DELETE FROM commands WHERE created_at < ?", (cutoff,))
-            if weather.config(c.db)["enabled"] and time.monotonic() - last_weather >= weather.REFRESH_S:
+        except Exception:
+            log.exception("daily backup or cleanup failed, next try in %.0f min", BACKUP_RETRY_S / 60)
+        try:
+            if weather.config(c.db)["enabled"] and (
+                    last_weather is None or time.monotonic() - last_weather >= weather.REFRESH_S):
                 last_weather = time.monotonic()
                 try:
                     await weather.fetch(c.db, c.weather_transport)

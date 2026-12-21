@@ -1,7 +1,7 @@
 // GardenControl Server PWA service worker.
 // Caches only the application shell (HTML, hashed assets, icons). API responses and the WebSocket are never
 // cached: controller state must always be live or visibly unavailable.
-const CACHE = "gc-shell-v3";
+const CACHE = "gc-shell-v4";
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -27,8 +27,11 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       caches.match(e.request).then(
         (hit) => hit || fetch(e.request).then((r) => {
-          const copy = r.clone();
-          if (r.ok) caches.open(CACHE).then((c) => c.put(e.request, copy));
+          // Never keep a page as a script: servers up to 0.6.0-rc.3 answered so for files of an older version.
+          if (r.ok && !(r.headers.get("content-type") || "").includes("text/html")) {
+            const copy = r.clone();
+            caches.open(CACHE).then((c) => c.put(e.request, copy));
+          }
           return r;
         }),
       ),

@@ -6,6 +6,40 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+## [0.6.0-rc.4] — nieopublikowana
+
+Reszta poprawek serwera po audycie ([raport](../docs/AUDIT_0.6.0-rc.6.md), etapy 3–6). Baza zostaje w schemacie 4.
+
+### Konfiguracja sterownika (ADR-060)
+- Edycja nie przepada, gdy konfiguracja w sterowniku zmieni się w trakcie. Zapis tworzy projekt w konflikcie, z porównaniem wersji,
+  a projekt w konflikcie da się dalej edytować (S-29).
+- Projekt przeniesiony na nową wersję da się zastosować także po zmianie sieci, MQTT lub RS485 w panelu sterownika (S-8).
+- Korekta pogodowa nie zastępuje projektu opartego na starszej konfiguracji i mówi, które sterowniki pominęła (S-12).
+- Projekt jest wysyłany raz, a zmian z tego czasu nie gubi (S-14).
+
+### Aktualizacja firmware
+- Serwer pokazuje, czy sterownik zatwierdził nową wersję, wrócił do poprzedniej czy milczy, i wysyła o tym powiadomienie (S-17).
+- Dwa kliknięcia nie uruchamiają dwóch wysłań (S-15).
+
+### Kopie zapasowe
+- Nieudana kopia nie zostawia pliku i nie wypiera dobrych (S-13). Kopia sprzed odtworzenia zawiera ostatnie zapisy (S-19).
+
+### Interfejs
+- Karta otwarta przed aktualizacją serwera pokazuje komunikat zamiast pustej strony, a nawigacja i STOP zostają (S-9).
+- Gdy danych nie da się wczytać, widać to razem z przyciskiem „Spróbuj ponownie”, a po powrocie połączenia wczytują się same. Wykres
+  i historia nie pokazują już danych innego czujnika lub filtra (S-29).
+- Lista alarmów odświeża się po każdej zmianie, także bez MQTT (S-28).
+
+### Naprawiono
+- Długie wykresy i statystyki nie zatrzymują reszty serwera (S-22). Zbyt wolna przeglądarka łączy się od nowa, zamiast stać
+  z nieaktualnym obrazem (S-20).
+- Usunięty sterownik nie wraca na listę (S-21). Lokalny STOP kończy ostrzeżenie o rozbieżności (S-23). Nowy token z pustą nazwą nie
+  kasuje nazwy sterownika (S-27).
+- Nieudany zapis do bazy nie blokuje następnych (S-25). Nietypowe dane dają błąd 4xx zamiast 500, a pogoda wczytuje się od razu po starcie
+  hosta (S-30).
+- Reguły dołączonego brokera obejmują encje czujników (S-10). Sprawdzone na Mosquitto 2.0.23. Działają po restarcie brokera.
+- `GC_BACKUP_KEEP`, `GC_SYNC_PERIOD_S` i `GC_RELEASES_REPO` z `.env` działają w Dockerze (S-26).
+
 ## [0.6.0-rc.3] — nieopublikowana
 
 Poprawki po audycie całego projektu ([raport](../docs/AUDIT_0.6.0-rc.6.md)). Baza zostaje w schemacie 4, firmware bez wymagań.

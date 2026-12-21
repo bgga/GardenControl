@@ -7,6 +7,7 @@ import { useApi, useTick } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 import { store, useStore } from "@/lib/store";
 import { EmptyState, PageHeader } from "@/components/Kit";
+import { Loading } from "@/components/LoadError";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
@@ -37,7 +38,7 @@ export function MapPage() {
   const [points, setPoints] = useState<Point[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const zones = useMemo(() => m.data?.zones ?? [], [m.data]);
-  if (!m.data) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
+  if (!m.data) return <Loading q={m} />;
   const current = zones.find((z) => zoneKey(z) === selected);
   const draw = (key: string) => {
     setDrawing(key);

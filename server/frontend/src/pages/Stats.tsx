@@ -5,6 +5,7 @@ import { useApi } from "@/lib/hooks";
 import { useT, type Lang } from "@/lib/i18n";
 import { Chart } from "@/components/Chart";
 import { EmptyState, StatCard } from "@/components/Kit";
+import { LoadError } from "@/components/LoadError";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -63,7 +64,7 @@ export function StatsPage() {
   const now = Math.floor(Date.now() / 1000);
   const days = Number(range);
   const group = range === "365" ? "month" : "day";
-  const s = useApi<Stats>(`stats?t_from=${now - days * 86400}&t_to=${now + 60}&group=${group}`, [range]);
+  const s = useApi<Stats>(`stats?t_from=${now - days * 86400}&t_to=${now + 60}&group=${group}`, [range], range);
   const d = s.data;
   const { minutesOpt, litersOpt, hasLiters } = useMemo(() => {
     const byKey = new Map((d?.series ?? []).map((x) => [x.bucket, x]));
@@ -93,6 +94,7 @@ export function StatsPage() {
           ]}
         />
       </div>
+      <LoadError q={s} />
       {d && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard icon={Repeat} label={t("stats.runs")} value={String(d.totals.runs)} />

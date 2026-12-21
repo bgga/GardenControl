@@ -2,6 +2,8 @@
 # Controllers: only their own namespace (publish state/meta/event/cmd_result, subscribe cmd/#).
 pattern readwrite gardencontrol/%u/#
 pattern readwrite homeassistant/+/%u/#
+# Entities of the 4-20 mA sensors have a node of their own (ADR-057).
+pattern readwrite homeassistant/+/%u_sensor/#
 pattern read homeassistant/status
 
 # Server: read everything of the controllers, publish only commands.

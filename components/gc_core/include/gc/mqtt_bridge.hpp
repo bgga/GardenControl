@@ -89,6 +89,13 @@ private:
     std::string sensor_topic(uint32_t id) const { return base_ + "/sensor/" + std::to_string(id) + "/state"; }
     std::string sensor_node() const { return cfg_.discovery_prefix + "/sensor/" + info_.device_id + "_sensor/"; }
     void remove_sensor(uint32_t id);
+    // Entities of the kinds that every zone, every program and the optional entities have (audit F-11).
+    std::string own_node(const char* component) const {
+        return cfg_.discovery_prefix + "/" + component + "/" + info_.device_id + "/";
+    }
+    void check_own_entity(const std::string& topic);
+    void remove_item(bool zone, uint16_t id);
+    void remove_item_state(bool zone, uint16_t id);
     void resend_sensors();
     void drop_queued_entities();
     // Called with mu_ held through `lk`; the lock is released while waiting for the engine.

@@ -28,8 +28,10 @@ export function WeatherCard({ compact }: { compact?: boolean }) {
     setBusy(true);
     try {
       const ids = [...devices.values()].filter((d) => d.adopted && d.rest_configured).map((d) => d.device_id);
-      await api.post("weather/drafts", { device_ids: ids, adjust_pct: sug.adjust_pct });
-      store.toast("ok", t("weather.drafts_done"));
+      const r = await api.post<{ results: Record<string, string> }>("weather/drafts", { device_ids: ids, adjust_pct: sug.adjust_pct });
+      const skipped = ids.filter((id) => r.results[id] === "draft_conflict").map((id) => devices.get(id)?.name ?? id);
+      if (skipped.length < ids.length) store.toast("ok", t("weather.drafts_done"));
+      if (skipped.length) store.toast("warn", t("weather.drafts_skipped", { list: skipped.join(", ") }));
     } catch (e) {
       store.toast("error", errorText(lang, e));
     } finally {

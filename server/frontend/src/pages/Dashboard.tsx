@@ -10,6 +10,7 @@ import { store, useStore } from "@/lib/store";
 import { remainingNow, type Device, type ServerAlarm } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { LinkBadge, ModeBadge, SimBadge } from "@/components/Badges";
+import { LoadError } from "@/components/LoadError";
 import { EmptyState, PageHeader, Progress, StatCard, StatusDot } from "@/components/Kit";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -32,8 +33,8 @@ export function DashboardPage() {
   midnight.setHours(0, 0, 0, 0);
   const day = Math.floor(midnight.getTime() / 1000); // local day, not UTC
   const cal = useApi<{ planned: Planned[] }>(`calendar?t_from=${day}&t_to=${day + 86400}`);
-  const eventTick = useStore((s) => s.eventTick);
-  const alarms = useApi<{ alarms: ServerAlarm[] }>("alarms", [eventTick]);
+  const alarmTick = useStore((s) => s.alarmTick);
+  const alarms = useApi<{ alarms: ServerAlarm[] }>("alarms", [alarmTick]);
   const canControl = user?.role !== "viewer";
 
   const online = list.filter((d) => d.link.status === "online" || d.link.status === "degraded").length;
@@ -73,6 +74,9 @@ export function DashboardPage() {
           ))}
         </Alert>
       )}
+
+      <LoadError q={alarms} />
+      <LoadError q={cal} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={Cpu} tone={online === list.length ? "success" : "warning"} label={t("dash.kpi.online")} value={`${online} / ${list.length}`} />

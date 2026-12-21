@@ -24,6 +24,9 @@ services:
       GC_FORWARDED_ALLOW_IPS: ${GC_FORWARDED_ALLOW_IPS:-127.0.0.1}
       GC_LOG_LEVEL: ${GC_LOG_LEVEL:-info}
       GC_REST_POLL_S: ${GC_REST_POLL_S:-5}
+      GC_SYNC_PERIOD_S: ${GC_SYNC_PERIOD_S:-300}
+      GC_BACKUP_KEEP: ${GC_BACKUP_KEEP:-7}
+      GC_RELEASES_REPO: ${GC_RELEASES_REPO:-bgga/GardenControl}
     secrets:
       - mqtt_password
     volumes:
