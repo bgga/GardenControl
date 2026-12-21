@@ -321,7 +321,7 @@ Stan 2026-12-21, `0.6.0-rc.7` na płytce, HIL-35 i HIL-38 zamknięte:
 1. **HIL-34 i HIL-36 na płytce (0.6.0-rc.4):** nadanie modułowi wolnego adresu, diagnostyka po 10 min, odłączenie przewodu A i zasilania modułu, STOP
    w trakcie wyszukiwania; czujnik ciśnienia porównany z manometrem w trzech punktach, przerwa w obwodzie. Potem
    **wnioski z ciśnienia**, gdy będą dane z prawdziwej instalacji: progi alarmów, wykrywanie wycieków i zabrudzenia filtra.
-   **HIL-37 (0.6.0-rc.5):** aktualizacja bez ponownej konfiguracji czujnika, własna skala na obecnym czujniku, alarm, HA.
+   **HIL-37:** encje w Home Assistant sprawdzone (2026-12-21); zostają przerwany przewód, zasilanie modułu i czujnik innej wielkości.
 2. **Wydania pre-release** firmware `v0.6.0-rc.7` i serwera `server-v0.6.0-rc.4`, po zgodzie właściciela.
 3. Teksty panelu: „Po zaniku zasilania” wspomina o restarcie z panelu, którego nie ma (ADR-050); liczba kroków programu bez odmiany
    („6 kroki”, `web/i18n.js`, `prog.steps`).
