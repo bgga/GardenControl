@@ -196,16 +196,37 @@ async def main(sim_path):
         check(s[1].get("mbar") == 4000 and s[2].get("value") == 50, "they read again without any setup")
         sim.http("POST", "stop")
 
-        # --- a probe removed while MQTT is down, then another restart ------------------------------------------------
+        # --- a probe, a zone and a program removed while MQTT is down, then another restart ----------------------------
+        def add_items(c):
+            c["zones"].append({"id": 88, "name": "Gone", "output": {"driver": "local", "channel": 7}, "enabled": True, "default_s": 60, "max_s": 600})
+            c["programs"].append({"id": 77, "name": "Gone", "enabled": False, "weekdays": [1], "start_times": ["05:00"],
+                                  "steps": [{"zone_id": 88, "duration_s": 60}]})
+            c["inputs"][5].update({"function": "rain", "enabled": True})
+
+        def drop_items(c):
+            c["zones"] = [z for z in c["zones"] if z["id"] != 88]
+            c["programs"] = [p for p in c["programs"] if p["id"] != 77]
+            c["inputs"][5]["function"] = "none"
+
+        def items(got):  # everything on the broker about the zone, the program and the rain input
+            return sorted(k for k in got if any(x in k for x in ("/zone88_", "/program77_", "/zone/88/", "/program/77/", "/rain/config")))
+
+        check(sim.edit(add_items)[0] == 200, "zone, program and rain input added")
+        got = await settle("#", lambda g: len(items(g)) == 12)
+        check(len(items(got)) == 12, f"their entities and states are on the broker ({len(items(got))})")
+        others = {k for k in got if k.startswith("homeassistant/")} - set(items(got)) - {ENTITY % 5}
         check(sim.edit(lambda c: c["mqtt"].update({"enabled": False}))[0] == 200, "MQTT off")
         check(sim.edit(lambda c: c["sensors"].pop())[0] == 200, "probe removed")
+        check(sim.edit(drop_items)[0] == 200, "zone, program and rain input removed")
         got = await retained("#")
-        check(ENTITY % 5 in got, "the broker still has the removed entity")
+        check(ENTITY % 5 in got and len(items(got)) == 12, "the broker still has the removed entities")
         sim.stop()
         sim.start()
         sim.edit(lambda c: c["mqtt"].update({"enabled": True}))
-        got = await settle("#", lambda g: ENTITY % 5 not in g and ENTITY % 1 in g)
+        got = await settle("#", lambda g: ENTITY % 5 not in g and not items(g) and ENTITY % 1 in g)
         check(ENTITY % 5 not in got and state % 5 not in got, "after the restart the entity and its state are cleared")
+        check(items(got) == [], f"the same for the zone, the program and the rain input {items(got)}")
+        check({k for k in got if k.startswith("homeassistant/")} == others, "every other entity is still there")
         check(ENTITY % 1 in got and (got.get(state % 1) or {}).get("value") == 4, "the other entities are untouched")
     finally:
         sim.stop()

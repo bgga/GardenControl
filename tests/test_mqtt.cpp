@@ -1,4 +1,7 @@
+#include <cstring>
 #include <mutex>
+#include <set>
+#include <string>
 #include <vector>
 
 #include "engine_rig.hpp"
@@ -95,9 +98,11 @@ struct MqttRig {
 TEST("mqtt: birth, subscriptions, discovery and state are published") {
     MqttRig m;
     CHECK_EQ(m.t.last(m.base + "/availability"), std::string("online"));
-    REQUIRE(m.t.subs.size() == 2u);
+    REQUIRE(m.t.subs.size() == 4u);
     CHECK_EQ(m.t.subs[0], m.base + "/cmd/#");
     CHECK_EQ(m.t.subs[1], std::string("homeassistant/status"));
+    CHECK_EQ(m.t.subs[2], std::string("homeassistant/binary_sensor/gc-test01/+/config"));
+    CHECK_EQ(m.t.subs[3], std::string("homeassistant/select/gc-test01/+/config"));
     CHECK(m.t.count_prefix("homeassistant/button/gc-test01/zone1_start/config", true) == 1u);
     CHECK(m.t.count_prefix("homeassistant/number/gc-test01/zone3_duration/config", true) == 1u);
     CHECK(m.t.count_prefix("homeassistant/button/gc-test01/stop_all/config", true) == 1u);
@@ -195,7 +200,72 @@ TEST("mqtt: removed zone discovery is cleared") {
     m.r.advance(1100);
     m.drain();
     CHECK_EQ(m.t.last("homeassistant/button/gc-test01/zone3_start/config"), std::string(""));
+    CHECK_EQ(m.t.last(m.base + "/zone/3/state"), std::string(""));  // also the retained state, not only the entities
+    CHECK(m.t.last(m.base + "/zone/2/state") != "");
     CHECK(!m.b.discovery_pending());
+}
+
+TEST("audit F-11: entities of zones and programs removed while MQTT was down are cleared") {
+    MqttRig m;
+    const std::string own = "homeassistant/binary_sensor/gc-test01/";
+    const auto kept = [&](const std::string& topic) { m.b.on_message(topic, "{}", true, false, m.r.clock.mono_ms()); };
+    // What the broker kept for zone 1 and program 1, by replacing the number: exactly this has to go.
+    const auto expected = [&](const char* kind, const char* gone) {
+        std::set<std::string> out;
+        for (const Pub& p : m.t.pubs) {
+            const size_t at = p.topic.find(std::string("/") + kind + "1_");
+            if (at != std::string::npos && p.topic.find("homeassistant/") == 0)
+                out.insert(p.topic.substr(0, at) + "/" + kind + gone + p.topic.substr(at + 1 + std::strlen(kind) + 1));
+        }
+        out.insert(m.base + "/" + kind + "/" + gone + "/state");
+        return out;
+    };
+    const auto zone = expected("zone", "7"), program = expected("program", "9");
+    CHECK_EQ(zone.size(), 6u);
+    CHECK_EQ(program.size(), 5u);
+    const auto cleared = [&](size_t from) {
+        std::set<std::string> out;
+        for (size_t i = from; i < m.t.pubs.size(); ++i)
+            if (m.t.pubs[i].payload.empty() && m.t.pubs[i].retain) out.insert(m.t.pubs[i].topic);
+        return out;
+    };
+    size_t from = m.t.pubs.size();
+    kept(own + "zone7_running/config");
+    m.drain();
+    CHECK(cleared(from) == zone);
+    from = m.t.pubs.size();
+    kept(own + "program9_running/config");
+    m.drain();
+    CHECK(cleared(from) == program);
+    // Optional entities: no rain input is configured and arming over MQTT is off.
+    from = m.t.pubs.size();
+    kept(own + "rain/config");
+    kept("homeassistant/select/gc-test01/mode_select/config");
+    m.drain();
+    CHECK(cleared(from) == (std::set<std::string>{own + "rain/config", "homeassistant/select/gc-test01/mode_select/config"}));
+    // What is configured stays, and nothing else is touched; an empty payload is our own echo.
+    from = m.t.pubs.size();
+    for (const char* o : {"zone1_running", "program1_running", "problem", "zone_running", "zone0_running", "zonex_running",
+                          "zone7_runningx", "zone7", "unknown", ""})
+        kept(own + o + "/config");
+    kept(own + "zone7_running");
+    m.b.on_message(own + "zone7_running/config", "", true, false, m.r.clock.mono_ms());
+    m.drain();
+    CHECK(cleared(from).empty());
+}
+
+TEST("audit F-11: optional entities stay while they are configured") {
+    EngineRig r;
+    FakeTransport t;
+    MqttBridge b{r.engine, r.info, t, &r.log};
+    MqttCfg c;
+    c.enabled = c.allow_arm = true;
+    b.configure(c);
+    b.on_connected(r.clock.mono_ms());
+    for (int i = 0; i < 100; ++i) b.poll(r.clock.mono_ms());
+    b.on_message("homeassistant/select/gc-test01/mode_select/config", "{}", false, false, r.clock.mono_ms());
+    for (int i = 0; i < 10; ++i) b.poll(r.clock.mono_ms());
+    CHECK(t.last("homeassistant/select/gc-test01/mode_select/config") != "");
 }
 
 // ---- GardenControl Link protocol 1 (docs/PROTOCOL.md) ----

@@ -7,7 +7,7 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
-Wersja w `VERSION`: 0.6.0-rc.6, jeszcze niewydana. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
+Wersja w `VERSION`: 0.6.0-rc.7, jeszcze niewydana. 0.6.0-rc.6 nie wyszła, jej zmiany są niżej. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
 Nowy test HIL-38 jest wymagany od 0.6.0.
 
 ### Naprawione
@@ -23,6 +23,8 @@ Nowy test HIL-38 jest wymagany od 0.6.0.
 - Panel sam ponawia wczytanie konfiguracji, jeśli pierwsza próba się nie udała (F-5), pokazuje programy także przy nietypowej nazwie strefy
   czasowej (F-7), a przyciski trybu i alarmów nie są już podmieniane przy każdym odświeżeniu (F-8).
 - Brakujące teksty alarmów i błędów w panelu; nowy test pilnuje, żeby każdy kod miał opis (F-6).
+- **Home Assistant (F-11, od rc.7):** encje sekcji i programów usuniętych bez połączenia z brokerem znikają przy następnym połączeniu. To samo
+  dotyczy deszczu i wyboru trybu, gdy je wyłączono. Usunięcie czyści też temat stanu, więc sekcja znika również z serwera.
 - API (F-12): `429` podaje `Retry-After`, konfiguracja o największym dozwolonym rozmiarze mieści się w żądaniu, strona historii nie gubi
   zdarzeń dopisywanych w tym czasie, brak pamięci przy zapisie konfiguracji daje błąd `internal` zamiast zapisania pustej.
 
