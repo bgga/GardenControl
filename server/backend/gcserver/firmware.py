@@ -178,6 +178,13 @@ def version_key(version: str) -> tuple[int, int, int, int, int, int]:
     return (major, minor, patch, 0, _PRE_RANK[label], int(num))
 
 
+def is_older(version: str, installed: str) -> bool:
+    """True when `version` is a release before `installed`. Unknown for other version strings (local builds): False."""
+    if not release_version("v" + version) or not release_version("v" + installed):
+        return False
+    return version_key(version) < version_key(installed)
+
+
 def _epoch(text: object) -> int:
     if not isinstance(text, str):
         return 0

@@ -28,20 +28,32 @@ export function newestFirst<T extends { version: string }>(items: T[]): T[] {
     .map((x) => x.item);
 }
 
+/** True when `version` is a release before `installed`; unknown version strings (local builds) are never "older".
+ * The server makes the same comparison and asks for a separate confirmation. */
+export function isOlder(version: string, installed: string): boolean {
+  const a = versionKey(version);
+  const b = versionKey(installed);
+  return !!a && !!b && cmpKeys(a, b) < 0;
+}
+
 type Release = { tag: string; version: string; prerelease: boolean };
 
-/** Release offered for import by default: the newest stable one, else the newest of all. */
-export function defaultReleaseTag(releases: Release[]): string {
-  const sorted = newestFirst(releases);
+/** Release offered for import by default: the newest stable one, else the newest of all. Releases older than the
+ * firmware of every controller are not offered while there is something newer. */
+export function defaultReleaseTag(releases: Release[], installed: string[] = []): string {
+  const all = newestFirst(releases);
+  const useful = all.filter((r) => !installed.length || installed.some((v) => !isOlder(r.version, v)));
+  const sorted = useful.length ? useful : all;
   return (sorted.find((r) => !r.prerelease) ?? sorted[0])?.tag ?? "";
 }
 
 type Image = { id: number; version: string; release_tag: string };
 
 /** Image offered for sending by default: the newest one imported from a stable release; without a release list
- * (GitHub unreachable) or without a stable image, the newest one. */
-export function defaultImageId(images: Image[], stableTags: Set<string> | null): number | undefined {
-  const sorted = newestFirst(images);
+ * (GitHub unreachable) or without a stable image, the newest one. Never one older than the installed firmware
+ * (undefined: nothing to offer): going back is possible only as a choice of the user. */
+export function defaultImageId(images: Image[], stableTags: Set<string> | null, installed = ""): number | undefined {
+  const sorted = newestFirst(images).filter((i) => !isOlder(i.version, installed));
   const stable = stableTags ? sorted.find((i) => i.release_tag !== "" && stableTags.has(i.release_tag)) : undefined;
   return (stable ?? sorted[0])?.id;
 }

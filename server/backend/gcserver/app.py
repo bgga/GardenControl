@@ -28,7 +28,9 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
        "form-action 'self'; manifest-src 'self'; worker-src 'self'")
 BODY_LIMIT = 1024 * 1024
-UPLOAD_PATHS = ("/api/firmware", "/api/map/image", "/api/backups/restore")
+# Routes that stream their body and enforce their own, larger caps. Exact routes only: a prefix would also exempt JSON
+# routes below it, whose body FastAPI reads as a whole before it checks the session (audit S-3).
+UPLOAD_ROUTES = frozenset({("POST", "/api/firmware"), ("PUT", "/api/map/image"), ("POST", "/api/backups/restore")})
 
 
 class BodyLimit:
@@ -36,14 +38,14 @@ class BodyLimit:
     (no Content-Length) cannot make the application buffer an unbounded body before validation. The body (at most
     `limit` bytes) is read here and replayed to the application. Upload endpoints enforce their own, larger caps."""
 
-    def __init__(self, app, limit: int, exempt: tuple[str, ...]):
+    def __init__(self, app, limit: int, exempt: frozenset[tuple[str, str]]):
         self.app = app
         self.limit = limit
         self.exempt = exempt
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS") \
-                or scope["path"].startswith(self.exempt):
+                or (scope["method"], scope["path"]) in self.exempt:
             await self.app(scope, receive, send)
             return
         chunks: list[bytes] = []
@@ -152,7 +154,7 @@ def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | No
             if origin and origin.split("://", 1)[-1] != request.headers.get("host", ""):
                 return JSONResponse({"error": "forbidden_origin"}, status_code=403)
             cl = request.headers.get("content-length", "")
-            if not request.url.path.startswith(UPLOAD_PATHS) and cl.isdigit() and int(cl) > BODY_LIMIT:
+            if (request.method, request.url.path) not in UPLOAD_ROUTES and cl.isdigit() and int(cl) > BODY_LIMIT:
                 return JSONResponse({"error": "payload_too_large"}, status_code=413)
         resp: Response = await call_next(request)
         resp.headers.setdefault("Content-Security-Policy", CSP)
@@ -164,7 +166,7 @@ def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | No
         return resp
 
     # Added last = outermost: chunked bodies are bounded before any other code reads them (audit B-1).
-    app.add_middleware(BodyLimit, limit=BODY_LIMIT, exempt=UPLOAD_PATHS)
+    app.add_middleware(BodyLimit, limit=BODY_LIMIT, exempt=UPLOAD_ROUTES)
 
     static = settings.static_dir
     if static is not None and static.is_dir():
@@ -216,11 +218,18 @@ async def _maintenance(c: Ctx) -> None:
             log.exception("maintenance failed")
 
 
+def configure_logging(level: str) -> None:
+    logging.basicConfig(level=level.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    # httpx logs every request with its full URL at INFO: webhook addresses usually contain a secret (audit S-6).
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
 def main() -> None:
     import uvicorn
 
     s = Settings.from_env()
-    logging.basicConfig(level=s.log_level.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    configure_logging(s.log_level)
     app = create_app(s)
     uvicorn.run(app, host=os.environ.get("GC_HTTP_HOST", "127.0.0.1"), port=int(os.environ.get("GC_HTTP_PORT", "8088")),
                 proxy_headers=True, forwarded_allow_ips=os.environ.get("GC_FORWARDED_ALLOW_IPS", "127.0.0.1"),

@@ -6,6 +6,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+## [0.6.0-rc.3] — nieopublikowana
+
+Poprawki po audycie całego projektu ([raport](../docs/AUDIT_0.6.0-rc.6.md)). Baza zostaje w schemacie 4, firmware bez wymagań.
+
+### Bezpieczeństwo podlewania
+- **STOP jest wysyłany zawsze**, także gdy serwer pokazuje sterownik jako offline (S-2). „STOP wszystkie” obejmuje wszystkie
+  sterowniki i wymienia te, które nie potwierdziły.
+- **Alarm, który wrócił po restarcie sterownika, znowu powiadamia** (S-1). Wcześniej serwer brał go za stary i milczał.
+- **Starsza wersja firmware nie jest już proponowana** i wymaga osobnego potwierdzenia (S-7, ADR-058).
+
+### Naprawiono
+- Błąd zapisu, na przykład pełny dysk, nie kończy już odpytywania i nadzoru. Serwer ponawia próby, a `/api/health` zwraca wtedy
+  503 `background_failed` (S-4).
+- Alarm „sterownik offline” znika także wtedy, gdy przerwa zaczęła się przed restartem serwera (S-5).
+- Jedna zgubiona odpowiedź REST nie jest już awarią, przerwę widać po 15 s (S-18). Wysyłanie firmware nie wywołuje alarmu
+  offline (S-16).
+- Polecenie bez potwierdzenia z brokera nie jest już oznaczane jako „nie wysłano”, jeśli sterownik mógł je dostać (S-11).
+- Restart sterownika widziany tylko przez REST jest zapamiętywany (S-24, część).
+
+### Bezpieczeństwo serwera
+- Limit 1 MiB obejmuje też `POST /api/firmware/import`. Wcześniej bez logowania można było zająć tą drogą pamięć serwera (S-3).
+- Adresy żądań HTTP, a z nimi sekret webhooka, nie trafiają już do logu (S-6).
+
 ## [0.6.0-rc.2] — 2026-12-19 — pre-release
 
 ### Dodano

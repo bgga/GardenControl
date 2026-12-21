@@ -675,3 +675,14 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   0.6.0-rc.4 lub starszego konfiguracja z nowym typem czujnika zostanie odrzucona i sterownik wystartuje z ustawieniami
   domyślnymi, bez sekcji i programów:** przed takim powrotem trzeba usunąć nowe czujniki. Baza serwera w schemacie 4 nie
   otworzy się w starszym serwerze. Nowy HIL-37, wymagany od 0.6.0.
+
+## ADR-058 — Cofnięcie firmware z serwera wymaga osobnego potwierdzenia (2026-12-21)
+
+- Kontekst: serwer domyślnie proponował najnowsze wydanie stabilne, nawet gdy w sterowniku działała nowsza wersja pre-release.
+  Jedno kliknięcie mogło wgrać 0.5.0 na 0.6.0-rc.5, a starszy firmware odrzuca konfigurację z nowymi czujnikami i startuje bez
+  sekcji i programów (ADR-057).
+- Decyzja (właściciel, 2026-12-21): domyślnie wybrana wersja nigdy nie jest starsza od zainstalowanej. Starszą można wybrać
+  ręcznie, a serwer przyjmuje ją tylko z `allow_downgrade: true`, o co interfejs pyta osobno. Serwer porównuje z wersją odczytaną
+  ze sterownika tuż przed wysłaniem, nie z zapisaną w bazie.
+- Odrzucone: blokada starszych wersji, bo powrót bywa potrzebny właśnie wtedy, gdy nowa wersja ma błąd.
+- Konsekwencje: wersji spoza schematu wydań (własne buildy) nie da się porównać, więc nie wymagają drugiego potwierdzenia.
