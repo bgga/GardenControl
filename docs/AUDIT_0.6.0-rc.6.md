@@ -2,10 +2,9 @@
 
 Data: 2026-12-21. Audytowany kod: `b54e489`. Poprzedni pełny audyt: [AUDIT_0.3.0-dev.md](AUDIT_0.3.0-dev.md) (2026-12-11).
 
-> **Stan 2026-12-21:** etap 1 (serwer) poprawiony w 0.6.0-rc.3: S-1…S-7, S-11, S-16, S-18 oraz części S-24 (`boot_id` z REST)
-> i S-30 (STOP po nieudanej publikacji). Etap 2 (firmware i panel) poprawiony w 0.6.0-rc.6: F-1…F-10 i F-12; na płytce jeszcze nie
-> sprawdzony (HIL-38). Pozostałe ustalenia są otwarte. Repozytorium jest publiczne: raport opublikować
-> najwcześniej razem z poprawkami. Opisy niżej dotyczą kodu `b54e489`, sprzed poprawek.
+> **Stan 2026-12-21: wszystkie 42 ustalenia poprawione w kodzie.** Serwer: etap 1 w 0.6.0-rc.3, etapy 3–6 w 0.6.0-rc.4. Firmware
+> i panel: etap 2 w 0.6.0-rc.6, F-11 w 0.6.0-rc.7. Na płytce nic jeszcze nie sprawdzono, powrót do poprzedniej wersji (F-1) czeka na
+> HIL-38. Opisy niżej dotyczą kodu `b54e489`, sprzed poprawek.
 
 ## 1. Zakres i metoda
 

@@ -698,3 +698,17 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Tryb awarii sam nie cofa wersji, tak jak dotąd: przyczyną bywa sprzęt, a po awarii wyjścia i tak są wyłączone.
 - Konsekwencje: powrót na płytce sprawdza nowy HIL-38, wymagany od 0.6.0 (decyzja właściciela 2026-12-21; HIL-26 zamknięto bez
   tej próby). Przez pierwszą minutę po aktualizacji zanik zasilania przywraca poprzednią wersję.
+
+## ADR-060 — Projekt konfiguracji w serwerze: konflikt zamiast utraty zmian (2026-12-21)
+
+- Kontekst: zmiana konfiguracji w sterowniku podczas edycji w serwerze kasowała edycję, zapis projektu w konflikcie zawsze się nie
+  udawał, a projekt przeniesiony na nową wersję niósł stare sekcje lokalne i sterownik odrzucał go w kółko (`session_required`).
+- Decyzja:
+  - Klient wysyła z projektem konfigurację, od której zaczął (`base_config`). Gdy sterownik ma już nowszą, serwer zapisuje projekt
+    w stanie `conflict`. Decyzja o przeniesieniu zawsze należy do użytkownika, który widzi wszystkie trzy wersje.
+  - Przy przenoszeniu sekcje chronione sesją hasła (ADR-024) serwer bierze ze sterownika. Lista jest w `manager.py`, a test porównuje ją
+    z firmware.
+  - Projekt jest stosowany pojedynczo. W tym czasie zapis, przeniesienie i odrzucenie dostają `apply_in_progress`.
+- Odrzucone: automatyczne łączenie zmian z obu stron, bo sekcje i programy odwołują się do siebie i wynik mógłby podlewać inaczej, niż
+  chciała którakolwiek strona.
+- Konsekwencje: klient bez `base_config` dostaje jak dotąd `stale_base`.
