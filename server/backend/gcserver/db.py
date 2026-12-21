@@ -317,14 +317,25 @@ class _Tx:
 
     def __enter__(self) -> sqlite3.Connection:
         self.db._lock.acquire()
-        self.db.conn.execute("BEGIN IMMEDIATE")
+        try:
+            self.db.conn.execute("BEGIN IMMEDIATE")
+        except BaseException:
+            self.db._lock.release()  # __exit__ does not run: every other thread would wait for the lock forever
+            raise
         return self.db.conn
 
     def __exit__(self, exc_type, exc, tb) -> None:
+        conn = self.db.conn
         try:
-            self.db.conn.execute("COMMIT" if exc_type is None else "ROLLBACK")
+            if exc_type is None:
+                conn.execute("COMMIT")
         finally:
-            self.db._lock.release()
+            try:
+                # Also after a failed COMMIT (full disk). Some errors end the transaction by themselves.
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+            finally:
+                self.db._lock.release()
 
 
 def _split_sql(script: str) -> list[str]:

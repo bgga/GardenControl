@@ -13,8 +13,8 @@ from typing import Any, Callable, Coroutine
 
 import httpx
 
+from . import firmware, sensors
 from . import protocol as P
-from . import sensors
 from .db import Database, now
 from .hub import Hub
 from .mqtt_link import NotSent
@@ -34,6 +34,10 @@ HISTORY_PAGE = 100
 HISTORY_MAX_PAGES = 200      # per sync run
 DRAFT_RETRY_S = 30
 DRAFT_MAX_ATTEMPTS = 20
+# Sections that only the controller's own panel may change (kSessionOnlySections in components/gc_core/src/api.cpp): a
+# token must send them back unchanged.
+LOCAL_SECTIONS = ("inputs", "master", "limits", "network", "mqtt", "power_loss", "rain", "rs485")
+EXPLAIN_SYNC_S = 20.0         # history is read this often while it may explain something (update on trial, divergence)
 LOOP_RETRY_S = 5.0            # pause of a background loop after an error (e.g. disk full)
 
 
@@ -86,6 +90,9 @@ class Manager:
         self._last_prune = 0.0
         self.notifier = None  # notify.Notifier, set by the app
         self.fw_jobs: dict[str, dict] = {}  # device_id -> last firmware update job (firmware.upload)
+        self.fw_checking: set[str] = set()  # devices whose update is being checked before the upload
+        self.fw_boot: dict[str, str] = {}   # device_id -> boot_id before the update
+        self._draft_locks: dict[str, asyncio.Lock] = {}
         self.loop: asyncio.AbstractEventLoop | None = None
         for r in db.q("SELECT device_id, base_topic, boot_id FROM devices"):
             self.rt[r["device_id"]] = Runtime(r["device_id"], r["base_topic"], boot_id=r["boot_id"])
@@ -170,7 +177,7 @@ class Manager:
                   (device_id, device_id, base, now(), now()))
         rt = Runtime(device_id, base)
         self.rt[device_id] = rt
-        self.hub.publish("device", self.summary(device_id))
+        self.publish_device(device_id)
         return rt
 
     def rest_client(self, device_id: str) -> DeviceRest | None:
@@ -220,16 +227,25 @@ class Manager:
         self.db.x("""UPDATE devices SET adopted=1, name=?, rest_url=?, api_token=?,
                      proto=MAX(proto, ?), simulated=CASE WHEN ? THEN 1 ELSE simulated END,
                      fw_version=CASE WHEN ?<>'' THEN ? ELSE fw_version END WHERE device_id=?""",
-                  (name or device_id, rest_url, api_token, int(info.get("proto", 0) or 0),
+                  (name or (row["name"] if row else "") or device_id, rest_url, api_token, _int(info.get("proto")) or 0,
                    bool(dev.get("simulated")), str(dev.get("fw_version", ""))[:32],
                    str(dev.get("fw_version", ""))[:32], device_id))
         self.db.audit("device_adopt", user, device_id, rest_url)
         self.request_sync(device_id, "adopted")
-        s = self.summary(device_id)
-        self.hub.publish("device", s)
-        return {"ok": True, "device": s}
+        self.publish_device(device_id)
+        return {"ok": True, "device": self.summary(device_id)}
+
+    def publish_device(self, device_id: str) -> None:
+        """Live update of one controller; nothing for one that was removed meanwhile (it would come back as a ghost)."""
+        if self.device_row(device_id) is not None:
+            self.hub.publish("device", self.summary(device_id))
 
     def forget(self, device_id: str, user: dict | None) -> None:
+        # First the work in progress: an answer that is still on its way would store data of a controller nobody has.
+        for t in list(self._tasks):
+            if t.get_name() in (f"sync-{device_id}", f"poll-{device_id}"):
+                t.cancel()
+        self._sync_locks.pop(device_id, None)
         self.db.x("DELETE FROM devices WHERE device_id=?", (device_id,))
         self.db.x("DELETE FROM events WHERE device_id=?", (device_id,))
         self.db.x("DELETE FROM runs WHERE device_id=?", (device_id,))
@@ -237,6 +253,7 @@ class Manager:
         self.db.x("DELETE FROM history_gaps WHERE device_id=?", (device_id,))
         sensors.forget(self.db, device_id)
         self.rt.pop(device_id, None)
+        self._last_sync.pop(device_id, None)
         c = self._rest.pop(device_id, None)
         if c:
             self.spawn(c.close())
@@ -409,7 +426,7 @@ class Manager:
                 self._touch(t.device_id)
                 if v == "online" and prev != "online":
                     self.request_sync(t.device_id, "mqtt_online")
-                self.hub.publish("device", self.summary(t.device_id))
+                self.publish_device(t.device_id)
             return
         obj = P.parse_json_object(payload)
         if obj is None:
@@ -430,14 +447,14 @@ class Manager:
             if row and row["adopted"] and isinstance(rev, int) and rev != row["reported_revision"]:
                 self.request_sync(t.device_id, "revision")
             self._check_alarm_count(t.device_id, rt)
-            self.hub.publish("device", self.summary(t.device_id))
+            self.publish_device(t.device_id)
         elif t.kind == "zone_state":
             rt.zones[t.object_id] = {k: obj[k] for k in ("active", "output_state", "remaining_s", "manual_duration_s")
                                      if k in obj}
-            self.hub.publish("device", self.summary(t.device_id))
+            self.publish_device(t.device_id)
         elif t.kind == "program_state":
             rt.programs[t.object_id] = {k: obj[k] for k in ("running", "next_run") if k in obj}
-            self.hub.publish("device", self.summary(t.device_id))
+            self.publish_device(t.device_id)
         elif t.kind == "event":
             await self._on_event(t.device_id, rt, obj)
         elif t.kind == "cmd_result":
@@ -463,7 +480,7 @@ class Manager:
             if m.get("config_revision") != row["reported_revision"] or \
                     int(m.get("history_last_seq", 0) or 0) > row["synced_seq"]:
                 self.request_sync(device_id, "meta")
-        self.hub.publish("device", self.summary(device_id))
+        self.publish_device(device_id)
 
     def _see_boot(self, device_id: str, rt: Runtime, boot: str) -> None:
         if not boot or boot == rt.boot_id or boot in rt.old_boots:  # a late answer from before the restart
@@ -498,6 +515,7 @@ class Manager:
             self.request_sync(device_id, "event_gap")
         rt.stream_seq = max(rt.stream_seq, seq)
         inserted = self.store_events(device_id, row["history_epoch"], [e])
+        self._on_stored_event(device_id, rt, e)
         if inserted:
             self.hub.publish("event", {"device_id": device_id, **_event_out(e)})
             if e.get("type") in ("alarm_raised", "alarm_cleared", "alarm_acked"):
@@ -505,6 +523,28 @@ class Manager:
         if not rt.sync_requested and row["synced_seq"] and seq == row["synced_seq"] + 1 and inserted:
             # Contiguous with the REST view: advance the sync point without a round trip.
             self.db.x("UPDATE devices SET synced_seq=? WHERE device_id=? AND synced_seq=?", (seq, device_id, seq - 1))
+
+    def _on_stored_event(self, device_id: str, rt: Runtime, e: dict) -> None:
+        """Events that explain or end something the server waits for."""
+        self._fw_trial(device_id, rt.boot_id, "", e)
+        x = rt.expected
+        if x and (e.get("type") == "stop_all" or (e.get("type") == "zone_stopped" and e.get("zone_id") == x["zone_id"])):
+            utc = _utc(e.get("utc"))
+            if utc is None or utc >= x["since"] - 2:  # not the end of an earlier run
+                rt.expected = None
+
+    def _fw_trial(self, device_id: str, boot_id: str, fw_version: str, event: dict | None = None) -> None:
+        job = self.fw_jobs.get(device_id)
+        res = firmware.trial_result(job, self.fw_boot.get(device_id, ""), boot_id, fw_version, event)
+        if job is not None and res is not None:
+            self._end_fw_job(device_id, job, res)
+
+    def _end_fw_job(self, device_id: str, job: dict, res: str) -> None:
+        job.update(state="failed" if res else "done", error=res, finished=int(time.time()))
+        self.db.audit(res or "firmware_confirmed", None, device_id, job["version"])
+        if res:
+            self.notify("warning", res, device_id, job["version"])
+        self.hub.publish("firmware_job", {"device_id": device_id, **job})
 
     def _on_cmd_result(self, device_id: str, r: dict) -> None:
         rid = r.get("request_id")
@@ -592,7 +632,7 @@ class Manager:
                     log.exception("sync %s failed (%s)", device_id, reason)
                     return
                 await self.retry_draft(device_id)
-                self.hub.publish("device", self.summary(device_id))
+                self.publish_device(device_id)
 
     def _rest_result(self, rt: Runtime, ok: bool, err: str) -> None:
         rt.rest_ok = ok
@@ -631,6 +671,9 @@ class Manager:
                                  detected_at) VALUES(?,?,?,?,?,?)""", (device_id, epoch, prev, e["seq"], "seq_gap", now()))
                 prev = max(prev, e["seq"])
             self.store_events(device_id, epoch, events)
+            if rt := self.rt.get(device_id):
+                for e in events:
+                    self._on_stored_event(device_id, rt, e)
             self.db.x("UPDATE devices SET synced_seq=MAX(synced_seq, ?) WHERE device_id=?", (events[-1]["seq"], device_id))
             if len(events) < HISTORY_PAGE:
                 return
@@ -665,15 +708,16 @@ class Manager:
         if fw and row is not None and row["fw_version"] != fw:
             self.db.x("UPDATE devices SET fw_version=? WHERE device_id=?", (fw, device_id))
             self.db.audit("device_fw_version", None, device_id, f"{row['fw_version']} -> {fw}")
-            self.hub.publish("device", self.summary(device_id))
+            self.publish_device(device_id)
         # Same for the hardware status badge (ADR-037): a REST-only device never sends MQTT meta.
         hw = {k: str(dev[k])[:32] for k in ("hw_status", "hil_report") if isinstance(dev.get(k), str)}
         if "hw_status" in hw and "hil_report" not in hw:
             hw["hil_report"] = ""
         if hw and any(rt.meta.get(k) != v for k, v in hw.items()):
             rt.meta = {**rt.meta, **hw}
-            self.hub.publish("device", self.summary(device_id))
+            self.publish_device(device_id)
         self._see_boot(device_id, rt, str(st.get("boot_id", ""))[:16])  # before the alarms of this document
+        self._fw_trial(device_id, rt.boot_id, fw)
         rt.sensors = sensors.parse(st)
         rt.sensors_at = time.monotonic()
         if row is not None and row["adopted"]:
@@ -740,23 +784,42 @@ class Manager:
                     z["remaining_s"] = cur.get("remaining_s", 0) if z["active"] else 0
 
     # ---- configuration drafts ------------------------------------------------------------------------------
-    def save_draft(self, device_id: str, config: dict, base_revision: int, user: dict | None) -> dict:
+    def _applying(self, device_id: str) -> bool:
+        lock = self._draft_locks.get(device_id)
+        return lock is not None and lock.locked()
+
+    def save_draft(self, device_id: str, config: dict, base_revision: int, user: dict | None,
+                   base_config: dict | None = None) -> dict:
+        """An edit based on an older revision is refused, unless the client sends the configuration it started from: then it
+        is kept as a draft in conflict, and the user decides with all three versions in view (audit S-29)."""
         row = self.device_row(device_id)
         if not row or row["reported_config"] is None:
             return {"error": "no_reported_config"}
-        if base_revision != row["reported_revision"]:
+        if self._applying(device_id):
+            return {"error": "apply_in_progress"}
+        stale = base_revision != row["reported_revision"]
+        if stale and base_config is None:
             return {"error": "stale_base", "reported_revision": row["reported_revision"]}
+        status = "conflict" if stale else "draft"
         self.db.x("""INSERT INTO config_drafts(device_id,base_revision,base_config,config,status,detail,attempts,
-                     updated_at,updated_by) VALUES(?,?,?,?, 'draft','',0,?,?)
+                     updated_at,updated_by) VALUES(?,?,?,?,?,'',0,?,?)
                      ON CONFLICT(device_id) DO UPDATE SET base_revision=excluded.base_revision,
-                     base_config=excluded.base_config, config=excluded.config, status='draft', detail='',
+                     base_config=excluded.base_config, config=excluded.config, status=excluded.status, detail='',
                      attempts=0, updated_at=excluded.updated_at, updated_by=excluded.updated_by""",
-                  (device_id, base_revision, row["reported_config"], json.dumps(config), now(),
-                   user["id"] if user else None))
+                  (device_id, base_revision, json.dumps(base_config) if stale else row["reported_config"], json.dumps(config),
+                   status, now(), user["id"] if user else None))
         self.db.audit("config_draft_saved", user, device_id, f"base_revision={base_revision}")
-        return {"ok": True}
+        return {"ok": True, "status": status}
 
     async def apply_draft(self, device_id: str, user: dict | None, automatic: bool = False) -> dict:
+        # One at a time, and the draft cannot change meanwhile: a second PUT would end in a false conflict, and a newer
+        # draft would be deleted together with the one that was applied (audit S-14).
+        if self._applying(device_id):
+            return {"error": "apply_in_progress"}
+        async with self._draft_locks.setdefault(device_id, asyncio.Lock()):
+            return await self._apply_draft(device_id, user, automatic)
+
+    async def _apply_draft(self, device_id: str, user: dict | None, automatic: bool) -> dict:
         d = self.db.one("SELECT * FROM config_drafts WHERE device_id=?", (device_id,))
         if d is None:
             return {"error": "no_draft"}
@@ -798,7 +861,7 @@ class Manager:
                       (status, detail, 1 if automatic else 0, now(), device_id))
             if not automatic:
                 self.db.audit("config_apply_failed", user, device_id, result.get("error", ""))
-        self.hub.publish("device", self.summary(device_id))
+        self.publish_device(device_id)
         return result
 
     async def retry_draft(self, device_id: str) -> None:
@@ -818,16 +881,29 @@ class Manager:
         d = self.db.one("SELECT * FROM config_drafts WHERE device_id=?", (device_id,))
         if not row or not d:
             return {"error": "no_draft"}
-        self.db.x("""UPDATE config_drafts SET base_revision=?, base_config=?, status='draft', detail='', attempts=0,
-                     updated_at=? WHERE device_id=?""", (row["reported_revision"], row["reported_config"], now(), device_id))
+        if self._applying(device_id):
+            return {"error": "apply_in_progress"}
+        # The user's version stays, except for the sections the server may not change: with their old values every apply
+        # would be refused (session_required) until the draft is thrown away (audit S-8).
+        cfg, reported = json.loads(d["config"]), json.loads(row["reported_config"])
+        for k in LOCAL_SECTIONS:
+            cfg.pop(k, None)
+            if k in reported:
+                cfg[k] = reported[k]
+        self.db.x("""UPDATE config_drafts SET base_revision=?, base_config=?, config=?, status='draft', detail='', attempts=0,
+                     updated_at=? WHERE device_id=?""",
+                  (row["reported_revision"], row["reported_config"], json.dumps(cfg), now(), device_id))
         self.db.audit("config_draft_rebased", user, device_id, f"base_revision={row['reported_revision']}")
         self.clear_server_alarm(device_id, "config_conflict")
         return {"ok": True}
 
-    def discard_draft(self, device_id: str, user: dict | None) -> None:
+    def discard_draft(self, device_id: str, user: dict | None) -> dict:
+        if self._applying(device_id):
+            return {"error": "apply_in_progress"}
         self.db.x("DELETE FROM config_drafts WHERE device_id=?", (device_id,))
         self.clear_server_alarm(device_id, "config_conflict")
         self.db.audit("config_draft_discarded", user, device_id)
+        return {"ok": True}
 
     # ---- commands --------------------------------------------------------------------------------------------
     async def command(self, device_id: str, spec: P.CommandSpec, user: dict | None) -> dict:
@@ -886,7 +962,7 @@ class Manager:
         out = {"request_id": rid, "device_id": device_id, "command": spec.name, "object_id": spec.object_id,
                "channel": channel, "status": status, "result": result}
         self.hub.publish("command", out)
-        self.hub.publish("device", self.summary(device_id))
+        self.publish_device(device_id)
         return out
 
     async def _first_ok(self, jobs: dict[str, Coroutine[Any, Any, tuple[str, str, str]]]) -> list[tuple[str, str, str]]:
@@ -1010,7 +1086,11 @@ class Manager:
             if time.monotonic() - rt.rest_at >= interval:
                 rt.rest_inflight = True
                 self.spawn(self._poll_status(dev, rt, rest), f"poll-{dev}")
-            if time.monotonic() - self._last_sync.get(dev, 0) >= self.s.sync_period_s:
+            # Sooner while the history may tell how an update ended or why a zone the server started does not water.
+            waiting = self.fw_jobs.get(dev, {}).get("state") == "restarting" or self.divergence(rt) is not None
+            period = min(EXPLAIN_SYNC_S, self.s.sync_period_s) if waiting else self.s.sync_period_s
+            last = self._last_sync.get(dev)
+            if last is None or time.monotonic() - last >= period:
                 self._last_sync[dev] = time.monotonic()
                 self.request_sync(dev, "periodic")
 
@@ -1034,7 +1114,7 @@ class Manager:
             log.exception("status of %s not stored", dev)
         finally:
             rt.rest_inflight = False
-        self.hub.publish("device", self.summary(dev))
+        self.publish_device(dev)
 
     def _watch_step(self) -> None:
         """Link status transitions -> server alarm device_offline + notifications."""
@@ -1048,9 +1128,12 @@ class Manager:
                 elif st in ("online", "degraded") and self.clear_server_alarm(dev, "device_offline"):
                     self.notify("info", "device_online", dev, "")
                 rt.last_status = st  # last: after an error the next pass repeats the transition
-                self.hub.publish("device", self.summary(dev))
+                self.publish_device(dev)
             if rt.expected and time.time() > rt.expected["until"]:
                 rt.expected = None
+            job = self.fw_jobs.get(dev)
+            if job and job["state"] == "restarting" and time.time() - job["started"] > firmware.CONFIRM_TIMEOUT_S:
+                self._end_fw_job(dev, job, firmware.NOT_CONFIRMED)
 
 
 def _int(v: Any) -> int | None:

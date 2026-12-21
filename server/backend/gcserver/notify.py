@@ -16,7 +16,11 @@ LEVELS = {"info": 0, "warning": 1, "critical": 2}
 def valid_webhook(url: str) -> bool:
     if not url:
         return True
-    u = urlsplit(url)
+    try:
+        u = urlsplit(url)
+        _ = u.port  # raises for a port out of range
+    except ValueError:
+        return False
     return u.scheme in ("http", "https") and bool(u.hostname) and not u.username and not u.password
 
 
