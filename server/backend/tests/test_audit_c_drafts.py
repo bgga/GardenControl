@@ -389,6 +389,21 @@ def test_a_removed_controller_does_not_come_back(ready, device):
     assert not any((t.get_name() or "").endswith(DEV) for t in m._tasks)
 
 
+# ---- F-11: zones removed on the controller ---------------------------------------------------------------------------
+
+def test_a_zone_cleared_on_the_broker_disappears(ready):
+    from test_protocol import _feed
+    _, c, m = ready
+    _feed(c, m, DEV, "zone/7/state", {"active": False, "output_state": "off"})
+    _feed(c, m, DEV, "program/9/state", {"running": False})
+    s = m.summary(DEV)
+    assert 7 in [z["id"] for z in s["zones"]] and [p["id"] for p in s["programs"]] == [9]
+    _feed(c, m, DEV, "zone/7/state", b"")
+    _feed(c, m, DEV, "program/9/state", b"")
+    s = m.summary(DEV)
+    assert 7 not in [z["id"] for z in s["zones"]] and s["programs"] == []
+
+
 # ---- S-23: divergence ------------------------------------------------------------------------------------------------
 
 def test_a_local_stop_ends_the_expected_state(ready, device):

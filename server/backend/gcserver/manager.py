@@ -428,6 +428,11 @@ class Manager:
                     self.request_sync(t.device_id, "mqtt_online")
                 self.publish_device(t.device_id)
             return
+        if not payload and t.kind in ("zone_state", "program_state"):  # the controller cleared a removed zone or program
+            if (known := self.rt.get(t.device_id)) and known.base_topic == t.base:
+                (known.zones if t.kind == "zone_state" else known.programs).pop(t.object_id, None)
+                self.publish_device(t.device_id)
+            return
         obj = P.parse_json_object(payload)
         if obj is None:
             return
