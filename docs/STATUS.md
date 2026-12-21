@@ -10,11 +10,11 @@ Ostatnia aktualizacja: 2026-12-21 (sesja 36: audyt całego projektu, wszystkie 4
   i Promote; obraz zgłasza `HIL_VALIDATED` z raportem 0.4.1 (ADR-037). Decyzja właściciela: pre-release do wgrania
   po każdej porcji zmian, wydanie stabilne (noc pracy, raport HIL, Promote) raz w tygodniu, w niedzielę, jeśli
   bramka HIL jest zaliczona (od 2026-12-17). Pierwsze, 0.5.0, przyspieszone przez właściciela na sobotę 2026-12-19.
-- **Na płytce:** `0.6.0-rc.7` (lokalny build, wgrany z panelu 2026-12-21; HIL-35 i HIL-38 pass), przed nim `0.6.0-rc.5` (lokalny build, wgrany z panelu 2026-12-19; czujnik ciśnienia działa bez ponownej konfiguracji, do 2026-12-20 14 h 16 min bez restartu i bez błędów, HIL-37 w toku), przed nim `0.6.0-rc.4` (lokalny build, 2026-12-19; moduł RS485 pod adresem 2, czujnik ciśnienia działa), przed nim `0.6.0-rc.3`. Wcześniej `v0.6.0-rc.1` (2026-12-19; RS485 bez modułu: port działa, wyszukiwanie bez błędów). Wcześniej `v0.5.0` (wgrany z serwera 2026-12-19), `v0.5.0-rc.7` (2026-12-17; HIL-28, HIL-29 i HIL-30 pass; do 2026-12-19 10:02 ponad 37 h bez restartu), `v0.5.0-rc.6` (2026-12-17, z panelu przy połączonym MQTT — HIL-33 pass), `v0.5.0-rc.5` (2026-12-17, z serwera), `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
+- **Na płytce:** `0.6.0-rc.7` (lokalny build, wgrany z panelu 2026-12-21; HIL-35, HIL-36 i HIL-38 pass), przed nim `0.6.0-rc.5` (lokalny build, wgrany z panelu 2026-12-19; czujnik ciśnienia działa bez ponownej konfiguracji, do 2026-12-20 14 h 16 min bez restartu i bez błędów, HIL-37 w toku), przed nim `0.6.0-rc.4` (lokalny build, 2026-12-19; moduł RS485 pod adresem 2, czujnik ciśnienia działa), przed nim `0.6.0-rc.3`. Wcześniej `v0.6.0-rc.1` (2026-12-19; RS485 bez modułu: port działa, wyszukiwanie bez błędów). Wcześniej `v0.5.0` (wgrany z serwera 2026-12-19), `v0.5.0-rc.7` (2026-12-17; HIL-28, HIL-29 i HIL-30 pass; do 2026-12-19 10:02 ponad 37 h bez restartu), `v0.5.0-rc.6` (2026-12-17, z panelu przy połączonym MQTT — HIL-33 pass), `v0.5.0-rc.5` (2026-12-17, z serwera), `v0.5.0-rc.4` (2026-12-16) i `v0.5.0-rc.3` (2026-12-15, 36 h 46 min bez błędów, HIL-31 pass). Wcześniej `v0.5.0-rc.1` (2026-12-14, „działa”; HIL-28 odłożony, bez wydania stabilnego) i 0.4.1 (hash ELF z diagnostyki zgodny z obrazem wydania). Zawory nadal odłączone; przed ich podłączeniem obowiązkowe niezależne odcięcie zasilania zaworów (ADR-031, SAFETY.md).
 - **RS485 (sesja 30, ADR-052):** magistrala tylko do odczytu, wyszukiwanie modułów i zakładka w panelu; pre-release
   `v0.6.0-rc.1`. Na płytce moduł Waveshare 25821 wykryty i odczytywany (2026-12-19), HIL-34 w toku.
 - **Czujnik ciśnienia (sesja 32, ADR-054):** odczyt w barach w panelu, wersja `0.6.0-rc.3`. Na płytce 1,61 bar przy
-  1,6 bar na manometrze pompki (2026-12-19), HIL-36 w toku. Historia i wykresy
+  1,6 bar na manometrze pompki (2026-12-19), HIL-36 zamknięty przez właściciela 2026-12-21 z jednym porównaniem. Historia i wykresy
   w serwerze 0.6.0-rc.1 (sesja 33, ADR-055).
 - **Dowolny czujnik 4–20 mA (sesja 34, ADR-057):** 13 profili z własną skalą, do 16 czujników, wygładzanie, alarmy progowe,
   MQTT/Home Assistant, edycja w panelu i z serwera. Pre-release `v0.6.0-rc.5` i `server-v0.6.0-rc.2` (2026-12-19, PR #60). Host, symulator i kompilacja; na płytce działają: aktualizacja z istniejącym czujnikiem, własna skala, alarm i utrata modułu; **HIL-37 w toku**.
@@ -211,7 +211,7 @@ Kolumna „Stan” w tabeli to zapis z sesji 1–6 (0.1.0…0.3.0-dev), sprzed t
 | Asynchroniczny Modbus (`ModbusWorker`, zadanie `gc_modbus`, transport UART RS485) | host-tested (także TSan), symulator, compiled (`CONFIG_GC_MODBUS_ENABLE=y`); **na urządzeniu tylko monitor, zapis zablokowany, domyślnie wyłączony** (ADR-023) | `test_modbus_async.cpp`, `tests/integration/test_fault_sim.py` |
 | Deszcz przerywa program z harmonogramu (ADR-053) | host-tested (także ASan/TSan), symulator, compiled; na płytce HIL-35 pass (punkt 3 w skróconym zakresie) | `test_rain_interrupt.cpp` |
 | RS485: magistrala tylko do odczytu, wyszukiwanie, moduł Waveshare Analog Input 8CH, zakładka w panelu (ADR-052) | host-tested (także ASan/TSan), symulator, compiled; na płytce moduł wykryty, **HIL-34 w toku** | `test_rs485.cpp` |
-| Czujnik ciśnienia 4–20 mA: bary, przerwa w obwodzie, korekta zera, pulpit (ADR-054) | host-tested (także ASan/TSan), symulator, compiled; na płytce zgodny z manometrem w jednym punkcie, **HIL-36 w toku** | `test_sensors.cpp` |
+| Czujnik ciśnienia 4–20 mA: bary, przerwa w obwodzie, korekta zera, pulpit (ADR-054) | host-tested (także ASan/TSan), symulator, compiled; na płytce zgodny z manometrem w jednym punkcie, HIL-36 zamknięty w tym zakresie | `test_sensors.cpp` |
 | Dowolny czujnik liniowy 4–20 mA: skala, wygładzanie, alarmy, MQTT/HA, edycja w panelu i serwerze (ADR-057) | host-tested (także ASan/TSan), symulator (E2E MQTT i serwera), compiled; na płytce większość punktów pass, **HIL-37 w toku** | `test_sensors_v1.cpp`, `test_sensors_linear.cpp`, `test_sensors_sim.py` |
 | Przepływomierz, microSD, mDNS, TLS, role | not implemented | — |
 | OTA przez WWW (ADR-032), Wi-Fi (ADR-033) | zrobione w 0.4.0, hardware-validated | HIL-26, HIL-27, HIL-33 |
@@ -317,10 +317,9 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 - Czy potrzebna jest rola tylko-do-odczytu w panelu sterownika (P1)?
 
 ## Następne kroki
-Stan 2026-12-21, `0.6.0-rc.7` na płytce, HIL-35 i HIL-38 zamknięte:
-1. **HIL-34 i HIL-36 na płytce (0.6.0-rc.4):** nadanie modułowi wolnego adresu, diagnostyka po 10 min, odłączenie przewodu A i zasilania modułu, STOP
-   w trakcie wyszukiwania; czujnik ciśnienia porównany z manometrem w trzech punktach, przerwa w obwodzie. Potem
-   **wnioski z ciśnienia**, gdy będą dane z prawdziwej instalacji: progi alarmów, wykrywanie wycieków i zabrudzenia filtra.
+Stan 2026-12-21, `0.6.0-rc.7` na płytce, HIL-35, HIL-36 i HIL-38 zamknięte:
+1. **HIL-34 na płytce:** STOP w trakcie wyszukiwania; po docelowym okablowaniu odłączenie przewodu A i zasilania modułu. Czujnik ciśnienia
+   porównać z manometrem także przy innym ciśnieniu niż 1,6 bar. Potem **wnioski z ciśnienia**, gdy będą dane z prawdziwej instalacji: progi alarmów, wykrywanie wycieków i zabrudzenia filtra.
    **HIL-37:** encje w Home Assistant sprawdzone (2026-12-21); zostają przerwany przewód, zasilanie modułu i czujnik innej wielkości.
 2. **Wydania pre-release** firmware `v0.6.0-rc.7` i serwera `server-v0.6.0-rc.4`, po zgodzie właściciela.
 3. Teksty panelu: „Po zaniku zasilania” wspomina o restarcie z panelu, którego nie ma (ADR-050); liczba kroków programu bez odmiany
@@ -1108,5 +1107,5 @@ serwera PASS, `scripts/lint.sh` PASS. Kompilacja obu obrazów ESP32-S3 bez błę
 **Nie sprawdzone:** na serwerze domowym nie wywoływano awarii: STOP przy
 nieaktualnym stanie, konflikt projektu i wynik aktualizacji firmware sprawdzono tylko z symulatorem i w testach.
 
-**Dalej:** reszta HIL-34, 36 i 37 na 0.6.0-rc.7, wydania
+**Dalej:** reszta HIL-34 i 37 na 0.6.0-rc.7, wydania
 pre-release, potem etap 7 (stabilna 0.6.0).
