@@ -186,7 +186,10 @@ router = APIRouter(prefix="/api")
 @router.get("/health")
 async def health(request: Request):
     c = ctx(request)
-    return {"status": "ok", "version": __version__, "mqtt_connected": bool(c.mqtt and c.mqtt.connected)}
+    body = {"status": "ok", "version": __version__, "mqtt_connected": bool(c.mqtt and c.mqtt.connected)}
+    if not c.manager.background_ok():  # polling or supervision is failing (e.g. disk full): see the log
+        return JSONResponse({**body, "status": "background_failed"}, status_code=503)
+    return body
 
 
 @router.get("/setup")

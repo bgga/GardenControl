@@ -7,8 +7,9 @@ import asyncio
 import json
 import logging
 import time
+from collections import deque
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable, Coroutine
 
 import httpx
 
@@ -16,6 +17,7 @@ from . import protocol as P
 from . import sensors
 from .db import Database, now
 from .hub import Hub
+from .mqtt_link import NotSent
 from .rest_client import DeviceNoAnswer, DeviceRest, DeviceUnreachable
 from .settings import Settings
 
@@ -32,6 +34,7 @@ HISTORY_PAGE = 100
 HISTORY_MAX_PAGES = 200      # per sync run
 DRAFT_RETRY_S = 30
 DRAFT_MAX_ATTEMPTS = 20
+LOOP_RETRY_S = 5.0            # pause of a background loop after an error (e.g. disk full)
 
 
 @dataclass
@@ -48,10 +51,12 @@ class Runtime:
     availability: str | None = None     # MQTT birth/LWT
     rest_ok: bool | None = None         # last REST call outcome (None = never tried / not configured)
     rest_at: float = 0.0
+    rest_ok_at: float = 0.0             # monotonic, last successful REST call
     rest_error: str = ""
     rest_inflight: bool = False
     stream_seq: int = 0                 # last seq seen on B/event in this boot
     boot_id: str = ""
+    old_boots: deque[str] = field(default_factory=lambda: deque(maxlen=16))  # random per start: these never come back
     expected: dict | None = None
     last_status: str = "unknown"
     sync_requested: bool = False
@@ -76,6 +81,9 @@ class Manager:
         self._foreign_base_logged: set[tuple[str, str]] = set()
         self._tasks: set[asyncio.Task] = set()
         self._loops: list[asyncio.Task] = []
+        self._loop_errors: set[str] = set()  # background loops whose last pass failed
+        self._last_sync: dict[str, float] = {}
+        self._last_prune = 0.0
         self.notifier = None  # notify.Notifier, set by the app
         self.fw_jobs: dict[str, dict] = {}  # device_id -> last firmware update job (firmware.upload)
         self.loop: asyncio.AbstractEventLoop | None = None
@@ -86,10 +94,26 @@ class Manager:
     async def start(self) -> None:
         self.loop = asyncio.get_running_loop()
         self.hub.loop = self.loop
-        self._loops = [asyncio.create_task(self._rest_loop(), name="rest-loop"),
-                       asyncio.create_task(self._watch_loop(), name="watch-loop")]
+        self._loops = [asyncio.create_task(self._forever("rest-loop", 1.0, self._rest_step), name="rest-loop"),
+                       asyncio.create_task(self._forever("watch-loop", 2.0, self._watch_step), name="watch-loop")]
         for dev in self.adopted_ids():
             self.request_sync(dev, "startup")
+
+    async def _forever(self, name: str, period_s: float, step: Callable[[], None]) -> None:
+        """Runs `step` every period_s. An error (a full disk, a locked database) is logged and retried: supervision and
+        polling must never end silently while the server keeps running."""
+        while True:
+            await asyncio.sleep(LOOP_RETRY_S if name in self._loop_errors else period_s)
+            try:
+                step()
+                self._loop_errors.discard(name)
+            except Exception:
+                if name not in self._loop_errors:  # once per series of errors, not every few seconds
+                    log.exception("%s failed, retrying every %.0f s", name, LOOP_RETRY_S)
+                self._loop_errors.add(name)
+
+    def background_ok(self) -> bool:
+        return not self._loop_errors and not any(t.done() for t in self._loops)
 
     async def stop(self) -> None:
         for t in self._loops:
@@ -239,7 +263,10 @@ class Manager:
             return "unused"
         if rt.rest_ok is None:
             return "unused" if not rt.rest_at else "down"
-        return "up" if rt.rest_ok else "down"
+        # One lost answer is no outage: down only without any success for rest_offline_s.
+        if rt.rest_ok or (rt.rest_ok_at and time.monotonic() - rt.rest_ok_at <= self.s.rest_offline_s):
+            return "up"
+        return "down"
 
     def link(self, device_id: str) -> dict:
         rt = self.rt.get(device_id) or Runtime(device_id)
@@ -391,7 +418,7 @@ class Manager:
         if rt is None:
             return
         if t.kind == "meta":
-            await self._on_meta(t.device_id, rt, obj)
+            await self._on_meta(t.device_id, rt, obj, retain)
         elif t.kind == "state":
             rt.state = _clean_state(obj)
             rt.state_source = "mqtt"
@@ -419,18 +446,18 @@ class Manager:
     def _touch(self, device_id: str) -> None:
         self.db.x("UPDATE devices SET last_seen=? WHERE device_id=?", (now(), device_id))
 
-    async def _on_meta(self, device_id: str, rt: Runtime, m: dict) -> None:
+    async def _on_meta(self, device_id: str, rt: Runtime, m: dict, retain: bool) -> None:
         if m.get("device_id") not in (None, device_id):
             return  # topic/body mismatch: ignore
         rt.meta = {k: m[k] for k in ("proto", "fw_version", "build", "board", "simulated", "hw_status", "hil_report", "boot_id",
                                      "config_revision", "history_last_seq", "time_valid", "caps") if k in m}
         proto = m.get("proto") if isinstance(m.get("proto"), int) else 0
-        boot = str(m.get("boot_id", ""))[:16]
-        self.db.x("UPDATE devices SET proto=?, fw_version=?, simulated=?, boot_id=?, last_seen=? WHERE device_id=?",
-                  (proto, str(m.get("fw_version", ""))[:32], 1 if m.get("simulated") else 0, boot, now(), device_id))
-        if boot and rt.boot_id and boot != rt.boot_id:
-            self._on_reboot(device_id, rt)
-        rt.boot_id = boot or rt.boot_id
+        self.db.x("UPDATE devices SET proto=?, fw_version=?, simulated=?, last_seen=? WHERE device_id=?",
+                  (proto, str(m.get("fw_version", ""))[:32], 1 if m.get("simulated") else 0, now(), device_id))
+        # A retained meta may be older than the last restart (MQTT switched off on the controller since then). With REST
+        # the controller itself tells which boot is running.
+        if not (retain and rt.boot_id and self.rest_client(device_id) is not None):
+            self._see_boot(device_id, rt, str(m.get("boot_id", ""))[:16])
         row = self.device_row(device_id)
         if row and row["adopted"]:
             if m.get("config_revision") != row["reported_revision"] or \
@@ -438,8 +465,20 @@ class Manager:
                 self.request_sync(device_id, "meta")
         self.hub.publish("device", self.summary(device_id))
 
+    def _see_boot(self, device_id: str, rt: Runtime, boot: str) -> None:
+        if not boot or boot == rt.boot_id or boot in rt.old_boots:  # a late answer from before the restart
+            return
+        if rt.boot_id:
+            rt.old_boots.append(rt.boot_id)
+            self._on_reboot(device_id, rt)
+        rt.boot_id = boot
+        self.db.x("UPDATE devices SET boot_id=? WHERE device_id=?", (boot, device_id))
+
     def _on_reboot(self, device_id: str, rt: Runtime) -> None:
         """New boot_id: the controller restarted (always disarmed, outputs OFF - ADR-013)."""
+        # The controller keeps its alarms in RAM and numbers them from 1 again: whatever it reports from now on is new.
+        self.db.x("UPDATE alarms SET active=0, cleared_at=? WHERE device_id=? AND source='device' AND cleared_at IS NULL",
+                  (now(), device_id))
         rt.expected = None
         rt.stream_seq = 0
         rt.zones.clear()
@@ -454,10 +493,7 @@ class Manager:
         seq = e.get("seq")
         if not isinstance(seq, int) or seq < 1:
             return
-        boot = str(e.get("boot_id", ""))[:16]
-        if boot and rt.boot_id and boot != rt.boot_id:
-            self._on_reboot(device_id, rt)
-            rt.boot_id = boot
+        self._see_boot(device_id, rt, str(e.get("boot_id", ""))[:16])
         if rt.stream_seq and seq > rt.stream_seq + 1:
             self.request_sync(device_id, "event_gap")
         rt.stream_seq = max(rt.stream_seq, seq)
@@ -561,6 +597,8 @@ class Manager:
     def _rest_result(self, rt: Runtime, ok: bool, err: str) -> None:
         rt.rest_ok = ok
         rt.rest_at = time.monotonic()
+        if ok:
+            rt.rest_ok_at = rt.rest_at
         rt.rest_error = "" if ok else err[:120]
 
     async def sync_history(self, device_id: str, rest: DeviceRest) -> None:
@@ -635,6 +673,7 @@ class Manager:
         if hw and any(rt.meta.get(k) != v for k, v in hw.items()):
             rt.meta = {**rt.meta, **hw}
             self.hub.publish("device", self.summary(device_id))
+        self._see_boot(device_id, rt, str(st.get("boot_id", ""))[:16])  # before the alarms of this document
         rt.sensors = sensors.parse(st)
         rt.sensors_at = time.monotonic()
         if row is not None and row["adopted"]:
@@ -645,12 +684,17 @@ class Manager:
             aid = _int(a.get("id")) or 0
             code = str(a.get("code", ""))[:48]
             seen.add((code, aid))
-            prev = self.db.one("SELECT id, active FROM alarms WHERE device_id=? AND source='device' AND code=? "
+            prev = self.db.one("SELECT id, acked, cleared_at FROM alarms WHERE device_id=? AND source='device' AND code=? "
                                "AND device_alarm_id=?", (device_id, code, aid))
             active = 1 if (a.get("active") or not a.get("acked")) else 0
-            if prev is None:
+            # A closed alarm that is back (same number after a restart), or one raised again after it was acknowledged.
+            again = prev is not None and (prev["cleared_at"] is not None or (prev["acked"] and not a.get("acked")))
+            if prev is None or again:
                 self.db.x("""INSERT INTO alarms(device_id,source,code,severity,detail,device_alarm_id,active,acked,
-                             raised_at) VALUES(?,?,?,?,?,?,?,?,?)""",
+                             raised_at) VALUES(?,?,?,?,?,?,?,?,?)
+                             ON CONFLICT(device_id, source, code, device_alarm_id) DO UPDATE SET
+                             severity=excluded.severity, detail=excluded.detail, active=excluded.active,
+                             acked=excluded.acked, raised_at=excluded.raised_at, cleared_at=NULL""",
                           (device_id, "device", code, str(a.get("severity", "warning"))[:16],
                            str(a.get("detail", ""))[:128], aid, active, 1 if a.get("acked") else 0,
                            _utc(a.get("raised_utc")) or now()))
@@ -658,7 +702,7 @@ class Manager:
                 self.notify("critical" if a.get("severity") == "critical" else "warning", "device_alarm", device_id,
                             f"{code} {str(a.get('detail', ''))[:64]}" if code.startswith("sensor_") else code)
             else:
-                self.db.x("UPDATE alarms SET active=?, acked=?, detail=?, cleared_at=NULL WHERE id=?",
+                self.db.x("UPDATE alarms SET active=?, acked=?, detail=? WHERE id=?",
                           (active, 1 if a.get("acked") else 0, str(a.get("detail", ""))[:128], prev["id"]))
         for r in self.db.q("SELECT id, code, device_alarm_id FROM alarms WHERE device_id=? AND source='device' "
                            "AND cleared_at IS NULL", (device_id,)):
@@ -694,11 +738,6 @@ class Manager:
                     z["output_state"] = o.get("state")
                     z["active"] = bool(cur and cur.get("zone_id") == zid and st.get("phase") == "watering")
                     z["remaining_s"] = cur.get("remaining_s", 0) if z["active"] else 0
-            boot = str(st.get("boot_id", ""))[:16]
-            if boot and rt.boot_id and boot != rt.boot_id:
-                self._on_reboot(device_id, rt)
-            if boot:
-                rt.boot_id = boot
 
     # ---- configuration drafts ------------------------------------------------------------------------------
     def save_draft(self, device_id: str, config: dict, base_revision: int, user: dict | None) -> dict:
@@ -810,14 +849,14 @@ class Manager:
         topic_suffix = spec.mqtt_topic_suffix()
         results: list[tuple[str, str, str]] = []  # (channel, status, result)
         if spec.name == "stop":
-            # Safe direction: every available channel, concurrently (STOP is never deduplicated).
-            jobs = []
-            if mqtt_up:
-                jobs.append(self._via_mqtt(device_id, rt, spec, rid))
+            # Safe direction: every configured channel, concurrently (STOP is never deduplicated). The age of the last
+            # state does not matter: an old state is no reason to leave a valve open.
+            jobs = {}
+            if self.mqtt is not None and self.mqtt.connected and rt.base_topic:
+                jobs["mqtt"] = self._via_mqtt(device_id, rt, spec, rid)
             if rest is not None:
-                jobs.append(self._via_rest(rest, spec, rid))
-            if jobs:
-                results = list(await asyncio.gather(*jobs))
+                jobs["rest"] = self._via_rest(rest, spec, rid)
+            results = await self._first_ok(jobs)
         else:
             if link["status"] == "offline":
                 results = [("", "failed", "device_offline")]
@@ -835,7 +874,7 @@ class Manager:
             results = [("", "failed", "no_channel")]
         order = ["ok", "duplicate", "rejected", "device_timeout", "unconfirmed", "failed"]
         best = min(results, key=lambda x: order.index(x[1]) if x[1] in order else 99)
-        channel = "+".join(c for c, _, _ in results if c)
+        channel = "+".join(jobs) if spec.name == "stop" else "+".join(c for c, _, _ in results if c)
         status, result = best[1], best[2]
         self.db.x("UPDATE commands SET channel=?, status=?, result=?, done_at=? WHERE request_id=?",
                   (channel, status, result, now(), rid))
@@ -849,6 +888,22 @@ class Manager:
         self.hub.publish("command", out)
         self.hub.publish("device", self.summary(device_id))
         return out
+
+    async def _first_ok(self, jobs: dict[str, Coroutine[Any, Any, tuple[str, str, str]]]) -> list[tuple[str, str, str]]:
+        """Runs the jobs concurrently and returns with the first confirmation; without one, with every result."""
+        async def guarded(channel: str, job: Coroutine[Any, Any, tuple[str, str, str]]) -> tuple[str, str, str]:
+            try:
+                return await job
+            except Exception:  # an error on one channel must not hide the answer of the other
+                log.exception("STOP over %s failed", channel)
+                return channel, "failed", "internal"
+
+        pending = {t for t in (self.spawn(guarded(c, j), f"stop-{c}") for c, j in jobs.items()) if t is not None}
+        results: list[tuple[str, str, str]] = []
+        while pending and not any(st == "ok" for _, st, _ in results):
+            done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+            results += [t.result() for t in done]
+        return results
 
     def _update_expected(self, rt: Runtime, spec: P.CommandSpec) -> None:
         if spec.name == "zone_start":
@@ -870,11 +925,16 @@ class Manager:
         if spec.name == "stop":
             self._pending_stop.setdefault(device_id, []).append(fut)
         try:
-            await self.mqtt.publish_command(topic, spec.mqtt_payload(rid, proto))
-        except Exception as e:  # noqa: BLE001 - transport errors are reported, never raised to the user
-            self._pending.pop(rid, None)
-            return "mqtt", "failed", "transport:" + type(e).__name__
-        try:
+            try:
+                await self.mqtt.publish_command(topic, spec.mqtt_payload(rid, proto))
+            except NotSent as e:
+                return "mqtt", "failed", "transport:" + type(e).__name__
+            except Exception as e:  # noqa: BLE001 - transport errors are reported, never raised to the user
+                # The broker did not confirm the message, but the controller may have received it: "failed" would invite
+                # the user to start again.
+                log.warning("publish to %s not confirmed: %s", device_id, e)
+                if not fut.done():
+                    return "mqtt", "unconfirmed", "no_result"
             res = await asyncio.wait_for(fut, timeout=self.s.command_timeout_s)
         except asyncio.TimeoutError:
             return "mqtt", "unconfirmed", "no_result"
@@ -915,10 +975,12 @@ class Manager:
                          VALUES(?, 'server', ?, ?, ?, 0, 1, ?)""", (device_id, code, severity, detail, now()))
         self.notify(severity, code, device_id, detail)
 
-    def clear_server_alarm(self, device_id: str, code: str) -> None:
+    def clear_server_alarm(self, device_id: str, code: str) -> bool:
+        """True when the alarm was active."""
         # Server alarms describe conditions; once the condition is gone they are done (history: notifications).
-        self.db.x("UPDATE alarms SET active=0, acked=1, cleared_at=? WHERE device_id=? AND source='server' AND code=? AND active=1",
-                  (now(), device_id, code))
+        cur = self.db.x("UPDATE alarms SET active=0, acked=1, cleared_at=? WHERE device_id=? AND source='server' AND code=? AND active=1",
+                        (now(), device_id, code))
+        return cur.rowcount > 0
 
     def notify(self, level: str, code: str, device_id: str, detail: str) -> None:
         cur = self.db.x("INSERT INTO notifications(created_at,level,device_id,code,detail) VALUES(?,?,?,?,?)",
@@ -930,32 +992,27 @@ class Manager:
             self.spawn(self.notifier.deliver(n), "notify")
 
     # ---- background loops ------------------------------------------------------------------------------------
-    async def _rest_loop(self) -> None:
+    def _rest_step(self) -> None:
         """REST status polling: every rest_poll_s while MQTT is not up for the device or it has sensors (their readings
         come only over REST, ADR-055), otherwise every 60 s (keeps the REST channel status honest). Also periodic
         full sync."""
-        last_sync: dict[str, float] = {}
-        last_prune = 0.0
-        while True:
-            await asyncio.sleep(1.0)
-            if not last_prune or time.monotonic() - last_prune >= 86400:
-                last_prune = time.monotonic()
-                sensors.prune(self.db, now())
-            for dev in self.adopted_ids():
-                rt = self.rt.setdefault(dev, Runtime(dev))
-                rest = self.rest_client(dev)
-                if rest is None or rt.rest_inflight:
-                    continue
-                # A controller busy receiving firmware answers nothing else: no fast polling meanwhile.
-                uploading = self.fw_jobs.get(dev, {}).get("state") == "uploading"
-                slow = self.mqtt_channel(rt) == "up" and (uploading or not rt.sensors)
-                interval = 60.0 if slow else self.s.rest_poll_s
-                if time.monotonic() - rt.rest_at >= interval:
-                    rt.rest_inflight = True
-                    self.spawn(self._poll_status(dev, rt, rest), f"poll-{dev}")
-                if time.monotonic() - last_sync.get(dev, 0) >= self.s.sync_period_s:
-                    last_sync[dev] = time.monotonic()
-                    self.request_sync(dev, "periodic")
+        if not self._last_prune or time.monotonic() - self._last_prune >= 86400:
+            sensors.prune(self.db, now())
+            self._last_prune = time.monotonic()
+        for dev in self.adopted_ids():
+            rt = self.rt.setdefault(dev, Runtime(dev))
+            rest = self.rest_client(dev)
+            # A controller receiving firmware answers nothing else: asking it would only look like an outage.
+            if rest is None or rt.rest_inflight or self.fw_jobs.get(dev, {}).get("state") == "uploading":
+                continue
+            slow = self.mqtt_channel(rt) == "up" and not rt.sensors
+            interval = 60.0 if slow else self.s.rest_poll_s
+            if time.monotonic() - rt.rest_at >= interval:
+                rt.rest_inflight = True
+                self.spawn(self._poll_status(dev, rt, rest), f"poll-{dev}")
+            if time.monotonic() - self._last_sync.get(dev, 0) >= self.s.sync_period_s:
+                self._last_sync[dev] = time.monotonic()
+                self.request_sync(dev, "periodic")
 
     async def _poll_status(self, dev: str, rt: Runtime, rest: DeviceRest) -> None:
         try:
@@ -973,27 +1030,27 @@ class Manager:
                 self._rest_result(rt, False, f"http_{r.status}")
         except (DeviceUnreachable, DeviceNoAnswer) as e:
             self._rest_result(rt, False, str(e))
+        except Exception:
+            log.exception("status of %s not stored", dev)
         finally:
             rt.rest_inflight = False
-            self.hub.publish("device", self.summary(dev))
+        self.hub.publish("device", self.summary(dev))
 
-    async def _watch_loop(self) -> None:
+    def _watch_step(self) -> None:
         """Link status transitions -> server alarm device_offline + notifications."""
-        while True:
-            await asyncio.sleep(2.0)
-            for dev in self.adopted_ids():
-                rt = self.rt.setdefault(dev, Runtime(dev))
-                st = self.link(dev)["status"]
-                if st != rt.last_status:
-                    prev, rt.last_status = rt.last_status, st
-                    if st == "offline":
-                        self.raise_server_alarm(dev, "device_offline", "warning", "")
-                    elif prev == "offline" and st in ("online", "degraded"):
-                        self.clear_server_alarm(dev, "device_offline")
-                        self.notify("info", "device_online", dev, "")
-                    self.hub.publish("device", self.summary(dev))
-                if rt.expected and time.time() > rt.expected["until"]:
-                    rt.expected = None
+        for dev in self.adopted_ids():
+            rt = self.rt.setdefault(dev, Runtime(dev))
+            st = self.link(dev)["status"]
+            if st != rt.last_status:
+                if st == "offline":
+                    self.raise_server_alarm(dev, "device_offline", "warning", "")
+                # Also the alarm of an outage that began before this server started (last_status is "unknown" then).
+                elif st in ("online", "degraded") and self.clear_server_alarm(dev, "device_offline"):
+                    self.notify("info", "device_online", dev, "")
+                rt.last_status = st  # last: after an error the next pass repeats the transition
+                self.hub.publish("device", self.summary(dev))
+            if rt.expected and time.time() > rt.expected["until"]:
+                rt.expected = None
 
 
 def _int(v: Any) -> int | None:

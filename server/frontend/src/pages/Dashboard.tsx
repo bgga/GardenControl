@@ -1,16 +1,17 @@
 import { AlertTriangle, BellOff, CalendarClock, ChevronRight, Clock, Cpu, Droplets, Gauge, Octagon, ShieldAlert, Sprout } from "lucide-react";
 import { useMemo, useState } from "react";
-import { sendCommand } from "@/lib/commands";
+import { stopControllers } from "@/lib/commands";
 import { duration, time } from "@/lib/format";
 import { useApi, useTick } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 import { Link } from "@/lib/router";
 import { reading } from "@/lib/sensors";
-import { useStore } from "@/lib/store";
+import { store, useStore } from "@/lib/store";
 import { remainingNow, type Device, type ServerAlarm } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { LinkBadge, ModeBadge, SimBadge } from "@/components/Badges";
 import { EmptyState, PageHeader, Progress, StatCard, StatusDot } from "@/components/Kit";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +27,7 @@ export function DashboardPage() {
   const user = useStore((s) => s.user);
   const list = useMemo(() => [...devices.values()].filter((d) => d.adopted).sort((a, b) => a.name.localeCompare(b.name)), [devices]);
   const [confirm, setConfirm] = useState(false);
+  const [notStopped, setNotStopped] = useState<string[]>([]);
   const midnight = new Date();
   midnight.setHours(0, 0, 0, 0);
   const day = Math.floor(midnight.getTime() / 1000); // local day, not UTC
@@ -42,7 +44,10 @@ export function DashboardPage() {
 
   const stopAll = async () => {
     setConfirm(false);
-    await Promise.all(list.filter((d) => d.link.status !== "offline").map((d) => sendCommand(lang, d.device_id, "stop")));
+    setNotStopped([]);
+    const failed = await stopControllers(lang, list);
+    setNotStopped(failed); // stays on screen, unlike a toast: somebody has to look at these controllers
+    if (!failed.length) store.toast("ok", t("dash.stop_all_done", { n: list.length }));
   };
 
   return (
@@ -59,6 +64,15 @@ export function DashboardPage() {
           )
         }
       />
+
+      {notStopped.length > 0 && (
+        <Alert kind="error">
+          <div className="font-semibold">{t("dash.stop_all_failed")}</div>
+          {notStopped.map((x) => (
+            <div key={x}>{x}</div>
+          ))}
+        </Alert>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={Cpu} tone={online === list.length ? "success" : "warning"} label={t("dash.kpi.online")} value={`${online} / ${list.length}`} />

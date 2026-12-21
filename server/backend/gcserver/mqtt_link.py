@@ -16,6 +16,10 @@ log = logging.getLogger("gcserver.mqtt")
 OnMessage = Callable[[str, bytes, bool], Awaitable[None]]
 
 
+class NotSent(Exception):
+    """The message certainly never left the server (any other publish error leaves that open)."""
+
+
 class MqttLink:
     def __init__(self, settings: Settings, client_id: str, on_message: OnMessage,
                  on_state: Callable[[bool], None] | None = None):
@@ -74,8 +78,12 @@ class MqttLink:
             backoff = min(backoff * 2, 30.0)
 
     async def publish_command(self, topic: str, payload: bytes) -> None:
-        """QoS1, retain=False. Raises aiomqtt.MqttError / RuntimeError when not connected."""
+        """QoS1, retain=False. NotSent when nothing was sent; aiomqtt.MqttError when the broker did not confirm the
+        message (the controller may still have received it)."""
         c = self.client
         if not self.connected or c is None:
-            raise RuntimeError("mqtt_not_connected")
-        await c.publish(topic, payload, qos=1, retain=False, timeout=5)
+            raise NotSent("mqtt_not_connected")
+        try:
+            await c.publish(topic, payload, qos=1, retain=False, timeout=5)
+        except aiomqtt.MqttCodeError as e:  # refused by the client library before sending
+            raise NotSent(str(e)) from e
