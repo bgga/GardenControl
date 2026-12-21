@@ -186,7 +186,10 @@ router = APIRouter(prefix="/api")
 @router.get("/health")
 async def health(request: Request):
     c = ctx(request)
-    return {"status": "ok", "version": __version__, "mqtt_connected": bool(c.mqtt and c.mqtt.connected)}
+    body = {"status": "ok", "version": __version__, "mqtt_connected": bool(c.mqtt and c.mqtt.connected)}
+    if not c.manager.background_ok():  # polling or supervision is failing (e.g. disk full): see the log
+        return JSONResponse({**body, "status": "background_failed"}, status_code=503)
+    return body
 
 
 @router.get("/setup")
@@ -909,6 +912,7 @@ async def firmware_import(body: FirmwareImport, request: Request, u: dict = Depe
 
 class FirmwareSend(BaseModel):
     image_id: int = Field(ge=1)
+    allow_downgrade: bool = False  # an older version may reject the configuration (ADR-057): confirmed separately
 
 
 @router.post("/devices/{device_id}/firmware", status_code=202)
@@ -922,6 +926,8 @@ async def firmware_send(device_id: str, body: FirmwareSend, request: Request, u:
     if err:
         code = err.pop("error")
         raise ApiError(404 if code == "not_found" else 409, code, **err)
+    if firmware.is_older(spec["version"], spec["from_version"]) and not body.allow_downgrade:
+        raise ApiError(409, "downgrade_not_confirmed", version=spec["version"], from_version=spec["from_version"])
     c.manager.fw_jobs[device_id] = {"state": "uploading", "version": spec["version"], "from_version": spec["from_version"],
                                     "started": int(time.time()), "error": "", "detail": ""}
     c.manager.spawn(firmware.upload(c.manager, c.settings.data_dir, device_id, spec, u), "firmware_upload")

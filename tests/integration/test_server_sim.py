@@ -403,7 +403,7 @@ async def main(sim_bin: str) -> int:
         stc, s1 = await sims["gc-simit1"].call("GET", "status")
         check(s1["mode"] == "disarmed", "controller is disarmed after restart (ADR-013)")
         sims["gc-simit2"].proc.kill()
-        off = await until(lambda: _link_is(device, "gc-simit2", ("offline",)), 15)
+        off = await until(lambda: _link_is(device, "gc-simit2", ("offline",)), 30)
         check(bool(off), "crashed controller: offline (LWT + REST)")
         al = await until(lambda: _has_alarm(sget, "gc-simit2", "device_offline"), 6)
         check(bool(al), "device_offline alarm raised")

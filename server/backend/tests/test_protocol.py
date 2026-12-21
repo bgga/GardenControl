@@ -149,7 +149,7 @@ def test_event_stream_ingest_gap_and_reboot(admin, device):
     # New boot id: expected state dropped, restart notified.
     _feed(c, mgr, "gc-fake01", "meta", {"proto": 1, "device_id": "gc-fake01", "fw_version": "x",
                                         "boot_id": "00000000000000bb", "config_revision": 0,
-                                        "history_last_seq": 5, "caps": [], "api": "v1"})
+                                        "history_last_seq": 5, "caps": [], "api": "v1"}, retain=False)
     notes = c.get("/api/notifications").json()["notifications"]
     assert any(n["code"] == "device_restarted" for n in notes)
     assert c.get("/api/devices/gc-fake01").json()["boot_id"] == "00000000000000bb"

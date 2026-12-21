@@ -53,6 +53,8 @@ class Settings:
     allowed_hosts: list[str] = field(default_factory=list)
     log_level: str = "info"
     backup_keep: int = 7
+    # Without an answer for this long the REST channel counts as down (docs/PROTOCOL.md section 10).
+    rest_offline_s: float = 15.0
     # GitHub repository whose releases supply firmware images for OTA (owner/name, ADR-034).
     releases_repo: str = "bgga/GardenControl"
 

@@ -105,11 +105,11 @@ Maks. 4 tokeny; w NVS tylko SHA-256 tokenu. Zmiana hasła administratora uniewa�
 
 ```
 created → sent → ok | duplicate | rejected:<kod> | device_timeout
-                 └→ unconfirmed (brak cmd_result w 5 s albo utrata połączenia)
+                 └→ unconfirmed (brak cmd_result w 5 s, brak PUBACK od brokera albo utrata połączenia)
 created → failed:device_offline | failed:transport (nic nie wysłano)
 ```
 
-- Kanał: MQTT, gdy sterownik jest `online` na brokerze; w przeciwnym razie REST. **Polecenie startu nigdy nie jest wysyłane drugim kanałem ani ponawiane** po pierwszej próbie — duplikat mógłby uruchomić drugi cykl po zakończeniu pierwszego. STOP może być wysłany równocześnie przez MQTT i REST (kierunek bezpieczny, nie jest deduplikowany).
+- Kanał: MQTT, gdy sterownik jest `online` na brokerze; w przeciwnym razie REST. **Polecenie startu nigdy nie jest wysyłane drugim kanałem ani ponawiane** po pierwszej próbie — duplikat mógłby uruchomić drugi cykl po zakończeniu pierwszego. STOP idzie równocześnie przez MQTT i REST (kierunek bezpieczny, nie jest deduplikowany), także gdy sterownik jest w serwerze `offline` albo jego stan jest nieaktualny. Wystarczy połączenie serwera z brokerem lub skonfigurowany REST. Wynik podaje pierwszy kanał, który potwierdzi.
 - `device_timeout` (`timeout` ze sterownika) = silnik nie podjął polecenia w 3 s, polecenie anulowane i nie wykona się później.
 - `unconfirmed` = nie wiadomo, czy wykonano; serwer nie ponawia, UI pokazuje stan zgłoszony przez sterownik.
 - Każde polecenie jest zapisywane w dzienniku audytu serwera (użytkownik, kanał, `request_id`, wynik, czasy).
@@ -146,12 +146,14 @@ Serwer przechowuje zdarzenia z kluczem unikalnym `(device_id, seq)` (wstawianie 
 
 | Stan w serwerze | Warunek |
 |---|---|
-| `online` | `availability=online` i świeży `state` (≤ 5 s w trakcie podlewania, ≤ 150 s w spoczynku) albo, bez MQTT, udany `GET status` ≤ 15 s temu |
+| `online` | `availability=online` i świeży `state` (≤ 5 s w trakcie podlewania, ≤ 150 s w spoczynku) albo, bez MQTT, udany `GET status` ≤ 15 s temu (jedno nieudane zapytanie to jeszcze nie przerwa) |
 | `degraded` | działa tylko jeden kanał (MQTT bez REST albo REST bez MQTT) |
 | `offline` | LWT `offline` lub przeterminowany stan i brak odpowiedzi REST |
 | `unknown` | brak jakichkolwiek danych od startu serwera |
 
-Utrata połączenia: polecenia do sterownika `offline` są odrzucane natychmiast (`device_offline`). Po powrocie: `meta` (retained) → synchronizacja historii i konfiguracji; brak odtwarzania poleceń.
+Utrata połączenia: polecenia do sterownika `offline` są odrzucane natychmiast (`device_offline`), z wyjątkiem STOP (sekcja 6). Po powrocie: `meta` (retained) → synchronizacja historii i konfiguracji; brak odtwarzania poleceń.
+
+Restart sterownika serwer rozpoznaje po nowym `boot_id` (losowany przy każdym starcie). Zapisane alarmy sterownika są wtedy zamykane, a zgłoszone po restarcie są nowymi alarmami z nowym powiadomieniem, bo sterownik numeruje je od 1. Gdy REST jest skonfigurowany, `boot_id` z wiadomości `meta` zachowanej w brokerze (retained) jest pomijane: może pochodzić sprzed restartu. Podczas wysyłania firmware serwer nie odpytuje sterownika.
 
 ## 11. Uwierzytelnianie i ACL
 

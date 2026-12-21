@@ -19,6 +19,23 @@ export async function sendCommand(lang: Lang, deviceId: string, command: string,
   }
 }
 
+/** STOP for every controller, also those the server cannot reach right now: an old state is no reason to skip one.
+ * Returns the controllers that did not confirm, in words ("Ogród: sterownik był nieosiągalny"). */
+export async function stopControllers(lang: Lang, list: { device_id: string; name: string }[]): Promise<string[]> {
+  const results = await Promise.all(
+    list.map(async (d) => {
+      try {
+        const r = await api.post<CommandResult>(`devices/${d.device_id}/commands`, { command: "stop" });
+        if (r.status === "ok" || r.status === "duplicate") return "";
+        return `${d.name}: ${commandReason(lang, r.status, r.result) || translate(lang, `cmd.status.${r.status}` as never)}`;
+      } catch (e) {
+        return `${d.name}: ${errorText(lang, e)}`;
+      }
+    }),
+  );
+  return results.filter(Boolean);
+}
+
 export interface CommandArgs { object_id?: number; duration_s?: number; mode?: string }
 export interface ObjectNames { zones?: Record<number, string>; programs?: Record<number, string> }
 

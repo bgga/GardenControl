@@ -1,6 +1,6 @@
 import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { api, setCsrf } from "@/lib/api";
+import { api, ApiError, setCsrf } from "@/lib/api";
 import { errorText } from "@/lib/commands";
 import { defaultImageId, defaultReleaseTag, newestFirst } from "@/lib/firmware";
 import { dateTime } from "@/lib/format";
@@ -352,7 +352,7 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
   const [busy, setBusy] = useState(false);
   const [listBusy, setListBusy] = useState(false);
   // Without a list (GitHub unreachable, rate limit) the tag can still be typed in. Default: the newest stable release.
-  const chosen = rel.data ? (releases.some((r) => r.tag === tag) ? tag : defaultReleaseTag(releases)) : manualTag.trim();
+  const chosen = rel.data ? (releases.some((r) => r.tag === tag) ? tag : defaultReleaseTag(releases, (f.data?.devices ?? []).map((d) => d.fw_version))) : manualTag.trim();
   // Release flags known only from the list; null when it is unavailable.
   const stableTags = rel.data ? new Set(releases.filter((r) => !r.prerelease).map((r) => r.tag)) : null;
   const preTags = new Set(releases.filter((r) => r.prerelease).map((r) => r.tag));
@@ -365,9 +365,8 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
     return () => clearInterval(id);
   }, [uploading]); // f.reload is stable for the hook lifetime
   const verified = newestFirst((f.data?.images ?? []).filter((i) => i.verified && i.kind === "controller"));
-  // Default image to send: the newest one from a stable release (a pre-release only when chosen on purpose).
-  const defaultImage = defaultImageId(verified, stableTags);
-  const picked = (deviceId: string) => (verified.some((i) => i.id === pick[deviceId]) ? pick[deviceId] : defaultImage);
+  // Default image to send: the newest one from a stable release, never one older than the installed firmware.
+  const picked = (d: FwDevice) => (verified.some((i) => i.id === pick[d.device_id]) ? pick[d.device_id] : defaultImageId(verified, stableTags, d.fw_version));
   const imageLabel = (i: FwImage) =>
     [i.version, stableTags?.has(i.release_tag) ? t("set.fw_rel_stable") : preTags.has(i.release_tag) ? t("set.fw_rel_prerelease") : ""]
       .filter(Boolean)
@@ -419,11 +418,19 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
       .filter(Boolean)
       .join(" · ");
   const send = async (d: FwDevice) => {
-    const imageId = picked(d.device_id);
+    const imageId = picked(d);
     const img = verified.find((i) => i.id === imageId);
     if (!img || !window.confirm(t("set.fw_send_confirm", { device: d.name, version: img.version }))) return;
+    const path = `devices/${encodeURIComponent(d.device_id)}/firmware`;
     try {
-      await api.post(`devices/${encodeURIComponent(d.device_id)}/firmware`, { image_id: img.id });
+      try {
+        await api.post(path, { image_id: img.id });
+      } catch (e) {
+        // The server compares with the version read from the controller just now; going back is confirmed separately.
+        if (!(e instanceof ApiError) || e.code !== "downgrade_not_confirmed") throw e;
+        if (!window.confirm(t("set.fw_downgrade_confirm", { device: d.name, from: String(e.body.from_version), version: img.version }))) return;
+        await api.post(path, { image_id: img.id, allow_downgrade: true });
+      }
       store.toast("ok", t("set.fw_send_started"));
     } catch (e) {
       store.toast("error", errorText(lang, e));
@@ -564,18 +571,19 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
                 {isAdmin && verified.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Select
-                      value={String(picked(d.device_id))}
+                      value={String(picked(d) ?? "")}
                       onChange={(e) => setPick({ ...pick, [d.device_id]: Number(e.target.value) })}
                       className="w-full sm:w-56"
                       aria-label={t("set.fw_image")}
                     >
+                      {picked(d) === undefined && <option value="">{t("set.fw_no_newer")}</option>}
                       {verified.map((i) => (
                         <option key={i.id} value={i.id}>
                           {imageLabel(i)}
                         </option>
                       ))}
                     </Select>
-                    <Button variant="outline" onClick={() => send(d)} disabled={j?.state === "uploading"}>
+                    <Button variant="outline" onClick={() => send(d)} disabled={j?.state === "uploading" || picked(d) === undefined}>
                       <Upload /> {t("set.fw_send")}
                     </Button>
                   </div>

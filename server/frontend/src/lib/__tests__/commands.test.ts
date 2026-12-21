@@ -1,6 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api";
-import { commandLabel, commandReason, errorText } from "../commands";
+import { commandLabel, commandReason, errorText, stopControllers } from "../commands";
+
+describe("stopControllers", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("asks every controller and names those that did not confirm", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(url);
+      const body = url.includes("gc-b") ? { status: "failed", result: "device_unreachable" } : { status: "ok", result: "ok" };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+    const list = [{ device_id: "gc-a", name: "Front" }, { device_id: "gc-b", name: "Back" }];
+    expect(await stopControllers("en", list)).toEqual(["Back: the controller was unreachable"]);
+    expect(asked).toHaveLength(2);
+  });
+});
 
 describe("errorText", () => {
   it("translates known server codes", () => {

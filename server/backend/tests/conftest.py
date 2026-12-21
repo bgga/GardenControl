@@ -55,6 +55,7 @@ def app_env(tmp_path, device):
     s.data_dir = tmp_path / "data"
     s.rest_poll_s = 0.2
     s.sync_period_s = 3600
+    s.rest_offline_s = 0.5
     s.command_timeout_s = 1.0
     app = create_app(s, rest_transport=device.transport())
     with TestClient(app, base_url=f"http://{HOST}") as tc:

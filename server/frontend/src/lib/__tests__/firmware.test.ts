@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultImageId, defaultReleaseTag, newestFirst, versionKey } from "../firmware";
+import { defaultImageId, defaultReleaseTag, isOlder, newestFirst, versionKey } from "../firmware";
 
 describe("firmware choices", () => {
   it("orders versions like the server (pre-releases before their release)", () => {
@@ -35,5 +35,23 @@ describe("firmware choices", () => {
     expect(defaultImageId(images, new Set())).toBe(7); // no stable image: newest
     expect(defaultImageId(images, null)).toBe(7); // no release list: newest
     expect(defaultImageId([], stable)).toBeUndefined();
+  });
+
+  it("never offers a version older than the installed one by default", () => {
+    const images = [
+      { id: 1, version: "0.5.0", release_tag: "v0.5.0" },
+      { id: 2, version: "0.6.0-rc.4", release_tag: "v0.6.0-rc.4" },
+      { id: 3, version: "0.6.0-rc.5", release_tag: "v0.6.0-rc.5" },
+    ];
+    const stable = new Set(["v0.5.0"]);
+    expect(defaultImageId(images, stable, "0.4.1")).toBe(1);
+    expect(defaultImageId(images, stable, "0.6.0-rc.4")).toBe(3);
+    expect(defaultImageId(images.slice(0, 2), stable, "0.6.0-rc.5")).toBeUndefined();
+    const releases = images.map((i) => ({ tag: i.release_tag, version: i.version, prerelease: i.id !== 1 }));
+    expect(defaultReleaseTag(releases, ["0.6.0-rc.5"])).toBe("v0.6.0-rc.5");
+    expect(defaultReleaseTag(releases, ["0.6.0-rc.5", "0.4.1"])).toBe("v0.5.0"); // the second controller needs it
+    expect(defaultReleaseTag(releases, ["0.7.0"])).toBe("v0.5.0");
+    expect(isOlder("0.6.0-rc.5", "0.6.0")).toBe(true);
+    expect(isOlder("0.5.0", "custom-build")).toBe(false);
   });
 });

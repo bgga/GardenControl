@@ -145,10 +145,12 @@ Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TL
    i zapisuje obraz jako **zweryfikowany** tylko przy zgodnej sumie, wersji i znaczniku obrazu sterownika. Atestacji
    pochodzenia (Sigstore) serwer nie sprawdza.
 3. Przy sterowniku wybierz obraz i „Wyślij do sterownika”. Domyślnie wybrany jest najnowszy obraz z wydania
-   stabilnego (po Promote); pre-release trzeba wybrać świadomie. Bez listy wydań (brak dostępu do GitHub) serwer nie
+   stabilnego (po Promote), a gdy sterownik ma już nowszą wersję, najnowszy nie starszy od niej (może to być pre-release). Bez listy wydań (brak dostępu do GitHub) serwer nie
    zna oznaczenia stabilne/pre-release i proponuje najnowszy obraz. Serwer sprawdza `caps` (`ota_v1`), stan (rozbrojony,
    bezczynny) i wysyła obraz z `X-Image-SHA256`. Sterownik sprawdza wszystko ponownie, restartuje się i po 60 s
    potwierdza nową wersję albo wraca do poprzedniej. Ręcznie wgranych obrazów (`.bin` z dysku) serwer nie wysyła.
+   **Starsza wersja** nigdy nie jest wybrana domyślnie. Wysłanie jej wymaga drugiego potwierdzenia (API: `allow_downgrade: true`,
+   bez niego 409 `downgrade_not_confirmed`, ADR-058). Przed powrotem zapisz kopię konfiguracji: starszy firmware może jej nie przyjąć.
 4. Niepotrzebny obraz usuwa przycisk kosza w tabeli obrazów (`DELETE /api/firmware/{id}`, administrator, wpis
    `firmware_deleted` w dzienniku zmian). Usuwa plik i wpis z serwera; firmware wgranego w sterowniki to nie zmienia.
    W trakcie wysyłania obrazu do sterownika usunięcie jest odrzucane (`409 image_in_use`). Wydanie można potem pobrać
