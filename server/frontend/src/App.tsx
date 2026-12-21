@@ -4,6 +4,7 @@ import { LangContext, type Lang } from "@/lib/i18n";
 import { usePath } from "@/lib/router";
 import { store, useStore } from "@/lib/store";
 import type { User } from "@/lib/types";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Layout } from "@/components/Layout";
 import { LoginPage } from "@/pages/Login";
 import { DashboardPage } from "@/pages/Dashboard";
@@ -63,9 +64,15 @@ export function App() {
       : <DashboardPage />;
     page = (
       <Layout onLang={changeLang}>
-        <Suspense fallback={null}>{body}</Suspense>
+        <ErrorBoundary key={path}>
+          <Suspense fallback={null}>{body}</Suspense>
+        </ErrorBoundary>
       </Layout>
     );
   }
-  return <LangContext.Provider value={lang}>{page}</LangContext.Provider>;
+  return (
+    <LangContext.Provider value={lang}>
+      <ErrorBoundary>{page}</ErrorBoundary>
+    </LangContext.Provider>
+  );
 }

@@ -1,5 +1,5 @@
 import { CalendarClock, CalendarDays, Clock, Droplets, ListOrdered, Pencil, Repeat2, Send, SlidersHorizontal, Sprout, Timer } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { errorText } from "@/lib/commands";
 import { dateTime, dayTime, durationText, number } from "@/lib/format";
@@ -10,6 +10,7 @@ import { scaleOf, sensorUnit, type SensorType } from "@/lib/sensors";
 import { store } from "@/lib/store";
 import type { ControllerConfig, Device, Program } from "@/lib/types";
 import { EmptyState, StatCard } from "@/components/Kit";
+import { Loading, LoadError } from "@/components/LoadError";
 import { cn } from "@/lib/utils";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -20,14 +21,16 @@ import { WEEKDAYS, type ConfigResp, type Draft } from "./config";
 import { ConfigEditor } from "./ConfigEditor";
 
 interface FieldError { path: string; code: string }
+interface Edit { config: ControllerConfig; base_revision: number; base_config: ControllerConfig }
 
 export function ConfigTab({ d, isAdmin }: { d: Device; isAdmin: boolean }) {
   const { t, tr, lang } = useT();
   const c = useApi<ConfigResp>(`devices/${d.device_id}/config`, [d.config.reported_revision, d.config.draft?.status]);
-  const [edit, setEdit] = useState<ControllerConfig | null>(null);
+  // An edit remembers what it started from. When the controller changes meanwhile, it is not lost: the server keeps it as
+  // a draft in conflict and the versions can be compared (audit S-29).
+  const [edit, setEdit] = useState<Edit | null>(null);
   const [fields, setFields] = useState<FieldError[]>([]);
-  useEffect(() => setEdit(null), [d.config.reported_revision]);
-  if (!c.data) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
+  if (!c.data) return <Loading q={c} />;
   const { reported, draft } = c.data;
   const cfg = reported.config;
   if (!cfg) return <Alert>{t("cfg.no_reported")}</Alert>;
@@ -59,17 +62,18 @@ export function ConfigTab({ d, isAdmin }: { d: Device; isAdmin: boolean }) {
     return (
       <div className="grid gap-4">
         {errors}
+        {reported.revision !== null && reported.revision !== edit.base_revision && <Alert kind="warn">{t("cfg.changed_meanwhile")}</Alert>}
         <ConfigEditor
-          cfg={edit}
+          cfg={edit.config}
           sensors={{
             types: c.data.inventory?.sensor_types ?? [], max: c.data.inventory?.hard_limits?.max_sensors ?? 8,
             live: d.sensors ?? [], saved: cfg.sensors ?? [],
           }}
-          onChange={setEdit}
+          onChange={(config) => setEdit({ ...edit, config })}
           onCancel={() => setEdit(null)}
           onSave={() =>
             run(async () => {
-              await api.put(draftPath, { base_revision: draft ? draft.base_revision : reported.revision ?? 0, config: edit });
+              await api.put(draftPath, edit);
               setEdit(null);
             })
           }
@@ -79,13 +83,14 @@ export function ConfigTab({ d, isAdmin }: { d: Device; isAdmin: boolean }) {
   }
   return (
     <div className="grid gap-4">
+      <LoadError q={c} />
       {errors}
       {draft && (
         <DraftCard
           draft={draft}
           now={cfg}
           isAdmin={isAdmin}
-          onEdit={() => setEdit(structuredClone(draft.config))}
+          onEdit={() => setEdit({ config: structuredClone(draft.config), base_revision: draft.base_revision, base_config: draft.base_config })}
           onApply={() => run(() => api.post(`${draftPath}/apply`))}
           onRebase={() => run(() => api.post(`${draftPath}/rebase`))}
           onDiscard={() => run(() => api.del(draftPath))}
@@ -97,7 +102,7 @@ export function ConfigTab({ d, isAdmin }: { d: Device; isAdmin: boolean }) {
           <p className="text-xs text-muted-foreground">{t("cfg.reported_at", { rev: reported.revision ?? "—", at: dateTime(reported.at, lang) })}</p>
         </div>
         {isAdmin && !draft && (
-          <Button variant="outline" onClick={() => setEdit(structuredClone(cfg))}>
+          <Button variant="outline" onClick={() => setEdit({ config: structuredClone(cfg), base_revision: reported.revision ?? 0, base_config: cfg })}>
             <Pencil /> {t("cfg.edit_config")}
           </Button>
         )}

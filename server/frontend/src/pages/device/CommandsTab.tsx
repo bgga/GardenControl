@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import type { Device } from "@/lib/types";
 import { EmptyState, IconTile, type Tone } from "@/components/Kit";
+import { Loading } from "@/components/LoadError";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useProgramNames } from "./config";
@@ -28,7 +29,7 @@ export function CommandsTab({ d }: { d: Device }) {
   const last = useStore((s) => s.lastCommand);
   const programs = useProgramNames(d.device_id, d.config.reported_revision);
   const c = useApi<{ commands: CommandRow[] }>(`commands?device_id=${d.device_id}&limit=100`, [last?.request_id]);
-  if (!c.data) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
+  if (!c.data) return <Loading q={c} />;
   const zones = Object.fromEntries(d.zones.map((z) => [z.id, z.name ?? ""]));
   const byDay: { day: string; rows: CommandRow[] }[] = [];
   for (const x of c.data.commands) {

@@ -189,6 +189,10 @@ def create_app(settings: Settings, rest_transport: httpx.AsyncBaseTransport | No
                 headers = {"Cache-Control": "no-cache"} if os.path.basename(target) in ("sw.js", "manifest.webmanifest") \
                     else {"Cache-Control": "public, max-age=31536000, immutable"} if "/assets/" in f"/{path}" else {}
                 return FileResponse(target, headers=headers)
+            if path.startswith("assets/"):
+                # A script of an older version, asked for by a page opened before the update. The page itself as the
+                # answer would be stored as that script by the browser (audit S-9).
+                return JSONResponse({"error": "not_found"}, status_code=404, headers={"Cache-Control": "no-store"})
             return FileResponse(index, headers={"Cache-Control": "no-cache"})
     return app
 

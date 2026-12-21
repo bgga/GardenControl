@@ -9,6 +9,7 @@ import { useT, type Key, type Lang } from "@/lib/i18n";
 import { store, useStore } from "@/lib/store";
 import type { Role } from "@/lib/types";
 import { WeatherCard } from "@/pages/weather";
+import { Loading, LoadError } from "@/components/LoadError";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,7 +60,7 @@ function General({ isAdmin }: { isAdmin: boolean }) {
   const s = useApi<SettingsDoc>("settings");
   const [f, setF] = useState<SettingsDoc | null>(null);
   useEffect(() => setF(s.data), [s.data]);
-  if (!f) return null;
+  if (!f) return <Loading q={s} />;
   const save = async () => {
     try {
       setF(await api.put<SettingsDoc>("settings", f));
@@ -208,6 +209,7 @@ function Users() {
   };
   return (
     <div className="grid gap-4">
+      <LoadError q={u} />
       <Card>
         <CardContent className="pt-4">
           <Table>
@@ -310,6 +312,7 @@ function Backups() {
             <Upload /> {t("set.restore")}
           </Button>
         </div>
+        <LoadError q={b} />
         <Alert kind="warn">{t("set.backup_secrets_warn")}</Alert>
         <p className="text-xs text-muted-foreground">{t("set.restore_note")}</p>
         {b.data?.restore_pending && <Alert kind="warn">{t("set.restore_pending")}</Alert>}
@@ -358,7 +361,8 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
   const preTags = new Set(releases.filter((r) => r.prerelease).map((r) => r.tag));
   const [pick, setPick] = useState<Record<string, number>>({});
   const jobs = f.data?.jobs ?? {};
-  const uploading = Object.values(jobs).some((j) => j.state === "uploading");
+  // "restarting" lasts until the controller confirms the new version or goes back (about a minute, at most 15).
+  const uploading = Object.values(jobs).some((j) => j.state === "uploading" || j.state === "restarting");
   useEffect(() => {
     if (!uploading) return;
     const id = setInterval(() => f.reload(), 2000);
@@ -447,6 +451,7 @@ function Firmware({ isAdmin }: { isAdmin: boolean }) {
   return (
     <div className="grid gap-4">
       <Alert kind="warn">{t("set.fw_ota_note")}</Alert>
+      <LoadError q={f} />
       {isAdmin && (
         <Card>
           <CardHeader>
@@ -604,6 +609,7 @@ function Audit() {
   return (
     <Card>
       <CardContent className="pt-4">
+        <LoadError q={a} />
         <Table>
           <TBody>
             {(a.data?.audit ?? []).map((x) => (
@@ -626,7 +632,7 @@ function System() {
   const { t } = useT();
   const s = useApi<{ version: string; uptime_s: number; mqtt: { enabled: boolean; connected: boolean; host: string; port: number; base_topics: string[]; last_error: string; connects: number }; ws_clients: number; db_bytes: number; protocol: number; ota_available: boolean }>("system");
   const d = s.data;
-  if (!d) return null;
+  if (!d) return <Loading q={s} />;
   return (
     <Card>
       <CardContent className="pt-4 text-sm">

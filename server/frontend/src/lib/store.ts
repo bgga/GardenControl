@@ -15,9 +15,11 @@ interface State {
   toasts: Toast[];
   lastCommand: CommandResult | null;
   eventTick: number;
+  alarmTick: number; // the server's alarm list changed
+  devicesLoaded: boolean;
 }
 
-let state: State = { user: null, devices: new Map(), ws: "down", unread: 0, mqttConnected: null, toasts: [], lastCommand: null, eventTick: 0 };
+let state: State = { user: null, devices: new Map(), ws: "down", unread: 0, mqttConnected: null, toasts: [], lastCommand: null, eventTick: 0, alarmTick: 0, devicesLoaded: false };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<State>) {
@@ -39,7 +41,7 @@ export const store = {
   },
   setDevices(list: Device[]) {
     const now = Date.now();
-    set({ devices: new Map(list.map((d) => [d.device_id, { ...d, received_at: now }])) });
+    set({ devices: new Map(list.map((d) => [d.device_id, { ...d, received_at: now }])), devicesLoaded: true });
   },
   upsertDevice(d: Device) {
     const devices = new Map(state.devices);
@@ -89,7 +91,12 @@ function connect() {
     }
     switch (msg.type) {
       case "hello":
+        // After a break the lists may have missed something: load them again, not only the controllers.
+        if (state.devicesLoaded) set({ eventTick: state.eventTick + 1, alarmTick: state.alarmTick + 1 });
         store.setDevices(msg.data.devices as Device[]);
+        break;
+      case "alarms":
+        set({ alarmTick: state.alarmTick + 1 });
         break;
       case "device":
         store.upsertDevice(msg.data as Device);

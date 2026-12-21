@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from .db import Database
+from .db import Database, Reader
 
 MAX_SENSORS = 16               # as in the firmware (kMaxSensors)
 STATES = ("waiting", "ok", "off", "offline", "wrong_range", "open", "over", "stale", "saturated", "range_floor")
@@ -87,7 +87,8 @@ def store(db: Database, device_id: str, readings: dict[int, dict], zone_id: int,
 
 
 def prune(db: Database, ts: int) -> None:
-    db.x("DELETE FROM sensor_minutes WHERE ts<?", (ts - KEEP_DAYS * 86400,))
+    for s in db.q("SELECT id FROM sensor_series"):  # per series: the primary key begins with it, so nothing is scanned
+        db.x("DELETE FROM sensor_minutes WHERE series_id=? AND ts<?", (s["id"], ts - KEEP_DAYS * 86400))
     db.x("DELETE FROM sensor_series WHERE NOT EXISTS (SELECT 1 FROM sensor_minutes m WHERE m.series_id=sensor_series.id)")
 
 
@@ -95,7 +96,7 @@ def forget(db: Database, device_id: str) -> None:
     db.x("DELETE FROM sensor_series WHERE device_id=?", (device_id,))  # with its minutes (ON DELETE CASCADE)
 
 
-def history(db: Database, device_id: str, sensor_id: int, t_from: int, t_to: int, names: dict[int, str],
+def history(db: Database | Reader, device_id: str, sensor_id: int, t_from: int, t_to: int, names: dict[int, str],
             current: tuple[str, str] | None = None, series_id: int = 0) -> dict:
     """Points for a chart (average, minimum and maximum per step), the same readings per watering zone, and the watering
     periods (to the minute) of the range. One answer holds one series: readings of another quantity or unit are never

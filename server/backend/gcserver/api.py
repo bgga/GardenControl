@@ -588,7 +588,13 @@ async def stats_ep(request: Request, t_from: int = 0, t_to: int = 0, group: str 
     t_from = t_from or t_to - 30 * 86400
     if not (0 <= t_from < t_to <= TS_MAX):
         raise ApiError(422, "range")
-    return stats.stats(c.db, t_from, t_to, group, device_id or None, c.db.get_setting("timezone", "Europe/Warsaw"))
+    tz = c.db.get_setting("timezone", "Europe/Warsaw")
+
+    def read() -> dict:
+        with c.db.reader() as db:
+            return stats.stats(db, t_from, t_to, group, device_id or None, tz)
+
+    return await asyncio.to_thread(read)
 
 
 @router.get("/devices/{device_id}/sensors/{sensor_id}/history")
@@ -602,7 +608,12 @@ async def sensor_history(device_id: str, sensor_id: int, request: Request, t_fro
         raise ApiError(422, "range")
     names = {zid: z["name"] for zid, z in c.manager.zone_names(device_id).items()}
     now_is = next(((s["type"], s["unit"]) for s in c.manager.summary(device_id)["sensors"] if s["id"] == sensor_id), None)
-    return sensors.history(c.db, device_id, sensor_id, t_from, t_to, names, now_is, series)
+
+    def read() -> dict:
+        with c.db.reader() as db:
+            return sensors.history(db, device_id, sensor_id, t_from, t_to, names, now_is, series)
+
+    return await asyncio.to_thread(read)
 
 
 @router.get("/calendar")
@@ -630,13 +641,13 @@ async def alarm_ack(alarm_id: int, request: Request, u: dict = Depends(operator)
     if a is None:
         raise ApiError(404, "not_found")
     if a["source"] == "server":
-        c.db.x("UPDATE alarms SET acked=1 WHERE id=?", (alarm_id,))
+        c.manager.write_alarms("UPDATE alarms SET acked=1 WHERE id=?", (alarm_id,))
         c.db.audit("alarm_ack", u, a["device_id"], a["code"])
         return {"ok": True}
     if a["cleared_at"] is not None:
         # The controller no longer lists this alarm (its alarm list lives in RAM and a restart empties it), so there
         # is nothing to acknowledge there: forwarding would only return not_found and the record would stay open.
-        c.db.x("UPDATE alarms SET acked=1 WHERE id=?", (alarm_id,))
+        c.manager.write_alarms("UPDATE alarms SET acked=1 WHERE id=?", (alarm_id,))
         c.db.audit("alarm_ack", u, a["device_id"], f"{a['code']} cleared_on_device")
         return {"ok": True}
     # Device alarms are acknowledged on the controller (acknowledging never arms it).
@@ -1016,6 +1027,7 @@ CALENDAR_MAX_DAYS = 400
 TS_MAX = 4102444800  # 2100-01-01
 WS_RECHECK_S = 5   # a revoked session (logout, disabled/deleted user, password change, expiry) loses the feed
 WS_PING_S = 25
+WS_SEND_TIMEOUT_S = 20  # a client that takes nothing for this long is closed; it connects again and reloads
 
 
 async def ws_endpoint(websocket: WebSocket) -> None:
@@ -1063,9 +1075,9 @@ async def ws_endpoint(websocket: WebSocket) -> None:
                 if t - last_sent < WS_PING_S:
                     continue
                 msg = json.dumps({"type": "ping", "data": int(time.time())})
-            await websocket.send_text(msg)
+            await asyncio.wait_for(websocket.send_text(msg), timeout=WS_SEND_TIMEOUT_S)
             last_sent = t
-    except (WebSocketDisconnect, RuntimeError):
+    except (WebSocketDisconnect, RuntimeError, asyncio.TimeoutError):
         pass
     finally:
         c.hub.unsubscribe(q)

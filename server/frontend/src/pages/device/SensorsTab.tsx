@@ -8,6 +8,7 @@ import type { Device } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Chart } from "@/components/Chart";
 import { EmptyState, StatCard, type Tone } from "@/components/Kit";
+import { Loading, LoadError } from "@/components/LoadError";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Select } from "@/components/ui/input";
@@ -88,6 +89,7 @@ export function SensorsTab({ d }: { d: Device }) {
   const q = useApi<SensorHistory>(
     cur ? `devices/${d.device_id}/sensors/${cur.id}/history?t_from=${end - SECONDS[range]}&t_to=${end + 60}&series=${series}` : null,
     [cur?.type, cur?.unit],
+    `${cur?.id}/${cur?.type}/${cur?.unit}/${series}/${range}`, // the minutes that pass do not make it another chart
   );
   const h = q.data;
   const name = cur?.name ?? "";
@@ -160,6 +162,8 @@ export function SensorsTab({ d }: { d: Device }) {
               </Select>
             </Field>
           )}
+          <LoadError q={q} />
+          {!h && !q.error && <Loading q={q} />}
           {h && opt && h.points.length > 0 ? (
             <>
               <Chart option={opt} series={3} label={`${name} · ${t("sens.table_note")}`} />

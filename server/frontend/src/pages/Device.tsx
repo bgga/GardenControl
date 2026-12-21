@@ -29,11 +29,12 @@ type Tab = "control" | "sensors" | "config" | "zones" | "commands";
 export function DevicePage({ id }: { id: string }) {
   const { t, lang } = useT();
   const d = useStore((s) => s.devices.get(id));
+  const loaded = useStore((s) => s.devicesLoaded);
   const user = useStore((s) => s.user);
   const [tab, setTab] = useState<Tab>("control");
   const [rename, setRename] = useState(false);
   const [forget, setForget] = useState(false);
-  if (!d) return <Alert>{t("common.loading")}</Alert>;
+  if (!d) return <Alert kind={loaded ? "warn" : "info"}>{t(loaded ? "dev.unknown" : "common.loading")}</Alert>;
   const isAdmin = user?.role === "admin";
   return (
     <div className="grid gap-5">
@@ -56,7 +57,7 @@ export function DevicePage({ id }: { id: string }) {
           actions={
             <>
               {user?.role !== "viewer" && d.rest_configured && (
-                <Button variant="outline" size="sm" onClick={() => api.post(`devices/${id}/sync`).then(() => store.toast("ok", t("dev.sync")))}>
+                <Button variant="outline" size="sm" onClick={() => api.post(`devices/${id}/sync`).then(() => store.toast("ok", t("dev.sync")), (e) => store.toast("error", errorText(lang, e)))}>
                   <RefreshCw /> {t("dev.sync")}
                 </Button>
               )}

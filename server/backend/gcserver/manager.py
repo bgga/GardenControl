@@ -9,7 +9,7 @@ import logging
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Any, Callable, Coroutine
+from typing import Any, Callable, Coroutine, Iterable
 
 import httpx
 
@@ -494,7 +494,7 @@ class Manager:
     def _on_reboot(self, device_id: str, rt: Runtime) -> None:
         """New boot_id: the controller restarted (always disarmed, outputs OFF - ADR-013)."""
         # The controller keeps its alarms in RAM and numbers them from 1 again: whatever it reports from now on is new.
-        self.db.x("UPDATE alarms SET active=0, cleared_at=? WHERE device_id=? AND source='device' AND cleared_at IS NULL",
+        self.write_alarms("UPDATE alarms SET active=0, cleared_at=? WHERE device_id=? AND source='device' AND cleared_at IS NULL",
                   (now(), device_id))
         rt.expected = None
         rt.stream_seq = 0
@@ -734,7 +734,7 @@ class Manager:
             # A closed alarm that is back (same number after a restart), or one raised again after it was acknowledged.
             again = prev is not None and (prev["cleared_at"] is not None or (prev["acked"] and not a.get("acked")))
             if prev is None or again:
-                self.db.x("""INSERT INTO alarms(device_id,source,code,severity,detail,device_alarm_id,active,acked,
+                self.write_alarms("""INSERT INTO alarms(device_id,source,code,severity,detail,device_alarm_id,active,acked,
                              raised_at) VALUES(?,?,?,?,?,?,?,?,?)
                              ON CONFLICT(device_id, source, code, device_alarm_id) DO UPDATE SET
                              severity=excluded.severity, detail=excluded.detail, active=excluded.active,
@@ -746,12 +746,13 @@ class Manager:
                 self.notify("critical" if a.get("severity") == "critical" else "warning", "device_alarm", device_id,
                             f"{code} {str(a.get('detail', ''))[:64]}" if code.startswith("sensor_") else code)
             else:
-                self.db.x("UPDATE alarms SET active=?, acked=?, detail=? WHERE id=?",
-                          (active, 1 if a.get("acked") else 0, str(a.get("detail", ""))[:128], prev["id"]))
+                values = (active, 1 if a.get("acked") else 0, str(a.get("detail", ""))[:128])
+                self.write_alarms("UPDATE alarms SET active=?, acked=?, detail=? WHERE id=? AND (active,acked,detail)<>(?,?,?)",
+                                  (*values, prev["id"], *values))
         for r in self.db.q("SELECT id, code, device_alarm_id FROM alarms WHERE device_id=? AND source='device' "
                            "AND cleared_at IS NULL", (device_id,)):
             if (r["code"], r["device_alarm_id"]) not in seen:
-                self.db.x("UPDATE alarms SET active=0, cleared_at=? WHERE id=?", (now(), r["id"]))
+                self.write_alarms("UPDATE alarms SET active=0, cleared_at=? WHERE id=?", (now(), r["id"]))
         rt.alarms = [{"source": "device", "id": _int(a.get("id")), "code": a.get("code"),
                       "severity": a.get("severity"), "active": a.get("active"), "acked": a.get("acked"),
                       "detail": a.get("detail", "")} for a in alarms]
@@ -1038,25 +1039,31 @@ class Manager:
         return "rest", "rejected", r.error or f"http_{r.status}"
 
     # ---- server alarms & notifications ---------------------------------------------------------------------
+    def write_alarms(self, sql: str, args: Iterable[Any]) -> bool:
+        """Every change of the alarm table goes through here, so the open pages always hear about it (audit S-28)."""
+        changed = self.db.x(sql, args).rowcount > 0
+        if changed:
+            self.hub.publish("alarms", {})
+        return changed
+
     def raise_server_alarm(self, device_id: str, code: str, severity: str, detail: str) -> None:
         prev = self.db.one("SELECT id, active FROM alarms WHERE device_id=? AND source='server' AND code=?",
                            (device_id, code))
         if prev and prev["active"]:
             return
         if prev:
-            self.db.x("UPDATE alarms SET active=1, acked=0, raised_at=?, cleared_at=NULL, detail=? WHERE id=?",
+            self.write_alarms("UPDATE alarms SET active=1, acked=0, raised_at=?, cleared_at=NULL, detail=? WHERE id=?",
                       (now(), detail, prev["id"]))
         else:
-            self.db.x("""INSERT INTO alarms(device_id,source,code,severity,detail,device_alarm_id,active,raised_at)
+            self.write_alarms("""INSERT INTO alarms(device_id,source,code,severity,detail,device_alarm_id,active,raised_at)
                          VALUES(?, 'server', ?, ?, ?, 0, 1, ?)""", (device_id, code, severity, detail, now()))
         self.notify(severity, code, device_id, detail)
 
     def clear_server_alarm(self, device_id: str, code: str) -> bool:
         """True when the alarm was active."""
         # Server alarms describe conditions; once the condition is gone they are done (history: notifications).
-        cur = self.db.x("UPDATE alarms SET active=0, acked=1, cleared_at=? WHERE device_id=? AND source='server' AND code=? AND active=1",
-                        (now(), device_id, code))
-        return cur.rowcount > 0
+        return self.write_alarms("UPDATE alarms SET active=0, acked=1, cleared_at=? WHERE device_id=? AND source='server' AND code=? AND active=1",
+                                 (now(), device_id, code))
 
     def notify(self, level: str, code: str, device_id: str, detail: str) -> None:
         cur = self.db.x("INSERT INTO notifications(created_at,level,device_id,code,detail) VALUES(?,?,?,?,?)",

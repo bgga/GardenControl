@@ -4,6 +4,7 @@ import { duration, time } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
+import { LoadError } from "@/components/LoadError";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -29,7 +30,7 @@ export function CalendarPage() {
   const gridStart = new Date(first.getFullYear(), first.getMonth(), 1 - startOffset);
   const gridEnd = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + 42);
   const from = Math.floor(gridStart.getTime() / 1000), to = Math.floor(gridEnd.getTime() / 1000);
-  const cal = useApi<{ planned: Planned[]; runs: Run[] }>(`calendar?t_from=${from}&t_to=${to}`, [from]);
+  const cal = useApi<{ planned: Planned[]; runs: Run[] }>(`calendar?t_from=${from}&t_to=${to}`, []);
   const byDay = useMemo(() => {
     const m: Record<string, { planned: Planned[]; runs: Run[] }> = {};
     for (const p of cal.data?.planned ?? []) (m[ymd(new Date(p.start_utc * 1000))] ??= { planned: [], runs: [] }).planned.push(p);
@@ -53,6 +54,7 @@ export function CalendarPage() {
         </Button>
       </div>
       <Alert>{t("cal.note")}</Alert>
+      <LoadError q={cal} />
       <div className="flex gap-3 text-xs">
         <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-info" /> {t("cal.planned")}</span>
         <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-success" /> {t("cal.done")}</span>
