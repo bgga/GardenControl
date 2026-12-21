@@ -83,7 +83,9 @@ HttpResponse ApiRouter::error(int status, const char* code, const std::string& m
     Json o = Json::object();
     jadd_str(o.get(), "error", code);
     if (!message.empty()) jadd_str(o.get(), "message", message);
-    return json(status, o);
+    HttpResponse r = json(status, o);
+    if (status == 429) r.retry_after_s = 1;  // the bucket refills 5 commands per second; a login backoff sets its own
+    return r;
 }
 
 HttpResponse ApiRouter::error(Err e) { return error(http_status(e), to_string(e)); }
@@ -470,6 +472,8 @@ HttpResponse ApiRouter::apply(ConfigPtr next, uint32_t expected, Origin origin) 
     // The stored form spells out every default, so it can be longer than the request. Refuse what could not be saved or
     // loaded again before anything changes, instead of running on a configuration that a restart would lose.
     const std::string payload = config_to_json(*next).dump();
+    // Out of memory while writing it down (the dump is "null" then): a restart would find no configuration.
+    if (payload.empty() || payload.front() != '{') return error(Err::Internal);
     if (payload.size() > static_cast<size_t>(kMaxConfigJson)) return validation_error({{"", "too_large"}});
     ConfigPtr before = engine_.snapshot()->config;
     Command c;
@@ -582,12 +586,13 @@ HttpResponse ApiRouter::history(const HttpRequest& r) {
     if (!s.empty() && !b.empty()) return error(400, "bad_request", "since and before are exclusive");
     if (!l.empty() && (!parse_uint(l, 100, limit) || limit == 0)) return error(400, "bad_request", "limit 1-100");
     const bool tail = s.empty();
-    // RAM holds the newest events; older ones come from flash (bounded by the oldest RAM seq to avoid duplicates).
-    uint32_t ram_first = log_.first_seq();
+    // RAM holds the newest events; older ones come from flash, up to the first event copied from RAM. The oldest number in
+    // RAM is read after the copy: events pushed out of RAM meanwhile must come from flash, not go missing (audit F-12).
     std::vector<Event> ram = log_.range(since, before, limit, tail);
+    const uint32_t ram_first = log_.first_seq();
     std::vector<Event> out;
     if (hooks_.history_query && (ram_first == 0 || ram_first > since + 1)) {
-        uint32_t store_before = ram_first == 0 ? before : std::min(before, ram_first);
+        uint32_t store_before = ram_first == 0 ? before : std::min(before, ram.empty() ? ram_first : ram.front().seq);
         if (tail) {
             if (ram.size() < limit) out = hooks_.history_query(since, store_before, limit - ram.size(), true);
             out.insert(out.end(), ram.begin(), ram.end());

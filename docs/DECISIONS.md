@@ -686,3 +686,15 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   ze sterownika tuż przed wysłaniem, nie z zapisaną w bazie.
 - Odrzucone: blokada starszych wersji, bo powrót bywa potrzebny właśnie wtedy, gdy nowa wersja ma błąd.
 - Konsekwencje: wersji spoza schematu wydań (własne buildy) nie da się porównać, więc nie wymagają drugiego potwierdzenia.
+
+## ADR-059 — Jedna kontrola próbnego startu nowej wersji (2026-12-21)
+
+- Kontekst: nowy obraz zatwierdzały dwa miejsca. Kontrola z ADR-032 sprawdza go po 60 s, ale starszy kod w `app_main` zatwierdzał go
+  już po około 32 s, bez sprawdzenia serwera WWW, NVS i konfiguracji. Obraz bez działającego panelu zostawał więc na stałe, a powrót
+  po zaniku zasilania działał tylko przez pierwsze pół minuty. Do tego kontrola z ADR-032 wymagała wyłączonych wyjść, więc podlewanie
+  w czasie próby mogło po 180 s cofnąć sprawną wersję i zamknąć zawór w trakcie pracy.
+- Decyzja: zatwierdza tylko `ota_trial_check()`. Ocenia `ota_health_input()` w `gc_core`, więc sprawdzają ją testy hosta. Wyjście
+  włączone nie jest usterką, usterką jest stan nieznany.
+- Tryb awarii sam nie cofa wersji, tak jak dotąd: przyczyną bywa sprzęt, a po awarii wyjścia i tak są wyłączone.
+- Konsekwencje: powrót na płytce sprawdza nowy HIL-38, wymagany od 0.6.0 (decyzja właściciela 2026-12-21; HIL-26 zamknięto bez
+  tej próby). Przez pierwszą minutę po aktualizacji zanik zasilania przywraca poprzednią wersję.

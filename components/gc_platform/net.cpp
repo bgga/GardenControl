@@ -454,16 +454,8 @@ static OtaTrial s_ota;
 static void ota_trial_check(App& a, uint64_t now) {
     if (!s_ota.pending || s_ota.done) return;
     auto snap = a.engine.snapshot();
-    gc::OtaHealthInput in;
-    in.uptime_ms = now;
-    // Outputs belong to the engine thread: judge them from its snapshot.
-    in.relays_ok = a.board.relays_ok && snap &&
-                   std::all_of(snap->outputs.begin(), snap->outputs.end(),
-                               [](const gc::OutputChannelState& c) { return c.state == gc::OutState::Off; });
-    in.storage_ok = a.board.nvs_ok;
-    in.config_ok = snap && !snap->boot.config_corrupt;
-    in.http_ok = s_net.http != nullptr;
-    in.engine_alive = snap && now - snap->taken_ms < 5000;
+    const gc::OtaHealthInput in =
+        gc::ota_health_input(snap.get(), now, a.board.relays_ok, a.board.nvs_ok, s_net.http != nullptr);
     gc::OtaVerdict v = gc::ota_health(in, CONFIG_GC_OTA_CONFIRM_AFTER_S * 1000ull, CONFIG_GC_OTA_CONFIRM_DEADLINE_S * 1000ull);
     if (v == gc::OtaVerdict::Wait) return;
     s_ota.done = true;

@@ -95,7 +95,6 @@ const char* to_string(Err e) {
         case Err::Unauthorized: return "unauthorized";
         case Err::BadRequest: return "bad_request";
         case Err::StorageError: return "storage_error";
-        case Err::ConfigInvalidState: return "config_invalid_state";
         case Err::StopInputActive: return "stop_input_active";
         case Err::CancelledByStop: return "cancelled_by_stop";
         case Err::MustDisarm: return "must_disarm";

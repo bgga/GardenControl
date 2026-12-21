@@ -4,7 +4,6 @@
 #include "cJSON.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
-#include "esp_ota_ops.h"
 #include "esp_task_wdt.h"
 #include "freertos/FreeRTOS.h"
 #include "esp_rom_sys.h"
@@ -148,24 +147,8 @@ void run_controller() {
     signals_start(a);       // informational; reads snapshots and events only
     net_start(a);
 
-    // Rollback protection: confirm this image only after the engine has run for a while.
-    vTaskDelay(pdMS_TO_TICKS(30000));
-    esp_ota_img_states_t st;
-    const esp_partition_t* run = esp_ota_get_running_partition();
-    if (esp_ota_get_state_partition(run, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
-        // Confirm only a healthy image: expander initialised, engine loop alive, not in FAULT.
-        auto s1 = a.engine.snapshot();
-        vTaskDelay(pdMS_TO_TICKS(2500));
-        auto s2 = a.engine.snapshot();
-        bool engine_alive = s1 != s2;  // the engine republishes its snapshot at least once per second
-        if (b.relays_ok && engine_alive && s2->mode != gc::Mode::Fault) {
-            ESP_LOGI(TAG, "marking image valid");
-            esp_ota_mark_app_valid_cancel_rollback();
-        } else {
-            ESP_LOGE(TAG, "image NOT confirmed (relays_ok=%d engine_alive=%d mode=%s) - rollback on next reset",
-                     b.relays_ok, engine_alive, gc::to_string(s2->mode));
-        }
-    }
+    // A new image is confirmed only by ota_trial_check() in net.cpp (ADR-032): a second, weaker check here would confirm
+    // an image without a working web server before the real one runs (audit F-1).
     for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
 }
 

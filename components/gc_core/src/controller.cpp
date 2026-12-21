@@ -512,11 +512,20 @@ CommandResult Controller::start_program(uint16_t id, Origin origin, uint64_t now
 CommandResult Controller::stop_zone(uint16_t id, Origin origin, uint64_t now, const WallTime& wt) {
     CommandResult r;
     if (!cfg_->zone(id)) { r.err = Err::NotFound; return r; }
-    size_t before = queue_.size();
+    std::vector<RunItem> removed;
+    for (const RunItem& q : queue_)
+        if (q.zone_id == id) removed.push_back(q);
     queue_.erase(std::remove_if(queue_.begin(), queue_.end(), [&](const RunItem& q) { return q.zone_id == id; }),
                  queue_.end());
-    r.value = static_cast<uint32_t>(before - queue_.size());
+    r.value = static_cast<uint32_t>(removed.size());
     if (r.value) log(EventType::Info, origin, id, 0, r.value, "zone_dequeued", "", now, wt);
+    uint32_t ended = 0;  // several cycles of the zone may belong to one run (ADR-042)
+    for (RunItem& q : removed) {
+        if (q.program_run == ended) continue;
+        ended = q.program_run;
+        q.origin = origin;
+        note_finished(q, "stopped", now, wt);
+    }
     if (has_current_ && current_.zone_id == id) {
         current_.origin = origin;
         close_current(now, wt, "stopped");
@@ -547,7 +556,11 @@ CommandResult Controller::stop_program(uint16_t id, Origin origin, uint64_t now,
 CommandResult Controller::set_mode(Mode m, Origin origin, uint64_t now, const WallTime& wt) {
     CommandResult r;
     if (m == Mode::Fault) { r.err = Err::InvalidMode; return r; }
-    if (m == mode_) return r;
+    if (m == mode_) {
+        // Disarming a controller that still waits to re-arm itself after a power loss: the wait ends too (audit F-3).
+        if (m == Mode::Disarmed) cancel_restore("disarmed", now, wt);
+        return r;
+    }
     if (m == Mode::Disarmed) {
         if (mode_ == Mode::Fault) return r;  // fault stays latched; already safe
         stop_all(origin, "disarm", now, wt);
@@ -789,9 +802,10 @@ void Controller::after_zone(uint64_t now, bool prev_test) {
 bool Controller::open_current(uint64_t now, const WallTime& wt) {
     const Zone* z = cfg_->zone(current_.zone_id);
     if (!z || !z->enabled || !outs_.output_healthy(z->output)) {
-        log(EventType::ZoneStopped, current_.origin, current_.zone_id, current_.program_id, 0,
-            !z || !z->enabled ? "skipped_unavailable" : "skipped_output_unavailable", "", now, wt);
+        const char* why = !z || !z->enabled ? "skipped_unavailable" : "skipped_output_unavailable";
+        log(EventType::ZoneStopped, current_.origin, current_.zone_id, current_.program_id, 0, why, "", now, wt);
         has_current_ = false;
+        note_finished(current_, why, now, wt);
         after_zone(now, current_.test);
         return true;
     }
@@ -827,10 +841,7 @@ void Controller::close_current(uint64_t now, const WallTime& wt, const char* rea
         enter_fault("output_write_failed", (z ? z->output.str() : std::string("?")) + ":off", now, wt);
         return;
     }
-    if (done.program_run != 0 &&
-        std::none_of(queue_.begin(), queue_.end(), [&](const RunItem& q) { return q.program_run == done.program_run; })) {
-        log(EventType::ProgramFinished, done.origin, 0, done.program_id, 0, reason, "", now, wt);
-    }
+    note_finished(done, reason, now, wt);
     if (done.test && test_items_left() == 0) end_test(reason, now, wt);
     after_zone(now, done.test);
 }
@@ -872,6 +883,13 @@ void Controller::note_started(uint64_t now, const WallTime& wt) {
     if (current_.program_id == 0 || current_.program_run == started_run_) return;
     started_run_ = current_.program_run;
     log(EventType::ProgramStarted, current_.origin, 0, current_.program_id, 0, "started", "", now, wt);
+}
+
+void Controller::note_finished(const RunItem& last, const char* reason, uint64_t now, const WallTime& wt) {
+    if (last.program_run == 0 || (has_current_ && current_.program_run == last.program_run)) return;
+    if (std::any_of(queue_.begin(), queue_.end(), [&](const RunItem& q) { return q.program_run == last.program_run; }))
+        return;
+    log(EventType::ProgramFinished, last.origin, 0, last.program_id, 0, reason, "", now, wt);
 }
 
 uint16_t Controller::open_program() const {
@@ -916,6 +934,7 @@ void Controller::advance(uint64_t now, const WallTime& wt) {
                             "skipped_output_unavailable", cz->output.str(), now, wt);
                         has_current_ = false;
                         busy_ = false;
+                        note_finished(current_, "skipped_output_unavailable", now, wt);
                         bump();
                         continue;  // nothing was opened: next queued item directly
                     }

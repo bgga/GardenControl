@@ -3,7 +3,8 @@
 Data: 2026-12-21. Audytowany kod: `b54e489`. Poprzedni pełny audyt: [AUDIT_0.3.0-dev.md](AUDIT_0.3.0-dev.md) (2026-12-11).
 
 > **Stan 2026-12-21:** etap 1 (serwer) poprawiony w 0.6.0-rc.3: S-1…S-7, S-11, S-16, S-18 oraz części S-24 (`boot_id` z REST)
-> i S-30 (STOP po nieudanej publikacji). Pozostałe ustalenia są otwarte. Repozytorium jest publiczne: raport opublikować
+> i S-30 (STOP po nieudanej publikacji). Etap 2 (firmware i panel) poprawiony w 0.6.0-rc.6: F-1…F-10 i F-12; na płytce jeszcze nie
+> sprawdzony (HIL-38). Pozostałe ustalenia są otwarte. Repozytorium jest publiczne: raport opublikować
 > najwcześniej razem z poprawkami. Opisy niżej dotyczą kodu `b54e489`, sprzed poprawek.
 
 ## 1. Zakres i metoda
@@ -117,7 +118,7 @@ wdrożenie. Etapy 3–6 można zamieniać kolejnością.
 ### Etap 2 — firmware i panel, jeden obraz
 - **PR 2a (firmware):** F-1, F-2, F-3, F-10, F-12.
 - **PR 2b (panel):** F-4, F-5, F-6, F-7, F-8, F-9.
-- Odbiór na płytce, bez zaworów (nowy punkt HIL, propozycja: HIL-38 od 0.6.0):
+- Odbiór na płytce, bez zaworów (HIL-38, wymagany od 0.6.0):
   1. aktualizacja, podlewanie uruchomione w pierwszej minucie na 5 minut → `ota_confirmed`, bez restartu;
   2. aktualizacja i odcięcie zasilania w ok. 40. sekundzie → po włączeniu wraca poprzednia wersja (dziś zostaje nowa).
 - Otwarte HIL-34…37 dokończyć na tym obrazie, nie na rc.5.
