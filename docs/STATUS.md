@@ -328,6 +328,8 @@ Stan 2026-12-21, `0.6.0-rc.7` na płytce, HIL-35, HIL-36 i HIL-38 zamknięte:
    66 780 B po 14 h 16 min). Następny odczyt na rc.7 po nocy bez restartu, żeby wykluczyć powolny wyciek.
 5. **Próba z wodą:** dopiero po niezależnym odcięciu zasilania zaworów (ADR-031) i sprawdzeniu instalacji, jedna sekcja
    pod nadzorem.
+6. **Wyświetlacz OLED (ADR-061):** projekt przyjęty 2026-12-21, kod nierozpoczęty. Po dostawie wyświetlacza: zdjęcia opisu jego pinów i
+   listwy na płytce, potem sterownik, ekrany, ustawienia w panelu i HIL-39. Wcześniej diagnostyka po nocy na `0.6.0-rc.7`, bez restartu.
 
 Backlog: przepływomierz impulsowy na wejściu DI (pomiar wody zamiast wydatku nominalnego, przepływ przy zamkniętych
 zaworach jako znak wycieku; czujnik zamówiony przez właściciela, prace po jego dostawie), zawieszenie harmonogramu do daty
