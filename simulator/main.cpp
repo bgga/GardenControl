@@ -31,6 +31,7 @@
 #include "gc/config_boot.hpp"
 #include "gc/modbus.hpp"
 #include "gc/modbus_async.hpp"
+#include "gc/display.hpp"
 #include "gc/rs485.hpp"
 #include "gc/mqtt_bridge.hpp"
 #include "gc/signals.hpp"
@@ -489,7 +490,33 @@ int main(int argc, char** argv) {
     } sig_out;
     gc::SignalRunner signals(sig_out, 4000);  // CONFIG_GC_BUZZER_FREQ_HZ (HIL-25)
 
+    // SIMULATED status display (ADR-061): the runner of the device, the image only goes to GET display.
+    // POST sim/display {"online":false} = unplugged.
+    struct SimPanel : gc::IDisplayPanel {
+        std::atomic<bool> online{true};
+        bool begin(gc::DisplayChip, uint8_t address, bool, uint8_t& found) override {
+            found = address ? address : 0x3C;
+            return online;
+        }
+        bool write_page(uint8_t, const uint8_t*) override { return online; }
+        bool set_contrast(uint8_t) override { return online; }
+        bool set_power(bool) override { return online; }
+        void end() override {}
+    } sim_panel;
+    gc::DisplaySources display_src;
+    display_src.sensors = [&sensors] { return sensors.read(); };
+    display_src.net = [&] {
+        gc::DisplayNet n{"LAN", "127.0.0.1", false, false};
+        std::unique_lock<std::mutex> lk(mqtt_mu, std::try_to_lock);
+        n.mqtt_enabled = lk && bridge;
+        n.mqtt_connected = lk && bridge && bridge->stats().connected;
+        return n;
+    };
+    display_src.version = GC_VERSION;
+    gc::DisplayRunner display(sim_panel, std::move(display_src));
+
     gc::ApiHooks hooks;
+    hooks.display = [&display] { return &display; };
     hooks.signals_status = [&signals](cJSON* o) { gc::add_signal_status(o, signals.status(), true); };
     hooks.signals_test = [&signals] { signals.request_test(); };
     hooks.persist_config = [&store](const std::string& p, uint32_t rev) { return store.save(p, rev); };
@@ -702,6 +729,11 @@ int main(int argc, char** argv) {
                 clock.set_valid(valid);
             }
             gc::jadd_int(out.get(), "offset_s", clock.offset_s());
+        } else if (sub == "display") {
+            bool online = true;
+            gc::jget_bool(body.get(), "online", online, errs, "", false);
+            if (!errs.empty()) return gc::ApiRouter::error(400, "bad_request");
+            sim_panel.online = online;
         } else if (sub == "rs485") {
             // The simulated analog module: cable cut (online=false), the reading of one input and the range the input is
             // set to (vendor's codes, 2 = 0-20 mA, 3 = 4-20 mA; like the module, 3 reports nothing below 4 mA).
@@ -745,6 +777,7 @@ int main(int argc, char** argv) {
             std::lock_guard<std::mutex> lk(reboot_mu);
             if (reboot_done != reboot_req) {
                 boot_engine("sim_reboot");
+                display.restart();
                 reboot_done = reboot_req;
                 reboot_cv.notify_all();
             }
@@ -758,6 +791,13 @@ int main(int argc, char** argv) {
         }
     });
 
+    std::thread display_th([&] {
+        while (g_running) {
+            display.step(clock.mono_ms(), engine.snapshot(), log);
+            std::this_thread::sleep_for(std::chrono::milliseconds(gc::DisplayRunner::kPeriodMs));
+        }
+    });
+
     sim::HttpServer http(hc, [&api](const gc::HttpRequest& r) { return api.handle(r); });
     std::string err;
     if (!http.start(err)) {
@@ -765,6 +805,7 @@ int main(int argc, char** argv) {
         g_running = false;
         engine_th.join();
         signals_th.join();
+        display_th.join();
         mb_worker.stop();
         if (mb_th.joinable()) mb_th.join();
         rs485.stop();
@@ -790,6 +831,7 @@ int main(int argc, char** argv) {
     }
     engine_th.join();
     signals_th.join();
+    display_th.join();
     rs485.stop();
     rs485_th.join();
     // Leave every simulated output off, as the device would on shutdown.

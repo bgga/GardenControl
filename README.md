@@ -53,6 +53,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - **Sekcje i wyjścia:** 8 sekcji na przekaźnikach płytki, rozszerzenie przez Modbus RTU (RS485) jest
   eksperymentalne i poza zakresem wersji stabilnej (ADR-035): obrazy wydania są budowane bez niego, a na urządzeniu
   Modbus tylko monitoruje.
+- **Wyświetlacz OLED (od 0.6.0, niesprawdzony na płytce):** 128×64 przy sterowniku pokazuje podlewanie, alarmy, następny start i
+  czujniki; ekrany wybierane w panelu, z podglądem na żywo (ADR-061).
 - **RS485 (od 0.6.0, próby na płytce w toku):** osobna zakładka w panelu: wyszukiwanie modułów, lista i bieżące
   odczyty modułu 8 wejść analogowych Waveshare, domyślnie wyłączone (ADR-052). Dodawanemu modułowi sterownik sam
   nadaje wolny adres (ADR-056).

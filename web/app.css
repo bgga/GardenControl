@@ -277,3 +277,6 @@ summary { font-weight: 600; }
 @keyframes led-blink { 50% { opacity: .15; } }
 @keyframes led-breathe { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .led.blink-slow, .led.blink-fast, .led.blink-breathe { animation: none; } }
+
+.oled { display: block; width: 384px; max-width: 100%; height: auto; image-rendering: pixelated; border: 8px solid #000; border-radius: 8px; background: #000; margin: 6px 0 10px; }
+.oled-page { padding: 4px 0; }

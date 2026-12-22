@@ -30,6 +30,10 @@ set(GC_CORE_SRCS
     src/sensor_monitor.cpp
     src/signals.cpp
     src/ota.cpp
+    src/display_canvas.cpp
+    src/display_font.cpp
+    src/display_screens.cpp
+    src/display.cpp
 )
 
 # Allow incremental bring-up: skip modules not yet present.

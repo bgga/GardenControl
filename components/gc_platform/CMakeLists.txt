@@ -1,8 +1,8 @@
-set(srcs drivers.cpp board.cpp eth.cpp)
+set(srcs drivers.cpp board.cpp eth.cpp oled.cpp)
 if(CONFIG_GC_COMMISSIONING)
     list(APPEND srcs commissioning.cpp)
 else()
-    list(APPEND srcs controller_app.cpp net.cpp modbus_rtu.cpp rs485_port.cpp signals_task.cpp wifi.cpp)
+    list(APPEND srcs controller_app.cpp net.cpp modbus_rtu.cpp rs485_port.cpp signals_task.cpp display_task.cpp wifi.cpp)
 endif()
 
 idf_component_register(SRCS ${srcs}

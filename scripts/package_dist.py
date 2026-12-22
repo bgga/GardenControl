@@ -41,6 +41,7 @@ NOTICES = [
     ("lwIP", "BSD-3-Clause", "all", ("file", "IDF/components/lwip/lwip/COPYING")),
     ("cJSON 1.7.19", "MIT", "all", ("file", "IDF/components/json/cJSON/LICENSE")),
     ("Lucide icons 1.89.0 (controller panel)", "ISC AND MIT", "controller", ("file", "REPO/third_party/lucide/LICENSE")),
+    ("DejaVu Sans Mono (glyph bitmaps of the status display)", "Bitstream-Vera", "all", ("file", "REPO/third_party/dejavu/LICENSE")),
     ("http_parser", "MIT", "controller", ("file", "IDF/components/http_parser/LICENSE.txt")),
     ("TLSF allocator", "BSD-3-Clause", "all", ("bsd3", "IDF/components/heap/tlsf/tlsf.c")),
     ("Xtensa HAL (Cadence)", "MIT", "all", ("header", "IDF/components/xtensa/include/xtensa/hal.h")),

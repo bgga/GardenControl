@@ -24,6 +24,7 @@
 #include "gcp/app.hpp"
 #include "gcp/board.hpp"
 #include "gcp/eth.hpp"
+#include "gcp/oled.hpp"
 #include "sdkconfig.h"
 
 namespace gcp {
@@ -327,6 +328,36 @@ static int cmd_reset_test(int argc, char** argv) {
 }
 
 // HIL-24: colour order and brightness of the status LED (WS2812). Informational output only.
+// The display has its own bus (ADR-061): nothing here touches the relay bus.
+static int cmd_oled(int argc, char** argv) {
+    static OledPanel panel;
+    if (argc != 2 || (std::strcmp(argv[1], "sh1106") != 0 && std::strcmp(argv[1], "ssd1306") != 0 && std::strcmp(argv[1], "off") != 0)) {
+        printf("usage: oled <sh1106|ssd1306|off> : frame and text on the display, SDA GPIO%d, SCL GPIO%d, 3V3\n", CONFIG_GC_OLED_SDA_GPIO,
+               CONFIG_GC_OLED_SCL_GPIO);
+        return 1;
+    }
+    if (std::strcmp(argv[1], "off") == 0) {
+        panel.set_power(false);
+        panel.end();
+        return 0;
+    }
+    const bool sh = std::strcmp(argv[1], "sh1106") == 0;
+    uint8_t found = 0;
+    if (!panel.begin(sh ? gc::DisplayChip::Sh1106 : gc::DisplayChip::Ssd1306, 0, false, found)) {
+        printf("no answer at 0x3c or 0x3d: check VCC (3V3), GND, SDA and SCL\n");
+        return 1;
+    }
+    gc::Canvas c;
+    c.rect(0, 0, gc::Canvas::kWidth - 1, gc::Canvas::kHeight - 1);
+    c.text_center(14, sh ? "SH1106" : "SSD1306", gc::kFontMedium);
+    c.text_center(36, "GardenControl", gc::kFontSmall);
+    bool ok = panel.set_contrast(150);
+    for (int p = 0; ok && p < gc::Canvas::kPages; ++p) ok = panel.write_page(static_cast<uint8_t>(p), &c.frame()[static_cast<size_t>(p) * gc::Canvas::kWidth]);
+    ok = ok && panel.set_power(true);
+    printf("0x%02x: %s\n", found, ok ? "image sent; the frame must touch all four edges, otherwise try the other chip" : "transfer failed");
+    return ok ? 0 : 1;
+}
+
 static int cmd_led(int argc, char** argv) {
     Board& b = board();
     if (!b.signals.led_ok()) {
@@ -459,6 +490,7 @@ void run_commissioning() {
     reg("reset_test", "reset_test <1-8> <restart|restart_raw|panic|wdt> CONFIRM : relay state across MCU reset (HIL-04/05)",
         cmd_reset_test);
     reg("led", "led <r> <g> <b> | led off : status LED colour (HIL-24)", cmd_led);
+    reg("oled", "oled <sh1106|ssd1306|off> : status display on its own I2C bus (HIL-39)", cmd_oled);
     reg("beep", "beep [ms] [Hz] : buzzer tone (HIL-25)", cmd_beep);
     reg("wifi_scan", "Scan Wi-Fi networks and RSSI (antenna check, HIL-27)", cmd_wifi_scan);
     reg("reboot", "Restart", cmd_reboot);

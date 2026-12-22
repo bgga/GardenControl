@@ -30,6 +30,7 @@
 #include "gcp/app.hpp"
 #include "gcp/eth.hpp"
 #include "gcp/modbus_rtu.hpp"
+#include "gcp/oled.hpp"
 #include "gcp/rs485_port.hpp"
 #include "gcp/net.hpp"
 #include "gcp/wifi.hpp"
@@ -631,6 +632,22 @@ void net_usage_persist(const std::string& s) {
     s_net.usage_dirty = true;
 }
 
+gc::DisplayNet net_display_info() {
+    static gc::DisplayNet n;  // display task only
+    const EthStatus es = eth_status();
+    const WifiStatus ws = wifi_status();
+    n.link = es.has_ip ? "LAN" : ws.has_ip ? "Wi-Fi" : "";
+    n.ip = es.has_ip ? es.ip : ws.has_ip ? ws.ip : "";
+    std::unique_lock<std::mutex> lk(s_net.mqtt_mu, std::try_to_lock);
+    if (lk) {  // otherwise a reconnection is under way: the last state stays
+        n.mqtt_enabled = s_net.bridge != nullptr;
+        n.mqtt_connected = s_net.bridge && s_net.bridge->stats().connected;
+    }
+    return n;
+}
+
+std::string net_firmware_version() { return esp_app_get_description()->version; }
+
 void net_start(App& a) {
     s_net.app = &a;
     uint8_t mac[6];
@@ -697,6 +714,7 @@ void net_start(App& a) {
     hooks.signals_test = [] {
         if (gc::SignalRunner* r = signals_runner()) r->request_test();
     };
+    hooks.display = [] { return display_runner(); };
 #if CONFIG_GC_BENCH_FAULT_INJECT
     hooks.bench_i2c_fault = [&a](uint32_t ms) -> std::string { return bench_i2c_fault(a.board, ms); };
 #endif
@@ -717,6 +735,7 @@ void net_start(App& a) {
         gc::jadd_int(m, "alloc_failures", alloc_failures());
         gc::jadd_int(m, "largest_block", static_cast<int64_t>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
         gc::jadd_int(m, "rs485_stack_min_free", rs485_stack_free());
+        gc::jadd_int(m, "display_stack_min_free", display_stack_free());
         cJSON* h = cJSON_AddObjectToObject(o, "hardware");
         gc::jadd_bool(h, "relays_ok", a.board.relays_ok);
         gc::jadd_int(h, "tca9554_errors", a.board.relays.error_count());

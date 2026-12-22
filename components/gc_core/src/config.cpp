@@ -54,6 +54,54 @@ const char* to_string(Rs485Parity p) {
 
 const char* to_string(Rs485ModuleType) { return "analog8"; }
 
+const char* to_string(DisplayChip c) { return c == DisplayChip::Sh1106 ? "sh1106" : "ssd1306"; }
+
+const char* to_string(DisplayWatering w) {
+    switch (w) {
+        case DisplayWatering::Time: return "time";
+        case DisplayWatering::Queue: return "queue";
+        case DisplayWatering::Alternate: return "alternate";
+    }
+    return "?";
+}
+
+const char* to_string(DisplayPage p) {
+    static const char* const kNames[kDisplayPages] = {"next",    "sensor", "upcoming", "clock",  "info",
+                                                      "sensors", "zones",  "last",     "inputs", "adjust"};
+    const size_t i = static_cast<size_t>(p);
+    return i < kDisplayPages ? kNames[i] : "?";
+}
+
+// Pages the client did not list follow the listed ones, switched off, so the array always holds every page once.
+static void parse_display_pages(const cJSON* list, DisplayCfg& d, Errors& errs) {
+    if (!list) return;
+    if (!cJSON_IsArray(list)) { errs.push_back({"display.pages", "type"}); return; }
+    if (cJSON_GetArraySize(list) > static_cast<int>(kDisplayPages)) { errs.push_back({"display.pages", "too_many"}); return; }
+    std::array<DisplayPageCfg, kDisplayPages> out;
+    bool seen[kDisplayPages] = {};
+    size_t n = 0, i = 0;
+    const cJSON* item;
+    cJSON_ArrayForEach(item, list) {
+        const std::string p = "display.pages[" + std::to_string(i++) + "]";
+        if (!cJSON_IsObject(item)) { errs.push_back({p, "type"}); continue; }
+        std::string name;
+        DisplayPageCfg pc;
+        jget_bool(item, "enabled", pc.enabled, errs, p, true);
+        if (!jget_str(item, "page", 16, name, errs, p, true)) continue;
+        size_t k = 0;
+        while (k < kDisplayPages && name != to_string(static_cast<DisplayPage>(k))) ++k;
+        if (k == kDisplayPages) { errs.push_back({p + ".page", "unsupported"}); continue; }
+        if (seen[k]) { errs.push_back({p + ".page", "duplicate"}); continue; }
+        seen[k] = true;
+        pc.page = static_cast<DisplayPage>(k);
+        out[n++] = pc;
+    }
+    for (size_t k = 0; k < kDisplayPages; ++k) {
+        if (!seen[k] && n < kDisplayPages) out[n++] = {static_cast<DisplayPage>(k), false};
+    }
+    d.pages = out;
+}
+
 bool rs485_baud_supported(uint32_t baud) {
     for (uint32_t b : {4800u, 9600u, 19200u, 38400u, 57600u, 115200u})
         if (b == baud) return true;
@@ -436,6 +484,34 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
         }
     }
 
+    if (const cJSON* dj = section(root, "display", errs)) {
+        DisplayCfg& D = c.display;
+        jget_bool(dj, "enabled", D.enabled, errs, "display", false);
+        if (jget_str(dj, "chip", 16, s, errs, "display", false)) {
+            if (s == "sh1106") D.chip = DisplayChip::Sh1106;
+            else if (s == "ssd1306") D.chip = DisplayChip::Ssd1306;
+            else errs.push_back({"display.chip", "unsupported"});
+        }
+        if (jget_int(dj, "address", 0, 127, v, errs, "display", false)) D.address = uint8_t(v);
+        jget_bool(dj, "rotate", D.rotate, errs, "display", false);
+        if (jget_int(dj, "brightness_pct", 1, 100, v, errs, "display", false)) D.brightness_pct = uint8_t(v);
+        if (jget_int(dj, "night_pct", 0, 100, v, errs, "display", false)) D.night_pct = uint8_t(v);
+        jget_bool(dj, "night_dim", D.night_dim, errs, "display", false);
+        if (jget_int(dj, "page_s", 3, 60, v, errs, "display", false)) D.page_s = uint8_t(v);
+        if (jget_int(dj, "off_min", 0, 240, v, errs, "display", false)) D.off_min = uint8_t(v);
+        if (jget_str(dj, "watering", 16, s, errs, "display", false)) {
+            if (s == "time") D.watering = DisplayWatering::Time;
+            else if (s == "queue") D.watering = DisplayWatering::Queue;
+            else if (s == "alternate") D.watering = DisplayWatering::Alternate;
+            else errs.push_back({"display.watering", "unsupported"});
+        }
+        jget_bool(dj, "soak", D.soak, errs, "display", false);
+        jget_bool(dj, "rain", D.rain, errs, "display", false);
+        jget_bool(dj, "disarmed", D.disarmed, errs, "display", false);
+        if (jget_int(dj, "sensor", 0, kMaxId, v, errs, "display", false)) D.sensor = uint16_t(v);
+        parse_display_pages(cJSON_GetObjectItemCaseSensitive(dj, "pages"), D, errs);
+    }
+
     parse_sensors(root, c, errs);
 
     const cJSON* zones = cJSON_GetObjectItemCaseSensitive(root, "zones");
@@ -646,6 +722,9 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
 
     if (c.rain.delay_s < kMinRainDelayS || c.rain.delay_s > kMaxRainDelayS) errs.push_back({"rain.delay_s", "range"});
 
+    // The sensor of the chart is not checked: a removed one only falls back to the first.
+    if (c.display.address != 0 && c.display.address != 0x3C && c.display.address != 0x3D)
+        errs.push_back({"display.address", "unsupported"});
     if (!rs485_baud_supported(c.rs485.baud)) errs.push_back({"rs485.baud", "unsupported"});
     std::set<uint8_t> bus_addr;
     for (size_t i = 0; i < c.rs485.modules.size(); ++i) {
@@ -913,6 +992,30 @@ Json config_to_json(const Config& c) {
         jadd_str(o, "type", to_string(mod.type));
         jadd_bool(o, "enabled", mod.enabled);
         cJSON_AddItemToArray(ms, o);
+    }
+
+    const DisplayCfg& D = c.display;
+    cJSON* dj = cJSON_AddObjectToObject(r, "display");
+    jadd_bool(dj, "enabled", D.enabled);
+    jadd_str(dj, "chip", to_string(D.chip));
+    jadd_int(dj, "address", D.address);
+    jadd_bool(dj, "rotate", D.rotate);
+    jadd_int(dj, "brightness_pct", D.brightness_pct);
+    jadd_int(dj, "night_pct", D.night_pct);
+    jadd_bool(dj, "night_dim", D.night_dim);
+    jadd_int(dj, "page_s", D.page_s);
+    jadd_int(dj, "off_min", D.off_min);
+    jadd_str(dj, "watering", to_string(D.watering));
+    jadd_bool(dj, "soak", D.soak);
+    jadd_bool(dj, "rain", D.rain);
+    jadd_bool(dj, "disarmed", D.disarmed);
+    jadd_int(dj, "sensor", D.sensor);
+    cJSON* dp = cJSON_AddArrayToObject(dj, "pages");
+    for (const auto& pc : D.pages) {
+        cJSON* o = cJSON_CreateObject();
+        jadd_str(o, "page", to_string(pc.page));
+        jadd_bool(o, "enabled", pc.enabled);
+        cJSON_AddItemToArray(dp, o);
     }
 
     add_sensors(r, c);

@@ -2,6 +2,8 @@
 
 #include <string>
 
+#include "gc/display.hpp"
+
 namespace gcp {
 
 struct App;
@@ -15,5 +17,8 @@ void net_schedule_persist(const std::string& s);
 void net_power_persist(const std::string& s);
 // Usage counters record (ADR-043), written by the service task (key "op_counters").
 void net_usage_persist(const std::string& s);
+// For the status display: address and MQTT state. Never waits for a network operation.
+gc::DisplayNet net_display_info();
+std::string net_firmware_version();
 
 }  // namespace gcp

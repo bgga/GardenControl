@@ -715,7 +715,8 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 
 ## ADR-061 — Wyświetlacz OLED przy sterowniku (2026-12-21)
 
-- Stan: projekt przyjęty przez właściciela, **niezaimplementowany**. Zakres `0.6.0-rc.8`.
+- Stan: projekt przyjęty przez właściciela; zaimplementowany 2026-12-22 w `0.6.0-rc.9`, sprawdzony na hoście i w symulatorze.
+  **UNVERIFIED_HARDWARE** do HIL-39.
 - Kontekst: właściciel chce widzieć stan sterownika bez telefonu. Moduł 1,3″ 128×64 I2C, według opisu aukcji SH1106, w osobnej obudowie
   blisko sterownika.
 - Decyzja, sprzęt:
@@ -736,3 +737,11 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Konsekwencje: nowy HIL-39 z odłączaniem kabla i zwarciem SDA/SCL w trakcie podlewania, wymagany przed stabilną 0.6.0. Zostaje wspólne
   zasilanie 3,3 V: zwarcie w kablu może zresetować sterownik, stąd zalecany bezpiecznik polimerowy na VCC. Litrów nie ma, bo sterownik
   nie zna przepływu. Wykres czujnika zbiera dane w RAM i po restarcie zaczyna się od zera.
+- Uszczegółowienie przy implementacji (2026-12-22):
+  - Alarm krytyczny zajmuje ekran na stałe, ostrzeżenie co drugą zmianę, żeby nie zasłaniało podlewania. Stary alarm nie trzyma
+    ekranu włączonego; budzi go tylko nowy.
+  - Podczas podlewania i wsiąkania ekran nie gaśnie. Wykres ma punkt co 2 min (ok. 4 h), „ostatnie podlewanie” pamięta tylko
+    program od startu sterownika.
+  - Trzy nieudane obrazy z rzędu albo brak odpowiedzi przy starcie dają 30 s przerwy. Zadanie nie jest pilnowane przez watchdog.
+  - Czcionka DejaVu Sans Mono zamiast Unifont z makiet, bo Unifont jest na GPL, a projekt na Apache-2.0. Wygląd liter lekko się różni.
+  - Sekcja `display` nie jest chroniona sesją hasła, bo wyświetlacz tylko pokazuje stan.

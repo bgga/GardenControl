@@ -30,6 +30,9 @@ const alarms = codes('alarms', [...['controller.cpp', 'sensor_monitor.cpp', 'api
 alarms.delete('supervisor_');  // "supervisor_" + code of the output supervisor
 for (const c of codes('supervisor', [core('safe_outputs.cpp')], [/code = "([a-z_]+)"/g, /push_back\(\{\w+(?:\.ref)?, "([a-z_]+)"/g], 6))
   if (c !== 'readback_failed' && c !== 'driver_reset') alarms.add('supervisor_' + c);  // these two have alarms of their own
+// The status display has short texts of its own for every alarm.
+const shown = codes('display alarms', [core('display_screens.cpp')], [/\{"([a-z0-9_]+)", \{"/g], 12);
+for (const c of alarms) if (!shown.has(c)) problems.push(`missing display text: ${c}`);
 const events = codes('events', [core('events.cpp')], [/case EventType::\w+: return "([a-z0-9_]+)"/g], 12);
 // t('some.key') in the panel; keys built from parts end with a dot or an underscore
 const used = codes('texts', [read('web/app.js')], [/\bt\('([^']+)'/g], 200);

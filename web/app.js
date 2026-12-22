@@ -722,7 +722,7 @@
 
   // ---------------------------------------------------------------- subpages
   // Long tabs are split into subpages with a second row of tabs, so one long list does not push the rest out of reach.
-  const SUBPAGES = { config: ['general', 'zones', 'programs', 'inputs', 'net', 'signals'], system: ['general', 'usage', 'tokens', 'ota', 'diag'] };
+  const SUBPAGES = { config: ['general', 'zones', 'programs', 'inputs', 'net', 'signals', 'display'], system: ['general', 'usage', 'tokens', 'ota', 'diag'] };
   const SUB_LABEL = { config: 'cfg.sub.', system: 'sys.sub.' };
   function showSub(tab, pg) {
     S.sub[tab] = pg;
@@ -783,7 +783,7 @@
   // Validation paths look like "programs[1].steps[0].duration_s" or "mqtt.host": the first segment names the card.
   function cfgPageOf(path) {
     const head = String(path || '').split(/[.[]/)[0];
-    return { zones: 'zones', programs: 'programs', inputs: 'inputs', network: 'net', mqtt: 'net', signals: 'signals', rain: 'inputs', rs485: 'rs485', sensors: 'rs485' }[head] || 'general';
+    return { zones: 'zones', programs: 'programs', inputs: 'inputs', network: 'net', mqtt: 'net', signals: 'signals', display: 'display', rain: 'inputs', rs485: 'rs485', sensors: 'rs485' }[head] || 'general';
   }
   const EDIT_TABS = ['config', 'rs485'];
   function startEdit() {
@@ -1091,9 +1091,68 @@
     const pages = {
       general: () => h('div', { class: 'grid two' }, general, time, limits, master, adjust, power),
       zones: () => zones, programs: () => programs, inputs: () => inputs,
-      net: () => h('div', { class: 'grid two' }, net, mqtt), signals: () => signals,
+      net: () => h('div', { class: 'grid two' }, net, mqtt), signals: () => signals, display: () => displayPage(c),
     };
     main.append(subTabs('config', errCount), h('div', { class: 'card' }, toolbar, errBox), (pages[S.sub.config] || pages.general)());
+  }
+
+  // ---------------------------------------------------------------- status display (ADR-061)
+  function drawFrame(cv, hex) {
+    const g = cv.getContext('2d'), img = g.createImageData(128, 64);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {
+      const at = ((y >> 3) * 128 + x) * 2, on = (parseInt(hex.slice(at, at + 2), 16) >> (y & 7)) & 1, i = (y * 128 + x) * 4;
+      img.data[i] = on ? 170 : 0; img.data[i + 1] = on ? 225 : 0; img.data[i + 2] = on ? 255 : 0; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  }
+  function displayPage(c) {
+    if (!c.display) return h('section', { class: 'card' }, h('p', { class: 'muted', text: t('od.missing') }));
+    const d = c.display;
+    const intSelect = (key, options) => h('select', { onchange: (e) => { d[key] = Number(e.target.value); markDirty(); } },
+      options.map(([v, l]) => h('option', { value: String(v), text: l, selected: d[key] === v })));
+    const sensors = [[0, t('od.sensor_first')]].concat((c.sensors || []).map((s) => [s.id, s.name]));
+    if (!sensors.some(([v]) => v === d.sensor)) sensors.push([d.sensor, '#' + d.sensor]);
+    const settings = h('section', { class: 'card' }, h('h2', { text: t('od.title') }), h('p', { class: 'muted small', text: t('od.note') }),
+      h('div', { class: 'checks' }, bindBool(d, 'enabled', t('od.enabled')), bindBool(d, 'rotate', t('od.rotate')), bindBool(d, 'night_dim', t('od.night_dim'))),
+      h('div', { class: 'fields' },
+        F(t('od.chip'), bindSelect(d, 'chip', [['sh1106', 'SH1106 (1,3″)'], ['ssd1306', 'SSD1306 (0,96″)']])),
+        F(t('od.address'), intSelect('address', [[0, t('od.address_auto')], [60, '0x3C'], [61, '0x3D']])),
+        F(t('od.brightness'), bindNum(d, 'brightness_pct', { min: 1, max: 100 })),
+        F(t('od.night'), bindNum(d, 'night_pct', { min: 0, max: 100 })),
+        F(t('od.page_s'), bindNum(d, 'page_s', { min: 3, max: 60 })),
+        F(t('od.off_min'), bindNum(d, 'off_min', { min: 0, max: 240 }))),
+      h('details', { class: 'small' }, h('summary', { text: t('od.wiring') }), h('ul', null, ['1', '2', '3'].map((k) => h('li', { text: t('od.wiring.' + k) })))));
+
+    const cv = h('canvas', { class: 'oled', width: 128, height: 64, role: 'img', 'aria-label': t('od.preview') });
+    const badge = h('span', { class: 'badge' }), info = h('p', { class: 'muted small' });
+    const act = (what, done) => h('button', { type: 'button', class: 'btn', text: t('od.' + what), onclick: () => cmd('POST', 'display/' + what, {}, t(done)) });
+    const preview = h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: t('od.preview') }), badge), cv, info,
+      h('div', { class: 'row' }, act('next', 'od.next_done'), act('test', 'od.test_done')));
+    const load = async () => {
+      const r = await api('GET', 'display');
+      if (!cv.isConnected) return;
+      if (r.ok) {
+        const x = r.data;
+        badge.className = 'badge ' + (x.state === 'ok' ? 'ok' : x.state === 'error' ? 'bad' : '');
+        badge.textContent = t('od.state.' + x.state) + (x.state === 'ok' && x.address ? ', 0x' + x.address.toString(16).toUpperCase() : '') + (x.simulated ? ' (sim)' : '');
+        info.textContent = x.state === 'off' ? t('od.off_hint') : x.asleep ? t('od.asleep') : x.state === 'error' ? t('od.error_hint') : '';
+        drawFrame(cv, x.frame);
+      }
+      setTimeout(() => { if (cv.isConnected && S.token) load(); }, 1000);
+    };
+    setTimeout(load, 0);  // after the page is in the document
+
+    const list = h('div', null, d.pages.map((p, i) => h('div', { class: 'row between oled-page' }, bindBool(p, 'enabled', t('od.page.' + p.page)),
+      p.page === 'sensor' && (c.sensors || []).length > 1 ? intSelect('sensor', sensors) : null,
+      h('button', { type: 'button', class: 'btn', text: '↑', disabled: i === 0, title: t('od.up'), 'aria-label': t('od.up') + ': ' + t('od.page.' + p.page), onclick: () => {
+        d.pages.splice(i - 1, 0, d.pages.splice(i, 1)[0]); markDirty(); render();
+      } }))));
+    const idle = h('section', { class: 'card' }, h('h2', { text: t('od.idle') }), h('p', { class: 'muted small', text: t('od.idle_note') }), list);
+    const events = h('section', { class: 'card' }, h('h2', { text: t('od.events') }), h('div', { class: 'fields' },
+      F(t('od.watering'), bindSelect(d, 'watering', ['time', 'queue', 'alternate'].map((v) => [v, t('od.watering.' + v)])))),
+    h('div', { class: 'checks' }, h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: true, disabled: true }), t('od.ev_alarm')),
+      bindBool(d, 'soak', t('od.ev_soak')), bindBool(d, 'rain', t('od.ev_rain')), bindBool(d, 'disarmed', t('od.ev_disarmed'))));
+    return h('div', { class: 'grid two' }, settings, preview, idle, events);
   }
 
   // ---------------------------------------------------------------- RS485 field bus (ADR-052)

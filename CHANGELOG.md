@@ -7,8 +7,13 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
-Wersja w `VERSION`: 0.6.0-rc.8, jeszcze niewydana. 0.6.0-rc.6 nie wyszła, jej zmiany są niżej. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
-Nowy test HIL-38 jest wymagany od 0.6.0.
+Wersja w `VERSION`: 0.6.0-rc.9, jeszcze niewydana. 0.6.0-rc.6 nie wyszła, jej zmiany są niżej. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
+Nowe testy HIL-38 i HIL-39 są wymagane od 0.6.0.
+
+### Dodane
+- **Wyświetlacz OLED przy sterowniku (od rc.9, ADR-061, UNVERIFIED_HARDWARE):** moduł 128×64 z układem SH1106 lub SSD1306 na osobnej
+  magistrali I2C (GPIO1 i GPIO2). Pokazuje podlewanie, wsiąkanie, deszcz, alarmy i wybrane ekrany w spoczynku. Domyślnie wyłączony; ustawienia
+  i podgląd na żywo w Konfiguracja → Wyświetlacz. Obraz commissioning ma polecenie `oled`.
 
 ### Naprawione
 - **Aktualizacja firmware (ADR-059):**

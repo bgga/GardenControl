@@ -38,3 +38,10 @@ path = ["docs/images/logo.svg", "server/frontend/public/icon.svg", "server/front
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 The GardenControl Authors", "2026 Lucide Icons and Contributors"]
 SPDX-License-Identifier = "Apache-2.0 AND ISC"
+
+# Glyph bitmaps of the status display, made by scripts/gen_oled_fonts.py from DejaVu Sans Mono.
+[[annotations]]
+path = ["third_party/dejavu/**", "components/gc_core/src/display_font.cpp"]
+precedence = "override"
+SPDX-FileCopyrightText = "2003 Bitstream, Inc."
+SPDX-License-Identifier = "Bitstream-Vera"

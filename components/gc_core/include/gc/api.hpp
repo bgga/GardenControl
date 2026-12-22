@@ -8,6 +8,7 @@
 #include <string>
 
 #include "gc/auth.hpp"
+#include "gc/display.hpp"
 #include "gc/engine.hpp"
 #include "gc/json.hpp"
 #include "gc/rs485.hpp"
@@ -81,6 +82,8 @@ struct ApiHooks {
     Rs485Manager* rs485 = nullptr;
     // Smoothing and alarms of the sensors on that bus (ADR-057); nullptr => plain readings. Configured like rs485.
     SensorMonitor* sensors = nullptr;
+    // Status display (ADR-061); returns nullptr until its task runs. Missing => 501 not_implemented.
+    std::function<DisplayRunner*()> display;
     // Simulator-only endpoints under /api/v1/sim/ (nullptr on the device => 404).
     std::function<HttpResponse(const HttpRequest& r, const std::string& subpath)> sim;
 };
