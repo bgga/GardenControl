@@ -1147,7 +1147,8 @@ i czytelne błędy (rc.10); tabela `FIELDS` ma też pola `display.*`. To ta wers
   README, `docs/README.md`, `HARDWARE.md` i `CHANGELOG.md`.
 - Obrazy ekranów rysuje kod firmware: `simulator/oled_screens.cpp` (cel `gc_oled_screens`) i `scripts/gen_oled_images.py`. Ustawienia panelu
   z symulatora. Obudowa: render i wymiary z pliku STL właściciela (`stl/`); siatka zamknięta, dwie części.
-- **Nie sprawdzone:** wydruk, dopasowanie do modułu i szyny. **Przed wypchnięciem:** potwierdzić autorstwo i licencję pliku STL
-  (`REUSE.toml` obejmuje całe repozytorium licencją Apache-2.0).
+- **Nie sprawdzone:** wydruk, dopasowanie do modułu i szyny.
+- **Pochodzenie pliku STL:** wygenerowany przez Claude dla właściciela (informacja właściciela, 2026-12-22), bez cudzego projektu. Objęty
+  licencją repozytorium, Apache-2.0 (`REUSE.toml`).
 - **Znalezione:** ekran „Sekcje 1–8” ma wyróżnienie podlewanej sekcji, które nigdy się nie pokaże, bo ekrany w spoczynku znikają na czas
   podlewania. Bez wpływu na działanie, do decyzji.

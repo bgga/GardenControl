@@ -113,7 +113,7 @@ Stan i licznik błędów podaje też `GET display` ([API.md](API.md)).
 
 ## Obudowa na szynę DIN
 Plik do druku: [`stl/obudowa-oled-1-3-na-szynę-din-to-print.stl`](../stl/obudowa-oled-1-3-na-szynę-din-to-print.stl) (na GitHubie otwiera
-się w podglądzie 3D). Obie części są w jednym pliku i leżą płaską stroną na stole.
+się w podglądzie 3D). Model wygenerował Claude, licencja jak całego repozytorium. Obie części są w jednym pliku i leżą płaską stroną na stole.
 
 ![Obudowa: przód, pokrywa nad obudową, wnętrze](images/oled/enclosure.png)
 
