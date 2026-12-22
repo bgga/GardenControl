@@ -7,7 +7,7 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
-Wersja w `VERSION`: 0.6.0-rc.7, jeszcze niewydana. 0.6.0-rc.6 nie wyszła, jej zmiany są niżej. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
+Wersja w `VERSION`: 0.6.0-rc.8, jeszcze niewydana. 0.6.0-rc.6 nie wyszła, jej zmiany są niżej. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
 Nowy test HIL-38 jest wymagany od 0.6.0.
 
 ### Naprawione
@@ -18,6 +18,8 @@ Nowy test HIL-38 jest wymagany od 0.6.0.
 - **Panel, konfiguracja:** zapis nie nadpisuje już po cichu zmian zrobionych w tym czasie gdzie indziej, na przykład z serwera, jeśli
   w trakcie edycji ustawiono hasło MQTT lub Wi-Fi (F-4). Import przyjmuje każdy plik wyeksportowany z panelu, także większy niż 24 KB
   przez same wcięcia (F-9).
+- **Logowanie do panelu (od rc.8, PERF-7):** sterownik liczy skrót hasła co najmniej dwa razy mniejszym nakładem, więc krócej wstrzymuje też
+  inne żądania HTTP. Liczba iteracji i zapisane hasło bez zmian. Czas na płytce jeszcze niezmierzony.
 - „Rozbrój” tuż po powrocie zasilania anuluje oczekujące ponowne uzbrojenie (F-3).
 - Program, którego ostatnią sekcję zatrzymano przed startem albo pominięto, ma w historii koniec (F-10).
 - Panel sam ponawia wczytanie konfiguracji, jeśli pierwsza próba się nie udała (F-5), pokazuje programy także przy nietypowej nazwie strefy
