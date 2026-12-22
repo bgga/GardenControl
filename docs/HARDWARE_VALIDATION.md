@@ -832,3 +832,10 @@ Diagnostyka przekazana przez właściciela przed wgraniem 0.6.0-rc.11, 78 174 s 
   więcej niż w 0.6.0-rc.5 po 14 h 16 min (150 123 i 66 780 B), mimo dłuższej pracy. Nie widać wycieku. `internal_min_free` po 330 s
   wynosiło 79 812 B; to najniższa wartość od startu, więc jej spadek sam nie świadczy o wycieku.
 - `last_rejected_version` 0.6.0-rc.7 pochodzi z prób HIL-38 (odrzucona kopia w `ota_1`), nie z działającego obrazu.
+
+### Wyświetlacz OLED, pierwsze uruchomienie — 2026-12-22 (HIL-39, w toku)
+Podłączył i uruchomił właściciel („działa”, zdjęcie z 17:35), moduł 1,3 cala w obudowie obok sterownika.
+- Na zdjęciu ekran czujnika: „Ciśnienie wody”, 17:35, 0,00 bar, wartości skrajne i początek wykresu. Tekst czytelny, polskie znaki
+  poprawne, bez widocznego przesunięcia i zakłóceń.
+- Jeszcze niepotwierdzone: wersja firmware i wybrany układ (SH1106 lub SSD1306), obraz testowy z ramką przy czterech krawędziach,
+  zgodność z podglądem w panelu, punkty 3–7.

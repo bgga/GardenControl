@@ -31,7 +31,7 @@ Vbus  G   DP  DN  3V3  G  Tx   Rx   3V3  G   0   1   2   3
 - Nie używać: SCL/SDA (GPIO41/42, przekaźniki i RTC), 0 (BOOT), 45/47/48 (karta microSD), DP/DN (USB).
 
 ### Wyświetlacz OLED (od 0.6.0, ADR-061)
-**UNVERIFIED_HARDWARE:** opis listwy zgodny z nadrukiem na płytce, ale wyświetlacz nie był jeszcze uruchomiony (HIL-39).
+**UNVERIFIED_HARDWARE:** opis listwy zgodny z nadrukiem na płytce, wyświetlacz działa w tym podłączeniu (2026-12-22), HIL-39 w toku.
 Moduł właściciela: 1,3 cala, „1.30"IIC Ver: 3.1”, taśma GME12864-77, piny od 1 do 4: GND, VCC, SCK, SDA. Układ (SH1106 lub SSD1306)
 nieoznaczony na płytce modułu.
 
