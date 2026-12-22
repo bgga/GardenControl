@@ -12,7 +12,7 @@ Dostępny od firmware 0.6.0, domyślnie wyłączony.
 - Ma osobną magistralę I2C, niezależną od przekaźników (ADR-061 w [DECISIONS.md](DECISIONS.md)).
 - Teksty są po polsku albo po angielsku, zgodnie z językiem ustawionym w sterowniku.
 
-Obrazy ekranów na tej stronie narysował kod firmware na przykładowych danych, więc są zgodne z wyświetlaczem co do piksela. Kolor zależy
+Obrazy ekranów na tej stronie (poza zdjęciem obudowy) narysował kod firmware na przykładowych danych, więc są zgodne z wyświetlaczem co do piksela. Kolor zależy
 od modułu.
 
 ## Co jest potrzebne
@@ -114,6 +114,10 @@ Stan i licznik błędów podaje też `GET display` ([API.md](API.md)).
 ## Obudowa na szynę DIN
 Plik do druku: [`stl/obudowa-oled-1-3-na-szynę-din-to-print.stl`](../stl/obudowa-oled-1-3-na-szynę-din-to-print.stl) (na GitHubie otwiera
 się w podglądzie 3D). Model wygenerował Claude, licencja jak całego repozytorium. Obie części są w jednym pliku i leżą płaską stroną na stole.
+
+<img src="images/oled/photo.jpg" alt="Wydrukowana obudowa z działającym wyświetlaczem" width="380">
+
+Wydrukowana obudowa z modułem 1,3″, ustawiona przewodem do góry. Ekran pokazuje przerwę przed ostatnim cyklem programu.
 
 ![Obudowa: przód, pokrywa nad obudową, wnętrze](images/oled/enclosure.png)
 

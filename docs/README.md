@@ -52,4 +52,4 @@ według tego, czego szukasz.
 
 ## Zrzuty ekranu
 Pliki w [`images/`](images/) — wszystkie z symulatora (bez sprzętu). Opisy: [README projektu](../README.md#zrzuty-ekranu).
-Ekrany wyświetlacza w [`images/oled/`](images/oled/) tworzy `scripts/gen_oled_images.py`, opisy: [OLED.md](OLED.md).
+Ekrany wyświetlacza w [`images/oled/`](images/oled/) tworzy `scripts/gen_oled_images.py`; są tam też schemat, render i zdjęcie obudowy. Opisy: [OLED.md](OLED.md).
