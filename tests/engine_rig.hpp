@@ -2,6 +2,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <thread>
@@ -30,6 +31,7 @@ struct EngineRig {
     gc::Inventory inv;
     std::unique_ptr<gc::ApiRouter> api;
     std::atomic<bool> run{true};
+    std::atomic<bool> stepped{false};
     std::thread th;
     std::string token;
 
@@ -52,8 +54,13 @@ struct EngineRig {
         auth.init(clock.mono_ms());
         api.reset(new gc::ApiRouter(engine, log, auth, info, inv, hooks));
         th = std::thread([this] {
-            while (run) engine.step(2);
+            while (run) {
+                engine.step(2);
+                stepped = true;
+            }
         });
+        // The first step may log events. Wait for it, so that they never land in the middle of a test.
+        while (!stepped) std::this_thread::sleep_for(std::chrono::milliseconds(1));
         if (with_password) {
             gc::HttpResponse r = post("/api/v1/auth/setup",
                                       "{\"code\":\"" + auth.setup_code() + "\",\"password\":\"correct horse battery\"}",

@@ -91,8 +91,20 @@ class Sim:
         return self.http("PUT", "config", {"expected_revision": r["revision"], "config": r["config"]})
 
 
-async def retained(prefix, seconds=1.5):
-    """What a newly started Home Assistant would get."""
+async def retained(prefix, limit=15, attempts=3):
+    """What a newly started Home Assistant would get. amqtt can wait forever when its connection drops, so every
+    read has a time limit and a new client; a read changes nothing on the broker, so repeating it is safe."""
+    for i in range(attempts):
+        task = asyncio.create_task(read_retained(prefix))
+        done, _ = await asyncio.wait([task], timeout=limit)
+        if done:
+            return task.result()
+        task.cancel()  # not awaited: the library may swallow the cancellation
+        print(f"  info: the test's MQTT client hung for {limit} s (attempt {i + 1} of {attempts})", flush=True)
+    raise TimeoutError(f"no answer from the test broker in {attempts} attempts")
+
+
+async def read_retained(prefix, seconds=1.5):
     c = MQTTClient(client_id=f"gc-it-{time.monotonic_ns()}")
     await c.connect(f"mqtt://127.0.0.1:{BROKER_PORT}", cleansession=True)
     await c.subscribe([(prefix, 0)])

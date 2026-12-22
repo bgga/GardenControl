@@ -97,6 +97,38 @@ TEST("crypto: PBKDF2-HMAC-SHA256 vectors") {
     CHECK_EQ(hexof(out, 32), std::string("c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a"));
 }
 
+// Expected values from Python hashlib (an independent implementation).
+TEST("crypto: SHA-256 padding boundaries") {
+    struct { size_t len; const char* hex; } cases[] = {
+        {55, "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318"},
+        {56, "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a"},
+        {63, "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34"},
+        {64, "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"},
+        {65, "635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0"},
+        {119, "31eba51c313a5c08226adf18d4a359cfdfd8d2e816b13f4af952f7ea6584dcfb"},
+        {120, "2f3d335432c70b580af0e8e1b3674a7c020d683aa5f73aaaedfdc55af904c21c"},
+    };
+    for (const auto& c : cases) {
+        std::string m(c.len, 'a');
+        uint8_t h[32];
+        sha256(m.data(), m.size(), h);
+        CHECK_EQ(hexof(h, 32), std::string(c.hex));
+    }
+}
+
+TEST("crypto: PBKDF2 at the login setting, long password, long output") {
+    const uint8_t* salt = reinterpret_cast<const uint8_t*>("0123456789abcdef");
+    uint8_t out[80];
+    // Passwords stored by earlier firmware must keep working.
+    pbkdf2_hmac_sha256(reinterpret_cast<const uint8_t*>("correct horse"), 13, salt, 16, 10000, out, 32);
+    CHECK_EQ(hexof(out, 32), std::string("4c8da0aedbd5d475b99f3dab058e2d72d96b98e8f96d9b34770f63f0d1e94517"));
+    std::string pw(100, 'p');  // longer than a SHA-256 block: hashed first
+    pbkdf2_hmac_sha256(reinterpret_cast<const uint8_t*>(pw.data()), pw.size(), salt, 16, 3, out, 80);
+    CHECK_EQ(hexof(out, 80),
+             std::string("07786a783a0f13e88cd68ccf4fc6cc08de7293b1be200e2fd9f3b7154b1d9f6cc266558623bbecdd"
+                         "376e43e4c0788becf047240c8fd9dd34f96789f4b9c42f15f3e1ee5bad8d8eb712edd73ec79fd99d"));
+}
+
 TEST("crypto: CRC32, hex, constant-time compare") {
     CHECK_EQ(crc32("123456789", 9), 0xCBF43926u);
     uint8_t b[3] = {0x00, 0xab, 0xff};

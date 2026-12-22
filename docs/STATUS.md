@@ -20,7 +20,7 @@ Ostatnia aktualizacja: 2026-12-21 (sesja 36: audyt całego projektu, wszystkie 4
   MQTT/Home Assistant, edycja w panelu i z serwera. Pre-release `v0.6.0-rc.5` i `server-v0.6.0-rc.2` (2026-12-19, PR #60). Host, symulator i kompilacja; na płytce działają: aktualizacja z istniejącym czujnikiem, własna skala, alarm i utrata modułu; **HIL-37 w toku**.
 - **Deszcz w trakcie programu (sesja 31, ADR-053):** pre-release `v0.6.0-rc.2`; na płytce program
   przerwany po 60 s deszczu (2026-12-19), HIL-35 pass (2026-12-21, 0.6.0-rc.7; punkt 3 w skróconym zakresie).
-- **Wersje:** firmware — `VERSION` (0.6.0-rc.7, niewydana; pre-release 0.6.0-rc.5; wydanie stabilne 0.5.0), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.6.0-rc.4, niewydana, na serwerze domowym; pre-release 0.6.0-rc.2; wydanie 0.5.0), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
+- **Wersje:** firmware — `VERSION` (0.6.0-rc.8, niewydana, szybsze logowanie, nie na płytce; pre-release 0.6.0-rc.5; wydanie stabilne 0.5.0), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.6.0-rc.4, niewydana, na serwerze domowym; pre-release 0.6.0-rc.2; wydanie 0.5.0), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
   na płytce HIL-28 pass z przyjętym ograniczeniem (2026-12-17, ADR-050). Pierwszy pre-release: `v0.5.0-rc.1`.
@@ -335,7 +335,7 @@ Backlog: przepływomierz impulsowy na wejściu DI (pomiar wody zamiast wydatku n
 zaworach jako znak wycieku; czujnik zamówiony przez właściciela, prace po jego dostawie), zawieszenie harmonogramu do daty
 i opóźnienie po deszczu, widok liczników i szybki test w serwerze, test nakładki Traefik w docelowym środowisku, A-6, A-8,
 A-9, B-11, C-4 z [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md), otwarte ustalenia niskie z
-[`AUDIT_REPORT.md`](AUDIT_REPORT.md) (SCHED-4, ARCH-11, PERF-6, PERF-7, MEM-5/6/7, RACE-3), migracja firmware do `firmware/`
+[`AUDIT_REPORT.md`](AUDIT_REPORT.md) (SCHED-4, ARCH-11, PERF-6, MEM-5/6/7, RACE-3), migracja firmware do `firmware/`
 (ADR-026).
 
 ## Domknięcie wydania 0.2.0 (2026-12-11) — zakończone
