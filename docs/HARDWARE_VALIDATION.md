@@ -820,3 +820,15 @@ podlewaniem.
 - Odczyty z bazy serwera tego dnia (0.6.0-rc.7, bez odczytu manometru): przed pompowaniem 0,01–0,06 bar, najwyżej 5,07 bar o 18:43,
   potem spadek do około 4,2 bar o 18:51. Bez manometru nie wiadomo, czy to nieszczelność układu.
 - Dokładność przy ciśnieniu innym niż 1,6 bar pozostaje niesprawdzona. Do porównania przy docelowej instalacji.
+
+### Doba pracy — `0.6.0-rc.7` — 2026-12-22 (obserwacja, HIL-34 punkt 3)
+Diagnostyka przekazana przez właściciela przed wgraniem 0.6.0-rc.11, 78 174 s (21 h 43 min) od startu. `build` `elf:17f908554`, `ota_0`,
+`pending_verify` false, `reset_reason` `poweron`. Czas pracy odpowiada startowi po powtórce HIL-38 (2026-12-21, ok. 18:25).
+- **RS485:** 76 677 z 76 677 zapytań bez błędu, `echo` false, moduł pod adresem 2 `online`, wejście 1: 4,002 mA (manometr nieodczytany).
+- **Sieć i MQTT:** tylko Wi-Fi, RSSI -51 dBm, `reconnects` 0; jedno połączenie MQTT, 90 zdarzeń opublikowanych, bez luk i utraconych
+  wiadomości.
+- **Sprzęt i historia:** wszystkie liczniki błędów 0. `rtc_valid_at_boot` false (brak baterii RTC), czas z SNTP.
+- **Pamięć:** `alloc_failures` 0, `rs485_stack_min_free` 2532 B. `internal_free` 151 555 B i `internal_min_free` 69 468 B: o 1,4 i 2,7 KB
+  więcej niż w 0.6.0-rc.5 po 14 h 16 min (150 123 i 66 780 B), mimo dłuższej pracy. Nie widać wycieku. `internal_min_free` po 330 s
+  wynosiło 79 812 B; to najniższa wartość od startu, więc jej spadek sam nie świadczy o wycieku.
+- `last_rejected_version` 0.6.0-rc.7 pochodzi z prób HIL-38 (odrzucona kopia w `ota_1`), nie z działającego obrazu.

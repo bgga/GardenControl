@@ -325,11 +325,12 @@ Stan 2026-12-21, `0.6.0-rc.7` na płytce, HIL-35, HIL-36 i HIL-38 zamknięte:
 3. Teksty panelu: „Po zaniku zasilania” wspomina o restarcie z panelu, którego nie ma (ADR-050); liczba kroków programu bez odmiany
    („6 kroki”, `web/i18n.js`, `prog.steps`).
 4. Obserwacja `internal_min_free` przy dłuższej pracy 0.5.0 (86 636 B po pierwszym programie, 2026-12-19) i 0.6.0 (77 916 B w rc.1, 71 120 B w rc.3, 69 628 B w rc.5 po 20 min,
-   66 780 B po 14 h 16 min). Następny odczyt na rc.7 po nocy bez restartu, żeby wykluczyć powolny wyciek.
+   66 780 B po 14 h 16 min). W rc.7 po 21 h 43 min 69 468 B (2026-12-22): nie widać powolnego
+   wycieku. Następny odczyt na rc.11, z wyświetlaczem.
 5. **Próba z wodą:** dopiero po niezależnym odcięciu zasilania zaworów (ADR-031) i sprawdzeniu instalacji, jedna sekcja
    pod nadzorem.
 6. **Wyświetlacz OLED (ADR-061):** kod gotowy w 0.6.0-rc.9 (sesja 37). Po dostawie: zdjęcia opisu pinów modułu i
-   listwy na płytce, podłączenie według `HARDWARE.md`, HIL-39. Wcześniej diagnostyka po nocy na `0.6.0-rc.7`, bez restartu.
+   listwy na płytce, podłączenie według `HARDWARE.md`, HIL-39 na 0.6.0-rc.11. Diagnostyka 0.6.0-rc.7 bez restartu odebrana 2026-12-22, płytka gotowa do aktualizacji.
 
 Backlog: przepływomierz impulsowy na wejściu DI (pomiar wody zamiast wydatku nominalnego, przepływ przy zamkniętych
 zaworach jako znak wycieku; czujnik zamówiony przez właściciela, prace po jego dostawie), zawieszenie harmonogramu do daty
