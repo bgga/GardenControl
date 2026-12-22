@@ -751,29 +751,36 @@
   const refStr = (r) => (r ? r.driver + ':' + r.channel : '');
   const strRef = (s) => { if (!s) return null; const i = s.lastIndexOf(':'); return { driver: s.slice(0, i), channel: parseInt(s.slice(i + 1), 10) }; };
 
+  // Which element edits obj[key] (key '' = the box of a whole item): save errors are shown at that element.
+  const CONTROLS = new WeakMap();
+  function ref(obj, key, el) {
+    if (!CONTROLS.has(obj)) CONTROLS.set(obj, new Map());
+    CONTROLS.get(obj).set(String(key), el);
+    return el;
+  }
   function bindText(obj, key, attrs) {
-    return h('input', Object.assign({ type: 'text', value: obj[key] == null ? '' : obj[key], oninput: (e) => { obj[key] = e.target.value; markDirty(); } }, attrs || {}));
+    return ref(obj, key, h('input', Object.assign({ type: 'text', value: obj[key] == null ? '' : obj[key], oninput: (e) => { obj[key] = e.target.value; markDirty(); } }, attrs || {})));
   }
   // A number that may be missing: an empty field removes it. per = stored units per unit shown (millibars are edited in
   // bars). done() is called after every change.
   function bindOpt(obj, key, per, done, attrs) {
-    return h('input', Object.assign({ type: 'number', step: 'any', inputmode: 'text', value: obj[key] == null ? '' : String(obj[key] / per),
+    return ref(obj, key, h('input', Object.assign({ type: 'number', step: 'any', inputmode: 'text', value: obj[key] == null ? '' : String(obj[key] / per),
       oninput: (e) => {
         if (e.target.value === '') delete obj[key];
         else obj[key] = per === 1 ? Number(e.target.value) : Math.round(Number(e.target.value) * per);
         markDirty();
         if (done) done();
-      } }, attrs || {}));
+      } }, attrs || {})));
   }
   function bindNum(obj, key, attrs) {
-    return h('input', Object.assign({ type: 'number', value: String(obj[key]), oninput: (e) => { obj[key] = e.target.value === '' ? null : Number(e.target.value); markDirty(); } }, attrs || {}));
+    return ref(obj, key, h('input', Object.assign({ type: 'number', value: String(obj[key]), oninput: (e) => { obj[key] = e.target.value === '' ? null : Number(e.target.value); markDirty(); } }, attrs || {})));
   }
   function bindBool(obj, key, label) {
-    return h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: !!obj[key], onchange: (e) => { obj[key] = e.target.checked; markDirty(); } }), label);
+    return h('label', { class: 'cb' }, ref(obj, key, h('input', { type: 'checkbox', checked: !!obj[key], onchange: (e) => { obj[key] = e.target.checked; markDirty(); } })), label);
   }
   function bindSelect(obj, key, options) {
-    return h('select', { onchange: (e) => { obj[key] = e.target.value; markDirty(); } },
-      options.map(([v, l]) => h('option', { value: v, text: l, selected: obj[key] === v })));
+    return ref(obj, key, h('select', { onchange: (e) => { obj[key] = e.target.value; markDirty(); } },
+      options.map(([v, l]) => h('option', { value: v, text: l, selected: obj[key] === v }))));
   }
   const F = (label, input) => h('label', { class: 'f' }, label, input);
   let dirtyEl = null;
@@ -791,14 +798,160 @@
     dirtyEl = h('span', { class: 'badge warn', text: t('cfg.unsaved'), hidden: !S.dirty });
     return S.edit;
   }
-  // Save errors stay listed in both tabs until the next save or discard; each one links to its page.
+  // Save errors. Per field: [label, rule]. The rule words the message: [min, max] or a function returning it, a number =
+  // longest text in bytes, a string = text key describing the format. The firmware decides (config.cpp); this only explains.
+  const hard = (k, dflt) => (S.limits && S.limits[k]) || dflt;
+  const FIELDS = {
+    device_name: ['cfg.device_name', 32], language: ['cfg.language'], adjust_pct: ['cfg.adjust', [0, 200]],
+    'adjust_monthly.pct[]': ['cfg.adjust_monthly', [0, 200]],
+    'time.tz_name': ['cfg.tz_name', 48], 'time.tz_posix': ['cfg.tz_posix', 'fh.tz'], 'time.sntp_server': ['cfg.sntp_server', 'fh.host'],
+    'limits.zone_max_s': ['cfg.zone_max', () => [60, hard('hard_zone_max_s', 7200)]],
+    'limits.cycle_max_s': ['cfg.cycle_max', () => [60, hard('hard_cycle_max_s', 14400)]],
+    'limits.gap_s': ['cfg.gap', () => [0, hard('hard_gap_max_s', 600)]],
+    'limits.service_max_s': ['cfg.service_max', () => [5, hard('hard_service_max_s', 600)]],
+    'master.output': ['cfg.output'], 'master.lead_s': ['cfg.lead', [0, 30]], 'master.lag_s': ['cfg.lag', [0, 30]],
+    'power_loss.resume': ['cfg.pl_resume'], 'power_loss.resume_window_min': ['cfg.pl_window', [5, 240]],
+    'signals.led_brightness_pct': ['cfg.led_brightness', [1, 100]], 'signals.led_night_pct': ['cfg.led_night', [0, 100]],
+    'signals.quiet_start': ['cfg.quiet_start'], 'signals.quiet_end': ['cfg.quiet_end'],
+    zones: ['cfg.zones'], 'zones[].name': ['cfg.name', 32], 'zones[].description': ['cfg.description', 96], 'zones[].type': ['cfg.type'],
+    'zones[].output': ['cfg.output'], 'zones[].max_s': ['cfg.max_s', () => [1, S.edit.limits.zone_max_s]],
+    'zones[].default_s': ['cfg.default_s', (z) => [1, z.max_s]], 'zones[].cycle_s': ['cfg.cycle_s', (z) => [60, z.max_s]],
+    'zones[].soak_s': ['cfg.soak_s', (z) => [z.cycle_s ? 60 : 0, 14400]], 'zones[].adjust_pct': ['cfg.zone_adjust', [0, 200]],
+    programs: ['cfg.programs'], 'programs[].name': ['cfg.name', 32], 'programs[].steps': ['cfg.steps'], 'programs[].weekdays': ['cfg.weekdays'],
+    'programs[].day_rule': ['cfg.day_rule'], 'programs[].interval_days': ['cfg.interval_days', [2, 30]],
+    'programs[].interval_start': ['cfg.interval_start'], 'programs[].season_from': ['cfg.season'], 'programs[].season_to': ['cfg.season'],
+    'programs[].start_times': ['cfg.start_times'], 'programs[].steps[].zone_id': ['cfg.zone'],
+    'programs[].steps[].duration_s': ['cfg.duration_s', (s) => [1, (S.edit.zones.find((z) => z.id === s.zone_id) || {}).max_s]],
+    'rain.delay_s': ['cfg.rain_delay', [10, 600]],
+    'inputs[].name': ['cfg.name', 32], 'inputs[].function': ['cfg.function'], 'inputs[].debounce_ms': ['cfg.debounce', [0, 10000]],
+    'inputs[].invert': ['cfg.invert'],
+    'network.hostname': ['cfg.hostname', 'fh.hostname'], 'network.ip': ['cfg.ip', 'fh.ip'], 'network.netmask': ['cfg.netmask', 'fh.netmask'],
+    'network.gateway': ['cfg.gateway', 'fh.ip'], 'network.dns': ['cfg.dns', 'fh.ip'], 'network.mode': ['cfg.net_mode'],
+    'network.wifi_ssid': ['cfg.wifi_ssid', 32],
+    'mqtt.host': ['cfg.host', 'fh.host'], 'mqtt.port': ['cfg.port', [1, 65535]], 'mqtt.username': ['cfg.username', 64],
+    'mqtt.client_id': ['cfg.client_id', 'fh.client_id'], 'mqtt.base_topic': ['cfg.base_topic', 'fh.topic'],
+    'mqtt.discovery_prefix': ['cfg.discovery_prefix', 'fh.topic'],
+    'display.chip': ['od.chip'], 'display.address': ['od.address'], 'display.brightness_pct': ['od.brightness', [1, 100]],
+    'display.night_pct': ['od.night', [0, 100]], 'display.page_s': ['od.page_s', [3, 60]], 'display.off_min': ['od.off_min', [0, 240]],
+    'display.watering': ['od.watering'],
+    'rs485.baud': ['rs.baud'], 'rs485.parity': ['rs.parity'], 'rs485.modules': ['rs.modules'],
+    'rs485.modules[].name': ['rs.name', 32], 'rs485.modules[].address': ['rs.address', [1, 247]],
+    sensors: ['sens.title'], 'sensors[].name': ['rs.name', 32], 'sensors[].type': ['sens.type'], 'sensors[].module': ['sens.module'],
+    'sensors[].channel': ['sens.channel'], 'sensors[].unit': ['sens.unit', 16], 'sensors[].zones': ['sens.zones'],
+    'sensors[].min_mbar': ['sens.min', [-1000, 100000]], 'sensors[].max_mbar': ['sens.max', [-1000, 100000]],
+    'sensors[].offset_mbar': ['sens.offset', [-1000, 1000]], 'sensors[].value_4ma': ['sens.min', [-1e6, 1e6]],
+    'sensors[].value_20ma': ['sens.max', [-1e6, 1e6]], 'sensors[].offset': ['sens.offset', [-1e6, 1e6]],
+    'sensors[].alarm_low': ['sens.alarm_low', [-1e6, 1e6]], 'sensors[].alarm_high': ['sens.alarm_high', [-1e6, 1e6]],
+    'sensors[].alarm_hysteresis': ['sens.alarm_hyst'], 'sensors[].filter_s': ['sens.filter', [0, 600]],
+    'sensors[].max_age_s': ['sens.max_age', [2, 3600]], 'sensors[].decimals': ['sens.decimals', [0, 4]],
+  };
+  // Clearer texts than the general one of the code, for single fields.
+  const FIELD_TEXT = {
+    'master.output unknown_ref': 'fe.pick_output', 'zones[].output unknown_ref': 'fe.pick_output', 'zones[].output required': 'fe.pick_output',
+    'zones[].output duplicate': 'fe.output_taken',
+    'zones[].cycle_s range': 'fe.cycle_range', 'programs[].steps empty': 'fe.no_steps', 'programs[].steps[].zone_id duplicate': 'fe.zone_twice',
+    'programs[].steps[].zone_id unknown_ref': 'fe.zone_gone', 'programs[].start_times duplicate': 'fe.time_twice',
+    'sensors[].module unknown_ref': 'fe.module_gone', 'sensors[].channel duplicate': 'fe.channel_taken',
+    'rs485.modules[].address duplicate': 'fe.address_taken', 'sensors[].max_mbar range': 'fe.span', 'sensors[].alarm_hysteresis range': 'fe.hyst',
+  };
+  const CARD_LABEL = { adjust_pct: 'cfg.adjust_card', adjust_monthly: 'cfg.adjust_card', time: 'cfg.time', limits: 'cfg.limits', master: 'cfg.master',
+    power_loss: 'cfg.power_loss', rain: 'cfg.rain', network: 'cfg.network', mqtt: 'cfg.mqtt' };
+  // Follows the path in the edited configuration once, right after the refused save. The objects on the way are kept
+  // instead of the numbers in the path: those point elsewhere as soon as an item is removed or moved.
+  function locateError(f) {
+    const chain = [];
+    let o = S.edit;
+    for (const key of String(f.path || '').match(/[^.[\]]+/g) || []) {
+      if (!o || typeof o !== 'object') break;
+      chain.push([o, key]);
+      o = o[key];
+    }
+    return { path: f.path, code: f.code, chain, value: o, field: String(f.path || '').replace(/\[\d+\]/g, '[]') };
+  }
+  // Errors of an item that was removed since the save are gone with it.
+  const openErrors = () => (S.cfgErrors || []).filter((f) => f.chain.every(([o], i) => !i || Object.values(f.chain[i - 1][0]).includes(o)));
+  // The item (zone, step, ...) that holds the field.
+  const errorOwner = (f) => (f.chain.length ? f.chain[f.chain.length - 1][0] : S.edit);
+  function errorWhere(f) {
+    const [root, ...rest] = f.chain, out = [];
+    if (!root) return out;
+    const named = (x) => (x.name ? '„' + x.name + '”' : '');
+    const item = (i) => (rest[i] ? rest[i][0] : null);
+    if (CARD_LABEL[root[1]]) out.push(t(CARD_LABEL[root[1]]));
+    if ((root[1] === 'zones' || root[1] === 'programs') && item(1)) out.push(['#' + item(1).id, named(item(1))].filter(Boolean).join(' '));
+    if (root[1] === 'inputs' && item(1)) out.push('DI' + item(1).channel);
+    if (root[1] === 'sensors' && item(1)) out.push(named(item(1)) || t('sens.title') + ' #' + item(1).id);
+    if (root[1] === 'rs485' && item(2)) out.push(named(item(2)) || t('rs.address_n', { a: item(2).address }));
+    if (f.field.startsWith('programs[].steps[]') && item(3)) out.push(t('cfg.step_n', { n: item(2).indexOf(item(3)) + 1 }));
+    const label = FIELDS[f.field];
+    if (label) out.push(t(label[0], { u: root[1] === 'sensors' && item(1) ? sensorUnit(item(1)) : '' }));
+    else if (f.path) out.push(f.path);
+    if (f.field === 'adjust_monthly.pct[]') out.push(t('months').split(',')[Number(rest[1][1])]);
+    return out;
+  }
+  function errorText(f) {
+    const v = f.value, rule = (FIELDS[f.field] || [])[1], per = f.field.endsWith('_mbar') ? 1000 : 1;
+    const num = (n) => (S.lang === 'pl' ? String(n / per).replace('.', ',') : String(n / per));
+    const own = FIELD_TEXT[f.field + ' ' + f.code];
+    if (f.code === 'range') {
+      const lim = typeof rule === 'function' ? rule(errorOwner(f)) : Array.isArray(rule) ? rule : null;
+      if (own && !(lim && own === 'fe.span' && (v < lim[0] || v > lim[1]))) return t(own, { v: num(v), max: lim ? num(lim[1]) : '' });
+      // Inside the limits known here: another rule of the firmware refused it, so no range is claimed.
+      if (lim && typeof v === 'number' && lim[1] != null && (v < lim[0] || v > lim[1])) return t('fe.range_of', { v: num(v), min: num(lim[0]), max: num(lim[1]) });
+    }
+    if (own) return t(own);
+    if (v === '' && ['length', 'format', 'required'].includes(f.code)) return t('fe.blank');
+    if (f.code === 'length' && typeof rule === 'number') return t('fe.too_long', { max: rule });
+    if (f.code === 'format' && typeof rule === 'string') return t('fe.format') + ': ' + t(rule);
+    if (f.code === 'type' && typeof v === 'number') return t('fe.integer');
+    return t('fe.' + f.code);
+  }
+  // The closest element on the page: the field itself, else the list or the box of the item it belongs to.
+  function errorTarget(f) {
+    for (let i = f.chain.length - 1; i >= 0; i--) {
+      const m = CONTROLS.get(f.chain[i][0]);
+      for (const key of m ? [f.chain[i][1], ''] : []) { const el = m.get(key); if (el && el.isConnected) return el; }
+    }
+    return null;
+  }
+  function markErrors() {
+    openErrors().forEach((f, i) => {
+      const el = errorTarget(f);
+      if (!el) return;
+      const msg = h('span', { class: 'field-err', id: 'field-err-' + i, text: errorText(f) });
+      el.classList.add('invalid');
+      const label = el.closest('label'), step = el.closest('.step'), details = el.closest('details');
+      if (details) details.open = true;
+      if (el.matches('input, select')) {
+        el.setAttribute('aria-invalid', 'true');
+        el.setAttribute('aria-describedby', [el.getAttribute('aria-describedby'), msg.id].filter(Boolean).join(' '));
+      }
+      if (el.matches('.card, .sub')) el.firstChild.after(msg);
+      else if (step) step.after(msg);
+      else if (label && label.classList.contains('cb')) label.append(msg);
+      else el.before(msg);  // above the field: the fields of one row stay on one line
+    });
+  }
+  function goToError(f) {
+    const pg = cfgPageOf(f.path);
+    if (pg === 'rs485') { S.tab = 'rs485'; location.hash = 'rs485'; render(); } else { S.tab = 'config'; showSub('config', pg); }
+    const el = errorTarget(f);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center' });
+    const field = el.matches('input, select') ? el : el.querySelector('input, select');
+    if (field) field.focus({ preventScroll: true });
+  }
+  // Save errors stay listed in both tabs until the next save or discard; each one links to its field.
   function cfgErrorBox() {
-    if (!S.cfgErrors) return null;
-    return h('div', { class: 'errors' }, h('strong', { text: t('cfg.errors') }),
-      h('ul', null, S.cfgErrors.map((f) => { const pg = cfgPageOf(f.path); return h('li', null,
-        h('button', { type: 'button', class: 'linkbtn', text: t(pg === 'rs485' ? 'tab.rs485' : 'cfg.sub.' + pg), onclick: () => {
-          if (pg === 'rs485') { S.tab = 'rs485'; location.hash = 'rs485'; render(); } else { S.tab = 'config'; showSub('config', pg); }
-        } }), ' — ' + f.path + ': ' + t('fe.' + f.code)); })));
+    const list = openErrors();
+    if (!list.length) return null;
+    return h('div', { class: 'errors', role: 'alert' }, h('strong', { text: t('cfg.errors') }),
+      h('ul', null, list.map((f) => {
+        if (!f.chain.length) return h('li', { text: errorText(f) });  // the whole configuration, e.g. too large
+        const pg = cfgPageOf(f.path), page = t(pg === 'rs485' ? 'tab.rs485' : 'cfg.sub.' + pg);
+        const where = [page, ...errorWhere(f)].filter((x, i, all) => x !== all[i - 1]);
+        return h('li', null, h('button', { type: 'button', class: 'linkbtn', text: where.join(' › '), onclick: () => goToError(f) }), h('div', { text: errorText(f) }));
+      })));
   }
   async function saveConfig() {
     const hadErrors = !!S.cfgErrors;  // a new attempt replaces the old list, as before the split
@@ -812,7 +965,7 @@
       S.edit = null; S.dirty = false;
       render();
     } else if (r.data && r.data.fields) {
-      S.cfgErrors = r.data.fields;
+      S.cfgErrors = r.data.fields.map(locateError);
       render();
       const box = $('view').querySelector('.errors');
       if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -845,7 +998,7 @@
     const c = startEdit();
     const rerender = () => render();
     const errCount = {};
-    for (const f of S.cfgErrors || []) { const pg = cfgPageOf(f.path); errCount[pg] = (errCount[pg] || 0) + 1; }
+    for (const f of openErrors()) { const pg = cfgPageOf(f.path); errCount[pg] = (errCount[pg] || 0) + 1; }
     const errBox = cfgErrorBox();
     const toolbar = h('div', { class: 'row' }, saveButtons(),
       h('button', { class: 'btn', text: t('cfg.export'), onclick: () => {
@@ -902,13 +1055,13 @@
       F(t('cfg.sntp_server'), bindText(c.time, 'sntp_server', { maxlength: 64 }))));
     const L = S.limits || {};
     const limits = h('section', { class: 'card' }, h('h2', { text: t('cfg.limits') }), h('div', { class: 'fields' },
-      F(t('cfg.zone_max'), bindNum(c.limits, 'zone_max_s', { min: 1, max: L.hard_zone_max_s })),
-      F(t('cfg.cycle_max'), bindNum(c.limits, 'cycle_max_s', { min: 1, max: L.hard_cycle_max_s })),
+      F(t('cfg.zone_max'), bindNum(c.limits, 'zone_max_s', { min: 60, max: L.hard_zone_max_s })),
+      F(t('cfg.cycle_max'), bindNum(c.limits, 'cycle_max_s', { min: 60, max: L.hard_cycle_max_s })),
       F(t('cfg.gap'), bindNum(c.limits, 'gap_s', { min: 0, max: L.hard_gap_max_s })),
-      F(t('cfg.service_max'), bindNum(c.limits, 'service_max_s', { min: 1, max: L.hard_service_max_s }))));
+      F(t('cfg.service_max'), bindNum(c.limits, 'service_max_s', { min: 5, max: L.hard_service_max_s }))));
     const master = h('section', { class: 'card' }, h('h2', { text: t('cfg.master') }), h('div', { class: 'fields' },
       bindBool(c.master, 'enabled', t('cfg.enabled')),
-      F(t('cfg.output'), h('select', { onchange: (e) => { c.master.output = strRef(e.target.value); markDirty(); } }, outputOptions(refStr(c.master.output)))),
+      F(t('cfg.output'), ref(c.master, 'output', h('select', { onchange: (e) => { c.master.output = strRef(e.target.value); markDirty(); } }, outputOptions(refStr(c.master.output))))),
       F(t('cfg.lead'), bindNum(c.master, 'lead_s', { min: 0, max: 30 })),
       F(t('cfg.lag'), bindNum(c.master, 'lag_s', { min: 0, max: 30 }))));
 
@@ -924,9 +1077,9 @@
     if (!c.signals) c.signals = {};  // configuration from firmware without local signalling
     // The time picker of the browser. An incomplete or cleared time never reaches the configuration: the field goes back to
     // the last full one. No showPicker() on a click: with the list open, Chrome drops the digits typed into the field.
-    const timeInput = (obj, key, attrs) => h('input', { type: 'time', value: obj[key] || '', ...attrs,
+    const timeInput = (obj, key, attrs) => ref(obj, key, h('input', { type: 'time', value: obj[key] || '', ...attrs,
       oninput: (e) => { if (e.target.value) { obj[key] = e.target.value; markDirty(); } },
-      onblur: (e) => { if (!e.target.value) e.target.value = obj[key] || ''; } });
+      onblur: (e) => { if (!e.target.value) e.target.value = obj[key] || ''; } }));
     const signals = h('section', { class: 'card' }, h('h2', { text: t('cfg.signals') }),
       h('p', { class: 'muted small', text: t('cfg.signals_note') }),
       h('details', { class: 'small' }, h('summary', { text: t('cfg.led_legend') }), h('ul', null, ['disarmed', 'manual_idle', 'service_idle',
@@ -946,10 +1099,10 @@
         F(t('cfg.quiet_start'), timeInput(c.signals, 'quiet_start')),
         F(t('cfg.quiet_end'), timeInput(c.signals, 'quiet_end'))));
 
-    const zones = h('section', { class: 'card' }, h('h2', { text: t('cfg.zones') }));
+    const zones = ref(c, 'zones', h('section', { class: 'card' }, h('h2', { text: t('cfg.zones') })));
     c.zones.forEach((z, i) => {
       if (z.adjust_pct == null) z.adjust_pct = 100;
-      zones.append(h('div', { class: 'sub' }, h('div', { class: 'row between' }, h('strong', { text: '#' + z.id }),
+      zones.append(ref(z, '', h('div', { class: 'sub' }, h('div', { class: 'row between' }, h('strong', { text: '#' + z.id }),
         h('button', { class: 'btn danger', text: t('cfg.remove'), onclick: () => {
           c.zones.splice(i, 1);
           for (const s of c.sensors || []) if (s.zones) s.zones = s.zones.filter((id) => id !== z.id);
@@ -959,13 +1112,13 @@
         F(t('cfg.name'), bindText(z, 'name', { maxlength: 32 })),
         F(t('cfg.description'), bindText(z, 'description', { maxlength: 96 })),
         F(t('cfg.type'), bindSelect(z, 'type', [['sprinkler', t('type.sprinkler')], ['drip', t('type.drip')], ['other', t('type.other')]])),
-        F(t('cfg.output'), h('select', { onchange: (e) => { z.output = strRef(e.target.value); markDirty(); } }, outputOptions(refStr(z.output)))),
+        F(t('cfg.output'), ref(z, 'output', h('select', { onchange: (e) => { z.output = strRef(e.target.value); markDirty(); } }, outputOptions(refStr(z.output))))),
         F(t('cfg.default_s'), bindNum(z, 'default_s', { min: 1 })),
         F(t('cfg.max_s'), bindNum(z, 'max_s', { min: 1 })),
         F(t('cfg.cycle_s'), bindNum(z, 'cycle_s', { min: 0, max: z.max_s })),
         F(t('cfg.soak_s'), bindNum(z, 'soak_s', { min: 0, max: 14400 })),
         F(t('cfg.zone_adjust'), bindNum(z, 'adjust_pct', { min: 0, max: 200 })),
-        bindBool(z, 'enabled', t('cfg.enabled')))));
+        bindBool(z, 'enabled', t('cfg.enabled'))))));
     });
     zones.append(h('p', { class: 'muted small', text: t('cfg.cycle_note') }));
     zones.append(h('button', { class: 'btn', text: t('cfg.add_zone'), onclick: () => {
@@ -984,42 +1137,42 @@
       };
       const m = Number(p[key].slice(0, 2)), d = Number(p[key].slice(3)), last = new Date(Date.UTC(2028, m, 0)).getUTCDate();
       const label = t('cfg.' + key);
-      return h('div', { class: 'row' }, h('span', { class: 'small muted', text: label }),
+      return ref(p, key, h('div', { class: 'row' }, h('span', { class: 'small muted', text: label }),
         h('select', { 'aria-label': label + ': ' + t('cfg.day'), onchange: (e) => set(m, Number(e.target.value)) },
           Array.from({ length: last }, (_, i) => h('option', { value: i + 1, text: i + 1, selected: i + 1 === d }))),
         h('select', { 'aria-label': label + ': ' + t('cfg.month'), onchange: (e) => set(Number(e.target.value), d) },
-          months.map((n, i) => h('option', { value: i + 1, text: n, selected: i + 1 === m }))));
+          months.map((n, i) => h('option', { value: i + 1, text: n, selected: i + 1 === m })))));
     };
-    const programs = h('section', { class: 'card' }, h('h2', { text: t('cfg.programs') }));
+    const programs = ref(c, 'programs', h('section', { class: 'card' }, h('h2', { text: t('cfg.programs') })));
     c.programs.forEach((p, i) => {
       for (const [k, v] of [['day_rule', 'weekdays'], ['interval_days', 2], ['interval_start', ''], ['season_from', ''], ['season_to', '']])
         if (p[k] == null) p[k] = v;
-      const steps = h('div');
+      const steps = ref(p, 'steps', h('div'));
       p.steps.forEach((s, si) => {
         steps.append(h('div', { class: 'step' },
-          h('select', { 'aria-label': t('cfg.step_zone'), onchange: (e) => { s.zone_id = parseInt(e.target.value, 10); markDirty(); } },
-            c.zones.map((z) => h('option', { value: z.id, text: z.name, selected: z.id === s.zone_id }))),
+          ref(s, 'zone_id', h('select', { 'aria-label': t('cfg.step_zone'), onchange: (e) => { s.zone_id = parseInt(e.target.value, 10); markDirty(); } },
+            c.zones.map((z) => h('option', { value: z.id, text: z.name, selected: z.id === s.zone_id })))),
           bindNum(s, 'duration_s', { min: 1, 'aria-label': t('cfg.step_duration') }), h('span', { class: 'muted small', text: 's' }),
           h('button', { class: 'btn icon', text: '↑', title: t('cfg.move_up'), 'aria-label': t('cfg.move_up'), disabled: si === 0,
             onclick: () => { p.steps.splice(si - 1, 0, p.steps.splice(si, 1)[0]); markDirty(); rerender(); } }),
           h('button', { class: 'btn danger icon', text: '×', title: t('cfg.remove'), 'aria-label': t('cfg.remove'),
             onclick: () => { p.steps.splice(si, 1); markDirty(); rerender(); } })));
       });
-      const wd = h('div', { class: 'days', role: 'group', 'aria-label': t('cfg.weekdays') }, days.map((d, di) => h('label', null, h('input', { type: 'checkbox', checked: p.weekdays.includes(di + 1),
+      const wd = ref(p, 'weekdays', h('div', { class: 'days', role: 'group', 'aria-label': t('cfg.weekdays') }, days.map((d, di) => h('label', null, h('input', { type: 'checkbox', checked: p.weekdays.includes(di + 1),
         onchange: (e) => { const set = new Set(p.weekdays); if (e.target.checked) set.add(di + 1); else set.delete(di + 1);
-          p.weekdays = Array.from(set).sort(); markDirty(); } }), h('span', { text: d }))));
-      const rule = h('select', { 'aria-label': t('cfg.day_rule'), onchange: (e) => {
+          p.weekdays = Array.from(set).sort(); markDirty(); } }), h('span', { text: d })))));
+      const rule = ref(p, 'day_rule', h('select', { 'aria-label': t('cfg.day_rule'), onchange: (e) => {
         p.day_rule = e.target.value;
         if (p.day_rule === 'interval' && !p.interval_start) { const n = localDate(); p.interval_start = n.year + '-' + n.month + '-' + n.day; }
-        markDirty(); rerender(); } }, ['weekdays', 'interval', 'odd', 'even'].map((r) => h('option', { value: r, text: t('rule.' + r), selected: p.day_rule === r })));
+        markDirty(); rerender(); } }, ['weekdays', 'interval', 'odd', 'even'].map((r) => h('option', { value: r, text: t('rule.' + r), selected: p.day_rule === r }))));
       const ruleFields = p.day_rule === 'weekdays' ? wd : p.day_rule === 'interval' ? h('div', { class: 'fields' },
         F(t('cfg.interval_days'), bindNum(p, 'interval_days', { min: 2, max: 30 })),
-        F(t('cfg.interval_start'), h('input', { type: 'date', value: p.interval_start, oninput: (e) => { p.interval_start = e.target.value; markDirty(); } })))
+        F(t('cfg.interval_start'), ref(p, 'interval_start', h('input', { type: 'date', value: p.interval_start, oninput: (e) => { p.interval_start = e.target.value; markDirty(); } }))))
         : p.day_rule === 'odd' ? h('p', { class: 'muted small', text: t('cfg.odd_note') }) : null;
       const season = h('div', { class: 'checks' }, h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: !!(p.season_from || p.season_to),
         onchange: (e) => { p.season_from = e.target.checked ? '05-01' : ''; p.season_to = e.target.checked ? '09-30' : ''; markDirty(); rerender(); } }), t('cfg.season')),
         p.season_from ? monthDayInput(p, 'season_from') : null, p.season_to ? monthDayInput(p, 'season_to') : null);
-      const times = h('div', { class: 'times', role: 'group', 'aria-label': t('cfg.start_times') }, p.start_times.map((st, si) => h('span', null,
+      const times = ref(p, 'start_times', h('div', { class: 'times', role: 'group', 'aria-label': t('cfg.start_times') }, p.start_times.map((st, si) => h('span', null,
         timeInput(p.start_times, si, { 'aria-label': t('cfg.start_times') + ' ' + (si + 1) }),
         h('button', { class: 'btn danger icon', text: '×', title: t('cfg.remove'), 'aria-label': t('cfg.remove') + ' ' + st,
           onclick: () => { p.start_times.splice(si, 1); markDirty(); rerender(); } }))),
@@ -1028,14 +1181,14 @@
         const last = p.start_times[p.start_times.length - 1] || '05:00';
         let hour = Number(last.slice(0, 2)), next;
         do { hour = (hour + 1) % 24; next = String(hour).padStart(2, '0') + last.slice(2); } while (p.start_times.includes(next));
-        p.start_times.push(next); markDirty(); rerender(); } }));
-      programs.append(h('div', { class: 'sub' }, h('div', { class: 'row between' }, h('strong', { text: '#' + p.id }),
+        p.start_times.push(next); markDirty(); rerender(); } })));
+      programs.append(ref(p, '', h('div', { class: 'sub' }, h('div', { class: 'row between' }, h('strong', { text: '#' + p.id }),
         h('button', { class: 'btn danger', text: t('cfg.remove'), onclick: () => { c.programs.splice(i, 1); markDirty(); rerender(); } })),
       h('div', { class: 'fields' }, F(t('cfg.name'), bindText(p, 'name', { maxlength: 32 })), bindBool(p, 'enabled', t('cfg.enabled')),
         bindBool(p, 'interleave', t('cfg.interleave'))),
       h('h3', { text: t('cfg.start_times') }), times, h('h3', { text: t('cfg.day_rule') }), h('div', { class: 'row' }, rule), ruleFields, season, h('h3', { text: t('cfg.steps') }), steps,
       h('button', { class: 'btn', text: t('cfg.add_step'), disabled: !c.zones.length, onclick: () => {
-        p.steps.push({ zone_id: c.zones[0].id, duration_s: 600 }); markDirty(); rerender(); } })));
+        p.steps.push({ zone_id: c.zones[0].id, duration_s: 600 }); markDirty(); rerender(); } }))));
     });
     programs.append(h('button', { class: 'btn', text: t('cfg.add_program'), onclick: () => {
       const id = c.programs.reduce((m, p) => Math.max(m, p.id), 0) + 1;
@@ -1052,11 +1205,11 @@
         F(t('cfg.rain_delay'), bindNum(c.rain, 'delay_s', { min: 10, max: 600 }))),
       h('p', { class: 'muted small', text: t('cfg.rain_note') })));
     for (const inp of c.inputs) {
-      inputs.append(h('div', { class: 'sub' }, h('strong', { text: 'DI' + inp.channel }), h('div', { class: 'fields' },
+      inputs.append(ref(inp, '', h('div', { class: 'sub' }, h('strong', { text: 'DI' + inp.channel }), h('div', { class: 'fields' },
         F(t('cfg.name'), bindText(inp, 'name', { maxlength: 32 })),
         F(t('cfg.function'), bindSelect(inp, 'function', [['none', t('fn.none')], ['rain', t('fn.rain')], ['stop', t('fn.stop')], ['arm', t('fn.arm')]])),
-        F(t('cfg.debounce'), bindNum(inp, 'debounce_ms', { min: 0, max: 5000 })),
-        bindBool(inp, 'invert', t('cfg.invert')), bindBool(inp, 'enabled', t('cfg.enabled')))));
+        F(t('cfg.debounce'), bindNum(inp, 'debounce_ms', { min: 0, max: 10000 })),
+        bindBool(inp, 'invert', t('cfg.invert')), bindBool(inp, 'enabled', t('cfg.enabled'))))));
     }
 
     const wifiPw = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 64 });
@@ -1108,8 +1261,8 @@
   function displayPage(c) {
     if (!c.display) return h('section', { class: 'card' }, h('p', { class: 'muted', text: t('od.missing') }));
     const d = c.display;
-    const intSelect = (key, options) => h('select', { onchange: (e) => { d[key] = Number(e.target.value); markDirty(); } },
-      options.map(([v, l]) => h('option', { value: String(v), text: l, selected: d[key] === v })));
+    const intSelect = (key, options) => ref(d, key, h('select', { onchange: (e) => { d[key] = Number(e.target.value); markDirty(); } },
+      options.map(([v, l]) => h('option', { value: String(v), text: l, selected: d[key] === v }))));
     const sensors = [[0, t('od.sensor_first')]].concat((c.sensors || []).map((s) => [s.id, s.name]));
     if (!sensors.some(([v]) => v === d.sensor)) sensors.push([d.sensor, '#' + d.sensor]);
     const settings = h('section', { class: 'card' }, h('h2', { text: t('od.title') }), h('p', { class: 'muted small', text: t('od.note') }),
@@ -1183,8 +1336,8 @@
       h('div', { class: 'row between' }, h('h2', { text: t('rs.bus') }), busTag),
       h('div', { class: 'checks' }, bindBool(rs, 'enabled', t('rs.enable'))),
       h('div', { class: 'fields' },
-        F(t('rs.baud'), h('select', { onchange: (e) => { rs.baud = Number(e.target.value); markDirty(); } },
-          [4800, 9600, 19200, 38400, 57600, 115200].map((b) => h('option', { value: b, text: String(b), selected: rs.baud === b })))),
+        F(t('rs.baud'), ref(rs, 'baud', h('select', { onchange: (e) => { rs.baud = Number(e.target.value); markDirty(); } },
+          [4800, 9600, 19200, 38400, 57600, 115200].map((b) => h('option', { value: b, text: String(b), selected: rs.baud === b }))))),
         F(t('rs.parity'), bindSelect(rs, 'parity', ['none', 'even', 'odd'].map((p) => [p, t('rs.parity.' + p)])))),
       h('p', { class: 'muted small', text: t('rs.bus_note') }), busStats);
 
@@ -1297,11 +1450,11 @@
           h('span', { class: 'muted small', text: t('rs.input', { n: k + 1 }) }), h('strong', { text: rsReading(ch) }),
           h('span', { class: 'muted small', text: ch.range === undefined ? t('rs.range.unknown') : t('rs.range.' + ch.range) })))));
       });
-      return h('div', { class: 'sub' },
+      return ref(m, '', h('div', { class: 'sub' },
         h('div', { class: 'row between' }, h('strong', { text: t('rs.address_n', { a: m.address }) + ' · ' + t('rs.type.' + m.type) }), state),
         h('div', { class: 'fields' }, F(t('rs.name'), bindText(m, 'name', { maxlength: 32 })),
           F(t('rs.address'), bindNum(m, 'address', { min: 1, max: 247 })), bindBool(m, 'enabled', t('rs.mod_enabled'))),
-        factory, body, h('div', { class: 'row' }, h('button', { class: 'btn danger', text: t('rs.remove'), onclick: () => { rs.modules.splice(i, 1); markDirty(); render(); } })));
+        factory, body, h('div', { class: 'row' }, h('button', { class: 'btn danger', text: t('rs.remove'), onclick: () => { rs.modules.splice(i, 1); markDirty(); render(); } }))));
     };
     const freeAddress = () => { let a = 1; while (inList(a)) a++; return a; };
     const modules = h('section', { class: 'card' },
@@ -1356,20 +1509,20 @@
         else tag(state, '', t(S.dirty ? 'rs.mod.unsaved' : s.enabled ? 'rs.mod.waiting' : 'sens.disabled'));
         showPreview();
       });
-      const pick = (key, options) => h('select', { onchange: (e) => { s[key] = Number(e.target.value); markDirty(); render(); } },
-        options.map(([v, l, off]) => h('option', { value: v, text: l, selected: s[key] === v, disabled: !!off && s[key] !== v })));
+      const pick = (key, options) => ref(s, key, h('select', { onchange: (e) => { s[key] = Number(e.target.value); markDirty(); render(); } },
+        options.map(([v, l, off]) => h('option', { value: v, text: l, selected: s[key] === v, disabled: !!off && s[key] !== v }))));
       const addresses = rs.modules.map((m) => [m.address, t('rs.address_n', { a: m.address }) + ' · ' + m.name]);
       if (!rs.modules.some((m) => m.address === s.module)) addresses.unshift([s.module, t('sens.no_module', { a: s.module })]);
       const inputs = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
         const free = channelFree(s.module, n, s);
         return [n, t('rs.input', { n }) + (free ? '' : ' · ' + t('sens.taken')), !free];
       });
-      const type = h('select', { onchange: (e) => {
+      const type = ref(s, 'type', h('select', { onchange: (e) => {
         const p = S.sensorTypes.find((x) => x.type === e.target.value);
         if (s.name === typeName(s.type)) s.name = typeName(p.type);  // a name the user did not change follows the type
         applyType(s, p);
         markDirty(); render();
-      } }, S.sensorTypes.map((p) => h('option', { value: p.type, text: typeName(p.type), selected: s.type === p.type })));
+      } }, S.sensorTypes.map((p) => h('option', { value: p.type, text: typeName(p.type), selected: s.type === p.type }))));
       const num = (key, per, attrs) => bindOpt(s, key, per, showPreview, attrs);
       const own = !prof.unit;
       const alarmField = (key) => bindOpt(s, key, 1, () => {
@@ -1390,7 +1543,7 @@
           F(t('sens.max_age'), bindOpt(s, 'max_age_s', 1, null, { min: 2, max: 3600, placeholder: '15' })),
           F(t('sens.decimals'), bindOpt(s, 'decimals', 1, showPreview, { min: 0, max: 4, placeholder: String(prof.decimals) }))),
         h('p', { class: 'muted small', text: t('sens.more_note') }));
-      return h('div', { class: 'sub' },
+      return ref(s, '', h('div', { class: 'sub' },
         h('div', { class: 'row between' }, h('div', { class: 'row' }, value, current), state), alarm,
         h('div', { class: 'fields' }, F(t('rs.name'), bindText(s, 'name', { maxlength: 32 })), F(t('sens.type'), type),
           F(t('sens.module'), pick('module', addresses)), F(t('sens.channel'), pick('channel', inputs)),
@@ -1398,16 +1551,16 @@
           F(U('sens.min'), num(k.v4, k.per)), F(U('sens.max'), num(k.v20, k.per)),
           F(U('sens.offset'), num(k.offset, k.per)), bindBool(s, 'enabled', t('rs.mod_enabled'))),
         preview, warn,
-        c.zones.length ? h('fieldset', { class: 'picks' }, h('legend', { text: t('sens.zones') }), c.zones.map((z) => h('label', null,
+        c.zones.length ? ref(s, 'zones', h('fieldset', { class: 'picks' }, h('legend', { text: t('sens.zones') }), c.zones.map((z) => h('label', null,
           h('input', { type: 'checkbox', checked: zones.includes(z.id), onchange: (e) => {
             const set = new Set(s.zones || []);
             if (e.target.checked) set.add(z.id); else set.delete(z.id);
             s.zones = [...set].sort((x, y) => x - y);
             markDirty();
-          } }), h('span', { text: z.name })))) : null,
+          } }), h('span', { text: z.name }))))) : null,
         more,
         h('div', { class: 'row' }, s.type === 'pressure' ? zero : null,
-          h('button', { class: 'btn danger', text: t('sens.remove'), onclick: () => { c.sensors.splice(i, 1); markDirty(); render(); } })));
+          h('button', { class: 'btn danger', text: t('sens.remove'), onclick: () => { c.sensors.splice(i, 1); markDirty(); render(); } }))));
     };
     const maxSensors = (S.limits && S.limits.max_sensors) || 8;
     const freeInput = () => {
@@ -1698,6 +1851,7 @@
     }
     main.append(h('h1', { text: t('tab.' + S.tab) }));
     ({ dash: viewDash, zones: viewZones, programs: viewPrograms, history: viewHistory, rs485: viewRs485, config: viewConfig, system: viewSystem }[S.tab] || viewDash)(main);
+    if (EDIT_TABS.includes(S.tab)) markErrors();
     for (const u of S.updaters) u();
     S.renderedTab = viewKey();
     window.scrollTo(0, keepY);

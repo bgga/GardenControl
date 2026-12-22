@@ -20,7 +20,7 @@ Ostatnia aktualizacja: 2026-12-21 (sesja 36: audyt całego projektu, wszystkie 4
   MQTT/Home Assistant, edycja w panelu i z serwera. Pre-release `v0.6.0-rc.5` i `server-v0.6.0-rc.2` (2026-12-19, PR #60). Host, symulator i kompilacja; na płytce działają: aktualizacja z istniejącym czujnikiem, własna skala, alarm i utrata modułu; **HIL-37 w toku**.
 - **Deszcz w trakcie programu (sesja 31, ADR-053):** pre-release `v0.6.0-rc.2`; na płytce program
   przerwany po 60 s deszczu (2026-12-19), HIL-35 pass (2026-12-21, 0.6.0-rc.7; punkt 3 w skróconym zakresie).
-- **Wersje:** firmware — `VERSION` (0.6.0-rc.9, niewydana: szybsze logowanie z rc.8 i wyświetlacz OLED, nie na płytce; pre-release 0.6.0-rc.5; wydanie stabilne 0.5.0), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.6.0-rc.4, niewydana, na serwerze domowym; pre-release 0.6.0-rc.2; wydanie 0.5.0), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
+- **Wersje:** firmware — `VERSION` (0.6.0-rc.11, niewydana, nie na płytce: szybsze logowanie z rc.8, wyświetlacz OLED z rc.9 i czytelne błędy zapisu z rc.10; na płytce 0.6.0-rc.7; pre-release 0.6.0-rc.5; wydanie stabilne 0.5.0), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.6.0-rc.4, niewydana, na serwerze domowym; pre-release 0.6.0-rc.2; wydanie 0.5.0), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
   na płytce HIL-28 pass z przyjętym ograniczeniem (2026-12-17, ADR-050). Pierwszy pre-release: `v0.5.0-rc.1`.
@@ -1126,3 +1126,17 @@ i powrót wyświetlacza. Panel w przeglądarce (1200 i 390 px) bez błędów w k
 na kablu i pamięć przy dłuższej pracy: HIL-39.
 
 **Dalej:** odczyt pamięci rc.7 przed wgraniem (wgranie restartuje sterownik), potem HIL-39 od punktu 1.
+
+## Sesja 38 — czytelne błędy zapisu konfiguracji (2026-12-22, gałąź `feature/config-error-details`, firmware 0.6.0-rc.10)
+
+**Zrobione:** panel sterownika wiąże ścieżkę błędu z polem formularza: nazwa pola, wpisana wartość i dozwolony zakres, czerwona ramka z opisem,
+link z listy do pola (Konfiguracja i RS485). Zmiana tylko w `web/`; API i walidacja w firmware bez zmian. Nazwy pól i zakresy do tekstów są
+w tabeli `FIELDS` w `web/app.js`: przy zmianie zakresu w `config.cpp` trzeba ją poprawić. Gałąź wychodzi od `master`, bez wyświetlacza.
+
+**Testy:** symulator w przeglądarce, 1280 i 390 px: 17 różnych błędów, przejście do pola, usunięcie sekcji z błędem, zapis po poprawce;
+bez błędów skryptu i bez przewijania w bok. Na płytce niesprawdzone.
+
+**Znane:** wyczyszczone pole liczbowe nieobowiązkowe firmware przyjmuje bez błędu i wstawia wartość domyślną.
+
+**Połączenie (0.6.0-rc.11):** gałąź `feature/oled-login-config-errors` łączy szybsze logowanie (rc.8, PR #67), wyświetlacz OLED (rc.9)
+i czytelne błędy (rc.10); tabela `FIELDS` ma też pola `display.*`. To ta wersja jest do wgrania na płytkę.

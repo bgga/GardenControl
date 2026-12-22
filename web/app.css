@@ -237,8 +237,18 @@ pre { max-height: 60vh; margin: 12px 0 0; padding: 12px; overflow: auto; border-
   white-space: pre-wrap; word-break: break-word; }
 summary { font-weight: 600; }
 .errors { margin: 10px 0; padding: 10px 14px; border: 1px solid rgb(var(--bad) / .4); border-radius: 12px; background: rgb(var(--bad) / .08); font-size: 14px; }
-.errors ul { margin: 6px 0 0; padding-left: 20px; }
-.linkbtn { padding: 0; border: 0; background: none; color: inherit; font-weight: 600; text-decoration: underline; }
+.errors ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.errors li + li { margin-top: 8px; }
+/* A field refused by the last save: red frame and the reason above it (below a program step). */
+input.invalid, select.invalid { border-color: rgb(var(--bad)); box-shadow: 0 0 0 1px rgb(var(--bad)); background: rgb(var(--bad) / .08); }
+.invalid:not(input, select) { outline: 2px solid rgb(var(--bad)); outline-offset: 4px; border-radius: 12px; }
+.invalid:empty { outline: 0; }
+.card.invalid, .sub.invalid { outline: 0; border-color: rgb(var(--bad)); }
+.field-err { display: block; margin: 0 0 4px; color: rgb(var(--bad)); font-size: 13px; font-weight: 600; line-height: 1.3; }
+label.f > .field-err { margin: 0; }
+label.cb:has(> .field-err) { flex-wrap: wrap; }
+label.cb > .field-err { flex-basis: 100%; margin: 0; }
+.linkbtn { padding: 0; text-align: left; border: 0; background: none; color: inherit; font-weight: 600; text-decoration: underline; }
 .alarm { padding-left: 12px !important; border-left: 4px solid rgb(var(--warn)); }
 .alarm .btn { margin-top: 8px; }
 .alarm.critical { border-left-color: rgb(var(--bad)); }

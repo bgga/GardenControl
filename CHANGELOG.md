@@ -7,7 +7,7 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
-Wersja w `VERSION`: 0.6.0-rc.9, jeszcze niewydana. 0.6.0-rc.6 nie wyszła, jej zmiany są niżej. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
+Wersja w `VERSION`: 0.6.0-rc.11 (połączone rc.8, rc.9 i rc.10), jeszcze niewydana. 0.6.0-rc.6 nie wyszła, jej zmiany są niżej. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
 Nowe testy HIL-38 i HIL-39 są wymagane od 0.6.0.
 
 ### Dodane
@@ -15,7 +15,13 @@ Nowe testy HIL-38 i HIL-39 są wymagane od 0.6.0.
   magistrali I2C (GPIO1 i GPIO2). Pokazuje podlewanie, wsiąkanie, deszcz, alarmy i wybrane ekrany w spoczynku. Domyślnie wyłączony; ustawienia
   i podgląd na żywo w Konfiguracja → Wyświetlacz. Obraz commissioning ma polecenie `oled`.
 
+### Zmienione
+- **Panel, błędy zapisu konfiguracji (od rc.10):** zamiast nazwy technicznej (`adjust_pct: poza zakresem`) panel podaje miejsce i nazwę pola
+  z formularza oraz przyczynę, zwykle z wpisaną wartością i dozwolonym zakresem albo przykładem formatu. Błędne pole ma czerwoną ramkę i opis,
+  a kliknięcie pozycji na liście prowadzi do niego. Dotyczy zakładek Konfiguracja i RS485.
+
 ### Naprawione
+- Podpowiedzi zakresów w panelu zgodne z firmware: limity czasu sekcji i cyklu od 60 s, czas serwisowy od 5 s, filtr wejścia do 10 000 ms (rc.10).
 - **Aktualizacja firmware (ADR-059):**
   - Nowa wersja zostaje dopiero po pełnej kontroli po 60 s. Dotąd starszy kod zatwierdzał ją po około 32 s, nawet bez działającego
     panelu (F-1).
