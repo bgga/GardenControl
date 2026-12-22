@@ -329,8 +329,8 @@ Stan 2026-12-21, `0.6.0-rc.7` na płytce, HIL-35, HIL-36 i HIL-38 zamknięte:
    wycieku. Następny odczyt na rc.11, z wyświetlaczem.
 5. **Próba z wodą:** dopiero po niezależnym odcięciu zasilania zaworów (ADR-031) i sprawdzeniu instalacji, jedna sekcja
    pod nadzorem.
-6. **Wyświetlacz OLED (ADR-061):** działa na płytce z 0.6.0-rc.11 (2026-12-22). HIL-39: powtórzyć krótkie wciśnięcie przycisku
-   przy rozbrojonym sterowniku i odłączenie SDA w trakcie 5 min podlewania, potem zwarcia (punkt 6) i doba pracy z diagnostyką (punkt 7).
+6. **Wyświetlacz OLED (ADR-061):** działa na płytce z 0.6.0-rc.11 (2026-12-22). HIL-39: przycisk i odłączenie SDA zgodne;
+   zostaje doba pracy z diagnostyką od 2026-12-22, 17:44 (punkt 7), potem zwarcia SDA/SCL (punkt 6).
 
 Backlog: przepływomierz impulsowy na wejściu DI (pomiar wody zamiast wydatku nominalnego, przepływ przy zamkniętych
 zaworach jako znak wycieku; czujnik zamówiony przez właściciela, prace po jego dostawie), zawieszenie harmonogramu do daty
