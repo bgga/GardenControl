@@ -330,7 +330,7 @@ Stan 2026-12-21, `0.6.0-rc.7` na płytce, HIL-35, HIL-36 i HIL-38 zamknięte:
 5. **Próba z wodą:** dopiero po niezależnym odcięciu zasilania zaworów (ADR-031) i sprawdzeniu instalacji, jedna sekcja
    pod nadzorem.
 6. **Wyświetlacz OLED (ADR-061):** działa na płytce z 0.6.0-rc.11 (2026-12-22). HIL-39: przycisk i odłączenie SDA zgodne;
-   zostaje doba pracy z diagnostyką od 2026-12-22, 17:44 (punkt 7), potem zwarcia SDA/SCL (punkt 6).
+   zostaje doba pracy z diagnostyką od 2026-12-22, 18:55 (punkt 7; wcześniejszą przerwało wyłączenie zasilania), potem zwarcia SDA/SCL (punkt 6).
 
 Backlog: przepływomierz impulsowy na wejściu DI (pomiar wody zamiast wydatku nominalnego, przepływ przy zamkniętych
 zaworach jako znak wycieku; czujnik zamówiony przez właściciela, prace po jego dostawie), zawieszenie harmonogramu do daty
@@ -1147,7 +1147,7 @@ i czytelne błędy (rc.10); tabela `FIELDS` ma też pola `display.*`. To ta wers
   README, `docs/README.md`, `HARDWARE.md` i `CHANGELOG.md`.
 - Obrazy ekranów rysuje kod firmware: `simulator/oled_screens.cpp` (cel `gc_oled_screens`) i `scripts/gen_oled_images.py`. Ustawienia panelu
   z symulatora. Obudowa: render i wymiary z pliku STL właściciela (`stl/`); siatka zamknięta, dwie części.
-- **Nie sprawdzone:** wydruk, dopasowanie do modułu i szyny.
+- **Obudowa wydrukowana i pasuje** do modułu 1,3″ SH1106 (właściciel, zdjęcie, 2026-12-22). Nie sprawdzone: trzymanie na szynie DIN.
 - **Pochodzenie pliku STL:** wygenerowany przez Claude dla właściciela (informacja właściciela, 2026-12-22), bez cudzego projektu. Objęty
   licencją repozytorium, Apache-2.0 (`REUSE.toml`).
 - **Znalezione:** ekran „Sekcje 1–8” ma wyróżnienie podlewanej sekcji, które nigdy się nie pokaże, bo ekrany w spoczynku znikają na czas

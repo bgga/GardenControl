@@ -133,8 +133,11 @@ Składanie według kształtu części:
 3. Wciśnij pokrywę. Jej słupki dociskają moduł do kołków, a zatrzaski wchodzą w dwa boczne otwory.
 4. Zawieś obudowę na szynie sztywnym zaczepem i dociśnij stronę ze sprężystym.
 
-> Wymiary i sposób składania wynikają z geometrii pliku. Wydruk, dopasowanie do modułu i trzymanie na szynie nie są jeszcze opisane.
-> Przed drukiem porównaj rozstaw otworów i wielkość swojego modułu z tabelą, bo moduły 1,3″ różnią się między sobą.
+Obudowę można też powiesić odwrotnie, przewodem i sprężystym zaczepem do góry. Jeśli obraz jest wtedy do góry nogami, włącz „Obróć obraz
+o 180°”.
+
+> **Sprawdzone (2026-12-22):** wydrukowana obudowa pasuje do modułu 1,3″ SH1106 z napisem „1.30"IIC Ver: 3.1”. Trzymanie na szynie DIN nie
+> jest jeszcze opisane. Przy innym module porównaj przed drukiem rozstaw otworów i wielkość płytki z tabelą, bo moduły 1,3″ różnią się między sobą.
 
 ## Dla rozwijających projekt
 - Rysowanie: `components/gc_core/src/display_screens.cpp`, wybór ekranu i łączność: `display.cpp`, sterownik modułu:

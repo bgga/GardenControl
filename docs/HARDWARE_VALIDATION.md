@@ -855,4 +855,8 @@ Podłączył i uruchomił właściciel („działa”, zdjęcie z 17:35), moduł
   z 6144, `rs485_stack_min_free` 2524 B, `alloc_failures` 0. RS485 1471 z 1471 zapytań, MQTT bez strat, liczniki błędów 0.
 - `internal_free` o 12,8 KB, a `internal_min_free` o 12,1 KB mniej niż w 0.6.0-rc.7 po 21 h 43 min. Z tego 9,8 KB to stos zadania
   wyświetlacza (6144 B) i jego dane statyczne (3648 B według mapy linkera); reszta, ok. 3 KB, nierozpisana (sterownik I2C, wahania sterty).
+- **Doba pracy liczona od nowa:** zasilanie wyłączone o 18:54 (dwa starty `poweron`, 18:54:49 i 18:55:21), liczy się start o 18:55:21.
+  Punkt odniesienia pamięci zostaje, wersja jest ta sama.
+- **Obraz zgodny z pracą sterownika:** zdjęcie właściciela z 20:22, „Miskanty Prawa”, 00:06, „czeka”, 10/10. W historii program z 10 cyklami od
+  20:04:00, przerwa od 20:22:05 i ostatnia sekcja 7 na 6 s od 20:22:10. Program zakończony o 20:22:16 z kodem `completed`.
 - Nieopisane: `display.errors`, obrót, jasność nocna, ekran wsiąkania. Niewykonane: punkty 6 (zwarcia) i 7 (doba pracy).
