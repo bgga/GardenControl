@@ -326,7 +326,7 @@ Stan 2026-12-21, `0.6.0-rc.7` na płytce, HIL-35, HIL-36 i HIL-38 zamknięte:
    („6 kroki”, `web/i18n.js`, `prog.steps`).
 4. Obserwacja `internal_min_free` przy dłuższej pracy 0.5.0 (86 636 B po pierwszym programie, 2026-12-19) i 0.6.0 (77 916 B w rc.1, 71 120 B w rc.3, 69 628 B w rc.5 po 20 min,
    66 780 B po 14 h 16 min). W rc.7 po 21 h 43 min 69 468 B (2026-12-22): nie widać powolnego
-   wycieku. Następny odczyt na rc.11, z wyświetlaczem.
+   wycieku. W rc.11 z wyświetlaczem 57 416 B po 25 min (`internal_free` 138 759 B); następny odczyt po dobie, 2026-12-23.
 5. **Próba z wodą:** dopiero po niezależnym odcięciu zasilania zaworów (ADR-031) i sprawdzeniu instalacji, jedna sekcja
    pod nadzorem.
 6. **Wyświetlacz OLED (ADR-061):** działa na płytce z 0.6.0-rc.11 (2026-12-22). HIL-39: przycisk i odłączenie SDA zgodne;

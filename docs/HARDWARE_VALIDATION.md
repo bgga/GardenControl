@@ -849,4 +849,10 @@ Podłączył i uruchomił właściciel („działa”, zdjęcie z 17:35), moduł
   zmiany; uzbrojenie dopiero z panelu o 18:01:32. Zgodne z oczekiwaniem.
 - **Powtórka, przewód SDA (punkt 5):** sekcja 1 od 18:01:41 do 18:06:41, pełne 300 s, `completed`. Po odłączeniu SDA ekran zatrzymał się na
   ostatnim obrazie, po podłączeniu po chwili wrócił do bieżących treści (czasu nie zmierzono). Bez alarmu, restartu i zmiany trybu.
-- Nieopisane: wybrany układ, `display.errors`, obrót, jasność nocna, ekran wsiąkania. Niewykonane: punkty 6 (zwarcia) i 7 (doba pracy).
+- **Układ: SH1106** (właściciel). Sekwencja startowa i przesunięcie o 2 kolumny z `oled.cpp` pasują do tego modułu.
+- **Punkt odniesienia do doby pracy, 1500 s od startu (ok. 18:09):** `build` `elf:65660a198` zgodny z `dist/0.6.0-rc.11`, `ota_1`,
+  `pending_verify` false. `internal_free` 138 759 B, `internal_min_free` 57 416 B, `heap_free` 8 485 047 B, `display_stack_min_free` 3400 B
+  z 6144, `rs485_stack_min_free` 2524 B, `alloc_failures` 0. RS485 1471 z 1471 zapytań, MQTT bez strat, liczniki błędów 0.
+- `internal_free` o 12,8 KB, a `internal_min_free` o 12,1 KB mniej niż w 0.6.0-rc.7 po 21 h 43 min. Z tego 9,8 KB to stos zadania
+  wyświetlacza (6144 B) i jego dane statyczne (3648 B według mapy linkera); reszta, ok. 3 KB, nierozpisana (sterownik I2C, wahania sterty).
+- Nieopisane: `display.errors`, obrót, jasność nocna, ekran wsiąkania. Niewykonane: punkty 6 (zwarcia) i 7 (doba pracy).
