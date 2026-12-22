@@ -133,7 +133,7 @@ Priorytety: **Wysoki** — możliwe niebezpieczne zachowanie wyjść, awaria urz
 | PERF-4 | Średni (szacunek) | = MEM-2 | częściowo | 643d468 |
 | PERF-5 | Niski | Konfiguracja o udokumentowanych maksymalnych rozmiarach (32 sekcje, 16 programów × 32 kroki ≈ 27,4 KB) nie mieści się w limicie 24 KB | otwarte | świadomie: limit pamięci (MEM-2) |
 | PERF-6 | Niski | Pliki statyczne pobierane przy każdym wejściu (brak ETag) | otwarte | ≈ 20 KB gzip na wejście |
-| PERF-7 | Info | PBKDF2 liczy dwa razy więcej skrótów niż potrzeba (logowanie ≈ 0,3–0,6 s) | otwarte | bez wpływu na bezpieczeństwo |
+| PERF-7 | Info | PBKDF2 liczy dwa razy więcej skrótów niż potrzeba (logowanie ≈ 0,3–0,6 s) | naprawione w 0.6.0-rc.8 (host) | bez wpływu na bezpieczeństwo; na płytce z 0.6.0-rc.7 właściciel odczuł 2–3 s, czas po poprawce niezmierzony |
 | WEB-1 | Niski | Import niepełnej konfiguracji psuł edytor | naprawione | 59b39ab (kontrola struktury) |
 | WEB-2 | Niski | Stronicowanie historii wstecz ukrywało najnowsze zdarzenia | naprawione | 59b39ab |
 

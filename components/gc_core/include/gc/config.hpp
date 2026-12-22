@@ -213,6 +213,42 @@ struct SensorCfg {
 // and type; without it a PUT may not drop what the client cannot know (merge_old_client_sensors).
 constexpr int kSensorSchema = 2;
 
+// Status display at the controller (ADR-061): 128x64 OLED on its own I2C bus. Informational only, off by default; missing
+// in older configurations => these defaults.
+enum class DisplayChip : uint8_t { Sh1106, Ssd1306 };
+enum class DisplayWatering : uint8_t { Time, Queue, Alternate };
+enum class DisplayPage : uint8_t { Next, Sensor, Upcoming, Clock, Info, Sensors, Zones, Last, Inputs, Adjust };
+constexpr size_t kDisplayPages = 10;
+const char* to_string(DisplayChip c);
+const char* to_string(DisplayWatering w);
+const char* to_string(DisplayPage p);
+
+struct DisplayPageCfg {
+    DisplayPage page = DisplayPage::Next;
+    bool enabled = false;
+};
+
+struct DisplayCfg {
+    bool enabled = false;
+    DisplayChip chip = DisplayChip::Sh1106;
+    uint8_t address = 0;          // 0x3C or 0x3D, 0 = find it
+    bool rotate = false;          // turned by 180 degrees
+    uint8_t brightness_pct = 60;  // 1..100
+    uint8_t night_pct = 5;        // 0..100 in the quiet hours of `signals`
+    bool night_dim = true;
+    uint8_t page_s = 8;           // time of one screen, 3..60
+    uint8_t off_min = 5;          // screen off when nothing happens (burn-in), 0 = never
+    DisplayWatering watering = DisplayWatering::Time;
+    bool soak = true;             // screens shown on events; an alarm cannot be switched off
+    bool rain = true;
+    bool disarmed = true;
+    uint16_t sensor = 0;          // of the chart screen, 0 = the first enabled one
+    // Idle screens in their order, every page exactly once.
+    std::array<DisplayPageCfg, kDisplayPages> pages{{{DisplayPage::Next, true}, {DisplayPage::Sensor, true},
+        {DisplayPage::Upcoming, true}, {DisplayPage::Clock, true}, {DisplayPage::Info, true}, {DisplayPage::Sensors, false},
+        {DisplayPage::Zones, false}, {DisplayPage::Last, false}, {DisplayPage::Inputs, false}, {DisplayPage::Adjust, false}}};
+};
+
 struct Config {
     uint32_t schema_version = kSchemaVersion;
     uint32_t revision = 0;
@@ -233,6 +269,7 @@ struct Config {
     RainCfg rain;
     Rs485Cfg rs485;
     std::vector<SensorCfg> sensors;
+    DisplayCfg display;
 
     const Zone* zone(uint16_t id) const;
     const Program* program(uint16_t id) const;

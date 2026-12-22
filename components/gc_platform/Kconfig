@@ -87,6 +87,20 @@ menu "GardenControl"
         config GC_RS485_RX_GPIO
             int "RS485 RX GPIO (vendor wiki and demo: 18; verify in HIL-34)"
             default 18
+        config GC_OLED_SDA_GPIO
+            int "Status display SDA GPIO, own I2C bus on the pin header (ADR-061; verify in HIL-39)"
+            default 1
+        config GC_OLED_SCL_GPIO
+            int "Status display SCL GPIO (verify in HIL-39)"
+            default 2
+        config GC_OLED_FREQ_HZ
+            int "Status display I2C frequency (Hz)"
+            range 50000 400000
+            default 100000
+        config GC_OLED_TIMEOUT_MS
+            int "Status display I2C transaction timeout (ms); one page takes 12 ms at 100 kHz"
+            range 20 200
+            default 50
         config GC_RS485_DE_GPIO
             int "RS485 driver-enable GPIO (-1 = automatic direction, as in the vendor demo; verify in HIL-34)"
             default -1

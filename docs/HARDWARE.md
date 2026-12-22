@@ -18,6 +18,32 @@ Waveshare ESP32-S3-ETH-8DI-8RO, bez PoE, wariant RS485, zakupiony za 249 zł. Ni
 
 Dane z konfiguracji ESPHome są punktem startowym, nie gwarancją dla każdego PCB. Pobierz schemat i przykładowy firmware, zapisz w docs/HARDWARE_VALIDATION.md wersję dokumentacji, odnośniki, rozbieżności, potwierdzenia. Jeżeli nie da się ustalić stanu bezpiecznego wyjść, firmware pozostaje rozbrojony.
 
+### Listwa pinów 2×14
+Odczytana z nadruku na [zdjęciu producenta](https://www.waveshare.com/w/upload/4/45/ESP32-S3-ETH-8DI-8RO-details-inter.jpg), wersja PoE.
+**Do porównania z płytką właściciela.** Dokumentacja producenta nie podaje opisu listwy ani dopuszczalnego prądu.
+
+```
+5V    5V  G   G   3V3  G  SCL  SDA  3V3  G   21  45  47  48
+Vbus  G   DP  DN  3V3  G  Tx   Rx   3V3  G   0   1   2   3
+```
+
+- Wolne: GPIO1, GPIO2 (przeznaczone na wyświetlacz, ADR-061) i GPIO21. GPIO3 jest pinem strapping.
+- Nie używać: SCL/SDA (GPIO41/42, przekaźniki i RTC), 0 (BOOT), 45/47/48 (karta microSD), DP/DN (USB).
+
+### Wyświetlacz OLED (od 0.6.0, ADR-061)
+**UNVERIFIED_HARDWARE:** układ i opis listwy nie były jeszcze sprawdzone na płytce (HIL-39).
+
+| Moduł OLED | Listwa płytki | Uwagi |
+|---|---|---|
+| VCC | 3V3 | **nie 5V**; zalecany bezpiecznik polimerowy w szereg |
+| GND | G | |
+| SDA | 1 (GPIO1) | |
+| SCL (SCK) | 2 (GPIO2) | |
+
+- Podłączać przy wyłączonym zasilaniu. Kolejność pinów na modułach bywa różna (VCC i GND zamienione): czytać opis przy złączu modułu.
+- **Nie podłączać do pinów SCL i SDA listwy.** To magistrala przekaźników: jej błąd zatrzymuje podlewanie.
+- Magistrala 100 kHz, przewód krótki. Moduły mają zwykle własne rezystory podciągające do VCC; sterownik włącza dodatkowo wewnętrzne.
+
 ## Instalacja nawadniania (założenia do potwierdzenia)
 - Około 400 m² trawnika i 84 m rabat; sekcje zraszaczy i kroplujące mogą wymagać różnych parametrów. Dokładna liczba i mapa sekcji nieustalone.
 - Standardowe zawory normalnie zamknięte 24 V AC (założenie; sprawdzić faktyczny model). Osobne zasilanie sterownika DC i transformator izolowany 24 V AC dla zaworów. Nie podawać AC na wejście zasilania DC. Dobór VA według prądu rozruchowego, pracy i liczby jednocześnie otwartych cewek, z zapasem.

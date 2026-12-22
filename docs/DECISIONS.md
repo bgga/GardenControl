@@ -712,3 +712,36 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Odrzucone: automatyczne łączenie zmian z obu stron, bo sekcje i programy odwołują się do siebie i wynik mógłby podlewać inaczej, niż
   chciała którakolwiek strona.
 - Konsekwencje: klient bez `base_config` dostaje jak dotąd `stale_base`.
+
+## ADR-061 — Wyświetlacz OLED przy sterowniku (2026-12-21)
+
+- Stan: projekt przyjęty przez właściciela; zaimplementowany 2026-12-22 w `0.6.0-rc.9`, sprawdzony na hoście i w symulatorze.
+  **UNVERIFIED_HARDWARE** do HIL-39.
+- Kontekst: właściciel chce widzieć stan sterownika bez telefonu. Moduł 1,3″ 128×64 I2C, według opisu aukcji SH1106, w osobnej obudowie
+  blisko sterownika.
+- Decyzja, sprzęt:
+  - Osobna magistrala I2C na drugim sprzętowym kontrolerze ESP32-S3: SDA GPIO1, SCL GPIO2 z listwy pinów (`HARDWARE.md`). Piny SCL/SDA
+    listwy to magistrala przekaźników i RTC, więc zwarcie na kablu wyświetlacza zatrzymałoby podlewanie. Zasilanie 3,3 V, nie 5 V.
+  - Układ do wyboru w ustawieniach, SH1106 albo SSD1306, bo opisy aukcji bywają błędne.
+- Decyzja, zachowanie:
+  - Wyświetlacz tylko czyta stan. Domyślnie wyłączony, osobne zadanie o niskim priorytecie; po kilku błędach przerywa próby i ponawia je
+    co jakiś czas. Awaria nie wpływa na wyjścia, STOP ani harmonogram.
+  - Ekrany przy zdarzeniach: podlewanie (duży czas, lista kolejki albo na zmianę), wsiąkanie, deszcz z odliczaniem, rozbrojony i alarm.
+    Alarm ma pierwszeństwo i nie da się go wyłączyć.
+  - Ekrany w spoczynku, każdy włączany osobno, z własną kolejnością. Domyślnie włączone: następny start, czujnik z wykresem, najbliższe
+    starty, duży zegar, informacje. Domyślnie wyłączone: wszystkie czujniki, sekcje 1–8, ostatnie podlewanie, wejścia, korekta.
+  - Panel, nowa podstrona Konfiguracja → Wyświetlacz: układ i adres, jasność dzienna i nocna (cisza nocna z sygnalizacji), obrót o 180°,
+    czas zmiany ekranu i wygaszania, wybór ekranów, podgląd na żywo.
+  - Wygaszanie po czasie, bo OLED się wypala. Budzi alarm, start podlewania i krótkie wciśnięcie przycisku uzbrojenia.
+- Odrzucone: wspólna magistrala z przekaźnikami (błąd I2C oznacza stan nieznany i zatrzymanie), programowe I2C (drugi kontroler jest wolny).
+- Konsekwencje: nowy HIL-39 z odłączaniem kabla i zwarciem SDA/SCL w trakcie podlewania, wymagany przed stabilną 0.6.0. Zostaje wspólne
+  zasilanie 3,3 V: zwarcie w kablu może zresetować sterownik, stąd zalecany bezpiecznik polimerowy na VCC. Litrów nie ma, bo sterownik
+  nie zna przepływu. Wykres czujnika zbiera dane w RAM i po restarcie zaczyna się od zera.
+- Uszczegółowienie przy implementacji (2026-12-22):
+  - Alarm krytyczny zajmuje ekran na stałe, ostrzeżenie co drugą zmianę, żeby nie zasłaniało podlewania. Stary alarm nie trzyma
+    ekranu włączonego; budzi go tylko nowy.
+  - Podczas podlewania i wsiąkania ekran nie gaśnie. Wykres ma punkt co 2 min (ok. 4 h), „ostatnie podlewanie” pamięta tylko
+    program od startu sterownika.
+  - Trzy nieudane obrazy z rzędu albo brak odpowiedzi przy starcie dają 30 s przerwy. Zadanie nie jest pilnowane przez watchdog.
+  - Czcionka DejaVu Sans Mono zamiast Unifont z makiet, bo Unifont jest na GPL, a projekt na Apache-2.0. Wygląd liter lekko się różni.
+  - Sekcja `display` nie jest chroniona sesją hasła, bo wyświetlacz tylko pokazuje stan.

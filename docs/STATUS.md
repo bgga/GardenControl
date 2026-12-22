@@ -20,7 +20,7 @@ Ostatnia aktualizacja: 2026-12-21 (sesja 36: audyt całego projektu, wszystkie 4
   MQTT/Home Assistant, edycja w panelu i z serwera. Pre-release `v0.6.0-rc.5` i `server-v0.6.0-rc.2` (2026-12-19, PR #60). Host, symulator i kompilacja; na płytce działają: aktualizacja z istniejącym czujnikiem, własna skala, alarm i utrata modułu; **HIL-37 w toku**.
 - **Deszcz w trakcie programu (sesja 31, ADR-053):** pre-release `v0.6.0-rc.2`; na płytce program
   przerwany po 60 s deszczu (2026-12-19), HIL-35 pass (2026-12-21, 0.6.0-rc.7; punkt 3 w skróconym zakresie).
-- **Wersje:** firmware — `VERSION` (0.6.0-rc.7, niewydana; pre-release 0.6.0-rc.5; wydanie stabilne 0.5.0), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.6.0-rc.4, niewydana, na serwerze domowym; pre-release 0.6.0-rc.2; wydanie 0.5.0), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
+- **Wersje:** firmware — `VERSION` (0.6.0-rc.11, niewydana, nie na płytce: szybsze logowanie z rc.8, wyświetlacz OLED z rc.9 i czytelne błędy zapisu z rc.10; na płytce 0.6.0-rc.7; pre-release 0.6.0-rc.5; wydanie stabilne 0.5.0), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.6.0-rc.4, niewydana, na serwerze domowym; pre-release 0.6.0-rc.2; wydanie 0.5.0), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
   na płytce HIL-28 pass z przyjętym ograniczeniem (2026-12-17, ADR-050). Pierwszy pre-release: `v0.5.0-rc.1`.
@@ -328,12 +328,14 @@ Stan 2026-12-21, `0.6.0-rc.7` na płytce, HIL-35, HIL-36 i HIL-38 zamknięte:
    66 780 B po 14 h 16 min). Następny odczyt na rc.7 po nocy bez restartu, żeby wykluczyć powolny wyciek.
 5. **Próba z wodą:** dopiero po niezależnym odcięciu zasilania zaworów (ADR-031) i sprawdzeniu instalacji, jedna sekcja
    pod nadzorem.
+6. **Wyświetlacz OLED (ADR-061):** kod gotowy w 0.6.0-rc.9 (sesja 37). Po dostawie: zdjęcia opisu pinów modułu i
+   listwy na płytce, podłączenie według `HARDWARE.md`, HIL-39. Wcześniej diagnostyka po nocy na `0.6.0-rc.7`, bez restartu.
 
 Backlog: przepływomierz impulsowy na wejściu DI (pomiar wody zamiast wydatku nominalnego, przepływ przy zamkniętych
 zaworach jako znak wycieku; czujnik zamówiony przez właściciela, prace po jego dostawie), zawieszenie harmonogramu do daty
 i opóźnienie po deszczu, widok liczników i szybki test w serwerze, test nakładki Traefik w docelowym środowisku, A-6, A-8,
 A-9, B-11, C-4 z [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md), otwarte ustalenia niskie z
-[`AUDIT_REPORT.md`](AUDIT_REPORT.md) (SCHED-4, ARCH-11, PERF-6, PERF-7, MEM-5/6/7, RACE-3), migracja firmware do `firmware/`
+[`AUDIT_REPORT.md`](AUDIT_REPORT.md) (SCHED-4, ARCH-11, PERF-6, MEM-5/6/7, RACE-3), migracja firmware do `firmware/`
 (ADR-026).
 
 ## Domknięcie wydania 0.2.0 (2026-12-11) — zakończone
@@ -1109,3 +1111,32 @@ nieaktualnym stanie, konflikt projektu i wynik aktualizacji firmware sprawdzono 
 
 **Dalej:** reszta HIL-34 i 37 na 0.6.0-rc.7, wydania
 pre-release, potem etap 7 (stabilna 0.6.0).
+
+## Sesja 37 — wyświetlacz OLED (2026-12-22, gałąź `feature/oled-display`, firmware 0.6.0-rc.9)
+
+**Zrobione (ADR-061):** sterownik SH1106/SSD1306 na osobnej magistrali I2C (GPIO1, GPIO2), 16 ekranów PL/EN, wybór i pierwszeństwo ekranów,
+wygaszanie i budzenie, przyciemnianie nocne, przerwa po błędach, sekcja `display` w konfiguracji, REST, podstrona Konfiguracja →
+Wyświetlacz z podglądem na żywo, symulator, polecenie `oled` w obrazie commissioning, HIL-39. Gałąź zawiera też szybsze logowanie
+z rc.8 (PR #67, niescalony).
+
+**Testy:** 301 przypadków (18 nowych) zwykle, pod ASan+UBSan i TSan; symulacje awarii, MQTT E2E i lint PASS. W symulatorze: odłączenie
+i powrót wyświetlacza. Panel w przeglądarce (1200 i 390 px) bez błędów w konsoli i bez przewijania w bok.
+
+**Nie sprawdzone:** nic na płytce. Sekwencja startowa SH1106 (przetwornica `AD 8B`), przesunięcie o 2 kolumny, opis listwy pinów, zwarcia
+na kablu i pamięć przy dłuższej pracy: HIL-39.
+
+**Dalej:** odczyt pamięci rc.7 przed wgraniem (wgranie restartuje sterownik), potem HIL-39 od punktu 1.
+
+## Sesja 38 — czytelne błędy zapisu konfiguracji (2026-12-22, gałąź `feature/config-error-details`, firmware 0.6.0-rc.10)
+
+**Zrobione:** panel sterownika wiąże ścieżkę błędu z polem formularza: nazwa pola, wpisana wartość i dozwolony zakres, czerwona ramka z opisem,
+link z listy do pola (Konfiguracja i RS485). Zmiana tylko w `web/`; API i walidacja w firmware bez zmian. Nazwy pól i zakresy do tekstów są
+w tabeli `FIELDS` w `web/app.js`: przy zmianie zakresu w `config.cpp` trzeba ją poprawić. Gałąź wychodzi od `master`, bez wyświetlacza.
+
+**Testy:** symulator w przeglądarce, 1280 i 390 px: 17 różnych błędów, przejście do pola, usunięcie sekcji z błędem, zapis po poprawce;
+bez błędów skryptu i bez przewijania w bok. Na płytce niesprawdzone.
+
+**Znane:** wyczyszczone pole liczbowe nieobowiązkowe firmware przyjmuje bez błędu i wstawia wartość domyślną.
+
+**Połączenie (0.6.0-rc.11):** gałąź `feature/oled-login-config-errors` łączy szybsze logowanie (rc.8, PR #67), wyświetlacz OLED (rc.9)
+i czytelne błędy (rc.10); tabela `FIELDS` ma też pola `display.*`. To ta wersja jest do wgrania na płytkę.

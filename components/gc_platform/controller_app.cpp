@@ -14,6 +14,7 @@
 #include "gcp/modbus_rtu.hpp"
 #include "gcp/rs485_port.hpp"
 #include "gcp/net.hpp"
+#include "gcp/oled.hpp"
 #include "sdkconfig.h"
 
 namespace gcp {
@@ -146,6 +147,7 @@ void run_controller() {
     }
     signals_start(a);       // informational; reads snapshots and events only
     net_start(a);
+    display_start(a);       // informational, off by default (ADR-061)
 
     // A new image is confirmed only by ota_trial_check() in net.cpp (ADR-032): a second, weaker check here would confirm
     // an image without a working web server before the real one runs (audit F-1).

@@ -69,7 +69,12 @@ TEST("cycle&soak: config fields default off, are range-checked and round-trip") 
     }
     cJSON_DeleteItemFromObjectCaseSensitive(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(oj.get(), "programs"), 0),
                                            "interleave");
-    REQUIRE(oj.dump().find("soak") == std::string::npos);
+    for (const char* section : {"zones", "programs"}) {
+        const cJSON* row;
+        cJSON_ArrayForEach(row, cJSON_GetObjectItemCaseSensitive(oj.get(), section)) {
+            for (const char* key : {"cycle_s", "soak_s", "interleave"}) REQUIRE(!cJSON_GetObjectItemCaseSensitive(row, key));
+        }
+    }
     Config old;
     REQUIRE(config_from_json(oj.get(), old, perr));
     CHECK_EQ(old.zones[0].cycle_s, 0u);

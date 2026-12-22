@@ -68,6 +68,7 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 | `GET diagnostics` | urządzenie, uptime, kolejka poleceń, sesje, przyczyna resetu, latencja STOP, pamięć, sieć, MQTT (od 0.5.0 także `outbox_deleted` i `publish_lost`, `docs/MQTT.md`), historia (`persistent`, `capacity_events`, `oldest_seq`, `newest_seq`, `dropped`, `write_errors`, `torn_records`); sprzęt (`hardware`, m.in. `status_led_ok`, `buzzer_ok`, `signal_errors` od 0.3.0); w symulatorze sekcja `simulator` (m.in. `buzzer_beeps`) |
 | `GET usage` | od 0.5.0: liczniki eksploatacyjne, patrz „Liczniki eksploatacyjne” |
 | `GET rs485` | od 0.6.0: stan magistrali RS485, odczyty modułów i wynik wyszukiwania, patrz „RS485” |
+| `GET display` | od 0.6.0: stan wyświetlacza i bieżący obraz, patrz „Wyświetlacz OLED” |
 | `GET config` | `{"revision":N,"config":{…},"secrets":{"mqtt_password_set":bool,"wifi_password_set":bool},"inventory":{"outputs":[{id,channels,simulated,remote}],"inputs":N},"hard_limits":{hard_zone_max_s,hard_cycle_max_s,hard_gap_max_s,hard_service_max_s,max_zones,max_programs,max_steps,max_start_times,max_sensors}}` — bez sekretów; od 0.6.0-rc.5 także `sensor_types`, patrz „Czujniki na modułach RS485” |
 
 `state` wyjścia: `off`, `on`, `unknown`. `confirmation`: `register_only` (urządzenie: odczyt rejestru ekspandera — **nie** jest potwierdzeniem styków), `simulated` (symulator).
@@ -106,6 +107,20 @@ Tylko informacyjna (ADR-030): nie steruje wyjściami i nie zastępuje alarmów. 
 Konfiguracja (`config.signals`, brak sekcji = wartości domyślne): `{led_enabled:true, led_brightness_pct:15 (1–100), led_night_pct:3 (0–100, 0 = zgaszona w nocy), led_breathe:false (od 0.4.0: pulsacja w stanach spokojnych), buzzer_enabled:true, beep_stop:true, beep_arm:true (przycisk uzbrojenia), beep_fault:true, beep_watering:false, quiet_enabled:true, quiet_start:"22:00", quiet_end:"07:00"}`. Przy włączonej ciszy początek i koniec muszą się różnić (`signals.quiet_end: same_as_start`). Sekcja nie jest chroniona przed tokenem API (nie wpływa na bezpieczeństwo).
 
 Sygnały dźwiękowe: potwierdzenie STOP ALL (400 ms, także w ciszy nocnej; nie dla zatrzymań wewnętrznych `system`), przycisk uzbrojenia (uzbrojono: 100 ms i 400 ms, odmowa: 2 × 400 ms, także w ciszy nocnej), nowy niepotwierdzony alarm krytyczny (3 × 150 ms, powtarzane co 10 min do potwierdzenia; potwierdzenie wycisza), start (2 × 80 ms) i koniec (80 ms) podlewania, gdy `beep_watering`. Cisza nocna wycisza alarmy i sygnały podlewania oraz przyciemnia diodę.
+
+### Wyświetlacz OLED (od 0.6.0, ADR-061)
+
+Tylko pokazuje stan. `GET display`: `state` (`off`, `ok`, `error`), `chip`, `address` (7-bitowy adres I2C, 0 = nieznany), `screen`
+(nazwa ekranu), `asleep`, `brightness_pct`, `errors` (nieudane próby), `starts` (udane inicjalizacje), `width` 128, `height` 64, `frame`,
+`simulated`. `frame` to 1024 bajty szesnastkowo: 8 stron po 128 kolumn, bit 0 każdego bajtu to górny piksel.
+`GET diagnostics` podaje `display_stack_min_free`.
+
+Konfiguracja (`config.display`, brak sekcji = wartości domyślne): `enabled` (`false`), `chip` (`sh1106` lub `ssd1306`), `address` (0 = wykryj,
+60 = 0x3C, 61 = 0x3D), `rotate`, `brightness_pct` (1–100, 60), `night_pct` (0–100, 5), `night_dim` (`true`; cisza nocna z `signals`),
+`page_s` (3–60, 8), `off_min` (0–240, 5; 0 = nie wygaszaj), `watering` (`time`, `queue`, `alternate`), `soak`, `rain`, `disarmed` (ekrany
+zdarzeń, `true`), `sensor` (id czujnika, 0 = pierwszy), `pages` (kolejność ekranów w spoczynku): lista `{page,enabled}`, `page` z `next`,
+`sensor`, `upcoming`, `clock`, `info`, `sensors`, `zones`, `last`, `inputs`, `adjust`. Pominięte ekrany są dopisywane na końcu jako wyłączone.
+W symulatorze `POST sim/display {"online":false}` udaje odłączony wyświetlacz.
 
 ### Wejścia cyfrowe i przycisk uzbrojenia (`arm` od 0.5.0, ADR-045)
 
@@ -356,6 +371,7 @@ zapisuje konfigurację i hasło, w diagnostyce `wifi{simulated:true}`.
 | `POST ota` | obraz `.bin` (`application/octet-stream`) | od 0.4.0: aktualizacja firmware, patrz „Aktualizacja firmware” |
 | `POST bench/i2c_fault` | `{"duration_ms": 100–60000}` | **tylko obraz testowy** (`CONFIG_GC_BENCH_FAULT_INJECT`, ADR-036; `hw_status` `BENCH_TEST`, `caps` `bench_i2c_fault`): ekspander przekaźników przestaje odpowiadać na podany czas, potem wraca. Tylko sesja hasła (`403 session_required`), `409 fault_active` w trakcie. W obrazach wydania `404` |
 | `POST signals/test` | `{}` | od 0.3.0: test diody stanu (czerwona, zielona, niebieska, biała po 0,6 s) i jeden dźwięk 200 ms — także gdy są wyłączone w konfiguracji lub trwa cisza nocna; `501 not_implemented` bez sprzętowej obsługi |
+| `POST display/next`, `POST display/test` | `{}` | od 0.6.0: następny ekran (budzi wygaszony wyświetlacz), obraz testowy przez 10 s; `409 display_disabled` przy wyłączonym wyświetlaczu |
 
 Odpowiedź polecenia: `{"ok":true,…}` lub błąd z tabeli powyżej.
 

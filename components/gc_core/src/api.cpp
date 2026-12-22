@@ -705,6 +705,11 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
             jadd_bool(j.get(), "persistent", engine_.usage_persistent());
             return ok_json(std::move(j));
         }
+        if (n == 1 && seg[0] == "display") {
+            DisplayRunner* d = hooks_.display ? hooks_.display() : nullptr;
+            if (!d) return error(501, "not_implemented");
+            return ok_json(display_json(d->status(), info_.simulated));
+        }
         if (n == 1 && seg[0] == "rs485") {
             if (!hooks_.rs485) return error(501, "not_implemented");
             const Rs485Status bus = hooks_.rs485->status();
@@ -784,6 +789,16 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         // LED colour cycle + one beep, also when disabled or in quiet hours (explicit request; HIL-24/25).
         if (!hooks_.signals_test) return error(501, "not_implemented");
         hooks_.signals_test();
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", true);
+        return ok_json(std::move(o));
+    }
+    if (n == 2 && seg[0] == "display" && (seg[1] == "next" || seg[1] == "test")) {
+        DisplayRunner* d = hooks_.display ? hooks_.display() : nullptr;
+        if (!d) return error(501, "not_implemented");
+        if (!engine_.snapshot()->config->display.enabled) return error(409, "display_disabled");
+        if (seg[1] == "next") d->request_next();
+        else d->request_test();
         Json o = Json::object();
         jadd_bool(o.get(), "ok", true);
         return ok_json(std::move(o));

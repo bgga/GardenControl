@@ -30,6 +30,7 @@ add_executable(gc_tests
     test_service_test.cpp
     test_cycle_soak.cpp
     test_usage.cpp
+    test_display.cpp
 )
 target_link_libraries(gc_tests PRIVATE gc_core gc_fake)
 target_compile_definitions(gc_tests PRIVATE GC_EXAMPLES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../docs/examples")

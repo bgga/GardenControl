@@ -67,13 +67,15 @@ void Sha256::update(const void* data, size_t len) {
 
 void Sha256::finish(uint8_t out[32]) {
     uint64_t bits = total_ * 8;
-    uint8_t pad = 0x80;
-    update(&pad, 1);
-    uint8_t zero = 0;
-    while (used_ != 56) update(&zero, 1);
-    uint8_t len[8];
-    for (int i = 0; i < 8; ++i) len[i] = uint8_t(bits >> (56 - 8 * i));
-    update(len, 8);
+    buf_[used_++] = 0x80;  // used_ < 64 here: update() flushes full blocks
+    if (used_ > 56) {
+        std::memset(buf_ + used_, 0, 64 - used_);
+        block(buf_);
+        used_ = 0;
+    }
+    std::memset(buf_ + used_, 0, 56 - used_);
+    for (int i = 0; i < 8; ++i) buf_[56 + i] = uint8_t(bits >> (56 - 8 * i));
+    block(buf_);
     for (int i = 0; i < 8; ++i) {
         out[i * 4] = uint8_t(h_[i] >> 24);
         out[i * 4 + 1] = uint8_t(h_[i] >> 16);
@@ -113,7 +115,8 @@ void hmac_sha256(const uint8_t* key, size_t key_len, const void* msg, size_t msg
 
 void pbkdf2_hmac_sha256(const uint8_t* pw, size_t pw_len, const uint8_t* salt, size_t salt_len, uint32_t iterations,
                         uint8_t* out, size_t out_len) {
-    // Precompute inner/outer key pads once (major speed-up on the MCU).
+    // Hash the inner/outer key pads once and copy the state for every HMAC: 2 compressions per iteration instead
+    // of 4. Login blocks the HTTP task for this long, so it matters on the MCU.
     uint8_t k[64] = {0};
     if (pw_len > 64) {
         sha256(pw, pw_len, k);
@@ -125,15 +128,16 @@ void pbkdf2_hmac_sha256(const uint8_t* pw, size_t pw_len, const uint8_t* salt, s
         ipad[i] = k[i] ^ 0x36;
         opad[i] = k[i] ^ 0x5c;
     }
+    Sha256 inner_keyed, outer_keyed;
+    inner_keyed.update(ipad, 64);
+    outer_keyed.update(opad, 64);
     auto prf = [&](const uint8_t* m1, size_t l1, const uint8_t* m2, size_t l2, uint8_t res[32]) {
         uint8_t inner[32];
-        Sha256 si;
-        si.update(ipad, 64);
+        Sha256 si = inner_keyed;
         si.update(m1, l1);
         if (l2) si.update(m2, l2);
         si.finish(inner);
-        Sha256 so;
-        so.update(opad, 64);
+        Sha256 so = outer_keyed;
         so.update(inner, 32);
         so.finish(res);
     };
