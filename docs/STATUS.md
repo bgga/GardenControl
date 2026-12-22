@@ -1141,3 +1141,13 @@ bez błędów skryptu i bez przewijania w bok. Na płytce niesprawdzone.
 
 **Połączenie (0.6.0-rc.11):** gałąź `feature/oled-login-config-errors` łączy szybsze logowanie (rc.8, PR #67), wyświetlacz OLED (rc.9)
 i czytelne błędy (rc.10); tabela `FIELDS` ma też pola `display.*`. To ta wersja jest do wgrania na płytkę.
+
+## Dokumentacja wyświetlacza i obudowa (2026-12-22, gałąź `docs/rc7-day-diagnostics`)
+- Nowa instrukcja [OLED.md](OLED.md): podłączenie ze schematem, ustawienia, wszystkie 17 ekranów, wygaszanie, usterki, obudowa. Odnośniki w
+  README, `docs/README.md`, `HARDWARE.md` i `CHANGELOG.md`.
+- Obrazy ekranów rysuje kod firmware: `simulator/oled_screens.cpp` (cel `gc_oled_screens`) i `scripts/gen_oled_images.py`. Ustawienia panelu
+  z symulatora. Obudowa: render i wymiary z pliku STL właściciela (`stl/`); siatka zamknięta, dwie części.
+- **Nie sprawdzone:** wydruk, dopasowanie do modułu i szyny. **Przed wypchnięciem:** potwierdzić autorstwo i licencję pliku STL
+  (`REUSE.toml` obejmuje całe repozytorium licencją Apache-2.0).
+- **Znalezione:** ekran „Sekcje 1–8” ma wyróżnienie podlewanej sekcji, które nigdy się nie pokaże, bo ekrany w spoczynku znikają na czas
+  podlewania. Bez wpływu na działanie, do decyzji.

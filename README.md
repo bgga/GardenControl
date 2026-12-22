@@ -53,7 +53,7 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - **Sekcje i wyjścia:** 8 sekcji na przekaźnikach płytki, rozszerzenie przez Modbus RTU (RS485) jest
   eksperymentalne i poza zakresem wersji stabilnej (ADR-035): obrazy wydania są budowane bez niego, a na urządzeniu
   Modbus tylko monitoruje.
-- **Wyświetlacz OLED (od 0.6.0, niesprawdzony na płytce):** 128×64 przy sterowniku pokazuje podlewanie, alarmy, następny start i
+- **[Wyświetlacz OLED](docs/OLED.md) (od 0.6.0, działa na płytce, próby w toku):** 128×64 przy sterowniku pokazuje podlewanie, alarmy, następny start i
   czujniki; ekrany wybierane w panelu, z podglądem na żywo (ADR-061).
 - **RS485 (od 0.6.0, próby na płytce w toku):** osobna zakładka w panelu: wyszukiwanie modułów, lista i bieżące
   odczyty modułu 8 wejść analogowych Waveshare, domyślnie wyłączone (ADR-052). Dodawanemu modułowi sterownik sam
@@ -130,6 +130,10 @@ Wszystkie zrzuty pochodzą z **symulatora** (bez sprzętu). Statystyki pokazują
 | Lokalny panel WWW sterownika (działa bez serwera) | Instalator firmware w przeglądarce (ESP Web Tools, GitHub Pages) |
 |---|---|
 | <img src="docs/images/panel-dashboard.png" alt="Panel WWW sterownika" width="440"> | <img src="docs/images/installer.png" alt="Instalator ESP Web Tools" width="440"> |
+
+**Wyświetlacz OLED przy sterowniku** (od 0.6.0, przykładowe dane): [wszystkie ekrany, podłączenie i obudowa](docs/OLED.md).
+
+![Ekrany wyświetlacza OLED](docs/images/oled/overview.png)
 
 ## Jak to działa
 
@@ -244,6 +248,7 @@ Pełny indeks według odbiorcy: **[docs/README.md](docs/README.md)**. Najczęśc
 | połączyć z Home Assistant / MQTT | [MQTT.md](docs/MQTT.md) |
 | używać REST API | [API.md](docs/API.md) |
 | zrozumieć architekturę | [HYBRID_ARCHITECTURE.md](docs/HYBRID_ARCHITECTURE.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| podłączyć wyświetlacz OLED, wydrukować obudowę | [OLED.md](docs/OLED.md) |
 | uruchomić testy, CI, wydać wersję | [TESTING.md](docs/TESTING.md), [CI_CD.md](docs/CI_CD.md) |
 
 ## Rozwój i licencja

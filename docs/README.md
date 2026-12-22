@@ -17,6 +17,7 @@ według tego, czego szukasz.
 |---|---|
 | [SAFETY.md](SAFETY.md) | Inwarianty bezpieczeństwa — nadrzędne wobec wszystkich funkcji |
 | [HARDWARE.md](HARDWARE.md) | Płytka Waveshare ESP32-S3-ETH-8DI-8RO: profil, źródła, ograniczenia elektryczne |
+| [OLED.md](OLED.md) | Wyświetlacz OLED: podłączenie, ustawienia, wszystkie ekrany na obrazkach, obudowa do druku 3D |
 | [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md) | Profil pinów, checklista testów HIL i wyniki z płytki |
 | [hil-reports/](hil-reports/README.md) | Raporty HIL — warunek oznaczenia wydania jako stabilnego; [0.4.0](hil-reports/0.4.0.json) — pierwsze wydanie stabilne, [0.5.0](hil-reports/0.5.0.json) — obecne |
 
@@ -51,3 +52,4 @@ według tego, czego szukasz.
 
 ## Zrzuty ekranu
 Pliki w [`images/`](images/) — wszystkie z symulatora (bez sprzętu). Opisy: [README projektu](../README.md#zrzuty-ekranu).
+Ekrany wyświetlacza w [`images/oled/`](images/oled/) tworzy `scripts/gen_oled_images.py`, opisy: [OLED.md](OLED.md).

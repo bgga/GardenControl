@@ -13,7 +13,8 @@ Nowe testy HIL-38 i HIL-39 są wymagane od 0.6.0.
 ### Dodane
 - **Wyświetlacz OLED przy sterowniku (od rc.9, ADR-061, UNVERIFIED_HARDWARE):** moduł 128×64 z układem SH1106 lub SSD1306 na osobnej
   magistrali I2C (GPIO1 i GPIO2). Pokazuje podlewanie, wsiąkanie, deszcz, alarmy i wybrane ekrany w spoczynku. Domyślnie wyłączony; ustawienia
-  i podgląd na żywo w Konfiguracja → Wyświetlacz. Obraz commissioning ma polecenie `oled`.
+  i podgląd na żywo w Konfiguracja → Wyświetlacz. Obraz commissioning ma polecenie `oled`. Instrukcja z obrazami wszystkich ekranów i obudową
+  do druku: [OLED.md](docs/OLED.md).
 
 ### Zmienione
 - **Panel, błędy zapisu konfiguracji (od rc.10):** zamiast nazwy technicznej (`adjust_pct: poza zakresem`) panel podaje miejsce i nazwę pola
