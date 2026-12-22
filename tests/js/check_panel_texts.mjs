@@ -32,7 +32,8 @@ for (const c of codes('supervisor', [core('safe_outputs.cpp')], [/code = "([a-z_
   if (c !== 'readback_failed' && c !== 'driver_reset') alarms.add('supervisor_' + c);  // these two have alarms of their own
 const events = codes('events', [core('events.cpp')], [/case EventType::\w+: return "([a-z0-9_]+)"/g], 12);
 // t('some.key') in the panel; keys built from parts end with a dot or an underscore
-const used = codes('texts', [read('web/app.js')], [/\bt\('([^']+)'/g], 200);
+const used = codes('texts', [read('web/app.js')], [/\bt\('([^']+)'/g,
+  /'((?:cfg|fe|fh|od|rs|sens)\.[a-z0-9_.]+)'/g], 200);  // also keys in the tables of the save errors
 
 for (const [prefix, set] of [['err.', errors], ['fe.', fields], ['alarm.', alarms], ['ev.', events], ['', used]])
   for (const c of set) if (!/[._]$/.test(c) && !(prefix + c in pl)) problems.push(`missing text: ${prefix}${c}`);

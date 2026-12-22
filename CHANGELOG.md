@@ -7,10 +7,16 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
-Wersja w `VERSION`: 0.6.0-rc.7, jeszcze niewydana. 0.6.0-rc.6 nie wyszła, jej zmiany są niżej. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
+Wersja w `VERSION`: 0.6.0-rc.10, jeszcze niewydana; numery rc.8 i rc.9 mają osobne gałęzie (szybsze logowanie, wyświetlacz OLED). 0.6.0-rc.6 nie wyszła, jej zmiany są niżej. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
 Nowy test HIL-38 jest wymagany od 0.6.0.
 
+### Zmienione
+- **Panel, błędy zapisu konfiguracji (od rc.10):** zamiast nazwy technicznej (`adjust_pct: poza zakresem`) panel podaje miejsce i nazwę pola
+  z formularza oraz przyczynę, zwykle z wpisaną wartością i dozwolonym zakresem albo przykładem formatu. Błędne pole ma czerwoną ramkę i opis,
+  a kliknięcie pozycji na liście prowadzi do niego. Dotyczy zakładek Konfiguracja i RS485.
+
 ### Naprawione
+- Podpowiedzi zakresów w panelu zgodne z firmware: limity czasu sekcji i cyklu od 60 s, czas serwisowy od 5 s, filtr wejścia do 10 000 ms (rc.10).
 - **Aktualizacja firmware (ADR-059):**
   - Nowa wersja zostaje dopiero po pełnej kontroli po 60 s. Dotąd starszy kod zatwierdzał ją po około 32 s, nawet bez działającego
     panelu (F-1).
