@@ -859,4 +859,16 @@ Podłączył i uruchomił właściciel („działa”, zdjęcie z 17:35), moduł
   Punkt odniesienia pamięci zostaje, wersja jest ta sama.
 - **Obraz zgodny z pracą sterownika:** zdjęcie właściciela z 20:22, „Miskanty Prawa”, 00:06, „czeka”, 10/10. W historii program z 10 cyklami od
   20:04:00, przerwa od 20:22:05 i ostatnia sekcja 7 na 6 s od 20:22:10. Program zakończony o 20:22:16 z kodem `completed`.
+- **Odczyt pośredni, 56 820 s (15 h 47 min) od startu, 2026-12-23 ok. 10:42** (diagnostyka od właściciela, zdarzenia z bazy serwera).
+  Ten sam obraz i ten sam start (18:55:21), bez restartu. Doba kończy się 2026-12-23 o 18:55, więc punkt 7 pozostaje otwarty.
+  - Odczyt w trakcie programu 3 z harmonogramu (start 10:00:00). Wcześniej program 5 z 10 cyklami: `completed`. Bez nowych alarmów.
+  - RS485 55 728 z 55 728 zapytań. Liczniki błędów przekaźników, sygnalizacji i historii 0, `alloc_failures` 0, Wi-Fi `reconnects` 0, RSSI -53 dBm.
+  - `internal_free` 135 199 B i `internal_min_free` 51 644 B: o 3,6 i 5,8 KB mniej niż po 1500 s. `heap_free` 8 481 163 B (o 3,9 KB mniej).
+    Dwa odczyty, drugi w trakcie podlewania, nie rozstrzygają o trendzie; do porównania z odczytem po dobie, najlepiej w spoczynku.
+  - `display_stack_min_free` 3280 B z 6144 (było 3400), `rs485_stack_min_free` 2524 B bez zmian.
+  - `mqtt.connects` 2: jedno ponowne połączenie z brokerem, godzina i przyczyna nieznane. `event_gaps`, `publish_lost` i `outbox_deleted` 0,
+    serwer nie zgłosił `device_offline`.
+  - `display.errors` nadal nieodczytane: nie ma go w `GET diagnostics`.
+  - Ciśnienie w nocy (baza serwera, bez manometru): najwyżej 5,67 bar o 01:57, potem spadek o ok. 0,09 bar/min do 0,57 bar o 02:52 i zero
+    od 02:53. Przyczyna spadku nieznana.
 - Nieopisane: `display.errors`, obrót, jasność nocna, ekran wsiąkania. Niewykonane: punkty 6 (zwarcia) i 7 (doba pracy).
