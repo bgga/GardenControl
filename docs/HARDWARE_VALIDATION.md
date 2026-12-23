@@ -99,7 +99,7 @@ Obrazy do HIL: wydanie GitHub (pre-release) lub lokalne `dist/<wersja>/`; instal
 | HIL-36 | Czujnik ciśnienia 4–20 mA (firmware 0.6.0, ADR-054) | moduł jak w HIL-34, czujnik 0–16 bar podłączony do AI1 według `HARDWARE.md`, „Czujnik ciśnienia 4–20 mA”; manometr do porównania. 1) bez ciśnienia: dodać czujnik, zapisać, „Ustaw zero”, zapisać; 2) co najmniej trzy ciśnienia w używanym zakresie (np. ok. 1, 2 i 3 bar), za każdym razem porównać z manometrem; 3) zostawić pod ciśnieniem na 10 min; 4) odłączyć przewód od AI1+ i podłączyć z powrotem; 5) wyłączyć i włączyć zasilanie modułu; 6) zrestartować sterownik | 1) 0,00 bar, prąd ok. 4 mA; 2) różnica nie większa niż suma dokładności czujnika i manometru (zapisać obie wartości); 3) odczyt stabilny albo spada zgodnie z manometrem; 4) „brak sygnału” bez wartości ciśnienia, po podłączeniu odczyt wraca; 5) „moduł nie odpowiada”, potem odczyt wraca sam; 6) czujnik i korekta zachowane, bez alarmu i wpływu na podlewanie | pass w zakresie przyjętym przez właściciela (2026-12-21): jedno porównanie z manometrem, 1,61 bar przy 1,6 (0.6.0-rc.3); bez ciśnienia 3,98 mA; punkt 5 przez zmianę prędkości magistrali, odczyt wraca sam (0.6.0-rc.7); punkt 6 pass (0.6.0-rc.5). Nie wykonano: drugi i trzeci pomiar z manometrem, porównanie spadku przez 10 min (3), przerwany przewód (4), zanik zasilania modułu (rozdz. 5) | 2026-12-21 |
 | HIL-37 | Dowolny czujnik 4–20 mA, alarmy i Home Assistant (firmware 0.6.0, ADR-057) | płytka z modułem i czujnikiem ciśnienia jak w HIL-36, konfiguracja z 0.6.0-rc.4; MQTT i Home Assistant, jeśli są używane. 1) wgrać nowy firmware i **niczego nie konfigurować**; 2) dodać na wolnym wejściu „Wilgotność gleby” bez podłączania czegokolwiek; 3) przy wyłączonym zasilaniu modułu przełożyć przewód czujnika ciśnienia na to wejście, włączyć, w formularzu wybrać „Własna skala”, `bar`, 0 i 16, **tę samą korektę co w czujniku ciśnienia**, porównać podgląd przed zapisem, zapisać; 4) ustawić alarm powyżej bieżącego ciśnienia, przekroczyć próg pompką i wrócić poniżej; 5) przy aktywnym alarmie odłączyć przewód, potem zasilanie modułu, podłączyć z powrotem; 6) w trakcie alarmu uruchomić sekcję i nacisnąć STOP; 7) zrestartować sterownik; 8) usunąć czujnik własny, przełożyć przewód z powrotem na AI1; 9) `GET diagnostics` po co najmniej 10 min z największą używaną liczbą czujników; 10) jeśli jest przetwornik innej wielkości: porównać odczyt z wzorcem w dwóch punktach | 1) czujnik ciśnienia działa od razu: ten sam numer, wejście, skala, korekta i odczyt, historia w serwerze ciągła; 2) „brak sygnału”, bez wartości i bez alarmu; 3) wartość w barach = prąd w mA − 4 + korekta (różnica do 0,01 bar; przy skali 0–16 bar 1 mA to 1 bar), AI1 „brak sygnału”; 4) jeden alarm po przekroczeniu, koniec po powrocie o histerezę; 5) przyczyna zamiast wartości, encja w HA niedostępna, alarm nie znika i nie powtarza się; 6) sekcja działa, `last_stop_latency_ms` jak zwykle; 7) wszystko zachowane; 8) encja znika z HA, ciśnienie wraca; 9) `memory.rs485_stack_min_free` ≥ 1024, `alloc_failures` 0, brak `task_wdt`; 10) zgodnie z dokładnością przetwornika (bez niego: zapisać „nie sprawdzono”) | w toku (0.6.0-rc.5): punkty 1–4, 6, 7 i 9 pass; punkt 5: tylko utrata łączności z modułem (zmiana prędkości magistrali), alarm został; encje w Home Assistant pass (0.6.0-rc.7, 2026-12-21): wartość jak w panelu, „niedostępny” bez sygnału i bez odpowiedzi modułu, po usunięciu czujnika encja znika; zostają: przerwany przewód i zasilanie modułu (punkt 5) oraz prawdziwy przetwornik innej wielkości (10). Decyzja właściciela 2026-12-19: bez przekładania przewodów w prowizorycznym układzie, więc punkt 3 na wejściu AI1 (czasowa zmiana typu obecnego czujnika), a próby z przewodami po docelowym okablowaniu | 2026-12-19 |
 | HIL-38 | Próbny start nowej wersji i powrót do poprzedniej (firmware 0.6.0, ADR-059) | obraz od 0.6.0-rc.6, bez zaworów, sekcja na K1, na płytce wcześniejsza wersja (np. 0.6.0-rc.5); konfiguracja zapisana do pliku. 1) wgrać nowy obraz z panelu i **około 40 s po restarcie odciąć zasilanie** na 10 s; po włączeniu sprawdzić wersję i `GET diagnostics` → `ota`; 2) wgrać ten sam obraz jeszcze raz, w pierwszej minucie po restarcie uzbroić ręcznie i uruchomić sekcję K1 na 5 min; `GET history` | 1) po włączeniu działa poprzednia wersja z całą konfiguracją, `last_rejected_version` = nowa wersja; 2) `ota_confirmed` po około 60 s w trakcie podlewania, sekcja podlewa do końca, bez restartu i bez `ota_rollback` | pass — 0.6.0-rc.7: odcięcie zasilania po około 45–50 s próbnego startu przywraca poprzednią partycję z całą konfiguracją (druga próba; w pierwszej zasilanie zniknęło po około 20 s); sekcja uruchomiona w czasie próby podlewa pełne 300 s, `ota_confirmed` po 60 s, bez restartu (rozdz. 5) | 2026-12-21 |
-| HIL-39 | Wyświetlacz OLED (firmware 0.6.0, ADR-061) | obraz od 0.6.0-rc.9, bez zaworów, sekcja na K1; moduł podłączony przy wyłączonym zasilaniu według `HARDWARE.md`. 1) commissioning: `oled sh1106`, w razie złego obrazu `oled ssd1306`; 2) sterownik: włączyć w panelu, obraz testowy, porównać z podglądem na żywo, obrót, jasność dzienna i nocna; 3) podlewanie, wsiąkanie, alarm i rozbrojenie na ekranie; 4) wygaszenie i budzenie: alarm, start podlewania, krótkie wciśnięcie przycisku uzbrojenia; 5) w trakcie podlewania odłączyć i podłączyć przewód SDA; 6) w trakcie podlewania zewrzeć SDA z SCL, potem każdy z nich z GND (nigdy z VCC), wykonać STOP; 7) doba pracy, diagnostyka | 1–2) ramka przy czterech krawędziach, obraz jak w podglądzie; 4) krótkie wciśnięcie budzi i nie uzbraja; 5–6) podlewanie i STOP bez zakłóceń, brak alarmu I2C przekaźników i restartu, `display.errors` rośnie, obraz wraca w ciągu ok. 30 s od naprawy; 7) `internal_free` bez trendu spadkowego, `display_stack_min_free` z zapasem | niewykonane | |
+| HIL-39 | Wyświetlacz OLED (firmware 0.6.0, ADR-061) | obraz od 0.6.0-rc.9, bez zaworów, sekcja na K1; moduł podłączony przy wyłączonym zasilaniu według `HARDWARE.md`. 1) commissioning: `oled sh1106`, w razie złego obrazu `oled ssd1306`; 2) sterownik: włączyć w panelu, obraz testowy, porównać z podglądem na żywo, obrót, jasność dzienna i nocna; 3) podlewanie, wsiąkanie, alarm i rozbrojenie na ekranie; 4) wygaszenie i budzenie: alarm, start podlewania, krótkie wciśnięcie przycisku uzbrojenia; 5) w trakcie podlewania odłączyć i podłączyć przewód SDA; 6) w trakcie podlewania zewrzeć SDA z SCL, potem każdy z nich z GND (nigdy z VCC), wykonać STOP; 7) doba pracy, diagnostyka | 1–2) ramka przy czterech krawędziach, obraz jak w podglądzie; 4) krótkie wciśnięcie budzi i nie uzbraja; 5–6) podlewanie i STOP bez zakłóceń, brak alarmu I2C przekaźników i restartu, `display.errors` rośnie, obraz wraca w ciągu ok. 30 s od naprawy; 7) `internal_free` bez trendu spadkowego, `display_stack_min_free` z zapasem | pass (zamknięty decyzją właściciela) — 0.6.0-rc.11, rozdz. 5; obraz, budzenie przyciskiem, odłączenie SDA w trakcie podlewania i doba pracy (25 h 27 min) zgodne; nie wykonano: zwarcia SDA/SCL w trakcie podlewania (punkt 6); nie odnotowano: `display.errors`, obrót, jasność nocna, ekran wsiąkania | 2026-12-23 |
 
 Wyniki należy wpisywać wyłącznie po faktycznym pomiarze, z opisem metody i dowodem (log/zdjęcie).
 
@@ -820,3 +820,78 @@ podlewaniem.
 - Odczyty z bazy serwera tego dnia (0.6.0-rc.7, bez odczytu manometru): przed pompowaniem 0,01–0,06 bar, najwyżej 5,07 bar o 18:43,
   potem spadek do około 4,2 bar o 18:51. Bez manometru nie wiadomo, czy to nieszczelność układu.
 - Dokładność przy ciśnieniu innym niż 1,6 bar pozostaje niesprawdzona. Do porównania przy docelowej instalacji.
+
+### Doba pracy — `0.6.0-rc.7` — 2026-12-22 (obserwacja, HIL-34 punkt 3)
+Diagnostyka przekazana przez właściciela przed wgraniem 0.6.0-rc.11, 78 174 s (21 h 43 min) od startu. `build` `elf:17f908554`, `ota_0`,
+`pending_verify` false, `reset_reason` `poweron`. Czas pracy odpowiada startowi po powtórce HIL-38 (2026-12-21, ok. 18:25).
+- **RS485:** 76 677 z 76 677 zapytań bez błędu, `echo` false, moduł pod adresem 2 `online`, wejście 1: 4,002 mA (manometr nieodczytany).
+- **Sieć i MQTT:** tylko Wi-Fi, RSSI -51 dBm, `reconnects` 0; jedno połączenie MQTT, 90 zdarzeń opublikowanych, bez luk i utraconych
+  wiadomości.
+- **Sprzęt i historia:** wszystkie liczniki błędów 0. `rtc_valid_at_boot` false (brak baterii RTC), czas z SNTP.
+- **Pamięć:** `alloc_failures` 0, `rs485_stack_min_free` 2532 B. `internal_free` 151 555 B i `internal_min_free` 69 468 B: o 1,4 i 2,7 KB
+  więcej niż w 0.6.0-rc.5 po 14 h 16 min (150 123 i 66 780 B), mimo dłuższej pracy. Nie widać wycieku. `internal_min_free` po 330 s
+  wynosiło 79 812 B; to najniższa wartość od startu, więc jej spadek sam nie świadczy o wycieku.
+- `last_rejected_version` 0.6.0-rc.7 pochodzi z prób HIL-38 (odrzucona kopia w `ota_1`), nie z działającego obrazu.
+
+### Wyświetlacz OLED, pierwsze uruchomienie — 2026-12-22 (HIL-39, zamknięty 2026-12-23)
+Podłączył i uruchomił właściciel („działa”, zdjęcie z 17:35), moduł 1,3 cala w obudowie obok sterownika.
+- Na zdjęciu ekran czujnika: „Ciśnienie wody”, 17:35, 0,00 bar, wartości skrajne i początek wykresu. Tekst czytelny, polskie znaki
+  poprawne, bez widocznego przesunięcia i zakłóceń.
+- Firmware 0.6.0-rc.11 wgrany z panelu o 17:33:40, start 17:33:43, `ota_confirmed` 17:34:43 (historia zdarzeń w bazie serwera).
+- **Właściciel zgłosił „ok”** dla: obrazu testowego z ramką i zgodności z podglądem, ekranu podlewania ze STOP i rozbrojeniem,
+  wygaszania i budzenia, odłączenia przewodu SDA w trakcie podlewania.
+- **Zgodne z historią:** program z panelu 17:37:31–17:37:56 (sekcja 1, 24 s, zatrzymany); sekcja 1 ręcznie od 17:50:37, STOP
+  i rozbrojenie o 17:50:45. Od startu o 17:44:15 (`poweron`) do 17:59 bez restartu, alarmu przekaźników i trybu awarii.
+- **Historia nie potwierdza dwóch punktów:** 1) krótkie wciśnięcie przycisku (`di8`, 17:50:14) było przy sterowniku już uzbrojonym
+  (automat od 17:44:15), więc nie pokazuje, że przy rozbrojonym nie uzbraja; 2) najdłuższe podlewanie trwało 24 s, więc odłączenie
+  SDA, powrót obrazu i dalsze podlewanie nie zmieściły się w jednym przebiegu 5 min. Oba powtórzone tego samego dnia:
+- **Powtórka, przycisk (punkt 4):** krótkie wciśnięcie o 18:00:10 przy rozbrojonym sterowniku (od 17:50:45). Ekran się zapalił, tryb bez
+  zmiany; uzbrojenie dopiero z panelu o 18:01:32. Zgodne z oczekiwaniem.
+- **Powtórka, przewód SDA (punkt 5):** sekcja 1 od 18:01:41 do 18:06:41, pełne 300 s, `completed`. Po odłączeniu SDA ekran zatrzymał się na
+  ostatnim obrazie, po podłączeniu po chwili wrócił do bieżących treści (czasu nie zmierzono). Bez alarmu, restartu i zmiany trybu.
+- **Układ: SH1106** (właściciel). Sekwencja startowa i przesunięcie o 2 kolumny z `oled.cpp` pasują do tego modułu.
+- **Punkt odniesienia do doby pracy, 1500 s od startu (ok. 18:09):** `build` `elf:65660a198` zgodny z `dist/0.6.0-rc.11`, `ota_1`,
+  `pending_verify` false. `internal_free` 138 759 B, `internal_min_free` 57 416 B, `heap_free` 8 485 047 B, `display_stack_min_free` 3400 B
+  z 6144, `rs485_stack_min_free` 2524 B, `alloc_failures` 0. RS485 1471 z 1471 zapytań, MQTT bez strat, liczniki błędów 0.
+- `internal_free` o 12,8 KB, a `internal_min_free` o 12,1 KB mniej niż w 0.6.0-rc.7 po 21 h 43 min. Z tego 9,8 KB to stos zadania
+  wyświetlacza (6144 B) i jego dane statyczne (3648 B według mapy linkera); reszta, ok. 3 KB, nierozpisana (sterownik I2C, wahania sterty).
+- **Doba pracy liczona od nowa:** zasilanie wyłączone o 18:54 (dwa starty `poweron`, 18:54:49 i 18:55:21), liczy się start o 18:55:21.
+  Punkt odniesienia pamięci zostaje, wersja jest ta sama.
+- **Obraz zgodny z pracą sterownika:** zdjęcie właściciela z 20:22, „Miskanty Prawa”, 00:06, „czeka”, 10/10. W historii program z 10 cyklami od
+  20:04:00, przerwa od 20:22:05 i ostatnia sekcja 7 na 6 s od 20:22:10. Program zakończony o 20:22:16 z kodem `completed`.
+- **Odczyt pośredni, 56 820 s (15 h 47 min) od startu, 2026-12-23 ok. 10:42** (diagnostyka od właściciela, zdarzenia z bazy serwera).
+  Ten sam obraz i ten sam start (18:55:21), bez restartu. Doba kończy się 2026-12-23 o 18:55, więc punkt 7 pozostaje otwarty.
+  - Odczyt w trakcie programu 3 z harmonogramu (start 10:00:00). Wcześniej program 5 z 10 cyklami: `completed`. Bez nowych alarmów.
+  - RS485 55 728 z 55 728 zapytań. Liczniki błędów przekaźników, sygnalizacji i historii 0, `alloc_failures` 0, Wi-Fi `reconnects` 0, RSSI -53 dBm.
+  - `internal_free` 135 199 B i `internal_min_free` 51 644 B: o 3,6 i 5,8 KB mniej niż po 1500 s. `heap_free` 8 481 163 B (o 3,9 KB mniej).
+    Dwa odczyty, drugi w trakcie podlewania, nie rozstrzygają o trendzie; do porównania z odczytem po dobie, najlepiej w spoczynku.
+  - `display_stack_min_free` 3280 B z 6144 (było 3400), `rs485_stack_min_free` 2524 B bez zmian.
+  - `mqtt.connects` 2: jedno ponowne połączenie z brokerem, godzina i przyczyna nieznane. `event_gaps`, `publish_lost` i `outbox_deleted` 0,
+    serwer nie zgłosił `device_offline`.
+  - `display.errors` nadal nieodczytane: nie ma go w `GET diagnostics`.
+  - Ciśnienie w nocy (baza serwera, bez manometru): najwyżej 5,67 bar o 01:57, potem spadek o ok. 0,09 bar/min do 0,57 bar o 02:52 i zero
+    od 02:53. Układ pompował i na koniec spuścił właściciel. Sam spadek powtarza się w każdej próbie: 12 wcześniejszych od 2026-12-19
+    do 2026-12-22 dało 0,11–0,16 bar/min, więc ostatnia była najwolniejsza. Wskazuje to na nieszczelność układu próbnego; miejsce
+    nieustalone, próby szczelności nie było.
+- **Doba pracy (punkt 7), 91 647 s (25 h 27 min) od startu, 2026-12-23 ok. 20:22** (diagnostyka od właściciela, zdarzenia z bazy serwera).
+  Ten sam obraz `elf:65660a198`, bez restartu od 18:55:21. **Zgodne z oczekiwaniem.**
+  - Pamięć wewnętrzna, trzy odczyty tego samego obrazu (pierwszy z wcześniejszego uruchomienia):
+
+    | Od startu | `internal_free` | `internal_min_free` | `display_stack_min_free` |
+    |---|---|---|---|
+    | 25 min | 138 759 B | 57 416 B | 3400 B |
+    | 15 h 47 min (w trakcie podlewania) | 135 199 B | 51 644 B | 3280 B |
+    | 25 h 27 min (pół minuty po programie) | 134 651 B | 51 644 B | 3280 B |
+
+    Przez ostatnie 9 h 40 min `internal_free` spadło o 548 B, a najniższy poziom i stos wyświetlacza się nie zmieniły. Nie widać wycieku.
+    `alloc_failures` 0, `heap_free` 8 480 759 B.
+  - Pięć programów z harmonogramu tego dnia zakończonych kodem `completed`, bez nowych alarmów i luk w historii serwera.
+  - RS485 89 877 z 89 877 zapytań. Liczniki błędów przekaźników, sygnalizacji i historii 0, Wi-Fi `reconnects` 0, RSSI -46 dBm.
+  - MQTT: `connects` nadal 2, więc od rana bez ponownych połączeń; 114 nowych zdarzeń i tyle samo opublikowanych.
+  - Ciśnienie (baza serwera, bez manometru): napompowane o 11:57 do 4,9 bar i stałe do 17:18, o 17:19 spadek do 4,28 bar w ciągu minuty,
+    potem stałe do 20:22. Przed pompowaniem właściciel doszczelnił układ, a o 17:19 upuścił trochę powietrza. Wcześniejszy
+    powolny ubytek był więc nieszczelnością układu próbnego, nie błędem czujnika ani odczytu.
+- Nieopisane: `display.errors` (jest w `GET display`, nie ma go w diagnostyce ani na stronie panelu), obrót, jasność nocna, ekran
+  wsiąkania. Niewykonany: punkt 6 (zwarcia).
+- **HIL-39 zamknięty jako zaliczony decyzją właściciela, 2026-12-23**, z pominięciem punktu 6. Zachowanie przy zwarciu SDA lub SCL
+  w trakcie podlewania nie jest więc sprawdzone na płytce; za brakiem wpływu na przekaźniki przemawia osobna magistrala i próba z odłączonym SDA.

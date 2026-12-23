@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 480" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Podłączenie wyświetlacza OLED do listwy pinów</title>
+<rect width="830" height="480" fill="#ffffff"/>
+<rect x="64" y="14" width="350" height="78" rx="8" fill="#e3edf5" stroke="#5b7a94"/>
+<text x="80" y="38" font-weight="bold" fill="#22313d">Moduł OLED od tyłu (od strony pinów)</text>
+<text x="280" y="68" text-anchor="middle" font-weight="bold" fill="#22313d">GND</text>
+<text x="172" y="68" text-anchor="middle" font-weight="bold" fill="#22313d">SCK</text>
+<text x="118" y="68" text-anchor="middle" font-weight="bold" fill="#22313d">SDA</text>
+<text x="226" y="68" text-anchor="middle" font-weight="bold" fill="#22313d">VCC</text>
+<rect x="20" y="196" width="790" height="196" rx="10" fill="#1f2a30"/>
+<rect x="34" y="206" width="516" height="30" rx="4" fill="#3f8f5b"/><text x="456" y="226" text-anchor="middle" fill="#ffffff">zielone złącza śrubowe</text>
+<path d="M280 82 V112 L280 176 V284" fill="none" stroke="#ffffff" stroke-width="8"/><path d="M280 82 V112 L280 176 V284" fill="none" stroke="#90a4ae" stroke-width="5"/><circle cx="280" cy="82" r="6" fill="#90a4ae"/>
+<path d="M172 82 V112 L118 176 V284" fill="none" stroke="#ffffff" stroke-width="8"/><path d="M172 82 V112 L118 176 V284" fill="none" stroke="#e6a700" stroke-width="5"/><circle cx="172" cy="82" r="6" fill="#e6a700"/>
+<path d="M118 82 V112 L172 176 V284" fill="none" stroke="#ffffff" stroke-width="8"/><path d="M118 82 V112 L172 176 V284" fill="none" stroke="#2f7fd6" stroke-width="5"/><circle cx="118" cy="82" r="6" fill="#2f7fd6"/>
+<path d="M226 82 V112 L334 176 V284" fill="none" stroke="#ffffff" stroke-width="8"/><path d="M226 82 V112 L334 176 V284" fill="none" stroke="#e04545" stroke-width="5"/><circle cx="226" cy="82" r="6" fill="#e04545"/>
+<rect x="52" y="272" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="64" y="262" text-anchor="middle" fill="#b8c4ca">3</text>
+<rect x="52" y="320" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="64" y="366" text-anchor="middle" fill="#b8c4ca">48</text>
+<rect x="106" y="272" width="24" height="24" rx="3" fill="#e6a700" stroke="#ffffff" stroke-width="2"/>
+<text x="109" y="262" text-anchor="end" fill="#ffffff" font-weight="bold">2</text>
+<rect x="106" y="320" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="118" y="366" text-anchor="middle" fill="#b8c4ca">47</text>
+<rect x="160" y="272" width="24" height="24" rx="3" fill="#2f7fd6" stroke="#ffffff" stroke-width="2"/>
+<text x="163" y="262" text-anchor="end" fill="#ffffff" font-weight="bold">1</text>
+<rect x="160" y="320" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="172" y="366" text-anchor="middle" fill="#b8c4ca">45</text>
+<rect x="214" y="272" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="226" y="262" text-anchor="middle" fill="#b8c4ca">0</text>
+<rect x="214" y="320" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="226" y="366" text-anchor="middle" fill="#b8c4ca">21</text>
+<rect x="268" y="272" width="24" height="24" rx="3" fill="#90a4ae" stroke="#ffffff" stroke-width="2"/>
+<text x="271" y="262" text-anchor="end" fill="#ffffff" font-weight="bold">G</text>
+<rect x="268" y="320" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="280" y="366" text-anchor="middle" fill="#b8c4ca">G</text>
+<rect x="322" y="272" width="24" height="24" rx="3" fill="#e04545" stroke="#ffffff" stroke-width="2"/>
+<text x="325" y="262" text-anchor="end" fill="#ffffff" font-weight="bold">3V3</text>
+<rect x="322" y="320" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="334" y="366" text-anchor="middle" fill="#b8c4ca">3V3</text>
+<rect x="376" y="272" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="388" y="262" text-anchor="middle" fill="#b8c4ca">Rx</text>
+<rect x="376" y="320" width="24" height="24" rx="3" fill="#5a2a2a"/>
+<text x="388" y="366" text-anchor="middle" fill="#ff9e9e">SDA</text>
+<rect x="430" y="272" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="442" y="262" text-anchor="middle" fill="#b8c4ca">Tx</text>
+<rect x="430" y="320" width="24" height="24" rx="3" fill="#5a2a2a"/>
+<text x="442" y="366" text-anchor="middle" fill="#ff9e9e">SCL</text>
+<rect x="484" y="272" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="496" y="262" text-anchor="middle" fill="#b8c4ca">G</text>
+<rect x="484" y="320" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="496" y="366" text-anchor="middle" fill="#b8c4ca">G</text>
+<rect x="538" y="272" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="550" y="262" text-anchor="middle" fill="#b8c4ca">3V3</text>
+<rect x="538" y="320" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="550" y="366" text-anchor="middle" fill="#b8c4ca">3V3</text>
+<rect x="592" y="272" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="604" y="262" text-anchor="middle" fill="#b8c4ca">DN</text>
+<rect x="592" y="320" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="604" y="366" text-anchor="middle" fill="#b8c4ca">G</text>
+<rect x="646" y="272" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="658" y="262" text-anchor="middle" fill="#b8c4ca">DP</text>
+<rect x="646" y="320" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="658" y="366" text-anchor="middle" fill="#b8c4ca">G</text>
+<rect x="700" y="272" width="24" height="24" rx="3" fill="#55636b"/>
+<text x="712" y="262" text-anchor="middle" fill="#b8c4ca">G</text>
+<rect x="700" y="320" width="24" height="24" rx="3" fill="#5a2a2a"/>
+<text x="712" y="366" text-anchor="middle" fill="#ff9e9e">5V</text>
+<rect x="754" y="272" width="24" height="24" rx="3" fill="#5a2a2a"/>
+<text x="766" y="262" text-anchor="middle" fill="#ff9e9e">Vbus</text>
+<rect x="754" y="320" width="24" height="24" rx="3" fill="#5a2a2a"/>
+<text x="766" y="366" text-anchor="middle" fill="#ff9e9e">5V</text>
+<text x="20" y="418" fill="#22313d">Płytka ustawiona zielonymi złączami do góry. Rząd bliżej złączy, piny liczone od lewej:</text>
+<text x="20" y="440" font-weight="bold" fill="#22313d">2. = SCK,  3. = SDA,  5. = GND,  6. = VCC</text>
+<text x="20" y="466" fill="#b02a2a">Nie podłączaj do 5V, Vbus ani do pinów opisanych SDA i SCL (to magistrala przekaźników).</text></svg>

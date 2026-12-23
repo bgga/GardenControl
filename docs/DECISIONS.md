@@ -716,7 +716,7 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 ## ADR-061 — Wyświetlacz OLED przy sterowniku (2026-12-21)
 
 - Stan: projekt przyjęty przez właściciela; zaimplementowany 2026-12-22 w `0.6.0-rc.9`, sprawdzony na hoście i w symulatorze.
-  **UNVERIFIED_HARDWARE** do HIL-39.
+  Na płytce od 2026-12-22 (`0.6.0-rc.11`); HIL-39 zamknięty decyzją właściciela 2026-12-23, bez próby zwarcia SDA/SCL.
 - Kontekst: właściciel chce widzieć stan sterownika bez telefonu. Moduł 1,3″ 128×64 I2C, według opisu aukcji SH1106, w osobnej obudowie
   blisko sterownika.
 - Decyzja, sprzęt:

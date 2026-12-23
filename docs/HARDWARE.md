@@ -20,7 +20,7 @@ Dane z konfiguracji ESPHome są punktem startowym, nie gwarancją dla każdego P
 
 ### Listwa pinów 2×14
 Odczytana z nadruku na [zdjęciu producenta](https://www.waveshare.com/w/upload/4/45/ESP32-S3-ETH-8DI-8RO-details-inter.jpg), wersja PoE.
-**Do porównania z płytką właściciela.** Dokumentacja producenta nie podaje opisu listwy ani dopuszczalnego prądu.
+Nadruk na płytce właściciela jest taki sam (zdjęcie, 2026-12-22). Dokumentacja producenta nie podaje opisu listwy ani dopuszczalnego prądu.
 
 ```
 5V    5V  G   G   3V3  G  SCL  SDA  3V3  G   21  45  47  48
@@ -31,7 +31,11 @@ Vbus  G   DP  DN  3V3  G  Tx   Rx   3V3  G   0   1   2   3
 - Nie używać: SCL/SDA (GPIO41/42, przekaźniki i RTC), 0 (BOOT), 45/47/48 (karta microSD), DP/DN (USB).
 
 ### Wyświetlacz OLED (od 0.6.0, ADR-061)
-**UNVERIFIED_HARDWARE:** układ i opis listwy nie były jeszcze sprawdzone na płytce (HIL-39).
+Instrukcja ze schematem, ekranami i obudową: [OLED.md](OLED.md).
+
+Opis listwy zgodny z nadrukiem na płytce, wyświetlacz działa w tym podłączeniu; HIL-39 zamknięty 2026-12-23, bez próby zwarcia przewodów.
+Moduł właściciela: 1,3 cala, „1.30"IIC Ver: 3.1”, taśma GME12864-77, piny od 1 do 4: GND, VCC, SCK, SDA. Układ nieoznaczony na płytce modułu;
+działa z ustawieniem SH1106.
 
 | Moduł OLED | Listwa płytki | Uwagi |
 |---|---|---|

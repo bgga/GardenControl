@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
-## [0.6.0-rc.4] — nieopublikowana
+## [0.6.0-rc.4] — 2026-12-23 — pre-release
 
 Reszta poprawek serwera po audycie ([raport](../docs/AUDIT_0.6.0-rc.6.md), etapy 3–6). Baza zostaje w schemacie 4.
 
@@ -40,7 +40,7 @@ Reszta poprawek serwera po audycie ([raport](../docs/AUDIT_0.6.0-rc.6.md), etapy
 - Reguły dołączonego brokera obejmują encje czujników (S-10). Sprawdzone na Mosquitto 2.0.23. Działają po restarcie brokera.
 - `GC_BACKUP_KEEP`, `GC_SYNC_PERIOD_S` i `GC_RELEASES_REPO` z `.env` działają w Dockerze (S-26).
 
-## [0.6.0-rc.3] — nieopublikowana
+## [0.6.0-rc.3] — niewydana osobno, zmiany są w 0.6.0-rc.4
 
 Poprawki po audycie całego projektu ([raport](../docs/AUDIT_0.6.0-rc.6.md)). Baza zostaje w schemacie 4, firmware bez wymagań.
 
