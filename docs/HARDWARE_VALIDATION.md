@@ -889,7 +889,7 @@ Podłączył i uruchomił właściciel („działa”, zdjęcie z 17:35), moduł
   - RS485 89 877 z 89 877 zapytań. Liczniki błędów przekaźników, sygnalizacji i historii 0, Wi-Fi `reconnects` 0, RSSI -46 dBm.
   - MQTT: `connects` nadal 2, więc od rana bez ponownych połączeń; 114 nowych zdarzeń i tyle samo opublikowanych.
   - Ciśnienie (baza serwera, bez manometru): napompowane o 11:57 do 4,9 bar i stałe do 17:18, o 17:19 spadek do 4,28 bar w ciągu minuty,
-    potem stałe do 20:22. Powolnego ubytku z wcześniejszych prób tym razem nie ma. Przyczyna skoku o 17:19 nieznana; o 17:19:16 zwolniono
-    też wejście deszczu DI2.
+    potem stałe do 20:22. Przed pompowaniem właściciel doszczelnił układ, a o 17:19 upuścił trochę powietrza. Wcześniejszy
+    powolny ubytek był więc nieszczelnością układu próbnego, nie błędem czujnika ani odczytu.
 - Nieopisane: `display.errors` (jest w `GET display`, nie ma go w diagnostyce ani na stronie panelu), obrót, jasność nocna, ekran
   wsiąkania. Niewykonany: punkt 6 (zwarcia).
