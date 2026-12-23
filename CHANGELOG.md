@@ -7,7 +7,9 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
-Wersja w `VERSION`: 0.6.0-rc.11 (połączone rc.8, rc.9 i rc.10), jeszcze niewydana. 0.6.0-rc.6 nie wyszła, jej zmiany są niżej. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
+## [0.6.0-rc.11] — 2026-12-23 — pre-release, UNVERIFIED_HARDWARE
+
+Zawiera też zmiany z rc.6–rc.10, które nie wyszły osobno. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
 Nowe testy HIL-38 i HIL-39 są wymagane od 0.6.0.
 
 ### Dodane
