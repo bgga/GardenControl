@@ -870,5 +870,7 @@ Podłączył i uruchomił właściciel („działa”, zdjęcie z 17:35), moduł
     serwer nie zgłosił `device_offline`.
   - `display.errors` nadal nieodczytane: nie ma go w `GET diagnostics`.
   - Ciśnienie w nocy (baza serwera, bez manometru): najwyżej 5,67 bar o 01:57, potem spadek o ok. 0,09 bar/min do 0,57 bar o 02:52 i zero
-    od 02:53. Przyczyna spadku nieznana.
+    od 02:53. Układ pompował i na koniec spuścił właściciel. Sam spadek powtarza się w każdej próbie: 12 wcześniejszych od 2026-12-19
+    do 2026-12-22 dało 0,11–0,16 bar/min, więc ostatnia była najwolniejsza. Wskazuje to na nieszczelność układu próbnego; miejsce
+    nieustalone, próby szczelności nie było.
 - Nieopisane: `display.errors`, obrót, jasność nocna, ekran wsiąkania. Niewykonane: punkty 6 (zwarcia) i 7 (doba pracy).
