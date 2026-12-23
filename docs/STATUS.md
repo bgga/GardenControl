@@ -327,11 +327,11 @@ Stan 2026-12-21, `0.6.0-rc.7` na płytce, HIL-35, HIL-36 i HIL-38 zamknięte:
 4. Obserwacja `internal_min_free` przy dłuższej pracy 0.5.0 (86 636 B po pierwszym programie, 2026-12-19) i 0.6.0 (77 916 B w rc.1, 71 120 B w rc.3, 69 628 B w rc.5 po 20 min,
    66 780 B po 14 h 16 min). W rc.7 po 21 h 43 min 69 468 B (2026-12-22): nie widać powolnego
    wycieku. W rc.11 z wyświetlaczem 57 416 B po 25 min (`internal_free` 138 759 B)
-   i 51 644 B po 15 h 47 min (135 199 B, w trakcie podlewania); następny odczyt po dobie, 2026-12-23 po 18:55, w spoczynku.
+   i 51 644 B po 15 h 47 min (135 199 B). Po 25 h 27 min nadal 51 644 B (134 651 B, 2026-12-23): nie widać wycieku.
 5. **Próba z wodą:** dopiero po niezależnym odcięciu zasilania zaworów (ADR-031) i sprawdzeniu instalacji, jedna sekcja
    pod nadzorem.
-6. **Wyświetlacz OLED (ADR-061):** działa na płytce z 0.6.0-rc.11 (2026-12-22). HIL-39: przycisk i odłączenie SDA zgodne;
-   zostaje doba pracy z diagnostyką od 2026-12-22, 18:55 (punkt 7; po 15 h 47 min bez restartu i błędów), potem zwarcia SDA/SCL (punkt 6).
+6. **Wyświetlacz OLED (ADR-061):** działa na płytce z 0.6.0-rc.11 (2026-12-22). HIL-39: przycisk, odłączenie SDA i doba pracy
+   (25 h 27 min, 2026-12-23) zgodne; zostają zwarcia SDA/SCL (punkt 6) i odczyt `display.errors` z `GET display`.
 
 Backlog: przepływomierz impulsowy na wejściu DI (pomiar wody zamiast wydatku nominalnego, przepływ przy zamkniętych
 zaworach jako znak wycieku; czujnik zamówiony przez właściciela, prace po jego dostawie), zawieszenie harmonogramu do daty
