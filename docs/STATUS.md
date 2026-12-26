@@ -1160,7 +1160,8 @@ i czytelne błędy (rc.10); tabela `FIELDS` ma też pola `display.*`. To ta wers
 - Kod bez zmian od `v0.6.0-rc.11` i `server-v0.6.0-rc.4`; nowe są tylko numery wersji, dokumentacja i status sprzętu.
 - **Status sprzętu (ADR-051):** raport [`hil-reports/0.6.0-rc.11.json`](hil-reports/0.6.0-rc.11.json) daje w obrazie 0.6.0 `HIL_VALIDATED`.
 - **Na płytce rc.11:** 74 h 50 min bez restartu, potem dwie przerwy, po drugiej `brownout`
-  ([HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md), rozdz. 5). Przyczyna nieznana.
+  ([HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md), rozdz. 5). Przyczyna: za niski limit prądu
+  ustawiony na zasilaczu właściciela, nie sterownik.
 - **Symulator:** STOP w trakcie wyszukiwania modułów RS485, 5 z 5 prób zgodnie z oczekiwaniem.
 - **Testy (2026-12-26, tryb ścisły):** `gc_tests` 301/301 zwykle, pod ASan+UBSan i TSan; symulacje awarii, MQTT i czujniki E2E PASS; pytest 160;
   UI serwera 56; lint dokumentów i Pythona PASS. E2E serwera: pierwszy przebieg z jednym błędem w teście, a nie w serwerze (historia czujnika na

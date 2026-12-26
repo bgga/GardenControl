@@ -903,7 +903,8 @@ bajtowo identyczny z wydaniem `v0.6.0-rc.11`.
   z harmonogramu: 13 `completed`, jeden przerwany po 60 s deszczu (2026-12-25 10:18:36), dwa następne pominięte z powodu deszczu.
   Bez nowych alarmów poza `time_invalid` przy starcie (brak baterii RTC).
 - **Dwie przerwy:** 2026-12-25 od 21:46 do 00:58 i 2026-12-26 od 11:36 do 11:54. Po drugiej alarm `reset_abnormal` z kodem `brownout`,
-  po pierwszej tylko `time_invalid`. Przyczyna niepodana przez właściciela. Po obu programy szły dalej według harmonogramu,
+  po pierwszej tylko `time_invalid`. Przyczyna `brownout` (właściciel): na zasilaczu laboratoryjnym było w międzyczasie inne urządzenie,
+  a po ponownym podłączeniu sterownika został za niski limit prądu. To nie usterka sterownika ani firmware. Po obu programy szły dalej według harmonogramu,
   a odczyty czujnika wróciły same. Nie wiadomo, czy moduł RS485 też stracił wtedy zasilanie, więc nie liczy się to jako punkt 5 ani 8
   testu HIL-34.
 - **STOP w trakcie wyszukiwania (HIL-34, punkt 6), tylko symulator:** wyszukiwanie 1–247, w jego trakcie 5 razy start sekcji i STOP.
