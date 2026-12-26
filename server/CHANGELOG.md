@@ -6,6 +6,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-27
+
+Kod taki sam jak w 0.6.0-rc.4; zmienił się tylko numer wersji. Czujniki wymagają firmware 0.6.0, reszta działa też z 0.5.0.
+
+### Najważniejsze zmiany od 0.5.0
+Szczegóły w sekcjach 0.6.0-rc.1…rc.4 niżej.
+- **Czujniki 4–20 mA:** odczyt na żywo, historia, wykresy i zestawienie według sekcji, alarmy, edycja z serwera (ADR-055, ADR-057).
+- **STOP jest wysyłany zawsze**, także gdy serwer pokazuje sterownik jako offline.
+- **Aktualizacja firmware:** serwer pokazuje wynik, a starsza wersja wymaga osobnego potwierdzenia (ADR-058).
+- **Konfiguracja:** konflikt z porównaniem wersji zamiast utraty zmian (ADR-060).
+- Poprawki po audycie całego projektu ([raport](../docs/AUDIT_0.6.0-rc.6.md)).
+
+### Uwaga przy aktualizacji
+- Baza z 0.5.0 przechodzi na schemat 4 i nie otworzy się w starszym serwerze. Przed aktualizacją zrób kopię (Ustawienia → Kopie).
+
 ## [0.6.0-rc.4] — 2026-12-23 — pre-release
 
 Reszta poprawek serwera po audycie ([raport](../docs/AUDIT_0.6.0-rc.6.md), etapy 3–6). Baza zostaje w schemacie 4.

@@ -217,6 +217,7 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 
 | Wersja | Gdzie | Status |
 |---|---|---|
+| 0.6.0 | tag `v0.6.0`, *pre-release* do Promote | kod jak w 0.6.0-rc.11: RS485 i czujniki 4–20 mA, wyświetlacz OLED, deszcz przerywa program; stabilna po sprawdzeniu obrazu na płytce i własnym raporcie HIL. Panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.6.0-rc.11)”; prób z odłączaniem przewodów RS485 nie wykonano (ADR-062) |
 | 0.5.0 | tag `v0.5.0`, wydanie *Latest* | **stabilna** — Promote 2026-12-19 ([raport](docs/hil-reports/0.5.0.json): testy na wersjach 0.5.0-rc, obraz sterownika sprawdzony na płytce), bez prób z wodą; panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.5.0-rc.7)” (ADR-051) |
 | 0.5.0-rc.7 | tag `v0.5.0-rc.7`, *pre-release* | zastąpiona przez 0.5.0 — panel sterownika w stylu serwera (ADR-049); na płytce HIL-28…30 pass, ponad 37 h pracy bez restartu |
 | 0.5.0-rc.6 | tag `v0.5.0-rc.6`, *pre-release* | zastąpiona przez 0.5.0-rc.7 — reguły dni podlewania, okres w roku, korekta miesięczna i sekcji (ADR-047/048); na płytce HIL-33 pass |
@@ -232,7 +233,7 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 | 0.4.0-rc.1, 0.3.0-rc.1, 0.2.0 | tagi | wersje pośrednie z testów na płytce, zastąpione |
 
 Tabela dotyczy firmware. GardenControl Server ma od 0.5.0 osobne wersje i wydania (`server/VERSION`, tagi
-`server-vX.Y.Z`, [server/CHANGELOG.md](server/CHANGELOG.md), ADR-038); `master` zawiera serwer 0.5.0.
+`server-vX.Y.Z`, [server/CHANGELOG.md](server/CHANGELOG.md), ADR-038); `master` zawiera serwer 0.6.0.
 
 Bieżący stan, wyniki testów i ryzyka: [docs/STATUS.md](docs/STATUS.md). Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 Zmiany: [CHANGELOG.md](CHANGELOG.md).
