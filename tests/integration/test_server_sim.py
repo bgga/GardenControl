@@ -263,7 +263,8 @@ async def main(sim_bin: str) -> int:
         al = [(a["code"], a["detail"]) for a in (await sget("alarms"))["alarms"] if a["code"] == "sensor_low"]
         check(al == [("sensor_low", "#2 Beds soil")], f"the alarm names the sensor: {al}")
         h = await sget("devices/gc-simit2/sensors/2/history")
-        check(h["unit"] == "% VWC" and h["points"] and 20 <= h["points"][-1][2] and h["points"][-1][3] == 50, f"history of the probe: {h['points'][-1:]}")
+        pts = h["points"]  # 5 min steps: 50 and 20 may fall into two of them
+        check(h["unit"] == "% VWC" and bool(pts) and min(x[2] for x in pts) >= 20 and max(x[3] for x in pts) == 50, f"history of the probe: {pts[-2:]}")
         await sims["gc-simit2"].call("POST", "sim/rs485", {"channel": 2, "value": 12000})
 
         # --- commands -----------------------------------------------------------------------------------------

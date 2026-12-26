@@ -745,3 +745,16 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   - Trzy nieudane obrazy z rzędu albo brak odpowiedzi przy starcie dają 30 s przerwy. Zadanie nie jest pilnowane przez watchdog.
   - Czcionka DejaVu Sans Mono zamiast Unifont z makiet, bo Unifont jest na GPL, a projekt na Apache-2.0. Wygląd liter lekko się różni.
   - Sekcja `display` nie jest chroniona sesją hasła, bo wyświetlacz tylko pokazuje stan.
+
+## ADR-062 — HIL-34 i HIL-37 zamknięte bez prób z przewodami (2026-12-26)
+- Kontekst: stabilna 0.6.0 wymaga HIL-34…39. W HIL-34 i HIL-37 zostały próby, które wymagają odłączania przewodów i zasilania modułu,
+  odkładane od 2026-12-19 do docelowego okablowania, oraz STOP w trakcie wyszukiwania modułów.
+- Decyzja właściciela: oba testy dostają `PASS` w wykonanym zakresie, wydanie 0.6.0 wychodzi 2026-12-27.
+- **Niewykonane na płytce:** przerwa w przewodzie A magistrali, przerwany przewód czujnika, zanik zasilania modułu (także przy aktywnym alarmie
+  i po zmianie adresu), STOP w trakcie wyszukiwania, drugi moduł, przetwornik innej wielkości niż ciśnienie.
+- Dlaczego ryzyko jest ograniczone: czujniki i RS485 tylko informują, nie uruchamiają ani nie zatrzymują podlewania (ADR-052, ADR-057), są domyślnie
+  wyłączone i działają w osobnym zadaniu. Utratę łączności z modułem sprawdzono na płytce zmianą prędkości magistrali, a przerwany przewód,
+  utratę modułu i STOP w tych stanach na hoście i w symulatorze.
+- Możliwe skutki: błędny albo spóźniony opis stanu czujnika, moduł pod starym adresem po zaniku zasilania.
+- Konsekwencje: raport HIL i noty wydania 0.6.0 wymieniają niewykonane punkty. Przy docelowej instalacji próby trzeba wykonać, a wynik
+  dopisać w `HARDWARE_VALIDATION.md`.

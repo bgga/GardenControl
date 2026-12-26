@@ -7,6 +7,36 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-27 — stabilna po raporcie HIL 0.6.0 i Promote, do tego czasu pre-release
+
+Kod sterowania, panelu i API jest taki sam jak w 0.6.0-rc.11; zmieniły się numer wersji i status sprzętu. Na płytce rc.11 pracowała prawie
+75 h bez restartu. Bez prób z wodą. Panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.6.0-rc.11)” (ADR-051).
+
+**Ograniczenia:** jak w 0.5.0. W trybie pobierania (HIL-04) i przy awarii magistrali I2C (HIL-07) przekaźnik zostaje włączony, a po płytkim
+spadku napięcia pracujące przekaźniki włączają się na chwilę, zanim firmware wystartuje (HIL-28, ADR-050). Przed podłączeniem zaworów
+obowiązkowe niezależne odcięcie ich zasilania (`docs/SAFETY.md`).
+
+**Nie sprawdzono na płytce (decyzja właściciela, ADR-062):** odłączenie przewodu magistrali RS485 i przewodu czujnika, zanik zasilania modułu,
+STOP w trakcie wyszukiwania modułów, dwa moduły naraz, czujnik inny niż ciśnienia, dokładność przy ciśnieniu innym niż 1,6 bar oraz zwarcie
+przewodów wyświetlacza. Czujniki i wyświetlacz tylko informują i nie sterują podlewaniem.
+
+### Najważniejsze zmiany od 0.5.0
+Szczegóły w sekcjach 0.6.0-rc.1…rc.11 niżej.
+- **RS485 i czujniki 4–20 mA:** moduł Waveshare Analog Input 8CH, wyszukiwanie i automatyczne adresy, ciśnienie, gleba i inne wielkości albo
+  własna skala, alarmy progowe, Home Assistant (ADR-052, 054, 056, 057).
+- **Wyświetlacz OLED** przy sterowniku, domyślnie wyłączony (ADR-061, [OLED.md](docs/OLED.md)).
+- **Deszcz przerywa trwający program z harmonogramu** (ADR-053).
+- **Bezpieczniejsza aktualizacja:** nowa wersja zostaje dopiero po pełnej kontroli po 60 s, inaczej wraca poprzednia (ADR-059).
+- **Panel:** czytelne błędy zapisu z przejściem do pola, wybierak godzin startu, szybsze logowanie.
+- Poprawki firmware po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
+
+### Aktualizacja
+- Rozbrój sterownik i zrób eksport JSON. Przez pierwszą minutę po restarcie nie odłączaj zasilania, bo wróci poprzednia wersja.
+- **Deszcz działa od razu:** jeśli któreś wejście ma funkcję czujnika deszczu, 60 s deszczu kończy trwający program z harmonogramu.
+  Wyłączenie: Konfiguracja → Wejścia.
+- Powrót do 0.5.0: ta wersja nie zna ustawień RS485, czujników i wyświetlacza i pomija je, a przy następnym zapisie konfiguracji przepadną.
+  Wynika to z kodu, na płytce nie próbowano.
+
 ## [0.6.0-rc.11] — 2026-12-23 — pre-release, UNVERIFIED_HARDWARE
 
 Zawiera też zmiany z rc.6–rc.10, które nie wyszły osobno. Poprawki po audycie całego projektu ([raport](docs/AUDIT_0.6.0-rc.6.md)).
