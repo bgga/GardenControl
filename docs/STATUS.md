@@ -328,7 +328,8 @@ Stan 2026-12-27, wydanie stabilne `v0.6.0` na płytce, serwer 0.6.0 na serwerze 
    66 780 B po 14 h 16 min). W rc.7 po 21 h 43 min 69 468 B (2026-12-22): nie widać powolnego
    wycieku. W rc.11 z wyświetlaczem 57 416 B po 25 min (`internal_free` 138 759 B)
    i 51 644 B po 15 h 47 min (135 199 B). Po 25 h 27 min nadal 51 644 B (134 651 B, 2026-12-23): nie widać wycieku.
-   W 0.6.0 45 836 B już po 9 min (136 959 B, 2026-12-27), najniżej w wersjach 0.6.0, przyczyna nieustalona: odczytać ponownie po dobie pracy.
+   W 0.6.0 45 836 B już po 9 min (136 959 B, 2026-12-27), najniżej w wersjach 0.6.0, przyczyna nieustalona.
+   Po 21 h 34 min nadal 45 836 B (134 655 B): jednorazowy dołek po starcie, nie widać wycieku.
 5. **Próba z wodą:** dopiero po niezależnym odcięciu zasilania zaworów (ADR-031) i sprawdzeniu instalacji, jedna sekcja
    pod nadzorem.
 6. **Wyświetlacz OLED (ADR-061):** działa na płytce z 0.6.0-rc.11 (2026-12-22). HIL-39 zamknięty decyzją właściciela 2026-12-23
@@ -1184,4 +1185,6 @@ i czytelne błędy (rc.10); tabela `FIELDS` ma też pola `display.*`. To ta wers
   dopisane ograniczenie z ADR-050 i punkty niesprawdzone na płytce (ADR-062). README i dokumenty wskazują 0.6.0 jako stabilną.
 - **Zależności po wydaniu (gałąź `chore/deps-2026-12-27`, serwer 0.6.1-rc.1):** cztery aktualizacje interfejsu w jednym PR, bo zmieniają ten sam plik
   blokady; jego treść jest sumą zmian z PR-ów #70–#73. `tsc`, vitest i build PASS, podpisy pakietów npm poprawne, `npm audit` 0 podatności.
-- **Dalej:** diagnostyka po dobie pracy (`internal_min_free`).
+- **Diagnostyka po 21 h 34 min pracy 0.6.0:** bez restartu, alarmów i błędów, pięć programów `completed`, `internal_min_free` 45 836 B bez
+  zmian od 9. minuty ([HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md), rozdz. 5).
+- **Dalej:** próby z przewodami i zasilaniem modułu RS485 przy docelowej instalacji (ADR-062).
