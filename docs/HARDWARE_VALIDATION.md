@@ -932,7 +932,23 @@ z bazy serwera, diagnostyka od właściciela.
   adresem 2 online, kanał 1 8,13 mA; Wi-Fi bez ponownych połączeń, RSSI -50 dBm, Ethernet bez kabla.
 - Pamięć: `internal_free` 136 959 B, `internal_min_free` 45 836 B, `display_stack_min_free` 3396 B. Najniższy poziom o 5,8 KB niższy niż
   w rc.11 po 25 h 27 min (51 644 B), przy tym samym kodzie i po 9 min pracy; `internal_free` w spoczynku jest podobne. Przyczyna nieustalona
-  (wygląda na chwilowy dołek), do obserwacji przy dłuższej pracy.
+  (wygląda na chwilowy dołek), do obserwacji przy dłuższej pracy (odczyt po 21 h 34 min niżej).
 - Właściciel: „wszystko wydaje się ok”; bez osobnego opisu przekaźników, diody i wyświetlacza.
 - Commissioning `gardencontrol-commissioning-0.6.0.bin` (SHA-256 `5a651dc6…c9563ab7`): nie uruchomiony na płytce.
 - Raport bramki: `docs/hil-reports/0.6.0.json`; `check_hil_report.py` na pobranych plikach wydania: zaliczony.
+- **Odczyt po 77 638 s (21 h 34 min) od startu, 2026-12-27 ok. 22:42** (diagnostyka od właściciela, zdarzenia z bazy serwera). Ten sam
+  obraz `elf:498143ec7`, bez restartu od 01:07:51.
+  - Pamięć wewnętrzna, ten sam start:
+
+    | Od startu | `internal_free` | `internal_min_free` | `display_stack_min_free` |
+    |---|---|---|---|
+    | 9 min | 136 959 B | 45 836 B | 3396 B |
+    | 21 h 34 min (w spoczynku) | 134 655 B | 45 836 B | 3268 B |
+
+    Najniższy poziom nie zmienił się od 9. minuty, więc był to jednorazowy dołek z pierwszych minut; przyczyna nadal nieustalona.
+    `internal_free` jest takie jak w rc.11 po 25 h 27 min (134 651 B). Nie widać wycieku. `alloc_failures` 0,
+    `heap_free` 8 480 459 B, `rs485_stack_min_free` 2528 B.
+  - Pięć programów z harmonogramu (01:11, 10:00, 12:00, 18:30, 20:04): wszystkie `completed`, 55 przebiegów sekcji, 7165 s z 7165 s planu.
+    Bez alarmów. Jedyna luka w numeracji historii to przeskok o 128 przy starcie.
+  - RS485 76 125 z 76 125 zapytań. MQTT `connects` 1, bez strat. Wi-Fi `reconnects` 0, RSSI -50 dBm, Ethernet bez kabla.
+    Liczniki błędów przekaźników, sygnalizacji i historii 0.
