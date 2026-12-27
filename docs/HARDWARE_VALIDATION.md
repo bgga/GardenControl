@@ -911,3 +911,27 @@ bajtowo identyczny z wydaniem `v0.6.0-rc.11`.
   Za każdym razem wyjścia wyłączone, sterownik rozbrojony, `latency_ms` 0, wyszukiwanie trwało dalej. Na płytce nie wykonano.
 - **HIL-34 i HIL-37 zamknięte jako zaliczone decyzją właściciela** w zakresie z tabeli (ADR-062). Niewykonane próby z przewodami i zasilaniem
   modułu do zrobienia przy docelowej instalacji.
+
+### Kontrola obrazów wydania `v0.6.0` — 2026-12-27
+
+Obrazy z wydania GitHub `v0.6.0` (pre-release, commit `18c7244`): pliki zgodne z `SHA256SUMS`, atestacja pochodzenia z `release.yml`
+poprawna, oba obrazy bajtowo identyczne z lokalnym buildem kontrolnym, `sdkconfig` bez `CONFIG_GC_BENCH_FAULT_INJECT` i bez
+`CONFIG_GC_MODBUS_ENABLE`. Względem 0.6.0-rc.11 zmieniły się numer wersji i status sprzętu (ADR-051). Zawory odłączone; czasy i zdarzenia
+z bazy serwera, diagnostyka od właściciela.
+
+- Aktualizacja rc.11 → 0.6.0 przez serwer przy połączonym MQTT: STOP i rozbrojenie 01:07:02, `ota_started` 01:07:37 (1 362 400 B),
+  `ota_applied` 01:07:49, `boot sw` 01:07:51 (wyjścia wyłączone), `ota_confirmed` 01:08:52, bez `task_wdt`.
+- Sterownik `gardencontrol-controller-0.6.0.bin` (SHA-256 `cb95efd5…76e4debb`): `fw_version` 0.6.0, `build` `elf:498143ec7` zgodny
+  z hashem ELF obrazu wydania, `ota_0`, `pending_verify` false, `hw_status` `HIL_VALIDATED`, `hil_report` 0.6.0-rc.11.
+- Uzbrojenie z panelu, sekcja 1 ręcznie, STOP po 10 s: sekcja wyłączona i sterownik rozbrojony w tej samej sekundzie.
+- Program 1 z harmonogramu, 01:11:00–01:16:55: sekcje 1, 8, 2, 4, 6, 3 po 55 s, przerwy 5 s, `completed`. Wszystkie zdarzenia przez MQTT
+  z opóźnieniem 0 s.
+- Diagnostyka po programie (566 s od startu): `alloc_failures`, `tca9554_errors`, `signal_errors`, `write_errors`, `torn_records`,
+  `dropped` 0; MQTT `connects` 1, `outbox_deleted`, `publish_lost`, `publish_failures`, `event_gaps` 0; RS485 557 z 557 zapytań, moduł pod
+  adresem 2 online, kanał 1 8,13 mA; Wi-Fi bez ponownych połączeń, RSSI -50 dBm, Ethernet bez kabla.
+- Pamięć: `internal_free` 136 959 B, `internal_min_free` 45 836 B, `display_stack_min_free` 3396 B. Najniższy poziom o 5,8 KB niższy niż
+  w rc.11 po 25 h 27 min (51 644 B), przy tym samym kodzie i po 9 min pracy; `internal_free` w spoczynku jest podobne. Przyczyna nieustalona
+  (wygląda na chwilowy dołek), do obserwacji przy dłuższej pracy.
+- Właściciel: „wszystko wydaje się ok”; bez osobnego opisu przekaźników, diody i wyświetlacza.
+- Commissioning `gardencontrol-commissioning-0.6.0.bin` (SHA-256 `5a651dc6…c9563ab7`): nie uruchomiony na płytce.
+- Raport bramki: `docs/hil-reports/0.6.0.json`; `check_hil_report.py` na pobranych plikach wydania: zaliczony.
