@@ -1,7 +1,7 @@
 # Prompt na sesje z płytką
 
-> **Stan 2026-12-19:** sesje stołowe 1–3 wykonane (kroki 1–5 poniżej, wyniki w `docs/HARDWARE_VALIDATION.md`
-> rozdz. 5), bramka HIL zaliczona dla 0.4.0, 0.4.1 i 0.5.0 (wydania stabilne). Na płytce działa sterownik 0.5.0, bez zaworów. Płytka jest podłączona do komputera właściciela z Windows 11,
+> **Stan 2026-12-27:** sesje stołowe 1–3 wykonane (kroki 1–5 poniżej, wyniki w `docs/HARDWARE_VALIDATION.md`
+> rozdz. 5), bramka HIL zaliczona dla 0.4.0, 0.4.1, 0.5.0 i 0.6.0 (wydania stabilne). Na płytce działa sterownik 0.6.0, bez zaworów. Płytka jest podłączona do komputera właściciela z Windows 11,
 > nie do serwera: polecenia wykonuje właściciel (PowerShell, `docs/FIRST_FLASH.md`), a wyniki wkleja do sesji.
 > Aktualizacje wgrywa panel albo serwer, bez USB. Kolejna sesja zaczyna od „Następne kroki” w `docs/STATUS.md`. Przed każdym wgrywaniem: STOP i odcięcie
 > zasilania zaworów (ADR-031).

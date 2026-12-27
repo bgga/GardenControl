@@ -5,7 +5,7 @@ Dostępny od firmware 0.6.0, domyślnie wyłączony.
 
 ![Przykładowe ekrany: podlewanie, alarm, następny start, czujnik z wykresem, zegar, informacje](images/oled/overview.png)
 
-> **Stan (2026-12-23):** działa na płytce z firmware 0.6.0-rc.11 i modułem 1,3″ (SH1106), ponad dobę bez błędów. Test HIL-39 zamknięty
+> **Stan (2026-12-27):** w wydaniu stabilnym 0.6.0. Na płytce z modułem 1,3″ (SH1106) i firmware 0.6.0-rc.11 działał ponad dobę bez błędów. Test HIL-39 zamknięty
 > decyzją właściciela; zwarć na przewodzie nie sprawdzono ([wyniki](HARDWARE_VALIDATION.md)).
 
 - **Tylko pokazuje stan** i niczym nie steruje. Awaria lub odłączenie wyświetlacza nie wpływa na podlewanie, STOP ani harmonogram.

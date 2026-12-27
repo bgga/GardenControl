@@ -36,14 +36,14 @@ Nie zaczynaj P2 przed stabilizacją P0. Realizuj P1 małymi fragmentami; nie blo
 | H18 | RS485: moduł wejść analogowych Waveshare 25821 i czujnik ciśnienia 0–16 bar, 4–20 mA — decyzja właściciela 2026-12-19 | ADR, testy hosta, symulator, panel, sprawdzenie RS485 na płytce; HIL-34, HIL-36 | etap 1 (magistrala, wykrywanie, zakładka; ADR-052) zaimplementowany 2026-12-19, na płytce moduł wykryty i odczytywany, HIL-34 zamknięty 2026-12-26 (ADR-062); etap 2: odczyt ciśnienia w barach (ADR-054, 0.6.0-rc.3) zaimplementowany 2026-12-19, HIL-36 zamknięty 2026-12-21; etap 3: historia z pracującą sekcją i wykresy w serwerze (ADR-055, serwer 0.6.0-rc.1) zaimplementowane 2026-12-19; etap 4: dowolny liniowy czujnik 4–20 mA, alarmy progowe, MQTT/Home Assistant, edycja z serwera (ADR-057, 0.6.0-rc.5, serwer 0.6.0-rc.2) zaimplementowany 2026-12-19, HIL-37 zamknięty 2026-12-26 bez prób z przewodami (ADR-062) |
 | H19 | Wyświetlacz OLED (ADR-061) | testy hosta, symulator, panel, build ESP32-S3 bez ostrzeżeń, HIL-39 | zaimplementowane (0.6.0-rc.9), działa na płytce (0.6.0-rc.11); HIL-39 zamknięty decyzją właściciela 2026-12-23, bez próby zwarcia przewodów |
 | H19 | Deszcz przerywa trwający program z harmonogramu (dziś blokuje tylko start) — uzgodnione 2026-12-17 | ADR, testy hosta, symulator, próba na płytce; HIL-35 | zaimplementowane 2026-12-19 (sesja 31, ADR-053, 0.6.0-rc.2), HIL-35 pass 2026-12-21 |
-| H20 | Wydanie stabilne 0.6.0 firmware i serwera | HIL-34…39, kontrola obrazu wydania na płytce, raport HIL, Promote | w toku: testy zamknięte 2026-12-26 (sesja 39), wydanie zaplanowane na 2026-12-27 |
+| H20 | Wydanie stabilne 0.6.0 firmware i serwera | HIL-34…39, kontrola obrazu wydania na płytce, raport HIL, Promote | ukończona 2026-12-27 (sesja 40): `v0.6.0` i `server-v0.6.0`; HIL-34 i HIL-37 zamknięte bez prób z przewodami (ADR-062) |
 
 Serwer nie przesuwa bramek bezpieczeństwa: wydanie bez własnego raportu HIL pozostaje UNVERIFIED_HARDWARE niezależnie od stanu serwera.
 
 ## Po dostawie
 
-Stan 2026-12-19: kroki 1–3 wykonane w sesjach stołowych 1–3 (wyniki: `HARDWARE_VALIDATION.md` rozdz. 5; MQTT na
-brokerze produkcyjnym za zgodą właściciela), bramka HIL zaliczona dla 0.4.0, 0.4.1 i 0.5.0. Przed krokiem 4: niezależne
+Stan 2026-12-27: kroki 1–3 wykonane w sesjach stołowych 1–3 (wyniki: `HARDWARE_VALIDATION.md` rozdz. 5; MQTT na
+brokerze produkcyjnym za zgodą właściciela), bramka HIL zaliczona dla 0.4.0, 0.4.1, 0.5.0 i 0.6.0. Przed krokiem 4: niezależne
 odcięcie zasilania zaworów (ADR-031); Modbus (HIL-13) poza zakresem wersji stabilnej (ADR-035), bateria RTC
 opcjonalna (bez niej czas po zaniku zasilania czeka na SNTP).
 

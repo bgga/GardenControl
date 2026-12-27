@@ -7,7 +7,7 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
-## [0.6.0] — 2026-12-27 — stabilna po raporcie HIL 0.6.0 i Promote, do tego czasu pre-release
+## [0.6.0] — 2026-12-27 — wydanie stabilne (raport HIL 0.6.0, Promote 2026-12-27)
 
 Kod sterowania, panelu i API jest taki sam jak w 0.6.0-rc.11; zmieniły się numer wersji i status sprzętu. Na płytce rc.11 pracowała prawie
 75 h bez restartu. Bez prób z wodą. Panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.6.0-rc.11)” (ADR-051).
