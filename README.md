@@ -9,29 +9,31 @@ Lokalny, autonomiczny sterownik nawadniania ogrodu na płytce **Waveshare ESP32-
 - opcjonalny **GardenControl Server** do zarządzania wieloma sterownikami z jednego miejsca.
 
 [![Licencja: Apache-2.0](https://img.shields.io/badge/licencja-Apache--2.0-blue)](LICENSE)
-[![Sprzęt: HIL 0.5.0](https://img.shields.io/badge/sprz%C4%99t-HIL%200.5.0%20zaliczony-green)](docs/hil-reports/0.5.0.json)
+[![Sprzęt: HIL 0.6.0](https://img.shields.io/badge/sprz%C4%99t-HIL%200.6.0%20zaliczony-green)](docs/hil-reports/0.6.0.json)
 [![ESP-IDF v5.5.6](https://img.shields.io/badge/ESP--IDF-v5.5.6-red)](https://github.com/espressif/esp-idf/tree/v5.5.6)
 [![CI](https://github.com/bgga/GardenControl/actions/workflows/ci.yml/badge.svg)](https://github.com/bgga/GardenControl/actions/workflows/ci.yml)
 
 > [!WARNING]
-> **Wydanie stabilne firmware: 0.5.0 (2026-12-19); pierwsze wydanie stabilne: 0.4.0 (2026-12-13).**
+> **Wydanie stabilne firmware: 0.6.0 (2026-12-27); pierwsze wydanie stabilne: 0.4.0 (2026-12-13).**
 > - Firmware przeszedł testy na komputerze (testy jednostkowe, sanitizery, symulacje awarii), w symulatorze i na
->   fizycznej płytce: bramka testów sprzętowych (HIL) zaliczona dla 0.4.0, 0.4.1 i 0.5.0 (raporty
+>   fizycznej płytce: bramka testów sprzętowych (HIL) zaliczona dla 0.4.0, 0.4.1, 0.5.0 i 0.6.0 (raporty
 >   [0.4.0](docs/hil-reports/0.4.0.json), [0.4.1](docs/hil-reports/0.4.1.json),
->   [0.5.0](docs/hil-reports/0.5.0.json), [wyniki](docs/HARDWARE_VALIDATION.md#5-wyniki-z-płytki)).
+>   [0.5.0](docs/hil-reports/0.5.0.json), [0.6.0](docs/hil-reports/0.6.0.json), [wyniki](docs/HARDWARE_VALIDATION.md#5-wyniki-z-płytki)).
 > - Testy sprzętowe wykonano **bez obciążeń**: do przekaźników nie były podłączone elektrozawory, transformator
 >   24 VAC ani instalacja wodna. Próba z wodą jeszcze się nie odbyła.
 > - Przyjęte ograniczenia sprzętu: w trybie pobierania i przy awarii magistrali I2C przekaźnik zostaje włączony
 >   (HIL-04, HIL-07), a po płytkim spadku napięcia pracujące przekaźniki włączają się na chwilę przed startem
 >   firmware (HIL-28, ADR-050). Instalacja z wodą wymaga **niezależnego odcięcia zasilania zaworów**
 >   ([SAFETY.md](docs/SAFETY.md)); zacznij od jednej sekcji pod nadzorem.
+> - W 0.6.0 nie sprawdzono na płytce: odłączania przewodów RS485 i czujnika, zaniku zasilania modułu, dwóch modułów naraz, czujnika
+>   innego niż ciśnienia i zwarcia przewodów wyświetlacza (ADR-062). Czujniki i wyświetlacz tylko informują.
 > - Nowe wydania są najpierw *pre-release* `UNVERIFIED_HARDWARE`; stabilne stają się dopiero po własnym raporcie HIL.
 
 **In English:** GardenControl is a local, autonomous garden irrigation controller for the Waveshare
 ESP32-S3-ETH-8DI-8RO board. It has its own ESP-IDF firmware with a web panel, REST API and MQTT/Home Assistant
 integration, plus an optional server (FastAPI + React PWA, Docker) to manage several controllers. Watering never
 depends on the server, the network or the Internet. The current stable
-firmware is 0.5.0 (2026-12-19; the first stable release was 0.4.0, 2026-12-13): it passed the hardware-in-the-loop gate
+firmware is 0.6.0 (2026-12-27; the first stable release was 0.4.0, 2026-12-13): it passed the hardware-in-the-loop gate
 on the real board, tested without valves or other relay loads. A relay that is on stays on in ROM download mode and
 during a relay-expander I2C failure, and relays that were on pulse briefly after a supply brownout, so an independent
 valve power cut-off is required before connecting valves.
@@ -53,12 +55,12 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - **Sekcje i wyjścia:** 8 sekcji na przekaźnikach płytki, rozszerzenie przez Modbus RTU (RS485) jest
   eksperymentalne i poza zakresem wersji stabilnej (ADR-035): obrazy wydania są budowane bez niego, a na urządzeniu
   Modbus tylko monitoruje.
-- **[Wyświetlacz OLED](docs/OLED.md) (od 0.6.0, działa na płytce, próby w toku):** 128×64 przy sterowniku pokazuje podlewanie, alarmy, następny start i
+- **[Wyświetlacz OLED](docs/OLED.md) (od 0.6.0):** 128×64 przy sterowniku pokazuje podlewanie, alarmy, następny start i
   czujniki; ekrany wybierane w panelu, z podglądem na żywo (ADR-061).
-- **RS485 (od 0.6.0, próby na płytce w toku):** osobna zakładka w panelu: wyszukiwanie modułów, lista i bieżące
+- **RS485 (od 0.6.0):** osobna zakładka w panelu: wyszukiwanie modułów, lista i bieżące
   odczyty modułu 8 wejść analogowych Waveshare, domyślnie wyłączone (ADR-052). Dodawanemu modułowi sterownik sam
   nadaje wolny adres (ADR-056).
-- **Czujniki 4–20 mA (od 0.6.0, wersja rozwojowa, próby na płytce w toku):** ciśnienie wody (ADR-054) oraz wilgotność,
+- **Czujniki 4–20 mA (od 0.6.0, na płytce sprawdzony tylko czujnik ciśnienia):** ciśnienie wody (ADR-054) oraz wilgotność,
   temperatura i siła ssąca gleby, powietrze, wiatr, poziom wody, nasłonecznienie, prąd zaworów, EC, pH albo własna
   skala podana w panelu, bez kompilacji (ADR-057). Wykrywanie przerwanego przewodu, wygładzanie, alarmy progowe, encje
   w Home Assistant. Tylko informacja: odczyt nie steruje podlewaniem.
@@ -108,7 +110,6 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - **Instalator przeglądarkowy:** osobna strona na [GitHub Pages](https://bgga.github.io/GardenControl/)
   (ESP Web Tools), nie część serwera. Instalacja z wiersza poleceń: [docs/FIRST_FLASH.md](docs/FIRST_FLASH.md).
 
-Wersja stabilna (0.5.0) nie obsługuje RS485 ani czujników; są w wersjach rozwojowych 0.6.0.
 Jeszcze nie zaimplementowane: przepływomierz, karta microSD, podpis obrazów firmware, mDNS, TLS.
 
 ## Zrzuty ekranu
@@ -217,8 +218,8 @@ wyłącznik zasilania zaworów jest obowiązkowy**. Zgłaszanie podatności: [SE
 
 | Wersja | Gdzie | Status |
 |---|---|---|
-| 0.6.0 | tag `v0.6.0`, *pre-release* do Promote | kod jak w 0.6.0-rc.11: RS485 i czujniki 4–20 mA, wyświetlacz OLED, deszcz przerywa program; stabilna po sprawdzeniu obrazu na płytce i własnym raporcie HIL. Panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.6.0-rc.11)”; prób z odłączaniem przewodów RS485 nie wykonano (ADR-062) |
-| 0.5.0 | tag `v0.5.0`, wydanie *Latest* | **stabilna** — Promote 2026-12-19 ([raport](docs/hil-reports/0.5.0.json): testy na wersjach 0.5.0-rc, obraz sterownika sprawdzony na płytce), bez prób z wodą; panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.5.0-rc.7)” (ADR-051) |
+| 0.6.0 | tag `v0.6.0`, wydanie *Latest* | **stabilna** — Promote 2026-12-27 ([raport](docs/hil-reports/0.6.0.json): testy na wersjach 0.6.0-rc, obraz sterownika sprawdzony na płytce), bez prób z wodą i bez prób z odłączaniem przewodów RS485 (ADR-062): RS485 i czujniki 4–20 mA, wyświetlacz OLED, deszcz przerywa program; panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.6.0-rc.11)” (ADR-051) |
+| 0.5.0 | tag `v0.5.0` | stabilna, zastąpiona przez 0.6.0 — Promote 2026-12-19 ([raport](docs/hil-reports/0.5.0.json): testy na wersjach 0.5.0-rc, obraz sterownika sprawdzony na płytce), bez prób z wodą; panel pokazuje „SPRZĘT ZWERYFIKOWANY (HIL 0.5.0-rc.7)” (ADR-051) |
 | 0.5.0-rc.7 | tag `v0.5.0-rc.7`, *pre-release* | zastąpiona przez 0.5.0 — panel sterownika w stylu serwera (ADR-049); na płytce HIL-28…30 pass, ponad 37 h pracy bez restartu |
 | 0.5.0-rc.6 | tag `v0.5.0-rc.6`, *pre-release* | zastąpiona przez 0.5.0-rc.7 — reguły dni podlewania, okres w roku, korekta miesięczna i sekcji (ADR-047/048); na płytce HIL-33 pass |
 | 0.5.0-rc.5 | tag `v0.5.0-rc.5`, *pre-release* | zastąpiona przez 0.5.0-rc.6 — poprawka aktualizacji firmware przy włączonym MQTT (ADR-046); na płytce HIL-31 i HIL-32 pass, HIL-33 częściowo (z serwera) |

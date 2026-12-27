@@ -2,9 +2,10 @@
 
 Status: **bramka HIL zaliczona dla 0.4.0** (2026-12-13, raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json),
 wydanie stabilne), **0.4.1** (2026-12-14, raport [`hil-reports/0.4.1.json`](hil-reports/0.4.1.json) — wyniki
-przeniesione z 0.4.0, obraz sterownika sprawdzony na płytce; wydanie stabilne od 2026-12-14) i **0.5.0** (2026-12-19,
+przeniesione z 0.4.0, obraz sterownika sprawdzony na płytce; wydanie stabilne od 2026-12-14), **0.5.0** (2026-12-19,
 raport [`hil-reports/0.5.0.json`](hil-reports/0.5.0.json) — HIL-28…33 na wersjach 0.5.0-rc, obraz sterownika sprawdzony na
-płytce; wydanie stabilne), wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła. Nowe wydania są UNVERIFIED_HARDWARE do własnego raportu. Płytka jest dostępna od 2026-12-12, podłączona przez USB do komputera
+płytce; wydanie stabilne) i **0.6.0** (2026-12-27, raport [`hil-reports/0.6.0.json`](hil-reports/0.6.0.json) — HIL-34…39 na wersjach 0.6.0-rc,
+część punktów niewykonana (ADR-062), obraz sterownika sprawdzony na płytce; wydanie stabilne), wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła. Nowe wydania są UNVERIFIED_HARDWARE do własnego raportu. Płytka jest dostępna od 2026-12-12, podłączona przez USB do komputera
 właściciela z Windows 11 (nie do serwera z repozytorium). Rozdziały 1–3 pochodzą z dokumentacji i kodu producenta. Wyniki
 z płytki są wyłącznie w rozdz. 4 i 5, każdy z datą i dowodem.
 
