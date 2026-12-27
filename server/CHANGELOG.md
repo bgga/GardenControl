@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+## [0.6.1-rc.1] — 2026-12-27 — niewydana
+
+Bez zmian w działaniu serwera i wyglądzie interfejsu.
+
+### Zależności interfejsu
+- `lucide-react` 1.94.0, `typescript` 7.1.2, `vite` 8.4.4, `@types/react` 19.3.4 (PR-y Dependabota #70–#73, scalone razem). Ikony używane
+  w interfejsie nie zmieniły się.
+
 ## [0.6.0] — 2026-12-27
 
 Kod taki sam jak w 0.6.0-rc.4; zmienił się tylko numer wersji. Czujniki wymagają firmware 0.6.0, reszta działa też z 0.5.0.
