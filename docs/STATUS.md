@@ -20,7 +20,7 @@ Ostatnia aktualizacja: 2026-12-27 (sesja 40: wydanie stabilne 0.6.0 firmware i w
   MQTT/Home Assistant, edycja w panelu i z serwera. Pre-release `v0.6.0-rc.5` i `server-v0.6.0-rc.2` (2026-12-19, PR #60). Host, symulator i kompilacja; na płytce działają: aktualizacja z istniejącym czujnikiem, własna skala, alarm i utrata modułu; HIL-37 zamknięty 2026-12-26 bez prób z przewodami (ADR-062).
 - **Deszcz w trakcie programu (sesja 31, ADR-053):** pre-release `v0.6.0-rc.2`; na płytce program
   przerwany po 60 s deszczu (2026-12-19), HIL-35 pass (2026-12-21, 0.6.0-rc.7; punkt 3 w skróconym zakresie).
-- **Wersje:** firmware — `VERSION` (0.6.0, wydanie stabilne 2026-12-27), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.6.0, wydana 2026-12-27), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
+- **Wersje:** firmware — `VERSION` (0.6.0, wydanie stabilne 2026-12-27), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.6.1-rc.1, niewydana, tylko zależności interfejsu; wydanie 0.6.0, 2026-12-27), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
   na płytce HIL-28 pass z przyjętym ograniczeniem (2026-12-17, ADR-050). Pierwszy pre-release: `v0.5.0-rc.1`.
@@ -321,7 +321,7 @@ Stan 2026-12-27, wydanie stabilne `v0.6.0` na płytce, serwer 0.6.0 na serwerze 
 1. **Przy docelowej instalacji, próby niewykonane na płytce (ADR-062):** odłączenie przewodu magistrali RS485 i przewodu czujnika, zanik zasilania
    modułu, STOP w trakcie wyszukiwania, drugi moduł, czujnik innej wielkości, porównanie z manometrem przy innym ciśnieniu niż 1,6 bar. Potem
    **wnioski z ciśnienia**, gdy będą dane z prawdziwej instalacji: progi alarmów, wykrywanie wycieków i zabrudzenia filtra.
-2. **PR-y Dependabota #70–#74** (zielone CI z 2026-12-26), po zgodzie właściciela.
+2. **Zależności na następny tydzień:** PR-y Dependabota #70–#73 połączone w serwerze 0.6.1-rc.1, #74 (akcje GitHub) osobno; po zgodzie właściciela.
 3. Teksty panelu: „Po zaniku zasilania” wspomina o restarcie z panelu, którego nie ma (ADR-050); liczba kroków programu bez odmiany
    („6 kroki”, `web/i18n.js`, `prog.steps`).
 4. Obserwacja `internal_min_free` przy dłuższej pracy 0.5.0 (86 636 B po pierwszym programie, 2026-12-19) i 0.6.0 (77 916 B w rc.1, 71 120 B w rc.3, 69 628 B w rc.5 po 20 min,
@@ -1182,4 +1182,6 @@ i czytelne błędy (rc.10); tabela `FIELDS` ma też pola `display.*`. To ta wers
   wydania zaliczona.
 - PR #76 scalony (`ab707ae`), **Promote zatwierdzony przez właściciela: `v0.6.0` jest wydaniem stabilnym i *Latest***. Notatki wydania mają
   dopisane ograniczenie z ADR-050 i punkty niesprawdzone na płytce (ADR-062). README i dokumenty wskazują 0.6.0 jako stabilną.
-- **Dalej:** diagnostyka po dobie pracy (`internal_min_free`), PR-y Dependabota #70–#74.
+- **Zależności po wydaniu (gałąź `chore/deps-2026-12-27`, serwer 0.6.1-rc.1):** cztery aktualizacje interfejsu w jednym PR, bo zmieniają ten sam plik
+  blokady; jego treść jest sumą zmian z PR-ów #70–#73. `tsc`, vitest i build PASS, podpisy pakietów npm poprawne, `npm audit` 0 podatności.
+- **Dalej:** diagnostyka po dobie pracy (`internal_min_free`).
