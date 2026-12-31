@@ -37,6 +37,7 @@ scripts/run-simulator.sh --outputs 16 --modbus   # + symulowany moduł przekaźn
   nigdy z produkcyjnym Home Assistant.
 
 ## Pierwsze uruchomienie płytki
+![Osiem kroków: sama płytka, kopia fabryczna, obraz testowy, obraz sterownika, zasilacz, ustawienia, próba na sucho, jedna sekcja z wodą](images/how/first-start.svg)
 
 Instrukcja krok po kroku z komendami (esptool, kopia fabryczna, NVS, commissioning, konsola): [FIRST_FLASH.md](FIRST_FLASH.md).
 Pełna checklista z kryteriami: [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md). W skrócie:

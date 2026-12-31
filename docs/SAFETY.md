@@ -1,5 +1,9 @@
 # Bezpieczeństwo — wymagania nadrzędne
 
+![Trzy warstwy w sterowniku i czwarta, wyłącznik zasilania zaworów, poza nim](images/how/safety.svg)
+
+Rysunek jest skrótem, wiążące są zasady poniżej. Miejsce wyłącznika w obwodzie zaworów: [WIRING.md](WIRING.md#2-elektrozawory).
+
 ## Inwarianty P0 (nie podlegają obchodzeniu przez UI, MQTT ani tryb serwisowy)
 - Start i reset: wszystkie wyjścia w stanie nieaktywnym, bez przywracania zapisanego ON. Najpierw ustaw bezpieczny latch ekspandera przed zmianą kierunku pinów zgodnie z dokumentacją; sprawdź stan styków podczas resetu MCU, brownout, awarii I2C i bootloadera. Jeżeli ekspander nie resetuje się wraz z MCU, sam software nie gwarantuje wyłączenia. Do potwierdzenia na stole i ewentualnego niezależnego sprzętowego odcięcia.
 - **Potwierdzone na płytce (HIL-04, 2026-12-13):** przekaźnik załączony przed resetem pozostaje załączony przez cały

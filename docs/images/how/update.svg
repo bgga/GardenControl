@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Aktualizacja firmware</title>
+<rect width="960" height="500" fill="#ffffff"/>
+<rect x="30" y="40" width="190" height="90" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="125.0" y="69.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">1. Rozbrój</text>
+<text x="125.0" y="90.4" text-anchor="middle" fill="#22313d" font-size="15">wszystkie sekcje</text>
+<text x="125.0" y="111.4" text-anchor="middle" fill="#22313d" font-size="15">zamknięte</text>
+<rect x="265" y="40" width="190" height="90" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="360.0" y="69.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">2. Wyślij plik</text>
+<text x="360.0" y="90.4" text-anchor="middle" fill="#22313d" font-size="15">z panelu albo</text>
+<text x="360.0" y="111.4" text-anchor="middle" fill="#22313d" font-size="15">z serwera</text>
+<rect x="500" y="40" width="200" height="90" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="600.0" y="69.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">3. Kontrola</text>
+<text x="600.0" y="90.4" text-anchor="middle" fill="#22313d" font-size="15">rodzaj obrazu,</text>
+<text x="600.0" y="111.4" text-anchor="middle" fill="#22313d" font-size="15">suma SHA-256</text>
+<rect x="745" y="40" width="185" height="90" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="837.5" y="69.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">4. Restart</text>
+<text x="837.5" y="90.4" text-anchor="middle" fill="#22313d" font-size="15">nowa wersja</text>
+<text x="837.5" y="111.4" text-anchor="middle" fill="#22313d" font-size="15">na próbę</text>
+<path d="M220 85 L247 85" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="256,85 247,92.2 247,77.8" fill="#22313d"/>
+<path d="M455 85 L482 85" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="491,85 482,92.2 482,77.8" fill="#22313d"/>
+<path d="M700 85 L727 85" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="736,85 727,92.2 727,77.8" fill="#22313d"/>
+<path d="M600 130 L600 192" fill="none" stroke="#b02a2a" stroke-width="3"/>
+<polygon points="600,201 592.8,192 607.2,192" fill="#b02a2a"/>
+<text x="612" y="164" text-anchor="start" fill="#b02a2a" font-size="14" font-weight="bold">błąd</text>
+<rect x="500" y="210" width="200" height="70" rx="8" fill="#f8e3e3" stroke="#b02a2a" />
+<text x="600.0" y="239.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Plik odrzucony</text>
+<text x="600.0" y="260.9" text-anchor="middle" fill="#22313d" font-size="15">stara wersja działa</text>
+<path d="M838 130 L838 192" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="838,201 830.8,192 845.2,192" fill="#22313d"/>
+<rect x="745" y="210" width="185" height="90" rx="8" fill="#fdf3dc" stroke="#c99a1e" />
+<text x="837.5" y="239.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">5. Próba</text>
+<text x="837.5" y="260.4" text-anchor="middle" fill="#22313d" font-size="15">czy wszystko</text>
+<text x="837.5" y="281.4" text-anchor="middle" fill="#22313d" font-size="15">działa?</text>
+<path d="M780 300 L780 340 L260 340 L260 352" fill="none" stroke="#2e7d4f" stroke-width="3"/>
+<polygon points="260,361 252.8,352 267.2,352" fill="#2e7d4f"/>
+<text x="500" y="332" text-anchor="middle" fill="#2e7d4f" font-size="14" font-weight="bold">60 sekund poprawnej pracy</text>
+<path d="M890 300 L890 340 L815 340 L815 352" fill="none" stroke="#b02a2a" stroke-width="3"/>
+<polygon points="815,361 807.8,352 822.2,352" fill="#b02a2a"/>
+<rect x="60" y="370" width="400" height="66" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="260.0" y="398.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Nowa wersja zatwierdzona</text>
+<text x="260.0" y="418.0" text-anchor="middle" fill="#22313d" font-size="14">ustawienia zostają, sterownik czeka rozbrojony</text>
+<rect x="560" y="370" width="370" height="66" rx="8" fill="#f8e3e3" stroke="#b02a2a" />
+<text x="745.0" y="398.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Powrót do poprzedniej wersji</text>
+<text x="745.0" y="418.0" text-anchor="middle" fill="#22313d" font-size="14">błąd, restart albo zanik zasilania w próbie</text>
+<text x="30" y="466" text-anchor="start" fill="#22313d" font-size="15">Po aktualizacji uzbrój sterownik ponownie. Serwer wysyła tylko pliki z wydań GitHub o zgodnej sumie.</text>
+<text x="30" y="490" text-anchor="start" fill="#b02a2a" font-size="14" font-weight="bold">Pliki nie mają podpisu: hasła do panelu i tokenu z prawem aktualizacji strzeż jak klucza.</text>
+</svg>

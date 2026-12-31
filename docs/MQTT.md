@@ -2,6 +2,8 @@
 
 MQTT jest opcjonalny i domyślnie **wyłączony**. Sterownik działa w pełni lokalnie bez brokera i bez HA. Logika jest wspólna dla firmware (esp-mqtt) i symulatora (własny klient MQTT 3.1.1): `components/gc_core/src/mqtt_bridge.cpp`. Każde polecenie trafia do tej samej kolejki silnika co polecenia z WWW.
 
+![Sterownik publikuje stan do brokera i odbiera z niego polecenia](images/how/mqtt.svg)
+
 ## Konfiguracja (`config.mqtt`)
 
 | Pole | Domyślnie | Uwagi |
@@ -49,7 +51,7 @@ zdarzenia `B/event` serwer i tak uzupełnia przez REST (`history?since=`).
 | `mode` | `disarmed` lub (od 0.3.0) JSON `{"mode":"disarmed","request_id":…}` | rozbrojenie (zawsze dozwolone) |
 | `mode` | `auto`/`manual`/`service` | tylko gdy `allow_arm=true`, inaczej `not_allowed` |
 | `alarms/ack_all` | dowolny | potwierdzenie alarmów (nie uzbraja) |
-| `zone/<id>/start` | `PRESS`, liczba sekund lub JSON | start ręczny (wymaga trybu manual/service) |
+| `zone/<id>/start` | `PRESS`, liczba sekund lub JSON | start ręczny (wymaga uzbrojonego sterownika: auto, manual albo service) |
 | `zone/<id>/stop` | dowolny | |
 | `zone/<id>/duration` | liczba lub `{"duration_s":N}` | czas ręczny (encja `number`) |
 | `program/<id>/start`, `program/<id>/stop` | dowolny / JSON | |

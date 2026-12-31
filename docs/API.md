@@ -77,6 +77,7 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 Format programu (`config.programs[]`): `{id,name,enabled,weekdays:[1-7] (1 = poniedziałek … 7 = niedziela),start_times:["HH:MM"],steps:[{zone_id,duration_s}],interleave}` (`interleave` od 0.5.0, domyślnie `true`); sekcja (`config.zones[]`) od 0.5.0 ma też `cycle_s` i `soak_s` — dokładne pola i zakresy: `config_from_json` w `components/gc_core/src/config.cpp`. Wstrzymanie przez deszcz dotyczy wszystkich startów z harmonogramu (wejście z funkcją `rain`); przy nieczytelnym czujniku start jest pomijany (`rain_unknown`).
 
 ### Dni podlewania, okres w roku i korekty (od 0.5.0-rc.6, ADR-047/048)
+![Czas z programu mnożony przez korektę ogrodu, miesiąca i sekcji](images/how/adjustment.svg)
 
 | Pole | Znaczenie |
 |---|---|
@@ -92,6 +93,7 @@ obcięcie do `max_s` daje `step_clamped_max`; `detail` = korekta łączna. Bez w
 (`adjust_month_unknown`). Ręczny start sekcji i szybki test podlewają bez korekt. `next_runs` sięga 366 dni naprzód.
 
 ### Sygnalizacja (dioda RGB i brzęczyk, od 0.3.0)
+![Kolory i sposób migania diody oraz dźwięki brzęczyka](images/how/signals.svg)
 
 Tylko informacyjna (ADR-030): nie steruje wyjściami i nie zastępuje alarmów. `GET status` zwraca stan, który firmware **wysyła** do diody (nie jest to pomiar):
 
@@ -175,6 +177,7 @@ requires_rearm`).
   i `power_resumed` (`value` = opóźnienie w sekundach, `detail` = liczba kroków).
 
 ### Cycle & Soak (od 0.5.0, ADR-042)
+![Porównanie: bez cykli 40 minut, z cyklami 60 minut, z cyklami i przeplataniem 40 minut](images/how/cycle-soak.svg)
 
 - Sekcja: `cycle_s` — najdłuższy cykl podlewania (0 = wyłączone, inaczej 60 s … `max_s`), `soak_s` — minimalne
   wsiąkanie między cyklami tej sekcji (0–14400 s; przy włączonym `cycle_s` co najmniej 60 s). Program: `interleave`
@@ -410,6 +413,7 @@ zapisuje konfigurację i hasło, w diagnostyce `wifi{simulated:true}`.
 Odpowiedź polecenia: `{"ok":true,…}` lub błąd z tabeli powyżej.
 
 ### Aktualizacja firmware (od 0.4.0, ADR-032, ADR-034)
+![Rozbrojenie, wysłanie pliku, kontrola, restart i próba zakończona zatwierdzeniem albo powrotem](images/how/update.svg)
 
 `POST /api/v1/ota`, treść: plik obrazu sterownika (`controller/gardencontrol-controller-<wersja>.bin` z wydania),
 `Content-Type: application/octet-stream`, opcjonalnie nagłówek `X-Image-SHA256: <64 hex>` (wartość z `SHA256SUMS`).

@@ -38,7 +38,7 @@ Read `gc-map` first for paths. CLAUDE.md rules apply: `docs/SAFETY.md` overrides
    - update the required ranges in `docs/hil-reports/README.md` and `docs/CI_CD.md`;
    - add the bench commands to the table in `docs/FIRST_FLASH.md`.
 9. **Docs.** Update each of these or note that it does not apply:
-   - **every new piece of hardware** (owner's rule): its own guide `docs/<DEVICE>.md` in Polish with a wiring picture, an electrical schematic, parts, step-by-step wiring, first power-up checks, panel screenshots from the simulator and troubleshooting. Models: `docs/FLOW_METER.md`, `docs/OLED.md`. Draw with `scripts/gen_wiring_images.py` (`board()` has the terminals in the printed order) and look at every picture in a browser. Say which wiring was tried on the board. Link it from `docs/README.md`, `README.md` and `docs/HARDWARE.md`;
+   - **every new piece of hardware** (owner's rule): its own guide `docs/<DEVICE>.md` in Polish with a wiring picture, an electrical schematic, parts, step-by-step wiring, first power-up checks, panel screenshots from the simulator and troubleshooting. Models: `docs/FLOW_METER.md`, `docs/OLED.md`. Draw with `scripts/gen_wiring_images.py` (`board()` and `relays()` in `scripts/svgdraw.py` have the terminals in the printed order) and look at every picture in a browser. Say which wiring was tried on the board. Add the device to `overview()` and a chapter to `docs/WIRING.md`. If the way the system behaves changes, update the picture in `scripts/gen_concept_images.py` (`docs/HOW_IT_WORKS.md`). Link the guide from `docs/README.md`, `README.md` and `docs/HARDWARE.md`;
    - `docs/API.md` (fields, endpoints, config);
    - `SAFETY.md`, if the behaviour is visible on the safety side;
    - `ARCHITECTURE.md`, if tasks or flow change;

@@ -24,6 +24,8 @@ od modułu.
 | Bezpiecznik polimerowy (zalecany) | w szereg z VCC; zwarcie w kablu może inaczej zresetować sterownik |
 
 ## Podłączenie
+Pozostałe elementy instalacji: [WIRING.md](WIRING.md).
+
 **Wyłącz całe zasilanie sterownika, także USB.** Potem połącz cztery przewody:
 
 ![Schemat: SCK do pinu 2, SDA do pinu 1, GND do G, VCC do 3V3](images/oled/wiring.svg)

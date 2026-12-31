@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Co płynie przez MQTT</title>
+<rect width="960" height="500" fill="#ffffff"/>
+<rect x="30" y="130" width="210" height="130" rx="8" fill="#1f2a30" stroke="#1f2a30" />
+<text x="135.0" y="179.4" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="bold">Sterownik</text>
+<text x="135.0" y="200.4" text-anchor="middle" fill="#ffffff" font-size="15">publikuje stan,</text>
+<text x="135.0" y="221.4" text-anchor="middle" fill="#ffffff" font-size="15">słucha poleceń</text>
+<rect x="395" y="130" width="170" height="130" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="480.0" y="179.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Broker MQTT</text>
+<text x="480.0" y="200.4" text-anchor="middle" fill="#22313d" font-size="15">Twój, w domowej</text>
+<text x="480.0" y="221.4" text-anchor="middle" fill="#22313d" font-size="15">sieci</text>
+<rect x="720" y="60" width="210" height="90" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="825.0" y="99.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Home Assistant</text>
+<text x="825.0" y="120.9" text-anchor="middle" fill="#22313d" font-size="15">encje tworzą się same</text>
+<rect x="720" y="240" width="210" height="90" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="825.0" y="279.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">GardenControl Server</text>
+<text x="825.0" y="300.9" text-anchor="middle" fill="#22313d" font-size="15">historia i wykresy</text>
+<path d="M240 165 L377 165" fill="none" stroke="#2f7fd6" stroke-width="3"/>
+<polygon points="386,165 377,172.2 377,157.8" fill="#2f7fd6"/>
+<path d="M395 225 L258 225" fill="none" stroke="#d9731a" stroke-width="3"/>
+<polygon points="249,225 258,217.8 258,232.2" fill="#d9731a"/>
+<text x="316" y="153" text-anchor="middle" fill="#2f7fd6" font-size="14" font-weight="bold">stan</text>
+<text x="316" y="248" text-anchor="middle" fill="#d9731a" font-size="14" font-weight="bold">polecenia</text>
+<path d="M565 165 L640 165 L640 90 L702 90" fill="none" stroke="#2f7fd6" stroke-width="3"/>
+<polygon points="711,90 702,97.2 702,82.8" fill="#2f7fd6"/>
+<path d="M720 125 L670 125 L670 205 L583 205" fill="none" stroke="#d9731a" stroke-width="3"/>
+<polygon points="574,205 583,197.8 583,212.2" fill="#d9731a"/>
+<path d="M565 185 L610 185 L610 270 L702 270" fill="none" stroke="#2f7fd6" stroke-width="3"/>
+<polygon points="711,270 702,277.2 702,262.8" fill="#2f7fd6"/>
+<path d="M720 305 L590 305 L590 235 L583 235" fill="none" stroke="#d9731a" stroke-width="3"/>
+<polygon points="574,235 583,227.8 583,242.2" fill="#d9731a"/>
+<text x="30" y="370" text-anchor="start" fill="#2f7fd6" font-size="15" font-weight="bold">Stan</text>
+<text x="30" y="393" text-anchor="start" fill="#22313d" font-size="14">tryb, sekcja i pozostały czas, następny start,</text>
+<text x="30" y="414" text-anchor="start" fill="#22313d" font-size="14">deszcz, czujniki, przepływ, alarmy, online i offline</text>
+<text x="500" y="370" text-anchor="start" fill="#d9731a" font-size="15" font-weight="bold">Polecenia</text>
+<text x="500" y="393" text-anchor="start" fill="#22313d" font-size="14">STOP, start i stop sekcji lub programu, czas</text>
+<text x="500" y="414" text-anchor="start" fill="#22313d" font-size="14">ręczny, rozbrojenie, potwierdzenie alarmów</text>
+<text x="30" y="446" text-anchor="start" fill="#22313d" font-size="15">Uzbrojenie przez MQTT jest domyślnie zablokowane; włącza się je w panelu sterownika.</text>
+<text x="30" y="476" text-anchor="start" fill="#2e7d4f" font-size="14" font-weight="bold">Sterownik odrzuca polecenia zachowane w brokerze (retained), dlatego restart brokera nie uruchomi podlewania.</text>
+</svg>

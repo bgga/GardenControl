@@ -6,6 +6,8 @@ według tego, czego szukasz.
 ## Użytkowanie i instalacja
 | Dokument | Zawartość |
 |---|---|
+| [WIRING.md](WIRING.md) | Podłączenie krok po kroku z rysunkami: zaciski, zasilanie, elektrozawory, przyciski, RS485, czujniki 4–20 mA, pierwsze uruchomienie |
+| [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | Jak działa system, w obrazkach: tryby, plan, Cycle & Soak, korekty, zabezpieczenia, dioda, aktualizacja, serwer |
 | [SERVER.md](SERVER.md) | GardenControl Server: Docker, broker MQTT, Traefik, dodawanie sterowników, role, kopie, aktualizacje |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Build firmware, symulator, pierwsze uruchomienie płytki, odzyskiwanie |
 | [FIRST_FLASH.md](FIRST_FLASH.md) | Pierwsze wgranie firmware na płytkę krok po kroku (esptool, kopia fabryczna, commissioning) |
@@ -54,4 +56,5 @@ według tego, czego szukasz.
 ## Zrzuty ekranu
 Pliki w [`images/`](images/) — wszystkie z symulatora (bez sprzętu). Opisy: [README projektu](../README.md#zrzuty-ekranu).
 Ekrany wyświetlacza w [`images/oled/`](images/oled/) tworzy `scripts/gen_oled_images.py`; są tam też schemat, render i zdjęcie obudowy. Opisy: [OLED.md](OLED.md).
-Rysunki podłączenia w [`images/flow/`](images/flow/) tworzy `scripts/gen_wiring_images.py`. Opisy: [FLOW_METER.md](FLOW_METER.md).
+Rysunki podłączenia w [`images/wiring/`](images/wiring/) i [`images/flow/`](images/flow/) tworzy `scripts/gen_wiring_images.py`. Opisy: [WIRING.md](WIRING.md), [FLOW_METER.md](FLOW_METER.md).
+Rysunki działania w [`images/how/`](images/how/) tworzy `scripts/gen_concept_images.py`. Opisy: [HOW_IT_WORKS.md](HOW_IT_WORKS.md).

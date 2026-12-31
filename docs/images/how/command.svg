@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Droga polecenia z serwera do sterownika</title>
+<rect width="960" height="560" fill="#ffffff"/>
+<rect x="10" y="20" width="200" height="56" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="110.0" y="43.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Przeglądarka</text>
+<text x="110.0" y="63.0" text-anchor="middle" fill="#22313d" font-size="14">Ty</text>
+<path d="M110 76 L110 330" fill="none" stroke="#5b7a94" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="290" y="20" width="200" height="56" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="390.0" y="43.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">GardenControl Server</text>
+<text x="390.0" y="63.0" text-anchor="middle" fill="#22313d" font-size="14">zapisuje w dzienniku</text>
+<path d="M390 76 L390 330" fill="none" stroke="#5b7a94" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="600" y="20" width="200" height="56" rx="8" fill="#1f2a30" stroke="#1f2a30" />
+<text x="700.0" y="43.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">Sterownik</text>
+<text x="700.0" y="63.0" text-anchor="middle" fill="#ffffff" font-size="14">sprawdza i decyduje</text>
+<path d="M700 76 L700 330" fill="none" stroke="#5b7a94" stroke-width="2" stroke-dasharray="5 5"/>
+<path d="M110 120 L372 120" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="381,120 372,127.2 372,112.8" fill="#22313d"/>
+<text x="250.0" y="111" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Start sekcji 1 na 10 min</text>
+<path d="M390 165 L682 165" fill="none" stroke="#2f7fd6" stroke-width="3"/>
+<polygon points="691,165 682,172.2 682,157.8" fill="#2f7fd6"/>
+<text x="545.0" y="156" text-anchor="middle" fill="#2f7fd6" font-size="14" font-weight="bold">polecenie z numerem i godziną</text>
+<path d="M700 255 L408 255" fill="none" stroke="#2f7fd6" stroke-width="3"/>
+<polygon points="399,255 408,247.8 408,262.2" fill="#2f7fd6"/>
+<text x="545.0" y="246" text-anchor="middle" fill="#2f7fd6" font-size="14" font-weight="bold">wynik: przyjęte albo powód odmowy</text>
+<path d="M390 300 L128 300" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="119,300 128,292.8 128,307.2" fill="#22313d"/>
+<text x="250.0" y="291" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">pokazuje wynik</text>
+<text x="716" y="200" text-anchor="start" fill="#22313d" font-size="14">tryb, STOP, limity,</text>
+<text x="716" y="219" text-anchor="start" fill="#22313d" font-size="14">czy polecenie świeże</text>
+<text x="716" y="238" text-anchor="start" fill="#22313d" font-size="14">i czy się nie powtarza</text>
+<text x="30" y="366" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">Możliwe wyniki</text>
+<rect x="30" y="382" width="214" height="82" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="137.0" y="418.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Przyjęte</text>
+<text x="137.0" y="438.0" text-anchor="middle" fill="#22313d" font-size="14">sterownik potwierdził</text>
+<rect x="258" y="382" width="214" height="82" rx="8" fill="#f8e3e3" stroke="#b02a2a" />
+<text x="365.0" y="408.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Odrzucone</text>
+<text x="365.0" y="428.0" text-anchor="middle" fill="#22313d" font-size="14">serwer pokazuje powód,</text>
+<text x="365.0" y="448.0" text-anchor="middle" fill="#22313d" font-size="14">np. rozbrojony</text>
+<rect x="486" y="382" width="214" height="82" rx="8" fill="#fdf3dc" stroke="#c99a1e" />
+<text x="593.0" y="408.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Bez potwierdzenia</text>
+<text x="593.0" y="428.0" text-anchor="middle" fill="#22313d" font-size="14">sprawdź stan na ekranie;</text>
+<text x="593.0" y="448.0" text-anchor="middle" fill="#22313d" font-size="14">serwer nie ponawia</text>
+<rect x="714" y="382" width="214" height="82" rx="8" fill="#f8e3e3" stroke="#b02a2a" />
+<text x="821.0" y="408.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Sterownik offline</text>
+<text x="821.0" y="428.0" text-anchor="middle" fill="#22313d" font-size="14">nic nie wysłano,</text>
+<text x="821.0" y="448.0" text-anchor="middle" fill="#22313d" font-size="14">nic nie czeka</text>
+<text x="30" y="498" text-anchor="start" fill="#22313d" font-size="15">Start nigdy nie jest powtarzany, bo druga kopia mogłaby podlać dwa razy. Polecenie starsze niż 30 s przepada.</text>
+<text x="30" y="522" text-anchor="start" fill="#22313d" font-size="15">Polecenia idą przez MQTT, a gdy broker nie działa, przez REST.</text>
+<text x="30" y="548" text-anchor="start" fill="#b02a2a" font-size="15" font-weight="bold">STOP jest wyjątkiem: idzie obiema drogami naraz i zawsze jest wykonywany.</text>
+</svg>

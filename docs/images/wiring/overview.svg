@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 700" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Cała instalacja na jednym rysunku</title>
+<rect width="960" height="700" fill="#ffffff"/>
+<rect x="330" y="250" width="300" height="170" rx="12" fill="#1f2a30" stroke="#1f2a30" />
+<text x="480" y="312" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="bold">Sterownik GardenControl</text>
+<text x="480" y="340" text-anchor="middle" fill="#c9d3d8" font-size="14">Waveshare ESP32-S3-ETH-8DI-8RO</text>
+<text x="480" y="361" text-anchor="middle" fill="#c9d3d8" font-size="14">harmonogram, zabezpieczenia,</text>
+<text x="480" y="382" text-anchor="middle" fill="#c9d3d8" font-size="14">panel WWW</text>
+<rect x="20" y="30" width="230" height="64" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="135.0" y="56.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Zasilacz 12 lub 24 V DC</text>
+<text x="135.0" y="77.9" text-anchor="middle" fill="#22313d" font-size="15">tylko dla sterownika</text>
+<path d="M250 62 L380 62 L380 232" fill="none" stroke="#e04545" stroke-width="4"/>
+<polygon points="380,241 372.8,232 387.2,232" fill="#e04545"/>
+<circle cx="380" cy="160" r="13" fill="#22313d"/>
+<text x="380" y="165" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="bold">1</text>
+<rect x="430" y="30" width="230" height="64" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="545.0" y="56.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Przyciski i czujnik</text>
+<text x="545.0" y="77.9" text-anchor="middle" fill="#22313d" font-size="15">STOP, uzbrojenie, deszcz</text>
+<path d="M545 94 L545 232" fill="none" stroke="#2e7d4f" stroke-width="4"/>
+<polygon points="545,241 537.8,232 552.2,232" fill="#2e7d4f"/>
+<circle cx="545" cy="160" r="13" fill="#22313d"/>
+<text x="545" y="165" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="bold">3</text>
+<rect x="710" y="30" width="230" height="64" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="825.0" y="56.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Przepływomierz</text>
+<text x="825.0" y="77.9" text-anchor="middle" fill="#22313d" font-size="15">z osobnym źródłem 5 V</text>
+<path d="M825 94 L825 200 L600 200 L600 232" fill="none" stroke="#e6a700" stroke-width="4"/>
+<polygon points="600,241 592.8,232 607.2,232" fill="#e6a700"/>
+<circle cx="710" cy="200" r="13" fill="#22313d"/>
+<text x="710" y="205" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="bold">4</text>
+<rect x="20" y="250" width="230" height="64" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="135.0" y="276.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Moduł RS485</text>
+<text x="135.0" y="297.9" text-anchor="middle" fill="#22313d" font-size="15">8 wejść 4–20 mA</text>
+<path d="M250 282 L312 282" fill="none" stroke="#2f7fd6" stroke-width="4"/>
+<polygon points="321,282 312,289.2 312,274.8" fill="#2f7fd6"/>
+<circle cx="285" cy="282" r="13" fill="#22313d"/>
+<text x="285" y="287" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="bold">5</text>
+<rect x="20" y="376" width="230" height="64" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="135.0" y="402.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Czujniki 4–20 mA</text>
+<text x="135.0" y="423.9" text-anchor="middle" fill="#22313d" font-size="15">np. ciśnienie wody</text>
+<path d="M135 376 L135 332" fill="none" stroke="#2f7fd6" stroke-width="4"/>
+<polygon points="135,323 142.2,332 127.8,332" fill="#2f7fd6"/>
+<rect x="710" y="250" width="230" height="64" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="825.0" y="276.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Router w domu</text>
+<text x="825.0" y="297.9" text-anchor="middle" fill="#22313d" font-size="15">kabel LAN albo Wi-Fi</text>
+<path d="M648 282 L692 282" fill="none" stroke="#5b7a94" stroke-width="4"/>
+<polygon points="701,282 692,289.2 692,274.8" fill="#5b7a94"/>
+<polygon points="639,282 648,274.8 648,289.2" fill="#5b7a94"/>
+<circle cx="670" cy="282" r="13" fill="#22313d"/>
+<text x="670" y="287" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="bold">6</text>
+<rect x="710" y="376" width="230" height="64" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="825.0" y="402.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Wyświetlacz OLED</text>
+<text x="825.0" y="423.9" text-anchor="middle" fill="#22313d" font-size="15">obok sterownika</text>
+<path d="M630 408 L692 408" fill="none" stroke="#5b7a94" stroke-width="4"/>
+<polygon points="701,408 692,415.2 692,400.8" fill="#5b7a94"/>
+<circle cx="666" cy="408" r="13" fill="#22313d"/>
+<text x="666" y="413" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="bold">7</text>
+<rect x="20" y="500" width="230" height="64" rx="8" fill="#fdf3dc" stroke="#c99a1e" />
+<text x="135.0" y="526.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Transformator 24 V AC</text>
+<text x="135.0" y="547.9" text-anchor="middle" fill="#22313d" font-size="15">tylko dla zaworów</text>
+<rect x="290" y="500" width="150" height="64" rx="8" fill="#f8e3e3" stroke="#b02a2a" />
+<text x="365.0" y="526.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Wyłącznik</text>
+<text x="365.0" y="547.9" text-anchor="middle" fill="#22313d" font-size="15">zaworów</text>
+<path d="M250 532 L272 532" fill="none" stroke="#d9731a" stroke-width="4"/>
+<polygon points="281,532 272,539.2 272,524.8" fill="#d9731a"/>
+<path d="M440 532 L480 532 L480 438" fill="none" stroke="#d9731a" stroke-width="4"/>
+<polygon points="480,429 487.2,438 472.8,438" fill="#d9731a"/>
+<circle cx="480" cy="476" r="13" fill="#22313d"/>
+<text x="480" y="481" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="bold">2</text>
+<rect x="560" y="500" width="380" height="64" rx="8" fill="#dcedf8" stroke="#5b93b8" />
+<text x="750.0" y="526.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Elektrozawory sekcji 24 V AC, do 8 sztuk</text>
+<text x="750.0" y="547.9" text-anchor="middle" fill="#22313d" font-size="15">jeden może być zaworem głównym</text>
+<path d="M560 420 L560 460 L750 460 L750 482" fill="none" stroke="#8e44ad" stroke-width="4"/>
+<polygon points="750,491 742.8,482 757.2,482" fill="#8e44ad"/>
+<text x="20" y="610" text-anchor="start" fill="#22313d" font-size="15">Numery odpowiadają rozdziałom instrukcji. Do podlewania potrzebne są tylko 1, 2 i wyłącznik; reszta jest opcjonalna.</text>
+<text x="20" y="640" text-anchor="start" fill="#b02a2a" font-size="14" font-weight="bold">Wyłącznik zaworów jest obowiązkowy: po niektórych awariach program nie może wyłączyć przekaźnika.</text>
+<text x="20" y="668" text-anchor="start" fill="#b02a2a" font-size="14" font-weight="bold">Dwa osobne zasilania: sterownik na prądzie stałym (DC), zawory na przemiennym (AC). Nie zamieniaj ich.</text>
+</svg>

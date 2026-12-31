@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Fazy pracy silnika podlewania</title>
+<rect width="960" height="440" fill="#ffffff"/>
+<rect x="40" y="80" width="160" height="64" rx="8" fill="#ffffff" stroke="#5b7a94" />
+<text x="120.0" y="106.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">idle</text>
+<text x="120.0" y="127.9" text-anchor="middle" fill="#22313d" font-size="15">bezczynny</text>
+<rect x="290" y="80" width="160" height="64" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="370.0" y="106.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">preopen</text>
+<text x="370.0" y="127.9" text-anchor="middle" fill="#22313d" font-size="15">otwarty główny</text>
+<rect x="540" y="80" width="160" height="64" rx="8" fill="#dcedf8" stroke="#5b93b8" />
+<text x="620.0" y="106.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">watering</text>
+<text x="620.0" y="127.9" text-anchor="middle" fill="#22313d" font-size="15">sekcja otwarta</text>
+<rect x="780" y="80" width="150" height="64" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="855.0" y="106.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">gap</text>
+<text x="855.0" y="127.9" text-anchor="middle" fill="#22313d" font-size="15">przerwa</text>
+<rect x="540" y="230" width="160" height="64" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="620.0" y="257.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">postclose</text>
+<text x="620.0" y="277.0" text-anchor="middle" fill="#22313d" font-size="14">zamyka się główny</text>
+<rect x="40" y="230" width="160" height="64" rx="8" fill="#dcedf8" stroke="#5b93b8" />
+<text x="120.0" y="256.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">soak</text>
+<text x="120.0" y="277.9" text-anchor="middle" fill="#22313d" font-size="15">wsiąkanie</text>
+<path d="M200 112 L272 112" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="281,112 272,119.2 272,104.8" fill="#22313d"/>
+<path d="M450 112 L522 112" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="531,112 522,119.2 522,104.8" fill="#22313d"/>
+<path d="M700 102 L762 102" fill="none" stroke="#2e7d4f" stroke-width="3"/>
+<polygon points="771,102 762,109.2 762,94.8" fill="#2e7d4f"/>
+<path d="M855 80 L855 46 L620 46 L620 62" fill="none" stroke="#2e7d4f" stroke-width="3"/>
+<polygon points="620,71 612.8,62 627.2,62" fill="#2e7d4f"/>
+<text x="738" y="38" text-anchor="middle" fill="#2e7d4f" font-size="14" font-weight="bold">następna sekcja</text>
+<path d="M620 144 L620 212" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="620,221 612.8,212 627.2,212" fill="#22313d"/>
+<text x="634" y="178" text-anchor="start" fill="#22313d" font-size="14">nic więcej nie</text>
+<text x="634" y="196" text-anchor="start" fill="#22313d" font-size="14">może ruszyć</text>
+<path d="M540 262 L240 262 L240 134 L218 134" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="209,134 218,126.8 218,141.2" fill="#22313d"/>
+<path d="M80 144 L80 212" fill="none" stroke="#2f7fd6" stroke-width="3"/>
+<polygon points="80,221 72.8,212 87.2,212" fill="#2f7fd6"/>
+<path d="M150 230 L150 162" fill="none" stroke="#2f7fd6" stroke-width="3"/>
+<polygon points="150,153 157.2,162 142.8,162" fill="#2f7fd6"/>
+<text x="260" y="292" text-anchor="start" fill="#22313d" font-size="14">koniec okresu pracy</text>
+<text x="40" y="336" text-anchor="start" fill="#22313d" font-size="15">Do soak sterownik wchodzi z idle, gdy w kolejce są tylko cykle, które muszą jeszcze wsiąkać (Cycle &amp; Soak).</text>
+<text x="40" y="360" text-anchor="start" fill="#22313d" font-size="15">Bez zaworu głównego fazy preopen i postclose są pomijane.</text>
+<text x="40" y="392" text-anchor="start" fill="#b02a2a" font-size="15" font-weight="bold">STOP, rozbrojenie i awaria działają z każdej fazy: zamykają wyjścia i czyszczą kolejkę.</text>
+<text x="40" y="420" text-anchor="start" fill="#5b7a94" font-size="14">Nazwy faz są takie same w polu phase w REST i MQTT.</text>
+</svg>

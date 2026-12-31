@@ -23,6 +23,8 @@ Czujnik z turbinką w rurze pokazuje, ile wody płynie (l/min) i ile jej zużyto
 | Multimetr | do sprawdzenia przed pierwszym włączeniem |
 
 ## Podłączenie
+Pozostałe elementy instalacji: [WIRING.md](WIRING.md).
+
 **Wyłącz zasilanie sterownika i źródła 5 V.** Potem połącz:
 
 | Przewód czujnika | Dokąd |

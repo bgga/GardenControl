@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Schemat obwodu elektrozaworów</title>
+<rect width="960" height="470" fill="#ffffff"/>
+<text x="40" y="190" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">230 V</text>
+<text x="40" y="210" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">AC</text>
+<path d="M100 170 L150 170" fill="none" stroke="#22313d" stroke-width="2"/>
+<path d="M100 250 L150 250" fill="none" stroke="#22313d" stroke-width="2"/>
+<path d="M150 170 a10 10 0 0 1 0 20 a10 10 0 0 1 0 20 a10 10 0 0 1 0 20 a10 10 0 0 1 0 20" fill="none" stroke="#22313d" stroke-width="3"/>
+<path d="M172 165 L172 255" fill="none" stroke="#22313d" stroke-width="2"/>
+<path d="M180 165 L180 255" fill="none" stroke="#22313d" stroke-width="2"/>
+<path d="M202 170 a10 10 0 0 0 0 20 a10 10 0 0 0 0 20 a10 10 0 0 0 0 20 a10 10 0 0 0 0 20" fill="none" stroke="#22313d" stroke-width="3"/>
+<text x="176" y="285" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">T1</text>
+<path d="M202 170 L202 80 L250 80" fill="none" stroke="#d9731a" stroke-width="3"/>
+<rect x="250" y="71" width="56" height="18" rx="0" fill="#ffffff" stroke="#22313d" stroke-width="2"/>
+<path d="M244 80 L312 80" fill="none" stroke="#22313d" stroke-width="2"/>
+<text x="278" y="60" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">F1</text>
+<path d="M306 80 L366 80" fill="none" stroke="#d9731a" stroke-width="3"/>
+<circle cx="366" cy="80" r="4" fill="#22313d"/>
+<path d="M366 80 L412 58" fill="none" stroke="#b02a2a" stroke-width="4"/>
+<circle cx="416" cy="80" r="4" fill="#22313d"/>
+<text x="391" y="44" text-anchor="middle" fill="#b02a2a" font-size="15" font-weight="bold">S1</text>
+<path d="M416 80 L800 80" fill="none" stroke="#d9731a" stroke-width="3"/>
+<path d="M202 250 L202 340 L800 340" fill="none" stroke="#2f7fd6" stroke-width="3"/>
+<circle cx="520" cy="80" r="5" fill="#d9731a"/>
+<circle cx="520" cy="340" r="5" fill="#2f7fd6"/>
+<path d="M520 80 L520 118" fill="none" stroke="#d9731a" stroke-width="3"/>
+<circle cx="520" cy="118" r="4" fill="#22313d"/>
+<circle cx="520" cy="162" r="4" fill="#22313d"/>
+<path d="M520 162 L498 122" fill="none" stroke="#22313d" stroke-width="4"/>
+<text x="534" y="122" text-anchor="start" fill="#22313d" font-size="13">COM</text>
+<text x="534" y="168" text-anchor="start" fill="#22313d" font-size="13">NO</text>
+<text x="486" y="148" text-anchor="end" fill="#22313d" font-size="15" font-weight="bold">K1</text>
+<path d="M520 162 L520 220" fill="none" stroke="#8e44ad" stroke-width="3"/>
+<rect x="496" y="220" width="48" height="60" rx="0" fill="#dcedf8" stroke="#22313d" stroke-width="2"/>
+<path d="M496 280 L544 220" fill="none" stroke="#22313d" stroke-width="2"/>
+<path d="M520 280 L520 340" fill="none" stroke="#2f7fd6" stroke-width="3"/>
+<text x="554" y="256" text-anchor="start" fill="#22313d" font-size="14">sekcja 1</text>
+<circle cx="660" cy="80" r="5" fill="#d9731a"/>
+<circle cx="660" cy="340" r="5" fill="#2f7fd6"/>
+<path d="M660 80 L660 118" fill="none" stroke="#d9731a" stroke-width="3"/>
+<circle cx="660" cy="118" r="4" fill="#22313d"/>
+<circle cx="660" cy="162" r="4" fill="#22313d"/>
+<path d="M660 162 L638 122" fill="none" stroke="#22313d" stroke-width="4"/>
+<text x="674" y="122" text-anchor="start" fill="#22313d" font-size="13">COM</text>
+<text x="674" y="168" text-anchor="start" fill="#22313d" font-size="13">NO</text>
+<text x="626" y="148" text-anchor="end" fill="#22313d" font-size="15" font-weight="bold">K2</text>
+<path d="M660 162 L660 220" fill="none" stroke="#8e44ad" stroke-width="3"/>
+<rect x="636" y="220" width="48" height="60" rx="0" fill="#dcedf8" stroke="#22313d" stroke-width="2"/>
+<path d="M636 280 L684 220" fill="none" stroke="#22313d" stroke-width="2"/>
+<path d="M660 280 L660 340" fill="none" stroke="#2f7fd6" stroke-width="3"/>
+<text x="694" y="256" text-anchor="start" fill="#22313d" font-size="14">sekcja 2</text>
+<circle cx="800" cy="80" r="5" fill="#d9731a"/>
+<circle cx="800" cy="340" r="5" fill="#2f7fd6"/>
+<path d="M800 80 L800 118" fill="none" stroke="#d9731a" stroke-width="3"/>
+<circle cx="800" cy="118" r="4" fill="#22313d"/>
+<circle cx="800" cy="162" r="4" fill="#22313d"/>
+<path d="M800 162 L778 122" fill="none" stroke="#22313d" stroke-width="4"/>
+<text x="814" y="122" text-anchor="start" fill="#22313d" font-size="13">COM</text>
+<text x="814" y="168" text-anchor="start" fill="#22313d" font-size="13">NO</text>
+<text x="766" y="148" text-anchor="end" fill="#22313d" font-size="15" font-weight="bold">K8</text>
+<path d="M800 162 L800 220" fill="none" stroke="#8e44ad" stroke-width="3"/>
+<rect x="776" y="220" width="48" height="60" rx="0" fill="#dcedf8" stroke="#22313d" stroke-width="2"/>
+<path d="M776 280 L824 220" fill="none" stroke="#22313d" stroke-width="2"/>
+<path d="M800 280 L800 340" fill="none" stroke="#2f7fd6" stroke-width="3"/>
+<text x="834" y="256" text-anchor="start" fill="#22313d" font-size="14">zawór główny</text>
+<text x="40" y="385" text-anchor="start" fill="#22313d" font-size="15">T1 transformator 24 V AC, F1 bezpiecznik, S1 wyłącznik zaworów, K1–K8 styki przekaźników, prostokąt: cewka zaworu.</text>
+<text x="40" y="411" text-anchor="start" fill="#22313d" font-size="15">Styk zwiera COM z NO tylko podczas podlewania. Sterownik włącza naraz jedną sekcję i, jeśli jest, zawór główny.</text>
+<text x="40" y="443" text-anchor="start" fill="#b02a2a" font-size="15" font-weight="bold">Cewki na prąd przemienny zabezpiecza się warystorem lub układem RC. Zwykłej diody nie wolno użyć.</text>
+</svg>

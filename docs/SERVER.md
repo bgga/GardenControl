@@ -70,6 +70,7 @@ docker compose -f compose.yaml -f compose.traefik.yaml up -d
 Nakładka usuwa opublikowany port, włącza ciasteczka `Secure`, ustawia `GC_ALLOWED_HOSTS`, dodaje etykiety routera z TLS. W `compose.yaml` jest `traefik.enable=false`, więc Traefik obserwujący Dockera nie wystawi serwera przypadkiem. WebSocket (`/api/ws`) działa przez Traefik bez dodatkowej konfiguracji.
 
 ## 5. Dodanie sterownika
+![Token z panelu sterownika, potem Wykryte, adres i token na serwerze](images/how/add-controller.svg)
 
 1. W lokalnym panelu sterownika (zakładka „System” → „Tokeny API”, od firmware 0.3.0) lub przez `POST /api/v1/auth/tokens` z sesją administratora utwórz token API `gct_…` — widoczny tylko raz.
 2. Sterownik z włączonym MQTT pojawi się w „Sterowniki → Wykryte”. Kliknij „Dodaj sterownik”, podaj adres REST (`http://<IP sterownika>`) i token. Serwer sprawdza, że `GET /api/v1/info` zwraca ten sam `device_id` (token jednego sterownika nie zadziała dla innego).
@@ -94,6 +95,7 @@ Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TL
 - Konfiguracja wykonawcza i tak jest w sterownikach; utrata bazy serwera nie zatrzymuje nawadniania.
 
 ## 8. Funkcje i ograniczenia
+Droga polecenia i zmiany ustawień na rysunkach: [HOW_IT_WORKS.md](HOW_IT_WORKS.md#serwer-i-home-assistant).
 
 | Funkcja | Stan |
 |---|---|
@@ -133,6 +135,7 @@ Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TL
   otworzy: przed aktualizacją zrób kopię.
 
 ### Aktualizacja firmware z serwera (od 0.4.0, ADR-034)
+![Rozbrojenie, wysłanie pliku, kontrola, restart i próba zakończona zatwierdzeniem albo powrotem](images/how/update.svg)
 
 1. W panelu sterownika (System → Tokeny API) utwórz token z zaznaczonym „Pozwól temu tokenowi aktualizować firmware”
    i podłącz nim sterownik w serwerze (Sterowniki → Dodaj sterownik; dla już dodanego sterownika dodaj go ponownie z nowym tokenem). Istniejącemu tokenowi nie da się dodać uprawnienia.

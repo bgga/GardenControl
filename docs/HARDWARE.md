@@ -1,5 +1,9 @@
 # Sprzęt i źródła techniczne
 
+Podłączenie krok po kroku z rysunkami: **[WIRING.md](WIRING.md)**. Tu są źródła, piny i ograniczenia elektryczne.
+
+![Zaciski: u góry RS485, zasilanie i wejścia, u dołu przekaźniki K8 do K1](images/wiring/terminals.svg)
+
 ## Model
 Waveshare ESP32-S3-ETH-8DI-8RO, bez PoE, wariant RS485, zakupiony za 249 zł. Nie jest to wersja CAN ani wersja z wyjściami tranzystorowymi. Oczekiwany moduł ESP32-S3-WROOM-1U-N16R8: 16 MB Flash i 8 MB octal PSRAM. Odczyt z płytki 2026-12-12: ESP32-S3 rev v0.2 z 8 MB PSRAM w obudowie, flash 16 MB, napięcie flash 3,3 V z eFuse, Secure Boot i szyfrowanie wyłączone; od firmware 0.4.0 PSRAM włączony (octal 80 MHz, ADR-033), a Wi-Fi wymaga anteny zewnętrznej na złączu U.FL (moduł 1U); napis na PCB „ESP32-S3-POE-ETH-8DI-8RO” bez nadrukowanej rewizji, moduł PoE niewlutowany (wspólna PCB obu wariantów); moduł ESP32-S3-WROOM-1U (odczyt 2026-12-13). 8 przekaźników COM/NO/NC, 8 DI, W5500 Ethernet, Wi-Fi, RTC, microSD/TF, RS485, USB-C, LED RGB i buzzer. Zasilanie zaciskowe 7–36 V DC; bez PoE (HIL-06: płytka pracuje od około 4,5 V, pobór 100 mA przy 12 V, 140 mA z jednym przekaźnikiem; zalecane 12 V lub 24 V DC). Nie zakładać jednoczesnego zasilania z USB i zacisków bez weryfikacji producenta.
 
@@ -49,6 +53,8 @@ działa z ustawieniem SH1106.
 - Magistrala 100 kHz, przewód krótki. Moduły mają zwykle własne rezystory podciągające do VCC; sterownik włącza dodatkowo wewnętrzne.
 
 ## Instalacja nawadniania (założenia do potwierdzenia)
+![Schemat: transformator T1, bezpiecznik F1, wyłącznik S1, styki przekaźników i cewki zaworów](images/wiring/valves-schematic.svg)
+
 - Około 400 m² trawnika i 84 m rabat; sekcje zraszaczy i kroplujące mogą wymagać różnych parametrów. Dokładna liczba i mapa sekcji nieustalone.
 - Standardowe zawory normalnie zamknięte 24 V AC (założenie; sprawdzić faktyczny model). Osobne zasilanie sterownika DC i transformator izolowany 24 V AC dla zaworów. Nie podawać AC na wejście zasilania DC. Dobór VA według prądu rozruchowego, pracy i liczby jednocześnie otwartych cewek, z zapasem.
 - Przełączanie obwodu zaworu przez COM–NO, wspólny powrót do transformatora. Parametry styków dla obciążenia indukcyjnego, bezpieczniki, warystor/RC dobrane do AC i zaworów. Nie stosować zwykłej diody flyback na cewce AC. Oddzielić obwody, stosować właściwe zaciski, obudowę, ochronę wilgoci. 230 V po stronie instalacji powinien wykonać kompetentny elektryk.
@@ -91,6 +97,8 @@ prąd mógłby płynąć przez wejście stale, a transoptor jest dwukierunkowy: 
 RS485 to dwa przewody (A i B), którymi sterownik rozmawia z wieloma modułami. Sterownik pyta (jest jedynym „masterem”),
 moduł o podanym adresie odpowiada. Sterownik odczytuje moduły; zapisuje w nich tylko adres, gdy dodaje nowy moduł (ADR-056).
 
+![Dwa moduły na jednej linii: A do A, B do B, zasilanie osobno](images/wiring/rs485.svg)
+
 | Sterownik | Moduł | Uwagi |
 |---|---|---|
 | RS485 A+ | A (A+) | najlepiej skrętka; zamiana A z B nie powinna niczego uszkodzić, ale moduł nie odpowie |
@@ -124,13 +132,7 @@ RS485 nie ma. Wiki nie opisuje różnic między rewizjami sprzętu i podaje jede
 ### Czujnik ciśnienia 4–20 mA, dwuprzewodowy (od 0.6.0-rc.3, ADR-054)
 Czujnik właściciela: 0–16 bar, zasilanie 8–32 V według aukcji. Łączyć przy wyłączonym zasilaniu:
 
-```
-zasilacz (+) ──┬── 7~36V modułu
-               └── czujnik (+)
-czujnik (−) ────── AI1+
-AI1− ──────┬────── GND modułu
-zasilacz (−) ──┘
-```
+![Plus zasilacza do czujnika, czujnik do AI1+, AI1− do minusa](images/wiring/current-loop.svg)
 
 - Schemat na wiki modułu pokazuje prąd wpływający w `AIx+` i wypływający z `AIx-`; przy wejściu względem masy `AIN-` łączy
   się z masą, a osobne zasilacze muszą mieć wspólną masę.

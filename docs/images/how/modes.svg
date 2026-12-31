@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Tryby pracy sterownika</title>
+<rect width="960" height="620" fill="#ffffff"/>
+<rect x="30" y="170" width="230" height="110" rx="8" fill="#ffffff" stroke="#5b7a94" />
+<text x="145.0" y="209.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Rozbrojony</text>
+<text x="145.0" y="230.4" text-anchor="middle" fill="#22313d" font-size="15">nic się nie włączy</text>
+<text x="145.0" y="251.4" text-anchor="middle" fill="#22313d" font-size="15">tak domyślnie startuje</text>
+<circle cx="52" cy="192" r="11" fill="#f2c21b" stroke="#22313d" stroke-width="1.5"/>
+<rect x="560" y="40" width="370" height="100" rx="8" fill="#ffffff" stroke="#5b7a94" />
+<text x="745.0" y="74.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Automatyczny</text>
+<text x="745.0" y="95.4" text-anchor="middle" fill="#22313d" font-size="15">programy startują same według planu</text>
+<text x="745.0" y="116.4" text-anchor="middle" fill="#22313d" font-size="15">ręczny start też działa</text>
+<circle cx="584" cy="64" r="11" fill="#2faa4f" stroke="#22313d" stroke-width="1.5"/>
+<path d="M260 225 L410 225 L410 90 L542 90" fill="none" stroke="#2e7d4f" stroke-width="3"/>
+<polygon points="551,90 542,97.2 542,82.8" fill="#2e7d4f"/>
+<rect x="560" y="175" width="370" height="100" rx="8" fill="#ffffff" stroke="#5b7a94" />
+<text x="745.0" y="209.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Ręczny</text>
+<text x="745.0" y="230.4" text-anchor="middle" fill="#22313d" font-size="15">tylko to, co sam uruchomisz:</text>
+<text x="745.0" y="251.4" text-anchor="middle" fill="#22313d" font-size="15">sekcja albo program</text>
+<circle cx="584" cy="199" r="11" fill="#c23bc2" stroke="#22313d" stroke-width="1.5"/>
+<path d="M260 225 L542 225" fill="none" stroke="#2e7d4f" stroke-width="3"/>
+<polygon points="551,225 542,232.2 542,217.8" fill="#2e7d4f"/>
+<rect x="560" y="310" width="370" height="100" rx="8" fill="#ffffff" stroke="#5b7a94" />
+<text x="745.0" y="344.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Serwis</text>
+<text x="745.0" y="365.4" text-anchor="middle" fill="#22313d" font-size="15">krótkie próby sekcji, do 2 minut</text>
+<text x="745.0" y="386.4" text-anchor="middle" fill="#22313d" font-size="15">szybki test wszystkich sekcji</text>
+<circle cx="584" cy="334" r="11" fill="#1fb5c4" stroke="#22313d" stroke-width="1.5"/>
+<path d="M260 225 L410 225 L410 360 L542 360" fill="none" stroke="#2e7d4f" stroke-width="3"/>
+<polygon points="551,360 542,367.2 542,352.8" fill="#2e7d4f"/>
+<text x="335" y="206" text-anchor="middle" fill="#2e7d4f" font-size="15" font-weight="bold">Uzbrój</text>
+<path d="M745 410 L745 450 L145 450 L145 298" fill="none" stroke="#b02a2a" stroke-width="3"/>
+<polygon points="145,289 152.2,298 137.8,298" fill="#b02a2a"/>
+<text x="440" y="440" text-anchor="middle" fill="#b02a2a" font-size="15" font-weight="bold">STOP albo „Rozbrój” z każdego trybu</text>
+<path d="M930 90 L946 90 L946 430 L745 430" fill="none" stroke="#b02a2a" stroke-width="3"/>
+<path d="M930 225 L946 225" fill="none" stroke="#b02a2a" stroke-width="3"/>
+<circle cx="946" cy="225" r="5" fill="#b02a2a"/>
+<circle cx="745" cy="430" r="5" fill="#b02a2a"/>
+<rect x="30" y="484" width="230" height="110" rx="8" fill="#f8e3e3" stroke="#b02a2a" />
+<text x="145.0" y="523.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">AWARIA</text>
+<text x="145.0" y="544.4" text-anchor="middle" fill="#22313d" font-size="15">wyłącza wszystko, co może,</text>
+<text x="145.0" y="565.4" text-anchor="middle" fill="#22313d" font-size="15">start zablokowany</text>
+<circle cx="52" cy="506" r="11" fill="#e02f2f" stroke="#22313d" stroke-width="1.5"/>
+<path d="M100 484 L100 298" fill="none" stroke="#5b7a94" stroke-width="3"/>
+<polygon points="100,289 107.2,298 92.8,298" fill="#5b7a94"/>
+<text x="290" y="494" text-anchor="start" fill="#22313d" font-size="15">Awaria włącza się sama, np. gdy przekaźnik nie potwierdza stanu.</text>
+<text x="290" y="515" text-anchor="start" fill="#22313d" font-size="15">Wyjście: usuń przyczynę i potwierdź alarmy. Sterownik wróci do</text>
+<text x="290" y="536" text-anchor="start" fill="#22313d" font-size="15">trybu rozbrojonego, a uzbroić musisz go sam.</text>
+<text x="290" y="570" text-anchor="start" fill="#5b7a94" font-size="14">Uzbrojenie wymaga: braku awarii i trwającej aktualizacji, zwolnionego STOP</text>
+<text x="290" y="591" text-anchor="start" fill="#5b7a94" font-size="14">i potwierdzenia, że wszystkie przekaźniki są wyłączone.</text>
+</svg>

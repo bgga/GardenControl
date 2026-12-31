@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Od nowej płytki do pierwszego podlewania</title>
+<rect width="960" height="560" fill="#ffffff"/>
+<rect x="30" y="30" width="204" height="96" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="132.0" y="63.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">1. Sama płytka</text>
+<text x="132.0" y="83.0" text-anchor="middle" fill="#22313d" font-size="14">bez zaworów i zasilacza,</text>
+<text x="132.0" y="103.0" text-anchor="middle" fill="#22313d" font-size="14">tylko kabel USB</text>
+<path d="M234 78 L244 78" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="253,78 244,85.2 244,70.8" fill="#22313d"/>
+<rect x="262" y="30" width="204" height="96" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="364.0" y="63.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">2. Kopia fabryczna</text>
+<text x="364.0" y="83.0" text-anchor="middle" fill="#22313d" font-size="14">zapis oryginalnego</text>
+<text x="364.0" y="103.0" text-anchor="middle" fill="#22313d" font-size="14">programu płytki</text>
+<path d="M466 78 L476 78" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="485,78 476,85.2 476,70.8" fill="#22313d"/>
+<rect x="494" y="30" width="204" height="96" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="596.0" y="63.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">3. Obraz testowy</text>
+<text x="596.0" y="83.0" text-anchor="middle" fill="#22313d" font-size="14">próba przekaźników,</text>
+<text x="596.0" y="103.0" text-anchor="middle" fill="#22313d" font-size="14">wejść i kabla LAN</text>
+<path d="M698 78 L708 78" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="717,78 708,85.2 708,70.8" fill="#22313d"/>
+<rect x="726" y="30" width="204" height="96" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="828.0" y="63.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">4. Obraz sterownika</text>
+<text x="828.0" y="83.0" text-anchor="middle" fill="#22313d" font-size="14">hasło kodem z konsoli,</text>
+<text x="828.0" y="103.0" text-anchor="middle" fill="#22313d" font-size="14">potem panel WWW</text>
+<rect x="30" y="220" width="204" height="96" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="132.0" y="253.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">5. Zasilacz</text>
+<text x="132.0" y="273.0" text-anchor="middle" fill="#22313d" font-size="14">najpierw odłącz USB,</text>
+<text x="132.0" y="293.0" text-anchor="middle" fill="#22313d" font-size="14">potem podłącz 12–24 V DC</text>
+<path d="M234 268 L244 268" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="253,268 244,275.2 244,260.8" fill="#22313d"/>
+<rect x="262" y="220" width="204" height="96" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="364.0" y="253.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">6. Ustawienia</text>
+<text x="364.0" y="273.0" text-anchor="middle" fill="#22313d" font-size="14">sekcje, limity, wejścia,</text>
+<text x="364.0" y="293.0" text-anchor="middle" fill="#22313d" font-size="14">przycisk STOP</text>
+<path d="M466 268 L476 268" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="485,268 476,275.2 476,260.8" fill="#22313d"/>
+<rect x="494" y="220" width="204" height="96" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="596.0" y="253.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">7. Próba na sucho</text>
+<text x="596.0" y="273.0" text-anchor="middle" fill="#22313d" font-size="14">programy klikają</text>
+<text x="596.0" y="293.0" text-anchor="middle" fill="#22313d" font-size="14">przekaźnikami, bez wody</text>
+<path d="M698 268 L708 268" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="717,268 708,275.2 708,260.8" fill="#22313d"/>
+<rect x="726" y="220" width="204" height="96" rx="8" fill="#fdf3dc" stroke="#c99a1e" />
+<text x="828.0" y="253.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">8. Jedna sekcja z wodą</text>
+<text x="828.0" y="273.0" text-anchor="middle" fill="#22313d" font-size="14">stoisz obok zaworu</text>
+<text x="828.0" y="293.0" text-anchor="middle" fill="#22313d" font-size="14">i wyłącznika</text>
+<path d="M828 126 L828 174 L132 174 L132 202" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="132,211 124.8,202 139.2,202" fill="#22313d"/>
+<rect x="706" y="200" width="244" height="136" rx="10" fill="none" stroke="#b02a2a" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="828" y="192" text-anchor="middle" fill="#b02a2a" font-size="14" font-weight="bold">zawory dopiero tutaj</text>
+<text x="30" y="374" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">Przed krokiem 8 musi być gotowe:</text>
+<text x="48" y="400" text-anchor="start" fill="#22313d" font-size="15">• osobny wyłącznik zasilania zaworów, sprawdzony,</text>
+<text x="48" y="424" text-anchor="start" fill="#22313d" font-size="15">• instalacja 24 V AC z bezpiecznikiem; część 230 V wykonana przez elektryka,</text>
+<text x="48" y="448" text-anchor="start" fill="#22313d" font-size="15">• działający przycisk STOP.</text>
+<text x="30" y="490" text-anchor="start" fill="#22313d" font-size="15">Harmonogram automatyczny włącz na końcu, gdy każda sekcja przeszła próbę z osobna.</text>
+<text x="30" y="516" text-anchor="start" fill="#b02a2a" font-size="15" font-weight="bold">Przed każdym późniejszym podłączeniem USB: STOP, a potem wyłącznik zaworów.</text>
+<text x="30" y="544" text-anchor="start" fill="#8a6400" font-size="15" font-weight="bold">Stan projektu: kroki 1–7 wykonano na płytce, próba z wodą jeszcze się nie odbyła.</text>
+</svg>

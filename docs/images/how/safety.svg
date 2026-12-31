@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Warstwy zabezpieczeń</title>
+<rect width="960" height="560" fill="#ffffff"/>
+<rect x="30" y="24" width="900" height="72" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="50" y="53" text-anchor="start" fill="#22313d" font-size="16" font-weight="bold">1. Reguły podlewania</text>
+<text x="50" y="78" text-anchor="start" fill="#475a67" font-size="14">Chroni przed: pomyłką w programie, zapomnianą sekcją</text>
+<text x="912" y="53" text-anchor="end" fill="#22313d" font-size="14">jedna sekcja naraz, 30 min na sekcję, 120 min pracy bez przerwy</text>
+<rect x="30" y="108" width="900" height="72" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="50" y="137" text-anchor="start" fill="#22313d" font-size="16" font-weight="bold">2. Nadzór przekaźników</text>
+<text x="50" y="162" text-anchor="start" fill="#475a67" font-size="14">Chroni przed: błędem elektroniki, który da się wykryć</text>
+<text x="912" y="137" text-anchor="end" fill="#22313d" font-size="14">odczyt po każdym zapisie, alarm i AWARIA przy niezgodności</text>
+<rect x="30" y="192" width="900" height="72" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="50" y="221" text-anchor="start" fill="#22313d" font-size="16" font-weight="bold">3. STOP i rozbrojenie</text>
+<text x="50" y="246" text-anchor="start" fill="#475a67" font-size="14">Chroni przed: niechcianym startem, pozwala przerwać</text>
+<text x="912" y="221" text-anchor="end" fill="#22313d" font-size="14">przycisk, panel, serwer; po restarcie domyślnie rozbrojony</text>
+<rect x="30" y="276" width="900" height="72" rx="8" fill="#f8e3e3" stroke="#b02a2a" />
+<text x="50" y="305" text-anchor="start" fill="#22313d" font-size="16" font-weight="bold">4. Wyłącznik zasilania zaworów</text>
+<text x="50" y="330" text-anchor="start" fill="#475a67" font-size="14">Chroni przed: sklejonym stykiem i zawieszoną płytką</text>
+<text x="912" y="305" text-anchor="end" fill="#22313d" font-size="14">osobny element instalacji, musisz dodać go sam</text>
+<text x="30" y="390" text-anchor="start" fill="#b02a2a" font-size="15" font-weight="bold">Dlaczego warstwa 4 jest obowiązkowa. Program nie wyłączy przekaźnika, gdy:</text>
+<text x="48" y="416" text-anchor="start" fill="#22313d" font-size="15">• styk przekaźnika się sklei,</text>
+<text x="48" y="440" text-anchor="start" fill="#22313d" font-size="15">• płytka jest w trybie wgrywania firmware (przyciski BOOT i RESET albo komputer przez USB),</text>
+<text x="48" y="464" text-anchor="start" fill="#22313d" font-size="15">• zawiedzie magistrala między procesorem a przekaźnikami; przekaźnik trzyma wtedy ostatni stan.</text>
+<text x="30" y="496" text-anchor="start" fill="#22313d" font-size="15">Po krótkim spadku napięcia przekaźnik, który pracował, może też na chwilę włączyć się sam.</text>
+<text x="30" y="530" text-anchor="start" fill="#8a6400" font-size="14" font-weight="bold">Dwa ostatnie punkty listy i impuls po spadku napięcia potwierdzono na płytce, bez zaworów.</text>
+</svg>

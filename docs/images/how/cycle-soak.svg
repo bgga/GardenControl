@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Cycle &amp; Soak: podlewanie w cyklach</title>
+<rect width="960" height="470" fill="#ffffff"/>
+<text x="40" y="32" text-anchor="start" fill="#22313d" font-size="16" font-weight="bold">Przykład: dwie sekcje po 20 minut, cykl 10 minut, wsiąkanie 10 minut</text>
+<text x="40" y="76" text-anchor="start" fill="#22313d" font-size="15">Bez cykli: woda może spływać, zanim wsiąknie</text>
+<rect x="61.0" y="88" width="258.0" height="30" rx="4" fill="#2f7fd6" stroke="#2f7fd6" />
+<text x="190.0" y="108.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">Sekcja 1</text>
+<rect x="321.0" y="88" width="258.0" height="30" rx="4" fill="#2e7d4f" stroke="#2e7d4f" />
+<text x="450.0" y="108.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">Sekcja 2</text>
+<text x="592.0" y="108" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">40 min</text>
+<text x="40" y="168" text-anchor="start" fill="#22313d" font-size="15">Z cyklami, bez przeplatania</text>
+<rect x="61.0" y="180" width="128.0" height="30" rx="4" fill="#2f7fd6" stroke="#2f7fd6" />
+<text x="125.0" y="200.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">Sekcja 1</text>
+<rect x="191.0" y="180" width="128.0" height="30" rx="4" fill="#ffffff" stroke="#5b7a94" stroke-dasharray="5 4"/>
+<text x="255.0" y="200" text-anchor="middle" fill="#5b7a94" font-size="14">wsiąkanie</text>
+<rect x="321.0" y="180" width="128.0" height="30" rx="4" fill="#2f7fd6" stroke="#2f7fd6" />
+<text x="385.0" y="200.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">Sekcja 1</text>
+<rect x="451.0" y="180" width="128.0" height="30" rx="4" fill="#2e7d4f" stroke="#2e7d4f" />
+<text x="515.0" y="200.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">Sekcja 2</text>
+<rect x="581.0" y="180" width="128.0" height="30" rx="4" fill="#ffffff" stroke="#5b7a94" stroke-dasharray="5 4"/>
+<text x="645.0" y="200" text-anchor="middle" fill="#5b7a94" font-size="14">wsiąkanie</text>
+<rect x="711.0" y="180" width="128.0" height="30" rx="4" fill="#2e7d4f" stroke="#2e7d4f" />
+<text x="775.0" y="200.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">Sekcja 2</text>
+<text x="852.0" y="200" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">60 min</text>
+<text x="40" y="260" text-anchor="start" fill="#22313d" font-size="15">Z cyklami i przeplataniem: druga sekcja podlewa, gdy pierwsza wsiąka</text>
+<rect x="61.0" y="272" width="128.0" height="30" rx="4" fill="#2f7fd6" stroke="#2f7fd6" />
+<text x="125.0" y="292.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">Sekcja 1</text>
+<rect x="191.0" y="272" width="128.0" height="30" rx="4" fill="#2e7d4f" stroke="#2e7d4f" />
+<text x="255.0" y="292.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">Sekcja 2</text>
+<rect x="321.0" y="272" width="128.0" height="30" rx="4" fill="#2f7fd6" stroke="#2f7fd6" />
+<text x="385.0" y="292.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">Sekcja 1</text>
+<rect x="451.0" y="272" width="128.0" height="30" rx="4" fill="#2e7d4f" stroke="#2e7d4f" />
+<text x="515.0" y="292.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">Sekcja 2</text>
+<text x="592.0" y="292" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">40 min</text>
+<path d="M60 340 L840.0 340" fill="none" stroke="#22313d" stroke-width="2"/>
+<path d="M60.0 335 L60.0 345" fill="none" stroke="#22313d" stroke-width="2"/>
+<text x="60.0" y="364" text-anchor="middle" fill="#22313d" font-size="13">0 min</text>
+<path d="M190.0 335 L190.0 345" fill="none" stroke="#22313d" stroke-width="2"/>
+<text x="190.0" y="364" text-anchor="middle" fill="#22313d" font-size="13">10 min</text>
+<path d="M320.0 335 L320.0 345" fill="none" stroke="#22313d" stroke-width="2"/>
+<text x="320.0" y="364" text-anchor="middle" fill="#22313d" font-size="13">20 min</text>
+<path d="M450.0 335 L450.0 345" fill="none" stroke="#22313d" stroke-width="2"/>
+<text x="450.0" y="364" text-anchor="middle" fill="#22313d" font-size="13">30 min</text>
+<path d="M580.0 335 L580.0 345" fill="none" stroke="#22313d" stroke-width="2"/>
+<text x="580.0" y="364" text-anchor="middle" fill="#22313d" font-size="13">40 min</text>
+<path d="M710.0 335 L710.0 345" fill="none" stroke="#22313d" stroke-width="2"/>
+<text x="710.0" y="364" text-anchor="middle" fill="#22313d" font-size="13">50 min</text>
+<path d="M840.0 335 L840.0 345" fill="none" stroke="#22313d" stroke-width="2"/>
+<text x="840.0" y="364" text-anchor="middle" fill="#22313d" font-size="13">60 min</text>
+<text x="40" y="398" text-anchor="start" fill="#22313d" font-size="15">Każda sekcja dostaje tyle samo wody. Cykl i wsiąkanie ustawiasz osobno dla każdej sekcji.</text>
+<text x="40" y="422" text-anchor="start" fill="#22313d" font-size="15">Podczas samego wsiąkania wszystkie zawory są zamknięte, także główny.</text>
+<text x="40" y="450" text-anchor="start" fill="#5b7a94" font-size="14">Pominięto dwusekundowe przerwy między sekcjami.</text>
+</svg>

@@ -43,6 +43,7 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - [Co potrafi](#co-potrafi)
 - [Zrzuty ekranu](#zrzuty-ekranu)
 - [Jak to działa](#jak-to-działa)
+- [Podłączenie](#podłączenie)
 - [Szybki start](#szybki-start)
 - [Bezpieczeństwo](#bezpieczeństwo)
 - [Stan projektu](#stan-projektu)
@@ -140,27 +141,7 @@ Wszystkie zrzuty pochodzą z **symulatora** (bez sprzętu). Statystyki pokazują
 
 ## Jak to działa
 
-```mermaid
-flowchart LR
-  user([Przeglądarka / telefon])
-  subgraph site[Ogród]
-    ctrl["Sterownik ESP32-S3<br/>harmonogramy, zabezpieczenia,<br/>panel WWW, REST, MQTT"]
-    valves[[Elektrozawory]]
-    inputs[[Czujnik deszczu, przyciski STOP i uzbrojenia]]
-  end
-  broker[(Broker MQTT)]
-  ha[Home Assistant]
-  server["GardenControl Server<br/>(opcjonalny, Docker)"]
-
-  inputs --> ctrl
-  ctrl -->|przekaźniki| valves
-  user -->|panel lokalny| ctrl
-  user --> server
-  ctrl <-->|MQTT| broker
-  broker <--> ha
-  broker <-->|MQTT| server
-  server -->|REST + token API| ctrl
-```
+![Sterownik podlewa sam, a serwer, broker MQTT i Home Assistant są opcjonalne](docs/images/how/system.svg)
 
 - **Sterownik jest autonomiczny.** Harmonogramy, limity i zabezpieczenia działają lokalnie, także bez sieci,
   brokera, Home Assistant i serwera.
@@ -169,8 +150,16 @@ flowchart LR
 - **Ten sam rdzeń C++ wszędzie.** Działa w firmware, w symulatorze i w testach, więc testy sprawdzają dokładnie tę
   logikę, która trafia do urządzenia.
 
-Szczegóły: [architektura hybrydowa](docs/HYBRID_ARCHITECTURE.md), [firmware](docs/ARCHITECTURE.md),
+**[Jak działa GardenControl](docs/HOW_IT_WORKS.md)** pokazuje na rysunkach tryby pracy, plan podlewania, Cycle & Soak, zabezpieczenia
+i kolory diody. Szczegóły: [architektura hybrydowa](docs/HYBRID_ARCHITECTURE.md), [firmware](docs/ARCHITECTURE.md),
 [protokół serwer ↔ sterownik](docs/PROTOCOL.md).
+
+## Podłączenie
+
+![Cała instalacja: zasilacz, transformator z wyłącznikiem i zawory, przyciski, przepływomierz, moduł RS485, router i wyświetlacz](docs/images/wiring/overview.svg)
+
+**[Podłączenie sterownika](docs/WIRING.md)** prowadzi po kolei: zaciski, zasilanie, elektrozawory, przyciski, czujniki i pierwsze uruchomienie,
+z rysunkiem do każdego kroku. Elektrozaworów i wody jeszcze nie sprawdzono na płytce.
 
 ## Szybki start
 
@@ -247,6 +236,8 @@ Pełny indeks według odbiorcy: **[docs/README.md](docs/README.md)**. Najczęśc
 
 | Chcę… | Dokument |
 |---|---|
+| podłączyć sterownik, zawory i czujniki | [WIRING.md](docs/WIRING.md) |
+| zrozumieć, jak działa podlewanie | [HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) |
 | zainstalować i obsługiwać serwer | [SERVER.md](docs/SERVER.md) |
 | przetestować płytkę albo zobaczyć wyniki testów | [HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md) |
 | połączyć z Home Assistant / MQTT | [MQTT.md](docs/MQTT.md) |

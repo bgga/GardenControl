@@ -20,6 +20,11 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 Pomiar tylko informuje. Alarmów wycieku lub braku wody i litrów na sekcję jeszcze nie ma. Na płytce sprawdzone przy dmuchaniu w czujnik:
 odczyt, podlewanie i suma po restarcie. Dokładność z wodą jest niesprawdzona, HIL-40 w toku. Podłączenie z rysunkami i schematem: [FLOW_METER.md](docs/FLOW_METER.md).
 
+### Dokumentacja
+- [Podłączenie sterownika](docs/WIRING.md): rysunki i schematy zacisków, zasilania, elektrozaworów, przycisków, RS485 i czujników 4–20 mA.
+- [Jak działa GardenControl](docs/HOW_IT_WORKS.md): tryby, plan, Cycle & Soak, korekty, zabezpieczenia, dioda, aktualizacja i serwer w obrazkach.
+- Poprawka opisu MQTT: ręczny start sekcji działa w każdym trybie uzbrojonym, także automatycznym.
+
 ### Poprawione
 - MQTT: gdy połączenie z brokerem zerwało się w trakcie kasowania usuniętej sekcji, programu lub czujnika, jego ostatni stan mógł zostać na
   brokerze na stałe. Teraz sterownik dokończy kasowanie przy następnym połączeniu.
