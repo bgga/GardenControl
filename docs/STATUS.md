@@ -1211,4 +1211,8 @@ i czytelne błędy (rc.10); tabela `FIELDS` ma też pola `display.*`. To ta wers
 - **Niesprawdzone na płytce:** dokładność i kalibracja z wodą, częstotliwości bliskie 400 Hz, punkty 1, 2, 5 i 7. HIL-40 w toku,
   obraz ma status `UNVERIFIED_HARDWARE`.
 - **Nie zaimplementowane (etap 2):** alarmy przepływu, litry na sekcję i program, serwer, ekran OLED.
-- **Dalej:** reszta HIL-40, po zgodzie właściciela PR i pre-release.
+- **Zasilanie czujnika (decyzja właściciela):** 5 V z osobnego, izolowanego źródła. Instrukcja z pięcioma rysunkami i zrzutami panelu:
+  [FLOW_METER.md](FLOW_METER.md); rysunki tworzy `scripts/gen_wiring_images.py`. Podłączenie z osobnym źródłem nie było jeszcze wykonane.
+- **Zasada właściciela od 2026-12-31:** każdy nowy sprzęt dostaje osobną instrukcję podłączenia z rysunkami i schematem (skill `gc-firmware-feature`).
+- **PR #80** otwarty, CI zielone dla `70a07c4`; scalenie i pre-release po zgodzie właściciela.
+- **Dalej:** reszta HIL-40.

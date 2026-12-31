@@ -777,5 +777,7 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Odrzucone: przerwanie GPIO na każdy impuls (zakłócenia na przewodzie obciążałyby procesor), liczenie w pętli silnika.
 - **Etap 2, nie zaimplementowany:** alarm braku lub nadmiaru wody i przepływu przy zamkniętych zaworach, litry na sekcję i program, historia
   i wykresy w serwerze, ekran OLED. Progi mają sens dopiero po pomiarach w prawdziwej instalacji.
+- Zasilanie czujnika (właściciel, 2026-12-31): 5 V z osobnego, izolowanego źródła, minus tylko do DGND. 24 V przez COM odrzucone: producent nie
+  podaje, jak COM jest zasilany. Instrukcja: [FLOW_METER.md](FLOW_METER.md).
 - Konsekwencje: nowy HIL-40, wymagany od 0.7.0, wykonywany na sucho. Dokładność i kalibracja z wodą zostają do montażu w rurze, więc do tego
   czasu noty wydania muszą podawać, że dokładność jest niesprawdzona.

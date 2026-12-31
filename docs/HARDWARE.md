@@ -53,7 +53,7 @@ działa z ustawieniem SH1106.
 - Standardowe zawory normalnie zamknięte 24 V AC (założenie; sprawdzić faktyczny model). Osobne zasilanie sterownika DC i transformator izolowany 24 V AC dla zaworów. Nie podawać AC na wejście zasilania DC. Dobór VA według prądu rozruchowego, pracy i liczby jednocześnie otwartych cewek, z zapasem.
 - Przełączanie obwodu zaworu przez COM–NO, wspólny powrót do transformatora. Parametry styków dla obciążenia indukcyjnego, bezpieczniki, warystor/RC dobrane do AC i zaworów. Nie stosować zwykłej diody flyback na cewce AC. Oddzielić obwody, stosować właściwe zaciski, obudowę, ochronę wilgoci. 230 V po stronie instalacji powinien wykonać kompetentny elektryk.
 - Zawór główny (jeżeli stosowany) zajmuje jedno wyjście; 8 przekaźników = maks. 8 sekcji bez master valve albo 7 z master valve. Pompa tylko przez odpowiedni stycznik/sterownik, nie bezpośrednio bez oceny obciążenia.
-- Przepływomierz impulsowy: podłączenie i dane w rozdz. „Przepływomierz YF-B10”. Nie zakładać, że dowolny czujnik będzie kompatybilny. Czujniki analogowe przez RS485 lub dedykowany interfejs.
+- Przepływomierz impulsowy: podłączenie w [FLOW_METER.md](FLOW_METER.md), dane w rozdz. „Przepływomierz YF-B10”. Nie zakładać, że dowolny czujnik będzie kompatybilny. Czujniki analogowe przez RS485 lub dedykowany interfejs.
 - Rozszerzenie: Waveshare Modbus RTU Relay (B) 8 kanałów, niezakupione. Wspólna magistrala A/B (terminacja/bias zgodnie z dokumentacją), unikalne adresy, wspólne parametry transmisji, niezależne zasilanie. Nie używać zewnętrznych wyjść do wody bez potwierdzonego timeoutu sprzętowego lub niezależnego odcięcia.
 
 ## Przepływomierz YF-B10 (od 0.7.0, ADR-063)
@@ -72,30 +72,20 @@ bliskiej 400 Hz, układ A z osobnym zasilaczem i układ B. Producent nie podaje 
 Wejścia płytki: 5–36 V, optoizolowane dwukierunkowo, styk bezpotencjałowy albo NPN/PNP
 ([producent](https://www.waveshare.com/esp32-s3-eth-8di-8ro.htm)). Zwarcie DI z DGND aktywuje wejście (sprawdzone na płytce, HIL-09).
 
-**Układ A, od niego zacząć: osobny zasilacz 5 V.** Czujnik zwiera DI do DGND, tak jak zwykły styk.
-
-| Czujnik | Zasilacz 5 V | Płytka |
-|---|---|---|
-| czerwony | plus | — |
-| czarny | minus | DGND |
-| żółty | — | wolne wejście DI |
+**Układ A, wybrany (właściciel, 2026-12-31): osobne, izolowane źródło 5 V.** Czujnik zwiera DI do DGND, tak jak zwykły styk. Podłączenie krok
+po kroku, schemat, rysunki, wybór źródła 5 V i kalibracja: [FLOW_METER.md](FLOW_METER.md).
 
 **DGND to nie minus zasilacza płytki.** Wejścia są odizolowane i mają własne zasilanie. Czarny przewód podłączony tylko do minusa zasilacza nie
 zamyka obwodu i dioda nie reaguje. Pomiar właściciela: z żółtym w DI między minusem a DGND było 4,8 V, skaczące podczas dmuchania, a po odłączeniu
-żółtego 0 V. Po połączeniu minusa z DGND dioda zaczęła mrugać.
+żółtego 0 V. Po połączeniu minusa z DGND dioda zaczęła mrugać. Próbę wykonano z pinu 5 V płytki; to połączenie znosi izolację wejść, więc jest
+tylko na stół.
 
-**Tylko na stole: zasilanie z pinu 5 V płytki.** Czerwony do pinu 5 V, czarny do minusa zasilacza płytki **i** do DGND, żółty do DI. Tak wykonano
-próbę 2026-12-31. To połączenie znosi izolację wejść, więc w instalacji użyć osobnego zasilacza 5 V z minusem tylko do DGND (układ A).
+**Układ B, zasilanie 12–24 V: niewybrany i niesprawdzony.** Czerwony do plusa zasilacza i do zacisku COM, czarny do minusa, żółty do DI. COM
+jest wspólny dla wszystkich wejść, więc wejścia zwierane do DGND mogą przestać działać. Producent nie podaje, jak płytka zasila COM, więc 24 V
+mogłoby trafić na jej wewnętrzne, izolowane 5 V. Nie podłączać bez wcześniejszych pomiarów.
 
-**Układ B, zasilanie 12–24 V.** Czerwony do plusa zasilacza i do zacisku COM, czarny do minusa, żółty do DI. COM jest wspólny dla wszystkich
-wejść, więc wejścia zwierane do DGND mogą przestać działać. Nie używać, dopóki układ A nie działa i nie wiadomo, jak płytka zasila COM.
-
-- Podłączać przy wyłączonym zasilaniu.
-- **Nie łączyć układu A z zasilaniem wyższym niż 5 V.** Czujniki tego typu mają zwykle rezystor między sygnałem a plusem zasilania. Przy
-  wyższym napięciu prąd mógłby płynąć przez wejście stale, a optoizolator jest dwukierunkowy: wejście byłoby ciągle aktywne.
-- Kontrola: gdy turbinka powoli się obraca, dioda wejścia miga. Dioda świecąca stale lub wcale oznacza zły układ: odłączyć czujnik.
-- Dmuchanie sprawdza tylko, czy impulsy dochodzą. Powietrze rozpędza turbinkę inaczej niż woda, więc l/min nic wtedy nie znaczą.
-- Przy montażu w rurze: strzałka zgodna z przepływem, przed czujnikiem filtr. Kalibracja: panel, Konfiguracja → Wejścia.
+W układzie A nie zwiększać napięcia ponad 5 V. Czujniki tego typu mają zwykle rezystor między sygnałem a plusem zasilania. Przy wyższym napięciu
+prąd mógłby płynąć przez wejście stale, a transoptor jest dwukierunkowy: wejście byłoby ciągle aktywne.
 
 ## RS485 — podłączenie (od 0.6.0, ADR-052)
 RS485 to dwa przewody (A i B), którymi sterownik rozmawia z wieloma modułami. Sterownik pyta (jest jedynym „masterem”),
