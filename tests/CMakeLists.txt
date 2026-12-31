@@ -18,6 +18,7 @@ add_executable(gc_tests
     test_sensors.cpp
     test_sensors_v1.cpp
     test_sensors_linear.cpp
+    test_flow.cpp
     test_rain_interrupt.cpp
     test_audit_regressions.cpp
     test_audit_c.cpp

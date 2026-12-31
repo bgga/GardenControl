@@ -27,6 +27,7 @@ Baza: `B = <base_topic>/<device_id>` (np. `gardencontrol/gc-a1b2c3`).
 | `B/zone/<id>/state` | publ. | tak | `{"active":bool,"output_state":"off"\|"on"\|"unknown","remaining_s":N,"manual_duration_s":N}` — po zmianie i (od 0.5.0) co 5 min bez zmiany |
 | `B/program/<id>/state` | publ. | tak | `{"running":bool,"next_run":…}` — po zmianie i (od 0.5.0) co 5 min bez zmiany |
 | `B/sensor/<id>/state` | publ. | tak | od 0.6.0-rc.5 (ADR-057): `{"type","state","quality":"good"\|"limit"\|"none","value":liczba\|null,"unit","current_ua":N\|null,"alarm":"none"\|"low"\|"high"}`. Zmiana stanu lub alarmu od razu, zmiana wartości najwyżej co 10 s, bez zmian co 5 min. Bez pomiaru `value` to `null`, nigdy zero ani ostatnia wartość. Stany: [API.md](API.md), „Czujniki na modułach RS485”. Usunięcie czujnika czyści temat |
+| `B/flow/state` | publ. | tak | od 0.7.0 (ADR-063), tylko gdy przepływomierz jest włączony: `{"state":"starting"\|"flowing"\|"no_pulses"\|"error","lpm":liczba\|null,"hz":liczba\|null,"total_l":liczba}`. Zmiana stanu od razu, zmiana wartości najwyżej co 10 s, bez zmian co 5 min |
 | `B/cmd_result` | publ. | nie | `{"command":"zone/1/start","result":"ok"\|kod błędu,"request_id":…}`; od 0.3.0 także `proto`, `boot_id`, `ts` i `request_id` dla STOP |
 | `B/meta` | publ. | tak | od 0.3.0: wersja protokołu serwer↔sterownik, `boot_id`, `config_revision`, `history_last_seq`, `caps` — `docs/PROTOCOL.md` |
 | `B/event` | publ. | nie | od 0.3.0: strumień zdarzeń historii (jak `GET history`) z `boot_id`; maks. 8 na cykl publikacji |
@@ -108,7 +109,11 @@ Każdy skonfigurowany czujnik 4–20 mA ma encję `sensor` na tym samym urządze
 | `air_humidity` | `humidity` | % | | `ph` | `ph` | brak (wymóg HA) |
 | `wind_speed` | `wind_speed` | m/s | | `generic_linear` | brak | z konfiguracji |
 
-Klasy sprawdzone w kodzie Home Assistant (2026-12-19). `conductivity` jest w HA od niedawna: starsza instalacja może odrzucić taką
+**Przepływomierz (od 0.7.0, ADR-063)** ma dwie encje pod `homeassistant/sensor/<device_id>_sensor/`: `flow_rate` (`volume_flow_rate`,
+L/min, niedostępna bez pomiaru) i `flow_total` (`water`, L, `total_increasing`). Wyłączenie przepływomierza kasuje obie encje i temat
+stanu, także po restarcie. Zero bez impulsów nie dowodzi, że woda stoi: tak samo wygląda odłączony czujnik (`state` `no_pulses`).
+
+Klasy z tabeli sprawdzone w kodzie Home Assistant (2026-12-19). `conductivity` jest w HA od niedawna: starsza instalacja może odrzucić taką
 encję. Alarmy czujników są też w `B/state` (`alarm`, `alarms`) i w `B/event`.
 
 ## Testowy broker (izolowany)

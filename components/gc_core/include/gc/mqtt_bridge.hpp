@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "gc/engine.hpp"
+#include "gc/flow.hpp"
 #include "gc/sensor_monitor.hpp"
 #include "gc/status_json.hpp"
 
@@ -56,8 +57,9 @@ public:
     // `log` (optional) feeds the B/event stream (docs/PROTOCOL.md); events are pulled from the RAM log in
     // poll(), never pushed from the engine thread.
     // `sensors` (optional) adds B/sensor/<id>/state and the Home Assistant entities of the sensors (ADR-057).
+    // `flow` (optional) adds B/flow/state and the entities of the flow meter (ADR-063).
     MqttBridge(Engine& engine, const DeviceInfo& info, IMqttTransport& t, const EventLog* log = nullptr,
-               const SensorMonitor* sensors = nullptr);
+               const SensorMonitor* sensors = nullptr, const FlowMeter* flow = nullptr);
 
     // Topic layout derived from the configuration (call before connecting and after config changes).
     void configure(const MqttCfg& cfg);
@@ -89,6 +91,9 @@ private:
     std::string sensor_topic(uint32_t id) const { return base_ + "/sensor/" + std::to_string(id) + "/state"; }
     std::string sensor_node() const { return cfg_.discovery_prefix + "/sensor/" + info_.device_id + "_sensor/"; }
     void remove_sensor(uint32_t id);
+    std::string flow_topic() const { return base_ + "/flow/state"; }
+    void discover_flow(const Config& c, std::set<std::string>& topics);
+    void publish_flow(const Config* c, uint64_t now_ms);
     // Entities of the kinds that every zone, every program and the optional entities have (audit F-11).
     std::string own_node(const char* component) const {
         return cfg_.discovery_prefix + "/" + component + "/" + info_.device_id + "/";
@@ -115,12 +120,14 @@ private:
     IMqttTransport& t_;
     const EventLog* log_;
     const SensorMonitor* sensors_;
+    const FlowMeter* flow_;
     struct SensorSent {
         std::string key;   // type, unit, state and alarm; empty = send again
         std::string body;  // empty = never sent
         uint64_t ms = 0;
     };
     std::map<uint32_t, SensorSent> sensors_sent_;
+    SensorSent flow_sent_;
     uint32_t event_seq_ = 0;          // last event published on B/event
     uint32_t meta_revision_ = 0xFFFFFFFF;
     uint64_t meta_ms_ = 0;

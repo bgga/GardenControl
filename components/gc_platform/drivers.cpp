@@ -198,6 +198,71 @@ gc::HalStatus GpioInputs::read(uint32_t& mask) {
     return gc::HalStatus::Ok;
 }
 
+// ---------------------------------------------------------------- pulse counter
+bool PulseCounter::select(uint8_t channel) {
+    stop();
+    if (channel == 0) return true;
+    const esp_err_t e = channel <= in_.channel_count() ? start(channel) : ESP_ERR_INVALID_ARG;
+    if (e == ESP_OK) return true;
+    ESP_LOGE(TAG, "pulse counter on DI%u: %s", static_cast<unsigned>(channel), esp_err_to_name(e));
+    stop();
+    return false;
+}
+
+esp_err_t PulseCounter::start(uint8_t channel) {
+    static constexpr int kLimit = 32767;  // the counter has 16 bits; accum_count extends it at every wrap
+    pcnt_unit_config_t uc = {};
+    uc.low_limit = -kLimit;
+    uc.high_limit = kLimit;
+    uc.flags.accum_count = 1;
+    esp_err_t e = pcnt_new_unit(&uc, &unit_);
+    if (e != ESP_OK) return e;
+    // Near the longest the filter can do (12.8 us). A turbine sensor stays below 1 kHz, i.e. 500 us per level.
+    pcnt_glitch_filter_config_t fc = {};
+    fc.max_glitch_ns = 10000;
+    e = pcnt_unit_set_glitch_filter(unit_, &fc);
+    if (e != ESP_OK) return e;
+    gpio_ = in_.gpio(channel);
+    pcnt_chan_config_t cc = {};
+    cc.edge_gpio_num = gpio_;
+    cc.level_gpio_num = -1;
+    e = pcnt_new_channel(unit_, &cc, &chan_);
+    if (e != ESP_OK) return e;
+    // One edge per pulse: the one that energises the input.
+    const pcnt_channel_edge_action_t up = PCNT_CHANNEL_EDGE_ACTION_INCREASE, hold = PCNT_CHANNEL_EDGE_ACTION_HOLD;
+    e = in_.active_low() ? pcnt_channel_set_edge_action(chan_, hold, up) : pcnt_channel_set_edge_action(chan_, up, hold);
+    if (e == ESP_OK) e = pcnt_unit_add_watch_point(unit_, kLimit);
+    if (e == ESP_OK) e = pcnt_unit_enable(unit_);
+    if (e != ESP_OK) return e;
+    enabled_ = true;
+    e = pcnt_unit_clear_count(unit_);  // the limits take effect with it
+    return e == ESP_OK ? pcnt_unit_start(unit_) : e;
+}
+
+void PulseCounter::stop() {
+    if (enabled_) {
+        pcnt_unit_stop(unit_);
+        pcnt_unit_disable(unit_);
+        enabled_ = false;
+    }
+    if (chan_) {
+        pcnt_del_channel(chan_);
+        chan_ = nullptr;
+        gpio_pullup_en(static_cast<gpio_num_t>(gpio_));  // switched off by the driver, needed by the digital input
+    }
+    if (unit_) {
+        pcnt_del_unit(unit_);
+        unit_ = nullptr;
+    }
+}
+
+bool PulseCounter::read(uint32_t& pulses) {
+    int v = 0;
+    if (!enabled_ || pcnt_unit_get_count(unit_, &v) != ESP_OK) return false;
+    pulses = static_cast<uint32_t>(v);
+    return true;
+}
+
 // ---------------------------------------------------------------- PCF85063
 static uint8_t bcd2bin(uint8_t v) { return static_cast<uint8_t>((v >> 4) * 10 + (v & 0x0F)); }
 static uint8_t bin2bcd(int v) { return static_cast<uint8_t>(((v / 10) << 4) | (v % 10)); }

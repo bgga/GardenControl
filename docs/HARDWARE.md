@@ -53,8 +53,41 @@ działa z ustawieniem SH1106.
 - Standardowe zawory normalnie zamknięte 24 V AC (założenie; sprawdzić faktyczny model). Osobne zasilanie sterownika DC i transformator izolowany 24 V AC dla zaworów. Nie podawać AC na wejście zasilania DC. Dobór VA według prądu rozruchowego, pracy i liczby jednocześnie otwartych cewek, z zapasem.
 - Przełączanie obwodu zaworu przez COM–NO, wspólny powrót do transformatora. Parametry styków dla obciążenia indukcyjnego, bezpieczniki, warystor/RC dobrane do AC i zaworów. Nie stosować zwykłej diody flyback na cewce AC. Oddzielić obwody, stosować właściwe zaciski, obudowę, ochronę wilgoci. 230 V po stronie instalacji powinien wykonać kompetentny elektryk.
 - Zawór główny (jeżeli stosowany) zajmuje jedno wyjście; 8 przekaźników = maks. 8 sekcji bez master valve albo 7 z master valve. Pompa tylko przez odpowiedni stycznik/sterownik, nie bezpośrednio bez oceny obciążenia.
-- Przepływomierz impulsowy: ustalić typ sygnału, poziomy, zasilanie, izolację i maksymalną częstotliwość wejścia DI. Nie zakładać, że dowolny czujnik będzie kompatybilny. Czujniki analogowe przez RS485 lub dedykowany interfejs.
+- Przepływomierz impulsowy: podłączenie i dane w rozdz. „Przepływomierz YF-B10”. Nie zakładać, że dowolny czujnik będzie kompatybilny. Czujniki analogowe przez RS485 lub dedykowany interfejs.
 - Rozszerzenie: Waveshare Modbus RTU Relay (B) 8 kanałów, niezakupione. Wspólna magistrala A/B (terminacja/bias zgodnie z dokumentacją), unikalne adresy, wspólne parametry transmisji, niezależne zasilanie. Nie używać zewnętrznych wyjść do wody bez potwierdzonego timeoutu sprzętowego lub niezależnego odcięcia.
+
+## Przepływomierz YF-B10 (od 0.7.0, ADR-063)
+**Stan: UNVERIFIED_HARDWARE.** Podłączenie niżej wynika z opisu wejść na stronie producenta płytki i z danych czujnika. Nie było jeszcze
+sprawdzone na płytce (HIL-40). Producent nie podaje schematu wejść ani ich największej częstotliwości.
+
+| Dane czujnika | Wartość | Źródło |
+|---|---|---|
+| Zakres, dokładność | 2–50 l/min, ±5 %; ciśnienie do 1,75 MPa | etykieta i opis aukcji właściciela |
+| Wzór | F = 8·Q − 4 (Hz, l/min), czyli 480 impulsów na litr; 50 l/min = 396 Hz | opis aukcji |
+| Zasilanie | „znamionowe 24 V DC”; sygnał opisany przy 5 V: stan wysoki > 4,7 V, obciążenie ≤ 10 mA | opis aukcji |
+| Przewody | czerwony plus, czarny minus, żółty impulsy | kolory z czujnika właściciela |
+| Rodzaj wyjścia | przyjęto NPN; dla YF-B10 żadne źródło tego nie podaje, [YF-B6 tego samego typu](https://download.mikroe.com/documents/datasheets/YF-B6_Flow_Sensor_datasheet.pdf) ma „NPN” | wniosek |
+
+Wejścia płytki: 5–36 V, optoizolowane dwukierunkowo, styk bezpotencjałowy albo NPN/PNP
+([producent](https://www.waveshare.com/esp32-s3-eth-8di-8ro.htm)). Zwarcie DI z DGND aktywuje wejście (sprawdzone na płytce, HIL-09).
+
+**Układ A, od niego zacząć: osobny zasilacz 5 V.** Czujnik zwiera DI do DGND, tak jak zwykły styk.
+
+| Czujnik | Zasilacz 5 V | Płytka |
+|---|---|---|
+| czerwony | plus | — |
+| czarny | minus | DGND |
+| żółty | — | wolne wejście DI |
+
+**Układ B, zasilanie 12–24 V.** Czerwony do plusa zasilacza i do zacisku COM, czarny do minusa, żółty do DI. COM jest wspólny dla wszystkich
+wejść, więc wejścia zwierane do DGND mogą przestać działać. Nie używać, dopóki układ A nie działa i nie wiadomo, jak płytka zasila COM.
+
+- Podłączać przy wyłączonym zasilaniu.
+- **Nie łączyć układu A z zasilaniem wyższym niż 5 V.** Czujniki tego typu mają zwykle rezystor między sygnałem a plusem zasilania. Przy
+  wyższym napięciu prąd mógłby płynąć przez wejście stale, a optoizolator jest dwukierunkowy: wejście byłoby ciągle aktywne.
+- Kontrola: gdy turbinka powoli się obraca, dioda wejścia miga. Dioda świecąca stale lub wcale oznacza zły układ: odłączyć czujnik.
+- Dmuchanie sprawdza tylko, czy impulsy dochodzą. Powietrze rozpędza turbinkę inaczej niż woda, więc l/min nic wtedy nie znaczą.
+- Przy montażu w rurze: strzałka zgodna z przepływem, przed czujnikiem filtr. Kalibracja: panel, Konfiguracja → Wejścia.
 
 ## RS485 — podłączenie (od 0.6.0, ADR-052)
 RS485 to dwa przewody (A i B), którymi sterownik rozmawia z wieloma modułami. Sterownik pyta (jest jedynym „masterem”),

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <set>
 #include <utility>
@@ -193,6 +194,13 @@ Config default_config(const Inventory& inv) {
         c.inputs.push_back(in);
     }
     return c;
+}
+
+std::vector<InputCfg> switch_inputs(const Config& c) {
+    std::vector<InputCfg> out = c.inputs;
+    for (InputCfg& i : out)
+        if (c.flow.enabled && i.channel == c.flow.input) i.enabled = false;
+    return out;
 }
 
 std::string weekdays_to_string(uint8_t mask) {
@@ -482,6 +490,18 @@ bool config_from_json(const cJSON* root, Config& out, Errors& errs) {
                 R.modules.push_back(std::move(mod));
             }
         }
+    }
+
+    if (const cJSON* fl = section(root, "flow", errs)) {
+        FlowCfg& L = c.flow;
+        double d = 0;
+        jget_bool(fl, "enabled", L.enabled, errs, "flow", false);
+        if (jget_int(fl, "input", 0, kMaxInputs, v, errs, "flow", false)) L.input = uint8_t(v);
+        // Three decimals are far below the accuracy of any calibration and keep the stored form short.
+        if (jget_num(fl, "pulses_per_litre", kMinPulsesPerLitre, kMaxPulsesPerLitre, d, errs, "flow", false))
+            L.pulses_per_litre = std::round(d * 1000) / 1000;
+        if (jget_num(fl, "offset_hz", -kMaxFlowOffsetHz, kMaxFlowOffsetHz, d, errs, "flow", false))
+            L.offset_hz = std::round(d * 1000) / 1000;
     }
 
     if (const cJSON* dj = section(root, "display", errs)) {
@@ -836,6 +856,15 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs) {
         // With an inverted (NC) contact a broken wire would read as a pressed button and arm the controller.
         if (in.function == InputFunction::Arm && in.invert) errs.push_back({p + ".invert", "arm_requires_no"});
     }
+    if (!(c.flow.pulses_per_litre >= kMinPulsesPerLitre && c.flow.pulses_per_litre <= kMaxPulsesPerLitre))
+        errs.push_back({"flow.pulses_per_litre", "range"});
+    if (!(c.flow.offset_hz >= -kMaxFlowOffsetHz && c.flow.offset_hz <= kMaxFlowOffsetHz)) errs.push_back({"flow.offset_hz", "range"});
+    if (c.flow.enabled) {
+        if (c.flow.input < 1 || c.flow.input > inv.inputs) errs.push_back({"flow.input", "unknown_ref"});
+        // Pulses on a STOP, rain or arm input would work it: one input does one thing, also while its function is off.
+        for (const InputCfg& in : c.inputs)
+            if (in.channel == c.flow.input && in.function != InputFunction::None) errs.push_back({"flow.input", "input_in_use"});
+    }
     return errs.size() == before;
 }
 
@@ -993,6 +1022,12 @@ Json config_to_json(const Config& c) {
         jadd_bool(o, "enabled", mod.enabled);
         cJSON_AddItemToArray(ms, o);
     }
+
+    cJSON* fl = cJSON_AddObjectToObject(r, "flow");
+    jadd_bool(fl, "enabled", c.flow.enabled);
+    jadd_int(fl, "input", c.flow.input);
+    jadd_num(fl, "pulses_per_litre", c.flow.pulses_per_litre);
+    jadd_num(fl, "offset_hz", c.flow.offset_hz);
 
     const DisplayCfg& D = c.display;
     cJSON* dj = cJSON_AddObjectToObject(r, "display");

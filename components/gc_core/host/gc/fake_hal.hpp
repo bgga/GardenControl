@@ -70,6 +70,33 @@ private:
     std::atomic<bool> fail_{false};
 };
 
+// Pulses are added by the test or the simulator; like the hardware it counts only while an input is selected.
+class FakePulseCounter : public IPulseCounter {
+public:
+    bool select(uint8_t channel) override {
+        channel_ = channel;
+        count_ = 0;
+        ++selects_;
+        return !fail_;
+    }
+    bool read(uint32_t& pulses) override {
+        pulses = count_;
+        return !fail_;
+    }
+    void add(uint32_t n) {
+        if (channel_) count_ += n;
+    }
+    void fail(bool f) { fail_ = f; }
+    uint8_t channel() const { return channel_; }
+    uint32_t selects() const { return selects_; }
+
+private:
+    std::atomic<uint8_t> channel_{0};
+    std::atomic<uint32_t> count_{0};
+    std::atomic<uint32_t> selects_{0};
+    std::atomic<bool> fail_{false};
+};
+
 // Manually driven clock for deterministic tests.
 class FakeClock : public IClock {
 public:

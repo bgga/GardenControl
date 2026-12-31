@@ -1,6 +1,7 @@
 #include "gc/mqtt_bridge.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
@@ -29,15 +30,18 @@ struct Names {
     const char* start;
     const char* stop;
     const char* duration;
+    const char* flow_rate;
+    const char* flow_total;
 };
 
 const Names kPl = {"Tryb",         "Faza",          "Aktywna sekcja", "Pozostały czas", "Problem",
                    "Liczba alarmów", "Deszcz",      "Następny start", "Czas pracy",     "STOP wszystko",
                    "Rozbrój",      "Potwierdź alarmy", "Tryb pracy", "podlewa",        "start",
-                   "stop",         "czas ręczny"};
+                   "stop",         "czas ręczny", "Przepływ wody", "Zużycie wody"};
 const Names kEn = {"Mode",      "Phase",   "Active zone", "Remaining",    "Problem", "Alarm count",
                    "Rain",      "Next run", "Uptime",     "STOP all",     "Disarm",  "Acknowledge alarms",
-                   "Operating mode", "running", "start",   "stop",         "manual duration"};
+                   "Operating mode", "running", "start",   "stop",         "manual duration",
+                   "Water flow", "Water usage"};
 
 bool parse_id(const std::string& s, uint16_t& out) {
     if (s.empty() || s.size() > 3) return false;
@@ -51,11 +55,13 @@ bool parse_id(const std::string& s, uint16_t& out) {
     return true;
 }
 
+const char* const kFlowEntities[] = {"flow_rate", "flow_total"};
+
 }  // namespace
 
 MqttBridge::MqttBridge(Engine& engine, const DeviceInfo& info, IMqttTransport& t, const EventLog* log,
-                       const SensorMonitor* sensors)
-    : engine_(engine), info_(info), t_(t), log_(log), sensors_(sensors) {}
+                       const SensorMonitor* sensors, const FlowMeter* flow)
+    : engine_(engine), info_(info), t_(t), log_(log), sensors_(sensors), flow_(flow) {}
 
 void MqttBridge::configure(const MqttCfg& cfg) {
     std::lock_guard<std::mutex> lk(mu_);
@@ -94,7 +100,7 @@ void MqttBridge::on_connected(uint64_t now_ms) {
     if (cfg_.discovery) t_.subscribe(cfg_.discovery_prefix + "/status", 1);
     // The retained entities of our own sensors: one that is no longer configured (removed while MQTT was down, followed
     // by a restart) is found here and cleared, see on_message().
-    if (cfg_.discovery && sensors_) t_.subscribe(sensor_node() + "+/config", 1);
+    if (cfg_.discovery && (sensors_ || flow_)) t_.subscribe(sensor_node() + "+/config", 1);
     // The same for zones, programs and optional entities. One kind is enough to find them all: every zone and program has
     // one binary_sensor. Asking for every entity would send up to 200 messages through the small receive buffer.
     if (cfg_.discovery) {
@@ -148,8 +154,17 @@ void MqttBridge::on_message(const std::string& topic, const std::string& payload
         return;
     }
     const std::string node = sensor_node(), tail = "/config";
-    if (cfg_.discovery && sensors_ && topic.compare(0, node.size(), node) == 0) {
+    if (cfg_.discovery && (sensors_ || flow_) && topic.compare(0, node.size(), node) == 0) {
         uint16_t id = 0;
+        for (const char* e : kFlowEntities) {
+            if (topic != node + e + tail) continue;
+            const auto s = engine_.snapshot();
+            if (!flow_ || payload.empty() || !s || !s->config || s->config->flow.enabled) return;
+            discovery_queue_.emplace_back(flow_topic(), std::string());
+            discovery_queue_.emplace_back(topic, std::string());
+            return;
+        }
+        if (!sensors_) return;
         if (payload.empty() || topic.size() <= node.size() + tail.size() ||
             topic.compare(topic.size() - tail.size(), tail.size(), tail) != 0 ||
             !parse_id(topic.substr(node.size(), topic.size() - node.size() - tail.size()), id))
@@ -434,8 +449,8 @@ void MqttBridge::remove_item(bool zone, uint16_t id) {
                                     disc_topic("button", pre + "stop"),
                                     disc_topic("sensor", pre + (zone ? "remaining" : "next_run"))};
     if (zone) topics.insert(disc_topic("number", pre + "duration"));
-    remove_discovery(topics);
     remove_item_state(zone, id);
+    remove_discovery(topics);
 }
 
 void MqttBridge::remove_item_state(bool zone, uint16_t id) {
@@ -588,22 +603,63 @@ void MqttBridge::publish_discovery(const Config& c) {
             discovery_queue_.emplace_back(t, o.dump());
         }
     }
+    discover_flow(c, topics);
     // Remove entities that disappeared since the last publication in this session.
     std::set<std::string> gone;
     for (const std::string& t : discovery_topics_) {
         if (!topics.count(t)) gone.insert(t);
     }
-    remove_discovery(gone);
     for (const std::string& t : gone) {
         bool zone = false;
         uint16_t id = 0;
         if (parse_item(t, own_node("binary_sensor"), zone, id)) remove_item_state(zone, id);
     }
+    remove_discovery(gone);
     discovery_topics_ = topics;
 }
 
+void MqttBridge::discover_flow(const Config& c, std::set<std::string>& topics) {
+    if (!flow_ || !c.flow.enabled) return;
+    const Names& N = c.language == "en" ? kEn : kPl;
+    for (const char* e : kFlowEntities) {
+        const bool rate = e == kFlowEntities[0];
+        const std::string uid = info_.device_id + "_" + e;
+        Json o = Json::object();
+        jadd_str(o.get(), "name", rate ? N.flow_rate : N.flow_total);
+        jadd_str(o.get(), "unique_id", uid);
+        jadd_str(o.get(), "object_id", uid);
+        jadd_str(o.get(), "state_topic", flow_topic());
+        jadd_str(o.get(), "value_template", rate ? "{{ value_json.lpm }}" : "{{ value_json.total_l }}");
+        jadd_str(o.get(), "device_class", rate ? "volume_flow_rate" : "water");
+        jadd_str(o.get(), "unit_of_measurement", rate ? "L/min" : "L");
+        jadd_str(o.get(), "state_class", rate ? "measurement" : "total_increasing");
+        jadd_int(o.get(), "suggested_display_precision", 1);
+        add_device(o.get());
+        if (rate) {  // no measurement is unavailable, never zero
+            cJSON_DeleteItemFromObjectCaseSensitive(o.get(), "availability_topic");
+            cJSON* av = cJSON_AddArrayToObject(o.get(), "availability");
+            cJSON* dev = cJSON_CreateObject();
+            jadd_str(dev, "topic", base_ + "/availability");
+            cJSON_AddItemToArray(av, dev);
+            cJSON* own = cJSON_CreateObject();
+            jadd_str(own, "topic", flow_topic());
+            jadd_str(own, "value_template", "{{ 'offline' if value_json.lpm is none else 'online' }}");
+            cJSON_AddItemToArray(av, own);
+            jadd_str(o.get(), "availability_mode", "all");
+        }
+        const std::string t = sensor_node() + e + "/config";
+        topics.insert(t);
+        discovery_queue_.emplace_back(t, o.dump());
+    }
+}
+
 void MqttBridge::remove_discovery(const std::set<std::string>& topics) {
-    for (const std::string& t : topics) discovery_queue_.emplace_back(t, std::string());
+    // The binary_sensor goes last, after the state too: it is what a later connection finds the leftovers by, see
+    // check_own_entity(). Messages that follow it could be lost with the connection and nobody would ask for them again.
+    const std::string marker = own_node("binary_sensor");
+    for (const bool last : {false, true})
+        for (const std::string& t : topics)
+            if ((t.compare(0, marker.size(), marker) == 0) == last) discovery_queue_.emplace_back(t, std::string());
 }
 
 // New entity configurations replace the queued ones; queued removals stay, nobody would ask for them again.
@@ -615,11 +671,12 @@ void MqttBridge::drop_queued_entities() {
 
 void MqttBridge::resend_sensors() {
     for (auto& x : sensors_sent_) x.second.key.clear();
+    flow_sent_.key.clear();
 }
 
 void MqttBridge::remove_sensor(uint32_t id) {
-    discovery_queue_.emplace_back(sensor_node() + std::to_string(id) + "/config", std::string());
     discovery_queue_.emplace_back(sensor_topic(id), std::string());
+    discovery_queue_.emplace_back(sensor_node() + std::to_string(id) + "/config", std::string());
 }
 
 bool MqttBridge::discovery_pending() const {
@@ -768,6 +825,30 @@ void MqttBridge::publish_sensors(uint64_t now_ms) {
     }
 }
 
+void MqttBridge::publish_flow(const Config* c, uint64_t now_ms) {
+    if (!flow_ || !c) return;
+    if (!c->flow.enabled) {  // the retained state goes with the entities
+        if (!flow_sent_.body.empty() && pub(flow_topic(), std::string(), true, 1)) flow_sent_ = {};
+        return;
+    }
+    const FlowStatus s = flow_->status();
+    const std::string key = to_string(s.state);
+    if (flow_sent_.key == key && now_ms - flow_sent_.ms < kSensorPeriodMs) return;
+    Json o = Json::object();
+    jadd_str(o.get(), "state", key);
+    if (s.has_rate) {
+        jadd_num(o.get(), "lpm", std::round(s.lpm * 100) / 100);
+        jadd_num(o.get(), "hz", std::round(s.hz * 10) / 10);
+    } else {
+        jadd_null(o.get(), "lpm");
+        jadd_null(o.get(), "hz");
+    }
+    jadd_num(o.get(), "total_l", std::round(s.total_l * 1000) / 1000);
+    const std::string body = o.dump();
+    if (flow_sent_.key == key && flow_sent_.body == body && now_ms - flow_sent_.ms < kStateRefreshMs) return;
+    if (pub(flow_topic(), body, true)) flow_sent_ = {key, body, now_ms};
+}
+
 void MqttBridge::poll(uint64_t now_ms) {
     std::lock_guard<std::mutex> lk(mu_);
     if (!connected_) return;
@@ -815,6 +896,7 @@ void MqttBridge::poll(uint64_t now_ms) {
         published_ms_ = now_ms;
     }
     publish_sensors(now_ms);
+    publish_flow(s->config.get(), now_ms);
 }
 
 }  // namespace gc

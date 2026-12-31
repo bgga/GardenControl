@@ -31,7 +31,9 @@ App::App(Board& b)
       store(kv),
       inv(board_inventory()),
       hist_flash("history"),
-      history(hist_flash) {}
+      history(hist_flash),
+      pulses(b.inputs),
+      flow(pulses) {}
 
 App& app() { return *s_app; }
 
@@ -112,6 +114,15 @@ void run_controller() {
     if (b.nvs_ok && a.kv.get("op_counters", usage) && !a.engine.controller().usage().import_state(usage))
         ESP_LOGW(TAG, "usage counters unreadable - starting from zero");
     if (b.nvs_ok) a.engine.set_usage_persist([](const std::string& s) { net_usage_persist(s); });
+
+    // Flow meter (ADR-063): the total. Sampling, and with it saving, happens in the service task.
+    std::string flow;
+    if (b.nvs_ok && a.kv.get("flow_total", flow) && !a.flow.import_total(flow)) ESP_LOGW(TAG, "water total unreadable - starting from zero");
+    if (b.nvs_ok)
+        a.flow.set_persist([](const std::string& s) {
+            if (!app().kv.set("flow_total", s)) ESP_LOGW(TAG, "water total not saved");
+        });
+    a.flow.configure(cfg->flow);
 
     // Persistent history (partition "history"): numbering continues after the stored events; the gap covers
     // events that were still in the write queue when power was lost. Writes happen in the service task.

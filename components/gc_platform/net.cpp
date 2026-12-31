@@ -241,7 +241,8 @@ static void mqtt_start(const gc::MqttCfg& mc) {
         s_net.mqtt_state = "disabled";
         return;
     }
-    s_net.bridge.reset(new gc::MqttBridge(s_net.app->engine, s_net.info, s_transport, &s_net.app->log, sensor_monitor()));
+    s_net.bridge.reset(new gc::MqttBridge(s_net.app->engine, s_net.info, s_transport, &s_net.app->log, sensor_monitor(),
+                                          &s_net.app->flow));
     s_net.bridge->configure(mc);
     s_net.mqtt_uri_host = mc.host;
     s_net.mqtt_user = mc.username;
@@ -564,7 +565,7 @@ static void on_sntp(struct timeval*) {
 }
 
 static void service_task(void*) {
-    uint64_t last_rtc = 0;
+    uint64_t last_rtc = 0, last_flow = 0;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(100));
         {
@@ -604,6 +605,11 @@ static void service_task(void*) {
             last_rtc = now;
         }
         if (s_net.app->history_ok) s_net.app->history.pump(8);
+        // The hardware counts: when this task is late, only the measuring window gets longer.
+        if (now - last_flow >= gc::FlowMeter::kPeriodMs) {
+            last_flow = now;
+            s_net.app->flow.step(now, s_net.app->board.clock.wall());
+        }
         ota_trial_check(*s_net.app, now);
         if (s_net.mqtt_restart.exchange(false)) mqtt_start(s_net.app->engine.snapshot()->config->mqtt);
         {
@@ -687,7 +693,9 @@ void net_start(App& a) {
             x.discovery_prefix != y.discovery_prefix || x.allow_arm != y.allow_arm)
             s_net.mqtt_restart = true;
         rs485_configure(after);
+        s_net.app->flow.configure(after.flow);
     };
+    hooks.flow = &a.flow;
     hooks.rs485 = rs485_manager(a.board.clock);
     hooks.sensors = sensor_monitor();
     hooks.set_mqtt_password = [&a](const std::string& pw) {

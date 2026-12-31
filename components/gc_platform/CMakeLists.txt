@@ -8,6 +8,7 @@ endif()
 idf_component_register(SRCS ${srcs}
                        INCLUDE_DIRS include
                        REQUIRES gc_core esp_driver_i2c esp_driver_gpio esp_driver_spi esp_driver_uart esp_driver_rmt esp_driver_ledc
+                                esp_driver_pcnt
                                 esp_timer nvs_flash
                                 bootloader_support esp_hw_support esp_system esp_eth esp_netif esp_event
                                 console app_update spi_flash esp_partition lwip esp_http_server mqtt esp_wifi esp_psram)

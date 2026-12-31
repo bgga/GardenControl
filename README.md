@@ -110,7 +110,7 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - **Instalator przeglądarkowy:** osobna strona na [GitHub Pages](https://bgga.github.io/GardenControl/)
   (ESP Web Tools), nie część serwera. Instalacja z wiersza poleceń: [docs/FIRST_FLASH.md](docs/FIRST_FLASH.md).
 
-Jeszcze nie zaimplementowane: przepływomierz, karta microSD, podpis obrazów firmware, mDNS, TLS.
+Jeszcze nie zaimplementowane: alarmy przepływu i litry na sekcję (sam odczyt przepływomierza od 0.7.0, na płytce niesprawdzony), karta microSD, podpis obrazów firmware, mDNS, TLS.
 
 ## Zrzuty ekranu
 

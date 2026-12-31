@@ -52,7 +52,7 @@ Używaj deterministycznego zegara i fake HAL. Testy mają sprawdzać inwarianty,
 Stan 2026-12-19 — bramka zaliczona dla 0.4.0, 0.4.1 i 0.5.0 (pełne wyniki: `HARDWARE_VALIDATION.md` rozdz. 5, raporty `docs/hil-reports/`): `[x]` wykonane na płytce, `[~]` częściowo, `[ ]` nie wykonane.
 - [x] Rewizja PCB (nie nadrukowana), model, moduł WROOM-1U, zasilanie (USB i 4,5–24 V z zasilacza regulowanego, HIL-06), Flash/PSRAM, port USB i backup.
 - [x] Sprawdzenie wszystkich 8 przekaźników (miernik/bezpieczne obciążenie testowe), COM–NO i aktywna polaryzacja; OFF na power-on, reset, watchdog, brownout; w trybie pobierania i przy awarii I2C przekaźnik zostaje włączony (HIL-04 przyjęte jako ograniczenie, HIL-07). Nie prowokuj awarii elektrycznych przez zwarcia; bezpieczne metody laboratoryjne.
-- [x] Każde DI ze zgodnym źródłem sygnału, odwrócenie i debounce; wejście deszczu. Częstotliwość dla przepływomierza — brak przepływomierza.
+- [x] Każde DI ze zgodnym źródłem sygnału, odwrócenie i debounce; wejście deszczu. Częstotliwość dla przepływomierza: HIL-40, niewykonany.
 - [~] W5500 DHCP, rozłączenie kabla i RST (HIL-10), Wi-Fi (HIL-27), SNTP/RTC (bez baterii RTC — podtrzymanie niesprawdzone, HIL-11), SD obecność/wyjęcie (obsługa niezaimplementowana). RS485 z rzeczywistym slave — nie (poza zakresem).
 - [x] Przy obciążeniu UI/MQTT i odpytywaniu z serwera co 1 s sprawdź deadline i STOP, zmierz realny czas wyłączenia (HIL-12, HIL-23). Nie deklaruj gwarancji na podstawie odczytu rejestru.
 - [ ] Modbus: utrata A/B, restart master/slave, weryfikacja lokalnego timeoutu i niezależnego odcięcia zanim moduł steruje wodą (poza zakresem wersji stabilnej, ADR-035).

@@ -13,7 +13,7 @@ po spełnieniu warunków sprawdzanych przez `scripts/ci/check_hil_report.py`:
   (liczniki eksploatacyjne), HIL-31 (MQTT w czasie podlewania), HIL-32 (przycisk uzbrojenia, kolory trybów)
   i HIL-33 (aktualizacja przy połączonym MQTT), a od 0.6.0 HIL-34 (RS485), HIL-35 (deszcz w trakcie programu),
   HIL-36 (czujnik ciśnienia), HIL-37 (dowolny czujnik 4–20 mA, alarmy, Home Assistant), HIL-38 (próbny start nowej wersji)
-  i HIL-39 (wyświetlacz OLED); każdy inny wymieniony
+  i HIL-39 (wyświetlacz OLED), a od 0.7.0 HIL-40 (przepływomierz, próba na sucho); każdy inny wymieniony
   test też musi mieć `PASS`.
 - wyjątki (ADR-035): HIL-04 może mieć `ACCEPTED` (przyjęte ograniczenie sprzętu z warunkiem niezależnego odcięcia
   zasilania zaworów); od 0.4.0 HIL-13 (Modbus) nie jest wymagany, jeśli `sdkconfig` obrazów w paczce wydania nie

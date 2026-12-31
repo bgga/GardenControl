@@ -28,6 +28,7 @@ set(GC_CORE_SRCS
     src/rs485.cpp
     src/sensors.cpp
     src/sensor_monitor.cpp
+    src/flow.cpp
     src/signals.cpp
     src/ota.cpp
     src/display_canvas.cpp

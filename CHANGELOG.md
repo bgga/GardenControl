@@ -7,6 +7,26 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
+## [0.7.0-rc.1] — 2026-12-31 — niewydana, na płytce niesprawdzona
+
+### Dodane
+- **Przepływomierz impulsowy (ADR-063):** czujnik turbinowy na wejściu DI, np. YF-B10. Pulpit pokazuje l/min, częstotliwość i sumę litrów.
+  Ustawienia, kalibracja znaną ilością wody i opis podłączenia są w Konfiguracja → Wejścia. Domyślnie wyłączony.
+- Home Assistant: encje „Przepływ wody” (L/min) i „Zużycie wody” (L), temat `B/flow/state`.
+- API: `config.flow`, `status.flow`, `POST flow/measure` i `POST flow/reset`.
+- Obraz commissioning: polecenie `pulses <DI> [s]`.
+- Symulator: `POST sim/flow`.
+
+Pomiar tylko informuje. Alarmów wycieku lub braku wody i litrów na sekcję jeszcze nie ma. Podłączenie czujnika i dokładność nie były
+sprawdzone na płytce (HIL-40, [HARDWARE.md](docs/HARDWARE.md)).
+
+### Poprawione
+- MQTT: gdy połączenie z brokerem zerwało się w trakcie kasowania usuniętej sekcji, programu lub czujnika, jego ostatni stan mógł zostać na
+  brokerze na stałe. Teraz sterownik dokończy kasowanie przy następnym połączeniu.
+
+### Zgodność
+- Konfiguracja z 0.6.0 działa bez zmian. Po powrocie do 0.6.0 sekcja `flow` jest pomijana, reszta zostaje.
+
 ## [0.6.0] — 2026-12-27 — wydanie stabilne (raport HIL 0.6.0, Promote 2026-12-27)
 
 Kod sterowania, panelu i API jest taki sam jak w 0.6.0-rc.11; zmieniły się numer wersji i status sprzętu. Na płytce rc.11 pracowała prawie

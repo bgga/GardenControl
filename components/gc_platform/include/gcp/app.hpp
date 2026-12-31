@@ -4,6 +4,7 @@
 
 #include "gc/engine.hpp"
 #include "gc/events.hpp"
+#include "gc/flow.hpp"
 #include "gc/history_store.hpp"
 #include "gc/safe_outputs.hpp"
 #include "gc/signals.hpp"
@@ -26,6 +27,8 @@ struct App {
     PartitionFlash hist_flash;
     gc::HistoryStore history;
     bool history_ok = false;
+    PulseCounter pulses;
+    gc::FlowMeter flow;  // sampled by the service task (net.cpp)
 };
 
 App& app();

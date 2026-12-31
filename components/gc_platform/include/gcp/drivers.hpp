@@ -7,6 +7,7 @@
 #include <string>
 
 #include "driver/i2c_master.h"
+#include "driver/pulse_cnt.h"
 #include "driver/rmt_tx.h"
 #include "esp_partition.h"
 #include "gc/crypto.hpp"
@@ -105,12 +106,32 @@ public:
     uint8_t channel_count() const override { return 8; }
     gc::HalStatus read(uint32_t& mask) override;
     uint32_t raw_levels() const { return last_levels_; }
+    int gpio(uint8_t channel) const { return first_ + channel - 1; }  // 1-based
+    bool active_low() const { return active_low_; }
 
 private:
     int first_ = 4;
     bool active_low_ = true;
     bool ok_ = false;
     uint32_t last_levels_ = 0;
+};
+
+// Pulses of one digital input, counted by the PCNT peripheral (flow meter, ADR-063). The input stays readable as a
+// level at the same time. Call from one task.
+class PulseCounter : public gc::IPulseCounter {
+public:
+    explicit PulseCounter(const GpioInputs& in) : in_(in) {}
+    bool select(uint8_t channel) override;
+    bool read(uint32_t& pulses) override;
+
+private:
+    esp_err_t start(uint8_t channel);
+    void stop();
+    const GpioInputs& in_;
+    pcnt_unit_handle_t unit_ = nullptr;
+    pcnt_channel_handle_t chan_ = nullptr;
+    bool enabled_ = false;
+    int gpio_ = -1;
 };
 
 // PCF85063A RTC. Time is UTC, year 2000-based. Oscillator-stop flag => invalid.

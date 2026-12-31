@@ -758,3 +758,24 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
 - Możliwe skutki: błędny albo spóźniony opis stanu czujnika, moduł pod starym adresem po zaniku zasilania.
 - Konsekwencje: raport HIL i noty wydania 0.6.0 wymieniają niewykonane punkty. Przy docelowej instalacji próby trzeba wykonać, a wynik
   dopisać w `HARDWARE_VALIDATION.md`.
+
+## ADR-063 — Przepływomierz impulsowy na wejściu cyfrowym (2026-12-31)
+- Stan: etap 1 zaimplementowany w `0.7.0-rc.1`, sprawdzony na hoście i w symulatorze. Na płytce niesprawdzony (HIL-40).
+- Kontekst: właściciel ma czujnik turbinowy YF-B10 (2–50 l/min, F = 8·Q − 4). Nie jest jeszcze w rurze, ale turbinka obraca się od dmuchania,
+  więc obsługę można uruchomić wcześniej.
+- Decyzja:
+  - Impulsy liczy sprzęt (PCNT). Wejścia są próbkowane co 50 ms, a przy 50 l/min impuls przychodzi co 2,5 ms. Licznik dzieli pin ze zwykłym
+    odczytem wejścia i jest sprawdzany co 500 ms w zadaniu serwisowym; osobne zadanie kosztowałoby kilka KB wewnętrznej pamięci.
+  - Osobna sekcja `config.flow`, a nie nowa funkcja wejścia ani typ czujnika. Firmware 0.6.0 pomija nieznaną sekcję, ale nieznaną wartość
+    odrzuca z całą konfiguracją: po powrocie do 0.6.0 (ADR-059) sterownik ruszyłby bez sekcji i programów.
+  - Kalibracja to impulsy na litr i przesunięcie w Hz, bo wzór producenta nie przechodzi przez zero. Przesunięcie liczy się tylko w czasie,
+    gdy są impulsy; inaczej stojąca woda dodawałaby 0,5 l/min.
+  - Wejście z przepływomierzem jest dla silnika wyłączone. Wolne impulsy przechodziłyby przez filtr i zapełniały historię w pamięci flash.
+    Nie może mieć innej funkcji.
+  - Sekcja jest chroniona sesją hasła, jak `inputs`. Suma litrów zapisuje się najwyżej raz na minutę, jak liczniki (ADR-043).
+  - Stan bez impulsów nazywa się `no_pulses`, nie „brak przepływu”, bo odłączony czujnik wygląda tak samo.
+- Odrzucone: przerwanie GPIO na każdy impuls (zakłócenia na przewodzie obciążałyby procesor), liczenie w pętli silnika.
+- **Etap 2, nie zaimplementowany:** alarm braku lub nadmiaru wody i przepływu przy zamkniętych zaworach, litry na sekcję i program, historia
+  i wykresy w serwerze, ekran OLED. Progi mają sens dopiero po pomiarach w prawdziwej instalacji.
+- Konsekwencje: nowy HIL-40, wymagany od 0.7.0, wykonywany na sucho. Dokładność i kalibracja z wodą zostają do montażu w rurze, więc do tego
+  czasu noty wydania muszą podawać, że dokładność jest niesprawdzona.

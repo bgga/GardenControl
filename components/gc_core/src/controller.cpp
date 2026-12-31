@@ -68,7 +68,7 @@ void Controller::boot(ConfigPtr cfg, const BootInfo& info, uint64_t now, const W
     cfg_ = cfg;
     if (!parse_posix_tz(cfg_->time.tz_posix, tz_)) parse_posix_tz("UTC0", tz_);
     outs_.configure(*cfg_);
-    inputs_.configure(cfg_->inputs, input_channels_, now);
+    inputs_.configure(switch_inputs(*cfg_), input_channels_, now);
     arm_press_ch_ = 0;
     mode_ = Mode::Disarmed;
     phase_ = Phase::Idle;
@@ -707,7 +707,7 @@ CommandResult Controller::apply_config(const Command& c, uint64_t now, const Wal
     cfg_ = c.config;
     tz_ = tz;
     outs_.configure(*cfg_);
-    inputs_.configure(cfg_->inputs, input_channels_, now);
+    inputs_.configure(switch_inputs(*cfg_), input_channels_, now);
     arm_press_ch_ = 0;
     for (auto it = manual_duration_.begin(); it != manual_duration_.end();) {
         const Zone* z = cfg_->zone(it->first);

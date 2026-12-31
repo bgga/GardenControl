@@ -32,6 +32,7 @@
 #include "gc/modbus.hpp"
 #include "gc/modbus_async.hpp"
 #include "gc/display.hpp"
+#include "gc/flow.hpp"
 #include "gc/rs485.hpp"
 #include "gc/mqtt_bridge.hpp"
 #include "gc/signals.hpp"
@@ -346,6 +347,11 @@ int main(int argc, char** argv) {
         fprintf(stderr, "history storage unavailable - history is RAM only\n");
     }
     gc::Engine engine(clock, outs, &di, log, static_cast<uint8_t>(n_in));
+    // SIMULATED flow sensor (ADR-063): a constant pulse rate, still until POST sim/flow {"hz":94} sets one.
+    gc::FakePulseCounter pulses;
+    std::atomic<double> pulse_hz{0};
+    gc::FlowMeter flow(pulses);
+    flow.set_persist([&kv](const std::string& s) { kv.set("flow_total", s); });
     gc::SensorMonitor sensors(rs485, engine.bus());
     std::thread rs485_th([&rs485, &sensors] {
         while (rs485.wait()) {
@@ -397,7 +403,11 @@ int main(int argc, char** argv) {
         std::string usage;
         if (kv.get("op_counters", usage) && !engine.controller().usage().import_state(usage))
             fprintf(stderr, "usage counters unreadable - starting from zero\n");
+        std::string water;
+        if (kv.get("flow_total", water) && !flow.import_total(water)) fprintf(stderr, "water total unreadable - starting from zero\n");
         engine.boot(cfg, bi);
+        flow.restart();
+        flow.configure(cfg->flow);
         rs485.configure(cfg->rs485);
         sensors.restart();
         sensors.configure(cfg->sensors);
@@ -463,7 +473,7 @@ int main(int argc, char** argv) {
         kv.get("mqtt_pw", o.password);
         o.will_topic = mc.base_topic + "/" + info.device_id + "/availability";  // LWT, same as bridge
         mqtt.reset(new sim::MqttClient(o));
-        bridge.reset(new gc::MqttBridge(engine, info, *mqtt, &log, &sensors));
+        bridge.reset(new gc::MqttBridge(engine, info, *mqtt, &log, &sensors, &flow));
         bridge->configure(mc);
         sim::MqttClient* c = mqtt.get();
         gc::MqttBridge* b = bridge.get();
@@ -523,7 +533,8 @@ int main(int argc, char** argv) {
     std::atomic<bool> mqtt_restart{false};
     hooks.rs485 = &rs485;
     hooks.sensors = &sensors;
-    hooks.config_applied = [&mqtt_restart, &rs485, &sensors](const gc::Config& before, const gc::Config& after) {
+    hooks.flow = &flow;
+    hooks.config_applied = [&mqtt_restart, &rs485, &sensors, &flow](const gc::Config& before, const gc::Config& after) {
         const gc::MqttCfg &a = before.mqtt, &b = after.mqtt;
         if (a.enabled != b.enabled || a.host != b.host || a.port != b.port || a.username != b.username ||
             a.client_id != b.client_id || a.base_topic != b.base_topic || a.discovery != b.discovery ||
@@ -531,6 +542,7 @@ int main(int argc, char** argv) {
             mqtt_restart = true;
         rs485.configure(after.rs485);
         sensors.configure(after.sensors);
+        flow.configure(after.flow);
     };
     hooks.set_mqtt_password = [&kv, &mqtt_restart](const std::string& pw) {
         bool ok = pw.empty() ? kv.erase("mqtt_pw") : kv.set("mqtt_pw", pw);
@@ -734,6 +746,15 @@ int main(int argc, char** argv) {
             gc::jget_bool(body.get(), "online", online, errs, "", false);
             if (!errs.empty()) return gc::ApiRouter::error(400, "bad_request");
             sim_panel.online = online;
+        } else if (sub == "flow") {
+            // Pulse rate of the sensor; "fault": the pulse counter itself stops working.
+            double hz = pulse_hz;
+            bool fault = false;
+            gc::jget_num(body.get(), "hz", 0, 1000, hz, errs, "", false);
+            gc::jget_bool(body.get(), "fault", fault, errs, "", false);
+            if (!errs.empty()) return gc::ApiRouter::error(400, "bad_request");
+            pulse_hz = hz;
+            pulses.fail(fault);
         } else if (sub == "rs485") {
             // The simulated analog module: cable cut (online=false), the reading of one input and the range the input is
             // set to (vendor's codes, 2 = 0-20 mA, 3 = 4-20 mA; like the module, 3 reports nothing below 4 mA).
@@ -798,6 +819,23 @@ int main(int argc, char** argv) {
         }
     });
 
+    std::thread flow_th([&] {
+        double part = 0;  // of the next pulse
+        uint64_t last = clock.mono_ms(), sampled = last;
+        while (g_running) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            const uint64_t now = clock.mono_ms();
+            part += pulse_hz * static_cast<double>(now - last) / 1000.0;
+            last = now;
+            const uint32_t whole = static_cast<uint32_t>(part);
+            pulses.add(whole);
+            part -= whole;
+            if (now - sampled < gc::FlowMeter::kPeriodMs) continue;
+            sampled = now;
+            flow.step(now, clock.wall());
+        }
+    });
+
     sim::HttpServer http(hc, [&api](const gc::HttpRequest& r) { return api.handle(r); });
     std::string err;
     if (!http.start(err)) {
@@ -806,6 +844,7 @@ int main(int argc, char** argv) {
         engine_th.join();
         signals_th.join();
         display_th.join();
+        flow_th.join();
         mb_worker.stop();
         if (mb_th.joinable()) mb_th.join();
         rs485.stop();
@@ -832,6 +871,7 @@ int main(int argc, char** argv) {
     engine_th.join();
     signals_th.join();
     display_th.join();
+    flow_th.join();
     rs485.stop();
     rs485_th.join();
     // Leave every simulated output off, as the device would on shutdown.

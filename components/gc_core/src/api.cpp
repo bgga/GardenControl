@@ -508,7 +508,7 @@ HttpResponse ApiRouter::apply(ConfigPtr next, uint32_t expected, Origin origin) 
 // It may also edit `sensors` (ADR-057): readings and their alarms only inform, nothing in the irrigation uses them. The
 // bus and its module list stay protected, so a token can only use modules added on site.
 static const char* const kSessionOnlySections[] = {"inputs", "master", "limits", "network", "mqtt", "power_loss",
-                                                   "rain",   "rs485"};
+                                                   "rain",   "rs485",  "flow"};
 
 static std::string changed_session_only_sections(const Config& current, const Config& next) {
     Json a = config_to_json(current);
@@ -692,6 +692,8 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
             if (hooks_.signals_status) hooks_.signals_status(j.get());
             if (hooks_.rs485 && s->config && !s->config->sensors.empty())
                 cJSON_AddItemToObject(j.get(), "sensors", sensors_json(sensor_views(*s->config, hooks_.rs485->status())).release());
+            if (hooks_.flow && s->config && s->config->flow.enabled)
+                cJSON_AddItemToObject(j.get(), "flow", flow_json(hooks_.flow->status()).release());
             return ok_json(std::move(j));
         }
         if (n == 1 && seg[0] == "zones") return ok_json(zones_json(*engine_.snapshot(), now));
@@ -827,6 +829,19 @@ HttpResponse ApiRouter::route(const HttpRequest& r, uint64_t now) {
         if (s->phase != Phase::Idle || s->has_current || !s->queue.empty()) return error(409, "busy");
         std::string e = hooks_.rs485->request_assign(static_cast<uint32_t>(address));
         if (!e.empty()) return error(e == "bad_request" ? 400 : 409, e.c_str());
+        Json o = Json::object();
+        jadd_bool(o.get(), "ok", true);
+        return ok_json(std::move(o));
+    }
+    if (n == 2 && seg[0] == "flow" && (seg[1] == "measure" || seg[1] == "reset")) {
+        // measure: the calibration measurement starts from zero. reset: the total; a maintenance record like the usage
+        // counters, so only a local password session may zero it.
+        if (!hooks_.flow) return error(501, "not_implemented");
+        if (seg[1] == "reset" && principal(r, now) != Principal::Session)
+            return error(403, "session_required", "local admin session required");
+        if (!engine_.snapshot()->config->flow.enabled) return error(409, "flow_disabled");
+        if (seg[1] == "measure") hooks_.flow->start_measurement();
+        else hooks_.flow->reset_total();
         Json o = Json::object();
         jadd_bool(o.get(), "ok", true);
         return ok_json(std::move(o));
