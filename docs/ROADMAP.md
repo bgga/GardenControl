@@ -37,7 +37,7 @@ Nie zaczynaj P2 przed stabilizacją P0. Realizuj P1 małymi fragmentami; nie blo
 | H19 | Wyświetlacz OLED (ADR-061) | testy hosta, symulator, panel, build ESP32-S3 bez ostrzeżeń, HIL-39 | zaimplementowane (0.6.0-rc.9), działa na płytce (0.6.0-rc.11); HIL-39 zamknięty decyzją właściciela 2026-12-23, bez próby zwarcia przewodów |
 | H19 | Deszcz przerywa trwający program z harmonogramu (dziś blokuje tylko start) — uzgodnione 2026-12-17 | ADR, testy hosta, symulator, próba na płytce; HIL-35 | zaimplementowane 2026-12-19 (sesja 31, ADR-053, 0.6.0-rc.2), HIL-35 pass 2026-12-21 |
 | H20 | Wydanie stabilne 0.6.0 firmware i serwera | HIL-34…39, kontrola obrazu wydania na płytce, raport HIL, Promote | ukończona 2026-12-27 (sesja 40): `v0.6.0` i `server-v0.6.0`; HIL-34 i HIL-37 zamknięte bez prób z przewodami (ADR-062) |
-| H21 | Przepływomierz impulsowy YF-B10 (ADR-063) — prośba właściciela 2026-12-31 | etap 1: testy hosta, symulator, panel, build bez ostrzeżeń, HIL-40 na sucho; etap 2: ADR, próby z wodą | etap 1 (l/min, suma, kalibracja, MQTT/HA) zaimplementowany 2026-12-31 (0.7.0-rc.1), na płytce niesprawdzony; etap 2 (alarmy, litry na sekcję, serwer, OLED) nie rozpoczęty |
+| H21 | Przepływomierz impulsowy YF-B10 (ADR-063) — prośba właściciela 2026-12-31 | etap 1: testy hosta, symulator, panel, build bez ostrzeżeń, HIL-40 na sucho; etap 2: ADR, próby z wodą | etap 1 (l/min, suma, kalibracja, MQTT/HA) zaimplementowany 2026-12-31 (0.7.0-rc.1), na płytce liczy impulsy przy dmuchaniu, HIL-40 w toku; etap 2 (alarmy, litry na sekcję, serwer, OLED) nie rozpoczęty |
 
 Serwer nie przesuwa bramek bezpieczeństwa: wydanie bez własnego raportu HIL pozostaje UNVERIFIED_HARDWARE niezależnie od stanu serwera.
 

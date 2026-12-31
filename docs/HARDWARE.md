@@ -57,8 +57,9 @@ działa z ustawieniem SH1106.
 - Rozszerzenie: Waveshare Modbus RTU Relay (B) 8 kanałów, niezakupione. Wspólna magistrala A/B (terminacja/bias zgodnie z dokumentacją), unikalne adresy, wspólne parametry transmisji, niezależne zasilanie. Nie używać zewnętrznych wyjść do wody bez potwierdzonego timeoutu sprzętowego lub niezależnego odcięcia.
 
 ## Przepływomierz YF-B10 (od 0.7.0, ADR-063)
-**Stan: UNVERIFIED_HARDWARE.** Podłączenie niżej wynika z opisu wejść na stronie producenta płytki i z danych czujnika. Nie było jeszcze
-sprawdzone na płytce (HIL-40). Producent nie podaje schematu wejść ani ich największej częstotliwości.
+**Stan: UNVERIFIED_HARDWARE.** Na płytce sprawdzone (właściciel, 2026-12-31): przy zasilaniu 5 V czujnik daje impulsy, a dioda wejścia mruga
+podczas dmuchania, a firmware 0.7.0-rc.1 liczy impulsy. HIL-40 jest w toku. Niesprawdzone: dokładność z wodą, wejścia przy częstotliwości
+bliskiej 400 Hz, układ A z osobnym zasilaczem i układ B. Producent nie podaje schematu wejść ani ich największej częstotliwości.
 
 | Dane czujnika | Wartość | Źródło |
 |---|---|---|
@@ -66,7 +67,7 @@ sprawdzone na płytce (HIL-40). Producent nie podaje schematu wejść ani ich na
 | Wzór | F = 8·Q − 4 (Hz, l/min), czyli 480 impulsów na litr; 50 l/min = 396 Hz | opis aukcji |
 | Zasilanie | „znamionowe 24 V DC”; sygnał opisany przy 5 V: stan wysoki > 4,7 V, obciążenie ≤ 10 mA | opis aukcji |
 | Przewody | czerwony plus, czarny minus, żółty impulsy | kolory z czujnika właściciela |
-| Rodzaj wyjścia | przyjęto NPN; dla YF-B10 żadne źródło tego nie podaje, [YF-B6 tego samego typu](https://download.mikroe.com/documents/datasheets/YF-B6_Flow_Sensor_datasheet.pdf) ma „NPN” | wniosek |
+| Rodzaj wyjścia | zwiera wejście do minusa (próba 2026-12-31), przyjęto NPN; dla YF-B10 żadne źródło tego nie podaje, [YF-B6 tego samego typu](https://download.mikroe.com/documents/datasheets/YF-B6_Flow_Sensor_datasheet.pdf) ma „NPN” | wniosek |
 
 Wejścia płytki: 5–36 V, optoizolowane dwukierunkowo, styk bezpotencjałowy albo NPN/PNP
 ([producent](https://www.waveshare.com/esp32-s3-eth-8di-8ro.htm)). Zwarcie DI z DGND aktywuje wejście (sprawdzone na płytce, HIL-09).
@@ -78,6 +79,13 @@ Wejścia płytki: 5–36 V, optoizolowane dwukierunkowo, styk bezpotencjałowy a
 | czerwony | plus | — |
 | czarny | minus | DGND |
 | żółty | — | wolne wejście DI |
+
+**DGND to nie minus zasilacza płytki.** Wejścia są odizolowane i mają własne zasilanie. Czarny przewód podłączony tylko do minusa zasilacza nie
+zamyka obwodu i dioda nie reaguje. Pomiar właściciela: z żółtym w DI między minusem a DGND było 4,8 V, skaczące podczas dmuchania, a po odłączeniu
+żółtego 0 V. Po połączeniu minusa z DGND dioda zaczęła mrugać.
+
+**Tylko na stole: zasilanie z pinu 5 V płytki.** Czerwony do pinu 5 V, czarny do minusa zasilacza płytki **i** do DGND, żółty do DI. Tak wykonano
+próbę 2026-12-31. To połączenie znosi izolację wejść, więc w instalacji użyć osobnego zasilacza 5 V z minusem tylko do DGND (układ A).
 
 **Układ B, zasilanie 12–24 V.** Czerwony do plusa zasilacza i do zacisku COM, czarny do minusa, żółty do DI. COM jest wspólny dla wszystkich
 wejść, więc wejścia zwierane do DGND mogą przestać działać. Nie używać, dopóki układ A nie działa i nie wiadomo, jak płytka zasila COM.

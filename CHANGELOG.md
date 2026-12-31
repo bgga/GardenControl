@@ -7,7 +7,7 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 
 ## [Unreleased]
 
-## [0.7.0-rc.1] — 2026-12-31 — niewydana, na płytce niesprawdzona
+## [0.7.0-rc.1] — 2026-12-31 — niewydana
 
 ### Dodane
 - **Przepływomierz impulsowy (ADR-063):** czujnik turbinowy na wejściu DI, np. YF-B10. Pulpit pokazuje l/min, częstotliwość i sumę litrów.
@@ -17,8 +17,8 @@ i changelog: [server/CHANGELOG.md](server/CHANGELOG.md) (ADR-038). Wersje do 0.4
 - Obraz commissioning: polecenie `pulses <DI> [s]`.
 - Symulator: `POST sim/flow`.
 
-Pomiar tylko informuje. Alarmów wycieku lub braku wody i litrów na sekcję jeszcze nie ma. Podłączenie czujnika i dokładność nie były
-sprawdzone na płytce (HIL-40, [HARDWARE.md](docs/HARDWARE.md)).
+Pomiar tylko informuje. Alarmów wycieku lub braku wody i litrów na sekcję jeszcze nie ma. Na płytce sprawdzone przy dmuchaniu w czujnik:
+odczyt, podlewanie i suma po restarcie. Dokładność z wodą jest niesprawdzona, HIL-40 w toku ([HARDWARE.md](docs/HARDWARE.md)).
 
 ### Poprawione
 - MQTT: gdy połączenie z brokerem zerwało się w trakcie kasowania usuniętej sekcji, programu lub czujnika, jego ostatni stan mógł zostać na

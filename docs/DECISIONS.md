@@ -760,7 +760,7 @@ Format: kontekst → decyzja → konsekwencje. Decyzje są odwracalne, o ile nie
   dopisać w `HARDWARE_VALIDATION.md`.
 
 ## ADR-063 — Przepływomierz impulsowy na wejściu cyfrowym (2026-12-31)
-- Stan: etap 1 zaimplementowany w `0.7.0-rc.1`, sprawdzony na hoście i w symulatorze. Na płytce niesprawdzony (HIL-40).
+- Stan: etap 1 zaimplementowany w `0.7.0-rc.1`, sprawdzony na hoście i w symulatorze. Na płytce próba z dmuchaniem 2026-12-31, HIL-40 w toku.
 - Kontekst: właściciel ma czujnik turbinowy YF-B10 (2–50 l/min, F = 8·Q − 4). Nie jest jeszcze w rurze, ale turbinka obraca się od dmuchania,
   więc obsługę można uruchomić wcześniej.
 - Decyzja:
