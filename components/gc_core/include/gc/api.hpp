@@ -12,6 +12,7 @@
 #include "gc/engine.hpp"
 #include "gc/json.hpp"
 #include "gc/rs485.hpp"
+#include "gc/flow.hpp"
 #include "gc/sensor_monitor.hpp"
 #include "gc/status_json.hpp"
 
@@ -82,6 +83,8 @@ struct ApiHooks {
     Rs485Manager* rs485 = nullptr;
     // Smoothing and alarms of the sensors on that bus (ADR-057); nullptr => plain readings. Configured like rs485.
     SensorMonitor* sensors = nullptr;
+    // Pulse flow meter (ADR-063); nullptr => 501 not_implemented. The platform calls configure() from config_applied.
+    FlowMeter* flow = nullptr;
     // Status display (ADR-061); returns nullptr until its task runs. Missing => 501 not_implemented.
     std::function<DisplayRunner*()> display;
     // Simulator-only endpoints under /api/v1/sim/ (nullptr on the device => 404).

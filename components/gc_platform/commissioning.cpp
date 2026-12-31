@@ -20,6 +20,7 @@
 #include "esp_app_desc.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "gc/flow.hpp"
 #include "gc/tz.hpp"
 #include "gcp/app.hpp"
 #include "gcp/board.hpp"
@@ -449,6 +450,37 @@ static int cmd_beep(int argc, char** argv) {
     return 0;
 }
 
+// Pulses of a flow sensor, e.g. blown through by mouth (HIL-40). Litres per minute by the formula of the YF-B10.
+static int cmd_pulses(int argc, char** argv) {
+    static PulseCounter counter(board().inputs);
+    const int ch = argc >= 2 ? std::atoi(argv[1]) : 0;
+    const int secs = argc >= 3 ? std::atoi(argv[2]) : 10;
+    if (argc < 2 || argc > 3 || ch < 1 || ch > 8 || secs < 1 || secs > 60) {
+        printf("usage: pulses <1-8> [seconds 1-60, default 10]\n");
+        return 1;
+    }
+    if (!counter.select(static_cast<uint8_t>(ch))) {
+        printf("pulse counter not available\n");
+        return 1;
+    }
+    const gc::FlowCfg yf_b10;
+    uint32_t last = 0, now = 0;
+    int64_t at = esp_timer_get_time();
+    bool ok = true;
+    for (int i = 0; i < secs && ok; ++i) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        ok = counter.read(now);
+        const int64_t t = esp_timer_get_time();
+        const double hz = static_cast<double>(now - last) * 1e6 / static_cast<double>(t - at);
+        printf("DI%d pulses=%" PRIu32 " rate=%.1f Hz, YF-B10 formula: %.1f l/min\n", ch, now, hz, gc::flow_lpm(yf_b10, hz));
+        last = now;
+        at = t;
+    }
+    counter.select(0);
+    if (!ok) printf("read failed\n");
+    return ok ? 0 : 1;
+}
+
 static int cmd_reboot(int, char**) {
     esp_restart();
     return 0;
@@ -485,6 +517,7 @@ void run_commissioning() {
     reg("i2c_fault", "i2c_fault <1-8> <ms<=5000> CONFIRM : relay ON, expander NACKs, then recovery (HIL-07)",
         cmd_i2c_fault);
     reg("di", "di [seconds<=60] : show DI1..DI8 (watch changes)", cmd_di);
+    reg("pulses", "pulses <1-8> [seconds<=60] : count the pulses of a flow sensor on an input (HIL-40)", cmd_pulses);
     reg("rtc", "rtc [set <unix_utc>] : read or set PCF85063", cmd_rtc);
     reg("eth", "Start W5500 Ethernet (DHCP) and show link/IP", cmd_eth);
     reg("reset_test", "reset_test <1-8> <restart|restart_raw|panic|wdt> CONFIRM : relay state across MCU reset (HIL-04/05)",

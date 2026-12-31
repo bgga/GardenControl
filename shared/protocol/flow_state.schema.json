@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gardencontrol.local/protocol/1/flow_state.schema.json",
+  "title": "B/flow/state (retained)",
+  "type": "object",
+  "required": ["state", "lpm", "hz", "total_l"],
+  "properties": {
+    "state": {"enum": ["starting", "flowing", "no_pulses", "error"]},
+    "lpm": {"type": ["number", "null"], "minimum": 0},
+    "hz": {"type": ["number", "null"], "minimum": 0},
+    "total_l": {"type": "number", "minimum": 0}
+  },
+  "if": {"properties": {"state": {"enum": ["starting", "error"]}}},
+  "then": {"properties": {"lpm": {"type": "null"}, "hz": {"type": "null"}}}
+}

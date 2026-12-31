@@ -178,7 +178,8 @@ Json status_json(const StatusSnapshot& s, uint64_t now_ms, const DeviceInfo& d) 
         }
         jadd_str(x.get(), "name", ic ? ic->name : std::string());
         jadd_bool(x.get(), "enabled", i.enabled);
-        jadd_str(x.get(), "function", to_string(i.function));
+        const bool pulses = cfg && cfg->flow.enabled && cfg->flow.input == i.channel;  // counted by the flow meter
+        jadd_str(x.get(), "function", pulses ? "flow" : to_string(i.function));
         jadd_bool(x.get(), "valid", i.valid);
         jadd_bool(x.get(), "active", i.active);
         jadd_bool(x.get(), "raw", i.raw);

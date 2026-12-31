@@ -136,7 +136,7 @@ class Sim:
 async def main(sim_bin: str) -> int:
     tmp = Path(tempfile.mkdtemp(prefix="gc-server-it-"))
     schemas = {n: json.loads((ROOT / "shared/protocol" / f"{n}.schema.json").read_text())
-               for n in ("meta", "state", "zone_state", "sensor_state", "event", "cmd_result")}
+               for n in ("meta", "state", "zone_state", "sensor_state", "flow_state", "event", "cmd_result")}
     broker_cfg = tmp / "broker.yaml"
     broker_cfg.write_text(f"listeners:\n  default:\n    type: tcp\n    bind: 127.0.0.1:{BROKER_PORT}\n"
                           "plugins:\n  amqtt.plugins.authentication.AnonymousAuthPlugin:\n    allow_anonymous: true\n")
@@ -189,6 +189,7 @@ async def main(sim_bin: str) -> int:
             if s.dev == "gc-simit2":  # the simulated analog module answers with 8 mA on input 1 = 4 bar
                 cfg["rs485"].update({"enabled": True, "modules": [{"address": 1, "name": "AI", "type": "analog8"}]})
                 cfg["sensors"] = [{"id": 1, "name": "Water", "type": "pressure", "module": 1, "channel": 1, "max_mbar": 16000}]
+                cfg["flow"].update({"enabled": True, "input": 2})  # pulses: POST sim/flow
             st, _ = await s.call("PUT", "config", {"expected_revision": r["revision"], "config": cfg})
             check(st == 200, f"{s.dev}: zones + MQTT configured")
             st, r = await s.call("POST", "auth/tokens", {"name": "server"})
@@ -235,6 +236,7 @@ async def main(sim_bin: str) -> int:
         check(bool(d2) and d2["link"]["mqtt"] == "up", "pressure of gc-simit2 read by the server with MQTT up")
         check((await device("gc-simit1"))["sensors"] == [], "controller without sensors shows none")
 
+        await sims["gc-simit2"].call("POST", "sim/flow", {"hz": 76})
         # --- a soil probe added in the server's editor (ADR-057): token, module list protected -------------------------
         rep = (await sget("devices/gc-simit2/config"))["reported"]
         probe = {"id": 2, "name": "Beds soil", "type": "soil_moisture", "module": 1, "channel": 2, "value_4ma": 0, "value_20ma": 100,
@@ -289,14 +291,16 @@ async def main(sim_bin: str) -> int:
 
         # --- protocol conformance (real messages vs shared/protocol schemas) ---------------------------------
         await asyncio.sleep(1.5)
-        kinds = ("meta", "state", "event", "cmd_result", "sensor_state")
+        sf = (await sims["gc-simit2"].call("GET", "status"))[1]["flow"]
+        check(sf["state"] == "flowing" and 9 < sf["lpm"] < 11 and sf["total_l"] > 0, f"flow meter of gc-simit2, kept by the server's draft: {sf}")
+        kinds = ("meta", "state", "event", "cmd_result", "sensor_state", "flow_state")
         counted = {k: 0 for k in kinds}
         bad = []
         for topic, payload, _retain in list(seen):
             parts = topic.split("/")
             if len(parts) < 3:
                 continue
-            kind = parts[2] if len(parts) == 3 else (f"{parts[2]}_state" if parts[2] in ("zone", "sensor") and parts[-1] == "state" else None)
+            kind = parts[2] if len(parts) == 3 else (f"{parts[2]}_state" if parts[2] in ("zone", "sensor", "flow") and parts[-1] == "state" else None)
             if kind in schemas:
                 try:
                     jsonschema.validate(json.loads(payload), schemas[kind])

@@ -99,6 +99,9 @@
     const c = s.quality === 'limit' && S.cfg && (S.cfg.sensors || []).find((x) => x.id === s.id);
     return (c ? (c.value_20ma < c.value_4ma ? '≤ ' : '≥ ') : '') + fmtValue(s.value, s.unit, s.decimals);
   }
+  // Flow meter (ADR-063). Without pulses the reading is 0, but a disconnected sensor looks the same: the state says so.
+  const flowRate = (f) => (f.lpm === undefined ? '—' : fmtNum(f.lpm, 1) + ' l/min');
+  const fmtLitres = (l) => (l >= 10000 ? fmtNum(l / 1000, 2) + ' m³' : fmtNum(l, 1) + ' l');
   const sensorDot = (s) => ({ ok: 'ok', waiting: '', off: '', saturated: 'warn' }[s.state] ?? 'bad');
   const sensorCurrent = (s) => (s.current_ua === undefined ? '' : fmtNum(s.current_ua / 1000, 2) + ' mA');
   const sensorAge = (s) => (s.age_ms === undefined ? '' : t('sens.age', { s: fmtWords(Math.max(1, s.age_ms / 1000)) }));
@@ -277,7 +280,7 @@
       if (gen !== S.pollGen) return;
       await poll();
       if (gen !== S.pollGen) return;
-      const busy = S.status && S.status.phase && S.status.phase !== 'idle' && S.status.phase !== 'soak';
+      const busy = S.status && ((S.status.phase && S.status.phase !== 'idle' && S.status.phase !== 'soak') || (S.status.flow && S.status.flow.state === 'flowing'));
       S.timer = setTimeout(loop, busy ? 1000 : 3000);
     };
     loop();
@@ -521,6 +524,17 @@
         s.alarm === 'low' || s.alarm === 'high' ? h('div', { class: 'small errors', text: t('alarm.sensor_' + s.alarm) }) : null,
         h('div', { class: 'small muted', text: [sensorZones(s.id), s.state === 'ok' ? '' : sensorCurrent(s), sensorAge(s)].filter(Boolean).join(' · ') })))));
     };
+    // Flow meter (ADR-063); the card is there only when it is switched on.
+    const flBody = h('div');
+    const flCard = h('section', { class: 'card', hidden: true }, h('h2', { text: t('fm.card') }), flBody);
+    const upFlow = () => {
+      const f = S.status && S.status.flow;
+      flCard.hidden = !f;
+      if (!f) return;
+      clear(flBody).append(h('div', { class: 'big', text: flowRate(f) }),
+        h('div', { class: 'small' + (f.state === 'error' ? ' errors' : ' muted'), text: t('fm.state.' + f.state) + (f.hz ? ' · ' + fmtNum(f.hz, 1) + ' Hz' : '') }),
+        h('div', { class: 'small', text: t('fm.total', { v: fmtLitres(f.total_l) }) + (f.total_since_utc ? ' ' + t('usage.since') + ' ' + fmtDate(f.total_since_utc) : '') }));
+    };
     // Next runs
     const nrBody = h('div');
     const nrCard = h('section', { class: 'card' }, h('h2', { text: t('dash.next') }), nrBody);
@@ -553,15 +567,15 @@
       ioBody.append(outs, h('h3', { text: t('dash.inputs') }));
       const ins = h('div', { class: 'outs' });
       for (const i of st.inputs) {
-        ins.append(h('div', { class: 'out' + (i.valid && i.active ? ' on' : '') },
+        ins.append(h('div', { class: 'out' + (i.valid && i.active && i.function !== 'flow' ? ' on' : '') },
           h('div', { text: i.name || ('DI' + i.channel) }),
-          h('strong', { text: !i.valid ? t('in.invalid') : i.active ? t('in.active') : t('in.inactive') }),
+          h('strong', { text: i.function === 'flow' ? t('in.pulses') : !i.valid ? t('in.invalid') : i.active ? t('in.active') : t('in.inactive') }),
           h('div', { class: 'small', text: t('fn.' + i.function) })));
       }
       ioBody.append(ins);
     };
-    main.append(h('div', { class: 'cols' }, h('div', null, stateCard, modeCard, testCard), h('div', null, alCard, snCard, nrCard), h('div', null, ioCard)));
-    S.updaters.push(upState, upMode, upTest, upAlarms, upSensors, upNext, upIo);
+    main.append(h('div', { class: 'cols' }, h('div', null, stateCard, modeCard, testCard), h('div', null, alCard, flCard, snCard, nrCard), h('div', null, ioCard)));
+    S.updaters.push(upState, upMode, upTest, upAlarms, upFlow, upSensors, upNext, upIo);
     let lastSec = -1;
     clearInterval(S.dashTick);  // exactly one countdown timer, whatever the number of re-renders
     S.dashTick = setInterval(() => {
@@ -790,7 +804,7 @@
   // Validation paths look like "programs[1].steps[0].duration_s" or "mqtt.host": the first segment names the card.
   function cfgPageOf(path) {
     const head = String(path || '').split(/[.[]/)[0];
-    return { zones: 'zones', programs: 'programs', inputs: 'inputs', network: 'net', mqtt: 'net', signals: 'signals', display: 'display', rain: 'inputs', rs485: 'rs485', sensors: 'rs485' }[head] || 'general';
+    return { zones: 'zones', programs: 'programs', inputs: 'inputs', network: 'net', mqtt: 'net', signals: 'signals', display: 'display', rain: 'inputs', flow: 'inputs', rs485: 'rs485', sensors: 'rs485' }[head] || 'general';
   }
   const EDIT_TABS = ['config', 'rs485'];
   function startEdit() {
@@ -825,6 +839,7 @@
     'rain.delay_s': ['cfg.rain_delay', [10, 600]],
     'inputs[].name': ['cfg.name', 32], 'inputs[].function': ['cfg.function'], 'inputs[].debounce_ms': ['cfg.debounce', [0, 10000]],
     'inputs[].invert': ['cfg.invert'],
+    'flow.input': ['fm.input'], 'flow.pulses_per_litre': ['fm.ppl', [1, 100000]], 'flow.offset_hz': ['fm.offset', [-100, 100]],
     'network.hostname': ['cfg.hostname', 'fh.hostname'], 'network.ip': ['cfg.ip', 'fh.ip'], 'network.netmask': ['cfg.netmask', 'fh.netmask'],
     'network.gateway': ['cfg.gateway', 'fh.ip'], 'network.dns': ['cfg.dns', 'fh.ip'], 'network.mode': ['cfg.net_mode'],
     'network.wifi_ssid': ['cfg.wifi_ssid', 32],
@@ -851,11 +866,11 @@
     'zones[].output duplicate': 'fe.output_taken',
     'zones[].cycle_s range': 'fe.cycle_range', 'programs[].steps empty': 'fe.no_steps', 'programs[].steps[].zone_id duplicate': 'fe.zone_twice',
     'programs[].steps[].zone_id unknown_ref': 'fe.zone_gone', 'programs[].start_times duplicate': 'fe.time_twice',
-    'sensors[].module unknown_ref': 'fe.module_gone', 'sensors[].channel duplicate': 'fe.channel_taken',
+    'flow.input unknown_ref': 'fe.pick_input', 'sensors[].module unknown_ref': 'fe.module_gone', 'sensors[].channel duplicate': 'fe.channel_taken',
     'rs485.modules[].address duplicate': 'fe.address_taken', 'sensors[].max_mbar range': 'fe.span', 'sensors[].alarm_hysteresis range': 'fe.hyst',
   };
   const CARD_LABEL = { adjust_pct: 'cfg.adjust_card', adjust_monthly: 'cfg.adjust_card', time: 'cfg.time', limits: 'cfg.limits', master: 'cfg.master',
-    power_loss: 'cfg.power_loss', rain: 'cfg.rain', network: 'cfg.network', mqtt: 'cfg.mqtt' };
+    power_loss: 'cfg.power_loss', rain: 'cfg.rain', flow: 'fm.title', network: 'cfg.network', mqtt: 'cfg.mqtt' };
   // Follows the path in the edited configuration once, right after the refused save. The objects on the way are kept
   // instead of the numbers in the path: those point elsewhere as soon as an item is removed or moved.
   function locateError(f) {
@@ -978,6 +993,7 @@
   // with it, the file decides, but sensors it cannot contain are not dropped without asking.
   function adoptSensors(c) {
     const now = S.cfg.sensors || [];
+    if (!c.flow) c.flow = clone(S.cfg.flow);
     if (!Array.isArray(c.sensors)) {
       c.sensors = clone(now);
       if (!c.rs485) c.rs485 = clone(S.cfg.rs485);
@@ -1209,7 +1225,8 @@
         F(t('cfg.name'), bindText(inp, 'name', { maxlength: 32 })),
         F(t('cfg.function'), bindSelect(inp, 'function', [['none', t('fn.none')], ['rain', t('fn.rain')], ['stop', t('fn.stop')], ['arm', t('fn.arm')]])),
         F(t('cfg.debounce'), bindNum(inp, 'debounce_ms', { min: 0, max: 10000 })),
-        bindBool(inp, 'invert', t('cfg.invert')), bindBool(inp, 'enabled', t('cfg.enabled'))))));
+        bindBool(inp, 'invert', t('cfg.invert')), bindBool(inp, 'enabled', t('cfg.enabled'))),
+        c.flow.enabled && c.flow.input === inp.channel ? h('p', { class: 'muted small', text: t('fm.owns') }) : null)));
     }
 
     const wifiPw = h('input', { type: 'password', autocomplete: 'new-password', maxlength: 64 });
@@ -1243,10 +1260,65 @@
     // Every card is built on each render (a few hundred nodes); only the current subpage's cards go into the page.
     const pages = {
       general: () => h('div', { class: 'grid two' }, general, time, limits, master, adjust, power),
-      zones: () => zones, programs: () => programs, inputs: () => inputs,
+      zones: () => zones, programs: () => programs, inputs: () => h('div', { class: 'cols' }, h('div', null, inputs), h('div', null, flowPage(c))),
       net: () => h('div', { class: 'grid two' }, net, mqtt), signals: () => signals, display: () => displayPage(c),
     };
     main.append(subTabs('config', errCount), h('div', { class: 'card' }, toolbar, errBox), (pages[S.sub.config] || pages.general)());
+  }
+
+  // ---------------------------------------------------------------- flow meter (ADR-063)
+  // The form edits S.edit.flow; the live part comes with every status poll and never rebuilds a field being typed in.
+  function flowPage(c) {
+    const f = c.flow;
+    const used = (ch) => { const i = c.inputs.find((x) => x.channel === ch); return i && i.function !== 'none' ? i.function : ''; };
+    const count = (S.inventory && S.inventory.inputs) || c.inputs.length;
+    const input = ref(f, 'input', h('select', { onchange: (e) => { f.input = Number(e.target.value); markDirty(); render(); } },
+      h('option', { value: '0', text: t('fm.pick'), selected: !f.input }),
+      Array.from({ length: count }, (_, i) => i + 1).map((ch) => h('option', { value: String(ch), selected: f.input === ch, disabled: !!used(ch) && f.input !== ch,
+        text: 'DI' + ch + (used(ch) ? ' (' + t('fn.' + used(ch)) + ')' : '') }))));
+    const ppl = bindNum(f, 'pulses_per_litre', { min: 1, max: 100000, step: 'any' });
+
+    // What runs now is the saved configuration; until the form is saved the readings belong to it.
+    const live = h('p', { class: 'reading' }), state = h('p', { class: 'muted small' }), measured = h('p');
+    const litres = h('input', { type: 'number', min: 0, step: 'any', inputmode: 'decimal' });
+    const result = h('p', { class: 'small', role: 'status' });
+    const reset = async (what, done) => {
+      const r = await cmd('POST', 'flow/' + what, {}, t(done));
+      if (r.ok) { result.textContent = ''; poll(); }
+    };
+    const calibrate = () => {
+      const m = S.status && S.status.flow && S.status.flow.measurement, l = Number(litres.value);
+      if (!m || !m.pulses || !(l > 0)) { result.textContent = t('fm.cal_missing'); return; }
+      const v = Math.round((m.pulses - (f.offset_hz || 0) * m.flow_s) / l * 10) / 10;
+      if (!(v >= 1 && v <= 100000)) { result.textContent = t('fm.cal_range'); return; }
+      f.pulses_per_litre = v;
+      ppl.value = String(v);
+      markDirty();
+      result.textContent = t('fm.cal_done', { v: fmtNum(v, 1) });
+    };
+    const running = h('div', { class: 'sub' }, h('strong', { text: t('fm.reading') }), live, state, measured,
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', text: t('fm.measure'), onclick: () => reset('measure', 'fm.measure_done') }),
+        h('button', { type: 'button', class: 'btn', text: t('fm.reset'), onclick: () => { if (confirm(t('fm.reset_confirm'))) reset('reset', 'usage.reset_done'); } })),
+      h('details', { class: 'small' }, h('summary', { text: t('fm.cal') }), h('p', { class: 'muted', text: t('fm.cal_note') }),
+        h('div', { class: 'row end' }, F(t('fm.cal_litres'), litres), h('button', { type: 'button', class: 'btn', text: t('fm.cal_apply'), onclick: calibrate })), result));
+    const off = h('p', { class: 'muted small', text: t('fm.off_hint') });
+    const up = () => {
+      const x = S.status && S.status.flow;
+      running.hidden = !x;
+      off.hidden = !!x;
+      if (!x) return;
+      const m = x.measurement;
+      live.textContent = flowRate(x);
+      state.textContent = 'DI' + x.input + ' · ' + t('fm.state.' + x.state) + (x.hz ? ' · ' + fmtNum(x.hz, 1) + ' Hz' : '');
+      measured.textContent = t('fm.measured', { l: fmtNum(m.litres, 2), n: String(m.pulses), s: fmtWords(m.flow_s) }) + ' ' + t('fm.total', { v: fmtLitres(x.total_l) }) + '.';
+    };
+    up();
+    S.updaters.push(up);
+    return h('section', { class: 'card' }, h('h2', { text: t('fm.title') }), h('p', { class: 'muted small', text: t('fm.note') }),
+      h('div', { class: 'checks' }, ref(f, '', bindBool(f, 'enabled', t('fm.enabled')))),
+      h('div', { class: 'fields' }, F(t('fm.input'), input), F(t('fm.ppl'), ppl), F(t('fm.offset'), bindNum(f, 'offset_hz', { min: -100, max: 100, step: 'any' }))),
+      h('p', { class: 'muted small', text: t('fm.formula') }), off, running,
+      h('details', { class: 'small' }, h('summary', { text: t('fm.wiring') }), h('ul', null, ['1', '2', '3', '4'].map((k) => h('li', { text: t('fm.wiring.' + k) })))));
   }
 
   // ---------------------------------------------------------------- status display (ADR-061)

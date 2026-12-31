@@ -36,7 +36,7 @@ DRAFT_RETRY_S = 30
 DRAFT_MAX_ATTEMPTS = 20
 # Sections that only the controller's own panel may change (kSessionOnlySections in components/gc_core/src/api.cpp): a
 # token must send them back unchanged.
-LOCAL_SECTIONS = ("inputs", "master", "limits", "network", "mqtt", "power_loss", "rain", "rs485")
+LOCAL_SECTIONS = ("inputs", "master", "limits", "network", "mqtt", "power_loss", "rain", "rs485", "flow")
 EXPLAIN_SYNC_S = 20.0         # history is read this often while it may explain something (update on trial, divergence)
 LOOP_RETRY_S = 5.0            # pause of a background loop after an error (e.g. disk full)
 

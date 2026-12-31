@@ -40,6 +40,16 @@ public:
     virtual HalStatus read(uint32_t& mask) = 0;
 };
 
+// Counts the pulses of one digital input in hardware (flow meter, ADR-063). Used by one thread.
+class IPulseCounter {
+public:
+    virtual ~IPulseCounter() = default;
+    // Starts counting on an input (1-based), 0 = stops. false = not possible.
+    virtual bool select(uint8_t channel) = 0;
+    // Pulses counted since select(), modulo 2^32. Never waits.
+    virtual bool read(uint32_t& pulses) = 0;
+};
+
 // Monotonic + wall clock source.
 class IClock {
 public:

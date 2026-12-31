@@ -219,6 +219,7 @@ bool merge_old_client_sensors(const cJSON* root, const Config& current, Config& 
         s.zones.erase(std::remove_if(s.zones.begin(), s.zones.end(), [&next](uint16_t z) { return next.zone(z) == nullptr; }),
                       s.zones.end());
     };
+    if (!is_item(root, "flow")) next.flow = current.flow;
     const cJSON* list = cJSON_GetObjectItemCaseSensitive(root, "sensors");
     if (!list) {  // the client does not know the section at all; "sensors": [] removes every sensor
         next.sensors = current.sensors;

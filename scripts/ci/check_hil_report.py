@@ -33,6 +33,8 @@ SINCE = {
     # ADR-059: trial start of a new version and the way back to the previous one;
     # ADR-061: status display on its own I2C bus, faults of its cable during watering
     (0, 6, 0): ["HIL-34", "HIL-35", "HIL-36", "HIL-37", "HIL-38", "HIL-39"],
+    # ADR-063: pulse flow meter on a digital input, a dry test: its accuracy needs water in the pipe
+    (0, 7, 0): ["HIL-40"],
 }
 # Owner decision 2026-12-13 (ADR-035): relay modules on Modbus RTU are outside the stable scope from 0.4.0. Release images are built
 # without CONFIG_GC_MODBUS_ENABLE, which the gate checks in the released sdkconfig.

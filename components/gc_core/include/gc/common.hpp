@@ -31,6 +31,10 @@ constexpr uint32_t kMaxSensorFilterS = 600;
 constexpr uint32_t kMinSampleAgeS = 2;
 constexpr uint32_t kMaxSampleAgeS = 3600;
 constexpr uint32_t kDefaultSampleAgeS = 15;
+// Pulse flow meter (ADR-063).
+constexpr double kMinPulsesPerLitre = 1;
+constexpr double kMaxPulsesPerLitre = 100000;
+constexpr double kMaxFlowOffsetHz = 100;
 constexpr int kMaxStepsPerProgram = 32;
 constexpr int kMaxStartTimes = 8;
 constexpr int kMaxQueue = 32;            // queued run items (zone steps)

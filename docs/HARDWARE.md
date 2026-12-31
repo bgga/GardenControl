@@ -53,8 +53,39 @@ działa z ustawieniem SH1106.
 - Standardowe zawory normalnie zamknięte 24 V AC (założenie; sprawdzić faktyczny model). Osobne zasilanie sterownika DC i transformator izolowany 24 V AC dla zaworów. Nie podawać AC na wejście zasilania DC. Dobór VA według prądu rozruchowego, pracy i liczby jednocześnie otwartych cewek, z zapasem.
 - Przełączanie obwodu zaworu przez COM–NO, wspólny powrót do transformatora. Parametry styków dla obciążenia indukcyjnego, bezpieczniki, warystor/RC dobrane do AC i zaworów. Nie stosować zwykłej diody flyback na cewce AC. Oddzielić obwody, stosować właściwe zaciski, obudowę, ochronę wilgoci. 230 V po stronie instalacji powinien wykonać kompetentny elektryk.
 - Zawór główny (jeżeli stosowany) zajmuje jedno wyjście; 8 przekaźników = maks. 8 sekcji bez master valve albo 7 z master valve. Pompa tylko przez odpowiedni stycznik/sterownik, nie bezpośrednio bez oceny obciążenia.
-- Przepływomierz impulsowy: ustalić typ sygnału, poziomy, zasilanie, izolację i maksymalną częstotliwość wejścia DI. Nie zakładać, że dowolny czujnik będzie kompatybilny. Czujniki analogowe przez RS485 lub dedykowany interfejs.
+- Przepływomierz impulsowy: podłączenie w [FLOW_METER.md](FLOW_METER.md), dane w rozdz. „Przepływomierz YF-B10”. Nie zakładać, że dowolny czujnik będzie kompatybilny. Czujniki analogowe przez RS485 lub dedykowany interfejs.
 - Rozszerzenie: Waveshare Modbus RTU Relay (B) 8 kanałów, niezakupione. Wspólna magistrala A/B (terminacja/bias zgodnie z dokumentacją), unikalne adresy, wspólne parametry transmisji, niezależne zasilanie. Nie używać zewnętrznych wyjść do wody bez potwierdzonego timeoutu sprzętowego lub niezależnego odcięcia.
+
+## Przepływomierz YF-B10 (od 0.7.0, ADR-063)
+**Stan: UNVERIFIED_HARDWARE.** Na płytce sprawdzone (właściciel, 2026-12-31): przy zasilaniu 5 V czujnik daje impulsy, a dioda wejścia mruga
+podczas dmuchania, a firmware 0.7.0-rc.1 liczy impulsy. HIL-40 jest w toku. Niesprawdzone: dokładność z wodą, wejścia przy częstotliwości
+bliskiej 400 Hz, układ A z osobnym zasilaczem i układ B. Producent nie podaje schematu wejść ani ich największej częstotliwości.
+
+| Dane czujnika | Wartość | Źródło |
+|---|---|---|
+| Zakres, dokładność | 2–50 l/min, ±5 %; ciśnienie do 1,75 MPa | etykieta i opis aukcji właściciela |
+| Wzór | F = 8·Q − 4 (Hz, l/min), czyli 480 impulsów na litr; 50 l/min = 396 Hz | opis aukcji |
+| Zasilanie | „znamionowe 24 V DC”; sygnał opisany przy 5 V: stan wysoki > 4,7 V, obciążenie ≤ 10 mA | opis aukcji |
+| Przewody | czerwony plus, czarny minus, żółty impulsy | kolory z czujnika właściciela |
+| Rodzaj wyjścia | zwiera wejście do minusa (próba 2026-12-31), przyjęto NPN; dla YF-B10 żadne źródło tego nie podaje, [YF-B6 tego samego typu](https://download.mikroe.com/documents/datasheets/YF-B6_Flow_Sensor_datasheet.pdf) ma „NPN” | wniosek |
+
+Wejścia płytki: 5–36 V, optoizolowane dwukierunkowo, styk bezpotencjałowy albo NPN/PNP
+([producent](https://www.waveshare.com/esp32-s3-eth-8di-8ro.htm)). Zwarcie DI z DGND aktywuje wejście (sprawdzone na płytce, HIL-09).
+
+**Układ A, wybrany (właściciel, 2026-12-31): osobne, izolowane źródło 5 V.** Czujnik zwiera DI do DGND, tak jak zwykły styk. Podłączenie krok
+po kroku, schemat, rysunki, wybór źródła 5 V i kalibracja: [FLOW_METER.md](FLOW_METER.md).
+
+**DGND to nie minus zasilacza płytki.** Wejścia są odizolowane i mają własne zasilanie. Czarny przewód podłączony tylko do minusa zasilacza nie
+zamyka obwodu i dioda nie reaguje. Pomiar właściciela: z żółtym w DI między minusem a DGND było 4,8 V, skaczące podczas dmuchania, a po odłączeniu
+żółtego 0 V. Po połączeniu minusa z DGND dioda zaczęła mrugać. Próbę wykonano z pinu 5 V płytki; to połączenie znosi izolację wejść, więc jest
+tylko na stół.
+
+**Układ B, zasilanie 12–24 V: niewybrany i niesprawdzony.** Czerwony do plusa zasilacza i do zacisku COM, czarny do minusa, żółty do DI. COM
+jest wspólny dla wszystkich wejść, więc wejścia zwierane do DGND mogą przestać działać. Producent nie podaje, jak płytka zasila COM, więc 24 V
+mogłoby trafić na jej wewnętrzne, izolowane 5 V. Nie podłączać bez wcześniejszych pomiarów.
+
+W układzie A nie zwiększać napięcia ponad 5 V. Czujniki tego typu mają zwykle rezystor między sygnałem a plusem zasilania. Przy wyższym napięciu
+prąd mógłby płynąć przez wejście stale, a transoptor jest dwukierunkowy: wejście byłoby ciągle aktywne.
 
 ## RS485 — podłączenie (od 0.6.0, ADR-052)
 RS485 to dwa przewody (A i B), którymi sterownik rozmawia z wieloma modułami. Sterownik pyta (jest jedynym „masterem”),

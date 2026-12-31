@@ -68,6 +68,7 @@ Hasło: 10–64 znaków Unicode. Przechowywanie: PBKDF2-HMAC-SHA256 (10 000 iter
 | `GET diagnostics` | urządzenie, uptime, kolejka poleceń, sesje, przyczyna resetu, latencja STOP, pamięć, sieć, MQTT (od 0.5.0 także `outbox_deleted` i `publish_lost`, `docs/MQTT.md`), historia (`persistent`, `capacity_events`, `oldest_seq`, `newest_seq`, `dropped`, `write_errors`, `torn_records`); sprzęt (`hardware`, m.in. `status_led_ok`, `buzzer_ok`, `signal_errors` od 0.3.0); w symulatorze sekcja `simulator` (m.in. `buzzer_beeps`) |
 | `GET usage` | od 0.5.0: liczniki eksploatacyjne, patrz „Liczniki eksploatacyjne” |
 | `GET rs485` | od 0.6.0: stan magistrali RS485, odczyty modułów i wynik wyszukiwania, patrz „RS485” |
+| `GET status` → `flow` | od 0.7.0: przepływomierz, tylko gdy włączony, patrz „Przepływomierz” |
 | `GET display` | od 0.6.0: stan wyświetlacza i bieżący obraz, patrz „Wyświetlacz OLED” |
 | `GET config` | `{"revision":N,"config":{…},"secrets":{"mqtt_password_set":bool,"wifi_password_set":bool},"inventory":{"outputs":[{id,channels,simulated,remote}],"inputs":N},"hard_limits":{hard_zone_max_s,hard_cycle_max_s,hard_gap_max_s,hard_service_max_s,max_zones,max_programs,max_steps,max_start_times,max_sensors}}` — bez sekretów; od 0.6.0-rc.5 także `sensor_types`, patrz „Czujniki na modułach RS485” |
 
@@ -327,6 +328,37 @@ Kody walidacji: `equal_ends` (równe końce skali), `descending` (skala malejąc
 Sterownik publikuje odczyty w MQTT od 0.6.0-rc.5 ([MQTT.md](MQTT.md)), ale ich nie przechowuje. Historię zapisuje GardenControl Server
 ([SERVER.md](SERVER.md), „Czujniki”).
 
+### Przepływomierz (od 0.7.0, ADR-063)
+
+Konfiguracja `config.flow` (sekcja chroniona: tylko sesja hasła), działa bez restartu:
+
+| Pole | Domyślnie | Znaczenie |
+|---|---|---|
+| `enabled` | `false` | liczenie impulsów |
+| `input` | 0 | wejście DI (1…N). Musi mieć `function` równe `none`, także gdy jest wyłączone: inaczej `input_in_use`; nieistniejące: `unknown_ref` |
+| `pulses_per_litre` | 480 | 1–100000, trzy miejsca po przecinku |
+| `offset_hz` | −4 | −100…100 |
+
+Wzór: `F [Hz] = pulses_per_litre / 60 · Q [l/min] + offset_hz`. Wartości domyślne to wzór producenta YF-B10, `F = 8·Q − 4`, z błędem
+do 5 %. Klient, który pominie sekcję `flow` w `PUT config`, jej nie zmienia.
+
+Wybrane wejście przestaje działać jak przełącznik: nie zapisuje zmian w historii, a w `status.inputs[]` ma `"function":"flow"`.
+
+`GET status` → `flow` (tylko gdy `enabled`): `{input,state,hz?,lpm?,total_l,total_since_utc,measurement{pulses,flow_s,elapsed_s,litres}}`
+
+| `state` | `hz`, `lpm` | Znaczenie |
+|---|---|---|
+| `starting` | brak | trwa pierwsze 2 s pomiaru |
+| `flowing` | średnia z ostatnich 2 s | są impulsy |
+| `no_pulses` | 0 | woda stoi **albo** czujnik jest odłączony; tego nie da się odróżnić |
+| `error` | brak | licznik impulsów nie działa, kolejna próba co 10 s |
+
+- `total_l` zapisuje się w pamięci nieulotnej najwyżej raz na minutę: po restarcie może brakować ostatniej minuty. Zmiana kalibracji
+  nie przelicza wody już zsumowanej.
+- `measurement` liczy od `POST flow/measure`, zmiany wejścia albo restartu. Nowa kalibracja po przepuszczeniu znanej ilości wody:
+  `pulses_per_litre = (pulses − offset_hz · flow_s) / litry`.
+- Pomiar tylko informuje. Alarmów (brak wody, wyciek, przepływ przy zamkniętych zaworach) i litrów na sekcję jeszcze nie ma.
+
 ### Sieć: Ethernet i Wi-Fi (od 0.4.0, ADR-033)
 
 Konfiguracja `config.network` (sekcja chroniona: tylko sesja hasła): dotychczasowe `hostname`, `dhcp`, `ip`, `netmask`,
@@ -363,6 +395,8 @@ zapisuje konfigurację i hasło, w diagnostyce `wifi{simulated:true}`.
 | `POST usage/reset` | `{"target":"…"}` | od 0.5.0: zerowanie liczników, tylko sesja hasła, patrz „Liczniki eksploatacyjne” |
 | `POST rs485/scan` | `{"first":1,"last":247}` | od 0.6.0: wyszukiwanie urządzeń na RS485 w tle, patrz „RS485” |
 | `POST rs485/assign` | `{"address":N}` | od 0.6.0-rc.4: nadanie modułowi wolnego adresu, tylko sesja hasła, patrz „RS485” |
+| `POST flow/measure` | `{}` | od 0.7.0: pomiar do kalibracji zaczyna się od zera; `409 flow_disabled`, gdy przepływomierz jest wyłączony |
+| `POST flow/reset` | `{}` | od 0.7.0: zerowanie łącznej ilości wody, tylko sesja hasła (`403 session_required` dla tokenu) |
 | `POST auth/password` | `{"current":"…","new":"…"}` | unieważnia wszystkie sesje |
 | `PUT config` | `{"expected_revision":N,"config":{…}}` | walidacja atomowa; `409 revision_conflict`; `409 busy` w trakcie podlewania; zapis A/B z CRC |
 | `POST config/reset` | `{"confirm":"RESET","expected_revision":N}` | przywraca bezpieczną konfigurację domyślną (nie usuwa hasła administratora) |
@@ -419,6 +453,7 @@ Dostępne wyłącznie w symulatorze (w firmware `404`), wymagają tokenu:
 - `POST sim/fault {"fault":"write"|"read"|"stick"|"register"|"inputs"|"clear","channel":N}` — wstrzykiwanie awarii sterownika wyjść/wejść. Przy `--modbus` dla kanałów > 8 awaria dotyczy całego modułu: `write` = moduł nie odpowiada (timeouty), `read` = błędy CRC, `stick`/`register` = moduł potwierdza zapis bez przełączenia.
 - `POST sim/time {"advance_s":N,"valid":bool}` — przesunięcie czasu / unieważnienie zegara.
 - `POST sim/rs485 {"online":bool,"channel":1-8,"value":0-65535,"range":0-4}` — symulowany moduł analogowy (adres 1): odcięcie przewodu (`online:false`; pominięte = `true`), prąd wejścia w µA i jego zakres. Przerwany przewód czujnika: `value` 0, nasycenie: 20000. Opcja `--sensors-demo` symulatora daje przy pierwszym starcie cztery czujniki z zawsze takimi samymi odczytami: 4 bar, 50 % VWC, 1 A i 77 we własnej skali. Pod adresem 5 symulator ma urządzenie nieobsługiwane przez firmware.
+- `POST sim/flow {"hz":0-1000,"fault":bool}` — symulowany czujnik przepływu: stała częstotliwość impulsów, awaria licznika.
 - `POST sim/reboot {}` — symulowany restart (rdzeń startuje ponownie, zawsze rozbrojony).
 
 ## Przykład (symulator)

@@ -25,7 +25,7 @@ Nie zaczynaj P2 przed stabilizacją P0. Realizuj P1 małymi fragmentami; nie blo
 | H10 | Lokalna sygnalizacja: dioda RGB i brzęczyk (P1, ADR-030) | testy hosta, symulator, panel, build ESP32-S3 bez ostrzeżeń | ukończona; na płytce zweryfikowana (HIL-15/24/25), od 0.4.0 opcjonalna pulsacja |
 | H7 | Tokeny API w panelu sterownika | panel + test w przeglądarce | ukończona |
 | H8 | CI/CD: GitHub Actions, wydania, obraz GHCR, instalator ESP Web Tools (ADR-028) | lint + pełna regresja lokalnie; pierwszy przebieg na GitHubie | ukończona: CI, obraz GHCR, *Release* (od `v0.3.0-rc.1`), *Pages*, *Promote* (od `v0.4.0`, 2026-12-13); od 0.5.0 osobne wydania serwera (ADR-038) |
-| H9 | OTA (P1) → dystrybucja firmware z serwera; przepływomierz → pomiar wody | każda funkcja testowana; sprzętowo niezweryfikowane wyłączone | OTA z panelu i z serwera w 0.4.0 (ADR-032/034), sprawdzone na płytce (HIL-26); przepływomierz nie rozpoczęty |
+| H9 | OTA (P1) → dystrybucja firmware z serwera; przepływomierz → pomiar wody | każda funkcja testowana; sprzętowo niezweryfikowane wyłączone | OTA z panelu i z serwera w 0.4.0 (ADR-032/034), sprawdzone na płytce (HIL-26); przepływomierz: H21 |
 | H11 | Bramka HIL i pierwsze wydanie stabilne | raport HIL, Promote | ukończona: `v0.4.0` stabilne 2026-12-13; od 0.4.1 status sprzętu z raportu HIL (ADR-037) |
 | H12 | Uzbrojenie i wznowienie po zaniku zasilania (ADR-040, decyzja właściciela) | testy hosta, symulator, panel, build bez ostrzeżeń; HIL-28 | zaimplementowane 2026-12-14 (domyślnie wyłączone); HIL-28 pass 2026-12-17 (ADR-050) |
 | H13 | Szybki test sekcji w trybie serwisowym (ADR-041), Cycle & Soak z przeplataniem (ADR-042, P1), liczniki eksploatacyjne (ADR-043) — prośby właściciela 2026-12-14 | testy hosta, symulator, panel, build bez ostrzeżeń; HIL-29, HIL-30 | zaimplementowane 2026-12-14 (sesja 19); HIL-29/30 pass 2026-12-17; serwer: tylko faza `soak` (liczniki i test w serwerze — backlog) |
@@ -37,6 +37,7 @@ Nie zaczynaj P2 przed stabilizacją P0. Realizuj P1 małymi fragmentami; nie blo
 | H19 | Wyświetlacz OLED (ADR-061) | testy hosta, symulator, panel, build ESP32-S3 bez ostrzeżeń, HIL-39 | zaimplementowane (0.6.0-rc.9), działa na płytce (0.6.0-rc.11); HIL-39 zamknięty decyzją właściciela 2026-12-23, bez próby zwarcia przewodów |
 | H19 | Deszcz przerywa trwający program z harmonogramu (dziś blokuje tylko start) — uzgodnione 2026-12-17 | ADR, testy hosta, symulator, próba na płytce; HIL-35 | zaimplementowane 2026-12-19 (sesja 31, ADR-053, 0.6.0-rc.2), HIL-35 pass 2026-12-21 |
 | H20 | Wydanie stabilne 0.6.0 firmware i serwera | HIL-34…39, kontrola obrazu wydania na płytce, raport HIL, Promote | ukończona 2026-12-27 (sesja 40): `v0.6.0` i `server-v0.6.0`; HIL-34 i HIL-37 zamknięte bez prób z przewodami (ADR-062) |
+| H21 | Przepływomierz impulsowy YF-B10 (ADR-063) — prośba właściciela 2026-12-31 | etap 1: testy hosta, symulator, panel, build bez ostrzeżeń, HIL-40 na sucho; etap 2: ADR, próby z wodą | etap 1 (l/min, suma, kalibracja, MQTT/HA) zaimplementowany 2026-12-31 (0.7.0-rc.1), na płytce liczy impulsy przy dmuchaniu, HIL-40 w toku; etap 2 (alarmy, litry na sekcję, serwer, OLED) nie rozpoczęty |
 
 Serwer nie przesuwa bramek bezpieczeństwa: wydanie bez własnego raportu HIL pozostaje UNVERIFIED_HARDWARE niezależnie od stanu serwera.
 

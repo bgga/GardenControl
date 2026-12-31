@@ -213,6 +213,15 @@ struct SensorCfg {
 // and type; without it a PUT may not drop what the client cannot know (merge_old_client_sensors).
 constexpr int kSensorSchema = 2;
 
+// Pulse flow meter on a digital input (ADR-063). Informational, like the sensors; off by default, missing in older
+// configurations => these defaults. The pulse rate is F [Hz] = pulses_per_litre / 60 * Q [l/min] + offset_hz.
+struct FlowCfg {
+    bool enabled = false;
+    uint8_t input = 0;              // digital input, 1-based; it must not have a function of its own
+    double pulses_per_litre = 480;  // YF-B10, by its manufacturer: F = 8 * Q - 4
+    double offset_hz = -4;
+};
+
 // Status display at the controller (ADR-061): 128x64 OLED on its own I2C bus. Informational only, off by default; missing
 // in older configurations => these defaults.
 enum class DisplayChip : uint8_t { Sh1106, Ssd1306 };
@@ -269,6 +278,7 @@ struct Config {
     RainCfg rain;
     Rs485Cfg rs485;
     std::vector<SensorCfg> sensors;
+    FlowCfg flow;
     DisplayCfg display;
 
     const Zone* zone(uint16_t id) const;
@@ -322,6 +332,10 @@ bool validate_config(const Config& c, const Inventory& inv, Errors& errs);
 bool merge_old_client_sensors(const cJSON* root, const Config& current, Config& next, Errors& errs);
 // Serialize (never contains secrets).
 Json config_to_json(const Config& c);
+
+// The inputs as switches: the one that counts the pulses of the flow meter is disabled, so that its pulses are no input
+// changes (each of them would be an entry in the flash history).
+std::vector<InputCfg> switch_inputs(const Config& c);
 
 std::string weekdays_to_string(uint8_t mask);  // e.g. "1111100"
 

@@ -1,6 +1,6 @@
 # Status projektu GardenControl
 
-Ostatnia aktualizacja: 2026-12-27 (sesja 40: wydanie stabilne 0.6.0 firmware i wydanie 0.6.0 serwera, obraz sprawdzony na płytce; sesja 39: HIL-34 i HIL-37 zamknięte decyzją właściciela, ADR-062, przygotowanie wydania 0.6.0, firmware i serwer; wyświetlacz OLED na płytce, HIL-39 zamknięty, wydania pre-release `v0.6.0-rc.11` i `server-v0.6.0-rc.4`; sesja 36: audyt całego projektu, wszystkie 42 ustalenia poprawione w kodzie, ADR-058…060; scalone (PR #62, #63, #64); serwer `0.6.0-rc.4` na serwerze domowym, firmware `0.6.0-rc.7` na płytce, HIL-38 pass; noc pracy `0.6.0-rc.5` na płytce bez błędów; sesja 34: dowolny liniowy czujnik 4–20 mA, alarmy, Home Assistant, ADR-057, firmware `0.6.0-rc.5`, serwer `0.6.0-rc.2`, niewydane; sesja 33: ciśnienie w serwerze, historia i wykresy, ADR-055, automatyczne adresy modułów RS485, ADR-056, serwer `0.6.0-rc.1`, firmware `0.6.0-rc.4`; sesja 32: czujnik ciśnienia 4–20 mA, ADR-054, wersja `0.6.0-rc.3`; sesja 31: deszcz przerywa program z harmonogramu, ADR-053, wersja `0.6.0-rc.2`; sesja 30: RS485, etap 1, ADR-052, wersja `0.6.0-rc.1`; sesja 29: przygotowanie wydania 0.5.0, firmware i serwer; sesja 28: HIL-28, HIL-29 i HIL-30 na płytce, ADR-050; sesja 27: panel sterownika w stylu serwera, ADR-049, wersja `0.5.0-rc.7`; sesja 26: mapa ogrodu z informacjami, serwer 0.5.0-rc.2; sesja 25: czytelny widok sterownika w serwerze; sesja 24: dni podlewania, okres w roku, korekta miesięczna i sekcji, ADR-047/048, wersja `0.5.0-rc.6`; sesja 23: aktualizacja firmware przy włączonym MQTT, ADR-046, wersja `0.5.0-rc.5`; sesja 22: przycisk uzbrojenia i kolory diody dla trybów, ADR-045, wydanie `v0.5.0-rc.4` (pre-release); sesja 21: serwer — domyślnie najnowszy stabilny firmware, usuwanie obrazów, gałąź `feat/server-firmware-defaults-delete`; sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
+Ostatnia aktualizacja: 2026-12-31 (sesja 41: przepływomierz impulsowy, etap 1, ADR-063, firmware `0.7.0-rc.1`, na płytce liczy impulsy przy dmuchaniu, HIL-40 w toku; sesja 40: wydanie stabilne 0.6.0 firmware i wydanie 0.6.0 serwera, obraz sprawdzony na płytce; sesja 39: HIL-34 i HIL-37 zamknięte decyzją właściciela, ADR-062, przygotowanie wydania 0.6.0, firmware i serwer; wyświetlacz OLED na płytce, HIL-39 zamknięty, wydania pre-release `v0.6.0-rc.11` i `server-v0.6.0-rc.4`; sesja 36: audyt całego projektu, wszystkie 42 ustalenia poprawione w kodzie, ADR-058…060; scalone (PR #62, #63, #64); serwer `0.6.0-rc.4` na serwerze domowym, firmware `0.6.0-rc.7` na płytce, HIL-38 pass; noc pracy `0.6.0-rc.5` na płytce bez błędów; sesja 34: dowolny liniowy czujnik 4–20 mA, alarmy, Home Assistant, ADR-057, firmware `0.6.0-rc.5`, serwer `0.6.0-rc.2`, niewydane; sesja 33: ciśnienie w serwerze, historia i wykresy, ADR-055, automatyczne adresy modułów RS485, ADR-056, serwer `0.6.0-rc.1`, firmware `0.6.0-rc.4`; sesja 32: czujnik ciśnienia 4–20 mA, ADR-054, wersja `0.6.0-rc.3`; sesja 31: deszcz przerywa program z harmonogramu, ADR-053, wersja `0.6.0-rc.2`; sesja 30: RS485, etap 1, ADR-052, wersja `0.6.0-rc.1`; sesja 29: przygotowanie wydania 0.5.0, firmware i serwer; sesja 28: HIL-28, HIL-29 i HIL-30 na płytce, ADR-050; sesja 27: panel sterownika w stylu serwera, ADR-049, wersja `0.5.0-rc.7`; sesja 26: mapa ogrodu z informacjami, serwer 0.5.0-rc.2; sesja 25: czytelny widok sterownika w serwerze; sesja 24: dni podlewania, okres w roku, korekta miesięczna i sekcji, ADR-047/048, wersja `0.5.0-rc.6`; sesja 23: aktualizacja firmware przy włączonym MQTT, ADR-046, wersja `0.5.0-rc.5`; sesja 22: przycisk uzbrojenia i kolory diody dla trybów, ADR-045, wydanie `v0.5.0-rc.4` (pre-release); sesja 21: serwer — domyślnie najnowszy stabilny firmware, usuwanie obrazów, gałąź `feat/server-firmware-defaults-delete`; sesja 20: opóźnienia i utrata wiadomości MQTT w czasie podlewania, ADR-044, wydanie `v0.5.0-rc.3` (pre-release); sesja 19: szybki test sekcji, Cycle & Soak z przeplataniem, liczniki eksploatacyjne, ADR-041…043, wydanie `v0.5.0-rc.2` (pre-release); sesja 18: uzbrojenie i wznowienie po zaniku zasilania, ADR-040, wydanie `v0.5.0-rc.1` (pre-release); sesja 17: osobne wersje i wydania serwera i firmware, ADR-038; sesja 16: podstrony w panelu sterownika, wydania `v0.4.2` i `v0.4.3` (pre-release); sesja 15: raport HIL 0.4.1 i wydanie stabilne `v0.4.1`; sesja 14: przegląd dokumentacji; sesja 13: sesja stołowa 3, wydania `v0.4.0` (stabilne) i `v0.4.1` — wyniki w [`HARDWARE_VALIDATION.md`](HARDWARE_VALIDATION.md) rozdz. 5)
 
 - **Wydanie stabilne firmware: 0.6.0** (tag `v0.6.0`, *Latest*, Promote 2026-12-27), raport [`hil-reports/0.6.0.json`](hil-reports/0.6.0.json): HIL-34…39 na wersjach 0.6.0-rc, część punktów niewykonana na płytce (ADR-062), obraz sterownika z wydania sprawdzony na płytce, ograniczenia HIL-04 i ADR-050. Poprzednie stabilne: 0.5.0 (Promote 2026-12-19, raport [`hil-reports/0.5.0.json`](hil-reports/0.5.0.json)), 0.4.1 (Promote 2026-12-14) i 0.4.0 (Promote 2026-12-13). Bramka HIL 0.4.0: raport [`hil-reports/0.4.0.json`](hil-reports/0.4.0.json) — 26 testów PASS, HIL-04 przyjęte jako ograniczenie (ADR-035), HIL-13 (Modbus) poza zakresem; HIL-11, 18, 22 i 26 zamknięte decyzją właściciela w zakresie opisanym w tabeli HIL; HIL-07, 24 (FAULT) i 25 (alarm krytyczny) na obrazie testowym (ADR-036). Wszystkie testy bez obciążeń — próba z wodą jeszcze się nie odbyła.
 - **Wydanie serwera: 0.6.0** (tag `server-v0.6.0`, 2026-12-27, zwykłe wydanie bez bramki HIL, ADR-038), działa na serwerze domowym. Poprzednie: 0.5.0 (2026-12-19).
@@ -20,7 +20,9 @@ Ostatnia aktualizacja: 2026-12-27 (sesja 40: wydanie stabilne 0.6.0 firmware i w
   MQTT/Home Assistant, edycja w panelu i z serwera. Pre-release `v0.6.0-rc.5` i `server-v0.6.0-rc.2` (2026-12-19, PR #60). Host, symulator i kompilacja; na płytce działają: aktualizacja z istniejącym czujnikiem, własna skala, alarm i utrata modułu; HIL-37 zamknięty 2026-12-26 bez prób z przewodami (ADR-062).
 - **Deszcz w trakcie programu (sesja 31, ADR-053):** pre-release `v0.6.0-rc.2`; na płytce program
   przerwany po 60 s deszczu (2026-12-19), HIL-35 pass (2026-12-21, 0.6.0-rc.7; punkt 3 w skróconym zakresie).
-- **Wersje:** firmware — `VERSION` (0.6.0, wydanie stabilne 2026-12-27), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.6.1-rc.1, niewydana, tylko zależności interfejsu; wydanie 0.6.0, 2026-12-27), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
+- **Przepływomierz (sesja 41, ADR-063):** l/min, suma litrów, kalibracja, MQTT/HA, wersja `0.7.0-rc.1` (niewydana). Host, symulator i kompilacja;
+  na płytce próba z dmuchaniem w porządku, HIL-40 w toku, dokładność z wodą niesprawdzona. Alarmów i litrów na sekcję nie ma.
+- **Wersje:** firmware — `VERSION` (0.7.0-rc.1, niewydana; wydanie stabilne 0.6.0, 2026-12-27), tagi `vX.Y.Z`; serwer — `server/VERSION` (0.6.1-rc.2, niewydana, zależności interfejsu i sekcja `flow` na liście lokalnych; wydanie 0.6.0, 2026-12-27), tagi `server-vX.Y.Z`, `release-server.yml`, `server/CHANGELOG.md` (ADR-038, sesja 17).
 - **Po zaniku zasilania (sesja 18, ADR-040):** opcjonalne ponowne uzbrojenie i dokończenie przerwanego podlewania
   (decyzja właściciela; domyślnie wyłączone, limit 60 min). Zaimplementowane i sprawdzone na hoście i w symulatorze;
   na płytce HIL-28 pass z przyjętym ograniczeniem (2026-12-17, ADR-050). Pierwszy pre-release: `v0.5.0-rc.1`.
@@ -186,7 +188,7 @@ Kolumna „Stan” w tabeli to zapis z sesji 1–6 (0.1.0…0.3.0-dev), sprzed t
 - **zaimplementowane, na płytce niesprawdzone:** statyczny adres IP, reguły dni i okres w roku, przerwana aktualizacja
   i rollback, podtrzymanie RTC z baterii.
 - **tylko symulator, w obrazach wydania wyłączone:** Modbus RTU (RS485).
-- **not implemented:** przepływomierz, alarmy ciśnienia, microSD, mDNS, TLS, role w panelu sterownika, podpis obrazów.
+- **not implemented:** przepływomierz (od 0.7.0-rc.1 odczyt, bez alarmów), alarmy ciśnienia, microSD, mDNS, TLS, role w panelu sterownika, podpis obrazów.
 
 | Obszar (REQUIREMENTS) | Stan | Dowód |
 |---|---|---|
@@ -213,7 +215,8 @@ Kolumna „Stan” w tabeli to zapis z sesji 1–6 (0.1.0…0.3.0-dev), sprzed t
 | RS485: magistrala tylko do odczytu, wyszukiwanie, moduł Waveshare Analog Input 8CH, zakładka w panelu (ADR-052) | host-tested (także ASan/TSan), symulator, compiled; na płytce moduł wykryty, **HIL-34 w toku** | `test_rs485.cpp` |
 | Czujnik ciśnienia 4–20 mA: bary, przerwa w obwodzie, korekta zera, pulpit (ADR-054) | host-tested (także ASan/TSan), symulator, compiled; na płytce zgodny z manometrem w jednym punkcie, HIL-36 zamknięty w tym zakresie | `test_sensors.cpp` |
 | Dowolny czujnik liniowy 4–20 mA: skala, wygładzanie, alarmy, MQTT/HA, edycja w panelu i serwerze (ADR-057) | host-tested (także ASan/TSan), symulator (E2E MQTT i serwera), compiled; na płytce większość punktów pass, **HIL-37 w toku** | `test_sensors_v1.cpp`, `test_sensors_linear.cpp`, `test_sensors_sim.py` |
-| Przepływomierz, microSD, mDNS, TLS, role | not implemented | — |
+| Przepływomierz impulsowy: Hz, l/min, suma, kalibracja, MQTT/HA (ADR-063) | host-tested, symulator (także E2E MQTT), compiled; **na płytce: odczyt przy dmuchaniu, podlewanie i suma po restarcie w porządku; HIL-40 w toku, z wodą niesprawdzony** | `test_flow.cpp` |
+| Alarmy przepływu, litry na sekcję, microSD, mDNS, TLS, role | not implemented | — |
 | OTA przez WWW (ADR-032), Wi-Fi (ADR-033) | zrobione w 0.4.0, hardware-validated | HIL-26, HIL-27, HIL-33 |
 | Protokół `proto` 1 w firmware: `meta`, `event`, `boot_id`, `cmd_result` z `request_id` dla STOP, tryb JSON, tokeny API | host-tested (120 testów, także ASan/TSan), symulator (E2E MQTT, test serwera), compiled (0.3.0-dev) | `test_mqtt.cpp`, `test_api.cpp`, `test_mqtt_sim.py` |
 | GardenControl Server: rejestr i wykrywanie sterowników, dostępność, polecenia z potwierdzeniami, synchronizacja konfiguracji/historii/alarmów, konflikty | host-tested (pytest 32), symulator (E2E + awarie), Docker (profil `sim`) | `server/backend/tests`, `test_server_sim.py` |
@@ -223,7 +226,7 @@ Kolumna „Stan” w tabeli to zapis z sesji 1–6 (0.1.0…0.3.0-dev), sprzed t
 | Serwer: nakładka Traefik | tylko `docker compose config` (na hoście nie działa Traefik) | `compose.traefik.yaml` |
 | Serwer: OTA sterowników (ADR-034) | zrobione w 0.4.0, sprawdzone na płytce | HIL-26, HIL-33 |
 | Serwer: ciśnienie na żywo, historia co minutę z pracującą sekcją, wykresy (ADR-055) | host-tested (pytest, vitest), E2E z symulatorem; z prawdziwym sterownikiem pierwsze odczyty zapisane 2026-12-19 | `test_sensors.py`, `pressure.test.ts`, `test_server_sim.py` |
-| Serwer: czujniki przepływu i wilgotności | not implemented (brak w firmware) | — |
+| Serwer: przepływomierz | not implemented (etap 2, ADR-063) | — |
 
 ## Wyniki testów — 0.2.0 (2026-12-10, rzeczywiste przebiegi)
 Szczegóły i tabele: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 5–6.
@@ -317,7 +320,9 @@ Pełna lista z priorytetami: [`AUDIT_REPORT.md`](AUDIT_REPORT.md), rozdz. 7. Naj
 - Czy potrzebna jest rola tylko-do-odczytu w panelu sterownika (P1)?
 
 ## Następne kroki
-Stan 2026-12-27, wydanie stabilne `v0.6.0` na płytce, serwer 0.6.0 na serwerze domowym, wszystkie testy HIL zamknięte:
+Stan 2026-12-31, wydanie stabilne `v0.6.0`, na płytce `0.7.0-rc.1` (lokalny build `d7d051a`), serwer 0.6.0 na serwerze domowym, otwarty HIL-40:
+0. **Przepływomierz:** dokończyć HIL-40 (punkty 1, 2, 5 i 7; [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md), rozdz. 5). Po montażu w rurze kalibracja, potem etap 2
+   (ADR-063): alarmy, litry na sekcję, serwer, OLED.
 1. **Przy docelowej instalacji, próby niewykonane na płytce (ADR-062):** odłączenie przewodu magistrali RS485 i przewodu czujnika, zanik zasilania
    modułu, STOP w trakcie wyszukiwania, drugi moduł, czujnik innej wielkości, porównanie z manometrem przy innym ciśnieniu niż 1,6 bar. Potem
    **wnioski z ciśnienia**, gdy będą dane z prawdziwej instalacji: progi alarmów, wykrywanie wycieków i zabrudzenia filtra.
@@ -335,8 +340,8 @@ Stan 2026-12-27, wydanie stabilne `v0.6.0` na płytce, serwer 0.6.0 na serwerze 
 6. **Wyświetlacz OLED (ADR-061):** działa na płytce z 0.6.0-rc.11 (2026-12-22). HIL-39 zamknięty decyzją właściciela 2026-12-23
    po dobie pracy (25 h 27 min); zwarć SDA/SCL (punkt 6) nie wykonano. Do rozważenia: licznik błędów wyświetlacza w diagnostyce.
 
-Backlog: przepływomierz impulsowy na wejściu DI (pomiar wody zamiast wydatku nominalnego, przepływ przy zamkniętych
-zaworach jako znak wycieku; czujnik zamówiony przez właściciela, prace po jego dostawie), zawieszenie harmonogramu do daty
+Backlog: przepływomierz, etap 2 (pomiar wody zamiast wydatku nominalnego, przepływ przy zamkniętych zaworach jako znak
+wycieku; ADR-063), zawieszenie harmonogramu do daty
 i opóźnienie po deszczu, widok liczników i szybki test w serwerze, test nakładki Traefik w docelowym środowisku, A-6, A-8,
 A-9, B-11, C-4 z [`AUDIT_0.3.0-dev.md`](AUDIT_0.3.0-dev.md), otwarte ustalenia niskie z
 [`AUDIT_REPORT.md`](AUDIT_REPORT.md) (SCHED-4, ARCH-11, PERF-6, MEM-5/6/7, RACE-3), migracja firmware do `firmware/`
@@ -1188,3 +1193,26 @@ i czytelne błędy (rc.10); tabela `FIELDS` ma też pola `display.*`. To ta wers
 - **Diagnostyka po 21 h 34 min pracy 0.6.0:** bez restartu, alarmów i błędów, pięć programów `completed`, `internal_min_free` 45 836 B bez
   zmian od 9. minuty ([HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md), rozdz. 5).
 - **Dalej:** próby z przewodami i zasilaniem modułu RS485 przy docelowej instalacji (ADR-062).
+
+## Sesja 41 — przepływomierz impulsowy, etap 1 (2026-12-31, gałąź `feature/flow-sensor`, firmware 0.7.0-rc.1, serwer 0.6.1-rc.2)
+- **Prośba właściciela:** uruchomić obsługę czujnika YF-B10, zanim trafi do rury; turbinka obraca się od dmuchania. Decyzje: ADR-063.
+- **Rdzeń:** `gc::FlowMeter` (`flow.cpp`), sekcja `config.flow`, `status.flow`, `POST flow/measure` i `POST flow/reset`, `B/flow/state` i dwie encje HA.
+  Wejście przepływomierza jest dla silnika wyłączone, więc impulsy nie trafiają do historii.
+- **Urządzenie:** `PulseCounter` na układzie PCNT, odczyt co 500 ms w zadaniu serwisowym, bez nowego zadania. Commissioning: `pulses <DI> [s]`.
+- **Panel:** karta na pulpicie, ustawienia i kalibracja w Konfiguracja → Wejścia; sprawdzone w przeglądarce przy 1280 i 390 px.
+- **Znalezione przy okazji i poprawione (błąd sprzed tej sesji):** test E2E czujników raz nie przeszedł pod obciążeniem. Zerwanie połączenia MQTT
+  w trakcie kasowania sekcji, programu lub czujnika zostawiało na brokerze osierocony stan. Encja, po której sterownik rozpoznaje pozostałości, jest
+  teraz kasowana jako ostatnia; test przerywa połączenie po każdej kolejnej wiadomości.
+- **Testy (tryb ścisły):** `gc_tests` 316/316 zwykle, pod ASan+UBSan i TSan; symulacje awarii, E2E MQTT, czujników i serwera PASS; pytest 160;
+  UI serwera 56; lint PASS.
+- **Build ESP32-S3:** oba obrazy, 0 ostrzeżeń. Obraz sterownika ok. 1,38 MB (+18 KB względem 0.6.0, 56 % slotu wolne).
+- **Na płytce (2026-12-31, właściciel):** czujnik działa z 5 V, odczyt przy dmuchaniu, podlewanie i suma po restarcie w porządku. Znalezione przy
+  podłączaniu: DGND wejść nie jest połączone z minusem zasilacza ([HARDWARE.md](HARDWARE.md)).
+- **Niesprawdzone na płytce:** dokładność i kalibracja z wodą, częstotliwości bliskie 400 Hz, punkty 1, 2, 5 i 7. HIL-40 w toku,
+  obraz ma status `UNVERIFIED_HARDWARE`.
+- **Nie zaimplementowane (etap 2):** alarmy przepływu, litry na sekcję i program, serwer, ekran OLED.
+- **Zasilanie czujnika (decyzja właściciela):** 5 V z osobnego, izolowanego źródła. Instrukcja z pięcioma rysunkami i zrzutami panelu:
+  [FLOW_METER.md](FLOW_METER.md); rysunki tworzy `scripts/gen_wiring_images.py`. Podłączenie z osobnym źródłem nie było jeszcze wykonane.
+- **Zasada właściciela od 2026-12-31:** każdy nowy sprzęt dostaje osobną instrukcję podłączenia z rysunkami i schematem (skill `gc-firmware-feature`).
+- **PR #80** otwarty, CI zielone dla `70a07c4`; scalenie i pre-release po zgodzie właściciela.
+- **Dalej:** reszta HIL-40.

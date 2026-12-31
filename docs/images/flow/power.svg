@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Skąd wziąć 5 V dla przepływomierza</title>
+<rect width="960" height="400" fill="#ffffff"/>
+<rect x="20" y="14" width="290" height="372" rx="10" fill="#f7fafc" stroke="#2e7d4f" stroke-width="2"/>
+<text x="165" y="44" text-anchor="middle" fill="#22313d" font-size="16" font-weight="bold">A. Osobny zasilacz 5 V</text>
+<rect x="60" y="62" width="210" height="56" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="165" y="96" text-anchor="middle" fill="#22313d" font-size="15">gniazdko 230 V</text>
+<path d="M165 118 L165 140" fill="none" stroke="#5b7a94" stroke-width="3"/>
+<polygon points="165,149 157.8,140 172.2,140" fill="#5b7a94"/>
+<rect x="60" y="152" width="210" height="60" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="165" y="178" text-anchor="middle" fill="#22313d" font-size="14">zasilacz 5 V DC</text>
+<text x="165" y="199" text-anchor="middle" fill="#22313d" font-size="14">np. ładowarka USB</text>
+<path d="M115 216 L115 244" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M115 216 L115 244" fill="none" stroke="#e04545" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="97.5" y="266" text-anchor="middle" fill="#22313d" font-size="13">+5 V: czerwony</text>
+<path d="M215 216 L215 244" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M215 216 L215 244" fill="none" stroke="#37474f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="232.5" y="266" text-anchor="middle" fill="#22313d" font-size="13">minus: czarny</text>
+<text x="232" y="284" text-anchor="middle" fill="#22313d" font-size="13">i DGND</text>
+<text x="165" y="316" text-anchor="middle" fill="#22313d" font-size="14">Najprostsze. Wejścia sterownika</text>
+<text x="165" y="337" text-anchor="middle" fill="#22313d" font-size="14">zostają odizolowane.</text>
+<text x="165" y="370" text-anchor="middle" fill="#2e7d4f" font-size="17" font-weight="bold">TAK</text>
+<rect x="335" y="14" width="290" height="372" rx="10" fill="#f7fafc" stroke="#2e7d4f" stroke-width="2"/>
+<text x="480" y="44" text-anchor="middle" fill="#22313d" font-size="16" font-weight="bold">B. Przetwornica izolowana</text>
+<rect x="375" y="62" width="210" height="56" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="480" y="86" text-anchor="middle" fill="#22313d" font-size="15">zasilacz sterownika</text>
+<text x="480" y="107" text-anchor="middle" fill="#22313d" font-size="15">np. 24 V DC</text>
+<path d="M480 118 L480 140" fill="none" stroke="#5b7a94" stroke-width="3"/>
+<polygon points="480,149 472.8,140 487.2,140" fill="#5b7a94"/>
+<rect x="375" y="152" width="210" height="60" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="480" y="178" text-anchor="middle" fill="#22313d" font-size="14">przetwornica DC/DC</text>
+<text x="480" y="199" text-anchor="middle" fill="#22313d" font-size="14">24 V → 5 V, „isolated”</text>
+<path d="M430 216 L430 244" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M430 216 L430 244" fill="none" stroke="#e04545" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="412.5" y="266" text-anchor="middle" fill="#22313d" font-size="13">+5 V: czerwony</text>
+<path d="M530 216 L530 244" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M530 216 L530 244" fill="none" stroke="#37474f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="547.5" y="266" text-anchor="middle" fill="#22313d" font-size="13">minus: czarny</text>
+<text x="547" y="284" text-anchor="middle" fill="#22313d" font-size="13">i DGND</text>
+<text x="480" y="316" text-anchor="middle" fill="#22313d" font-size="14">Jeden zasilacz w skrzynce.</text>
+<text x="480" y="337" text-anchor="middle" fill="#22313d" font-size="14">Wejścia zostają odizolowane.</text>
+<text x="480" y="370" text-anchor="middle" fill="#2e7d4f" font-size="17" font-weight="bold">TAK</text>
+<rect x="650" y="14" width="290" height="372" rx="10" fill="#f7fafc" stroke="#b02a2a" stroke-width="2"/>
+<text x="795" y="44" text-anchor="middle" fill="#22313d" font-size="16" font-weight="bold">C. Przetwornica zwykła</text>
+<rect x="690" y="62" width="210" height="56" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="795" y="86" text-anchor="middle" fill="#22313d" font-size="15">zasilacz sterownika</text>
+<text x="795" y="107" text-anchor="middle" fill="#22313d" font-size="15">np. 24 V DC</text>
+<path d="M795 118 L795 140" fill="none" stroke="#5b7a94" stroke-width="3"/>
+<polygon points="795,149 787.8,140 802.2,140" fill="#5b7a94"/>
+<rect x="690" y="152" width="210" height="60" rx="8" fill="#f8e3e3" stroke="#b02a2a" />
+<text x="795" y="178" text-anchor="middle" fill="#22313d" font-size="14">przetwornica DC/DC</text>
+<text x="795" y="199" text-anchor="middle" fill="#22313d" font-size="14">bez izolacji, np. LM2596</text>
+<path d="M745 216 L745 244" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M745 216 L745 244" fill="none" stroke="#e04545" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="727.5" y="266" text-anchor="middle" fill="#22313d" font-size="13">+5 V: czerwony</text>
+<path d="M845 216 L845 244" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M845 216 L845 244" fill="none" stroke="#37474f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="862.5" y="266" text-anchor="middle" fill="#22313d" font-size="13">minus: czarny</text>
+<text x="862" y="284" text-anchor="middle" fill="#22313d" font-size="13">i DGND</text>
+<text x="795" y="316" text-anchor="middle" fill="#22313d" font-size="14">Liczy impulsy, ale łączy DGND</text>
+<text x="795" y="337" text-anchor="middle" fill="#22313d" font-size="14">z zasilaczem i znosi izolację.</text>
+<text x="795" y="370" text-anchor="middle" fill="#b02a2a" font-size="17" font-weight="bold">NIE NA STAŁE</text>
+</svg>

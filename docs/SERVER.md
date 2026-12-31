@@ -107,7 +107,7 @@ Hasła: scrypt; sesja w ciasteczku `HttpOnly; SameSite=Strict` (+ `Secure` za TL
 | Rejestr obrazów firmware i aktualizacja OTA | od 0.4.0 (ADR-034): lista wydań firmware z repozytorium (od serwera 0.5.0, ADR-039), pobranie obrazu z wydania GitHub i sprawdzenie z SHA256SUMS, wysłanie do sterownika ≥ 0.4.0 (rozbrojonego, token z uprawnieniem `firmware`), stan w Ustawienia → Firmware; testy; sprawdzone na płytce (HIL-26, a przy połączonym MQTT HIL-33 i aktualizacja do 0.5.0) |
 | PWA, PL/EN, jasny/ciemny | zaimplementowane |
 | Czujniki 4–20 mA (ciśnienie, gleba, temperatura, własna skala…): odczyt na żywo, wykres, zestawienie według sekcji, edycja | od 0.6.0 (ADR-055, ADR-057); ciśnienie z firmware od 0.6.0-rc.3, pozostałe i edycja od 0.6.0-rc.5; testy, niżej |
-| Przepływomierz impulsowy | **brak** — firmware go jeszcze nie obsługuje |
+| Przepływomierz impulsowy | **brak** — odczyt jest w panelu sterownika i w MQTT od firmware 0.7.0 (ADR-063), serwer go jeszcze nie pokazuje i nie zapisuje |
 
 ### Czujniki (od 0.6.0, ADR-055, ADR-057)
 - Pulpit pokazuje bieżące odczyty i alarmy progowe, a sterownik ma zakładkę „Czujniki”: wykres z 1 h, 24 h, 7 dni, 30 dni lub roku

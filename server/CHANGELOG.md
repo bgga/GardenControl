@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie semantycz
 
 ## [Unreleased]
 
+## [0.6.1-rc.2] — 2026-12-31 — niewydana
+
+### Zmienione
+- Sekcja `flow` (przepływomierz, firmware 0.7.0, ADR-063) należy do sekcji, które zmienia tylko panel sterownika. Serwer przy przenoszeniu
+  projektu konfiguracji bierze ją ze sterownika.
+
 ## [0.6.1-rc.1] — 2026-12-27 — niewydana
 
 Bez zmian w działaniu serwera i wyglądzie interfejsu.

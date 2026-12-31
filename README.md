@@ -57,6 +57,8 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
   Modbus tylko monitoruje.
 - **[Wyświetlacz OLED](docs/OLED.md) (od 0.6.0):** 128×64 przy sterowniku pokazuje podlewanie, alarmy, następny start i
   czujniki; ekrany wybierane w panelu, z podglądem na żywo (ADR-061).
+- **[Przepływomierz](docs/FLOW_METER.md) (od 0.7.0, w przygotowaniu):** l/min i suma litrów z czujnika impulsowego na wejściu DI, kalibracja
+  w panelu, encje w Home Assistant (ADR-063). Tylko pomiar, bez alarmów.
 - **RS485 (od 0.6.0):** osobna zakładka w panelu: wyszukiwanie modułów, lista i bieżące
   odczyty modułu 8 wejść analogowych Waveshare, domyślnie wyłączone (ADR-052). Dodawanemu modułowi sterownik sam
   nadaje wolny adres (ADR-056).
@@ -110,7 +112,7 @@ Documentation is in Polish; code and commit messages are in English. Licensed un
 - **Instalator przeglądarkowy:** osobna strona na [GitHub Pages](https://bgga.github.io/GardenControl/)
   (ESP Web Tools), nie część serwera. Instalacja z wiersza poleceń: [docs/FIRST_FLASH.md](docs/FIRST_FLASH.md).
 
-Jeszcze nie zaimplementowane: przepływomierz, karta microSD, podpis obrazów firmware, mDNS, TLS.
+Jeszcze nie zaimplementowane: alarmy przepływu i litry na sekcję (sam odczyt przepływomierza od 0.7.0, z wodą niesprawdzony), karta microSD, podpis obrazów firmware, mDNS, TLS.
 
 ## Zrzuty ekranu
 
@@ -251,6 +253,7 @@ Pełny indeks według odbiorcy: **[docs/README.md](docs/README.md)**. Najczęśc
 | używać REST API | [API.md](docs/API.md) |
 | zrozumieć architekturę | [HYBRID_ARCHITECTURE.md](docs/HYBRID_ARCHITECTURE.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | podłączyć wyświetlacz OLED, wydrukować obudowę | [OLED.md](docs/OLED.md) |
+| podłączyć i skalibrować przepływomierz | [FLOW_METER.md](docs/FLOW_METER.md) |
 | uruchomić testy, CI, wydać wersję | [TESTING.md](docs/TESTING.md), [CI_CD.md](docs/CI_CD.md) |
 
 ## Rozwój i licencja
