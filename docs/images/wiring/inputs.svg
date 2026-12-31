@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Podłączenie przycisków i czujnika deszczu</title>
+<rect width="960" height="640" fill="#ffffff"/>
+<path d="M300 80 L300 40 L880 40 L880 300 L723 300 L723 340" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M300 80 L300 40 L880 40 L880 300 L723 300 L723 340" fill="none" stroke="#37474f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M300 196 L300 290 L539 290 L539 340" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M300 196 L300 290 L539 290 L539 340" fill="none" stroke="#2f7fd6" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="215" y="82" width="170" height="112" rx="8" fill="#f7fafc" stroke="#2f7fd6" stroke-width="2"/>
+<text x="228" y="112" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">Czujnik deszczu</text>
+<text x="228" y="180" text-anchor="start" fill="#22313d" font-size="13">styk NO lub NC</text>
+<circle cx="366" cy="132" r="4" fill="#22313d"/>
+<circle cx="366" cy="168" r="4" fill="#22313d"/>
+<path d="M366 168 L348 136" fill="none" stroke="#22313d" stroke-width="4"/>
+<path d="M500 40 L500 80" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M500 40 L500 80" fill="none" stroke="#37474f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="500" cy="40" r="7" fill="#37474f"/>
+<path d="M500 196 L500 260 L631 260 L631 340" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M500 196 L500 260 L631 260 L631 340" fill="none" stroke="#2e7d4f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="415" y="82" width="170" height="112" rx="8" fill="#f7fafc" stroke="#2e7d4f" stroke-width="2"/>
+<text x="428" y="112" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">Uzbrojenie</text>
+<text x="428" y="180" text-anchor="start" fill="#22313d" font-size="13">przycisk NO</text>
+<circle cx="566" cy="132" r="4" fill="#22313d"/>
+<circle cx="566" cy="168" r="4" fill="#22313d"/>
+<path d="M566 168 L548 136" fill="none" stroke="#22313d" stroke-width="4"/>
+<path d="M700 40 L700 80" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M700 40 L700 80" fill="none" stroke="#37474f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="700" cy="40" r="7" fill="#37474f"/>
+<path d="M700 196 L700 275 L677 275 L677 340" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M700 196 L700 275 L677 275 L677 340" fill="none" stroke="#e04545" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="615" y="82" width="170" height="112" rx="8" fill="#f7fafc" stroke="#e04545" stroke-width="2"/>
+<text x="628" y="112" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">STOP</text>
+<text x="628" y="180" text-anchor="start" fill="#22313d" font-size="13">przycisk NO lub NC</text>
+<circle cx="766" cy="132" r="4" fill="#22313d"/>
+<circle cx="766" cy="168" r="4" fill="#22313d"/>
+<path d="M766 168 L748 136" fill="none" stroke="#22313d" stroke-width="4"/>
+<text x="590" y="28" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">wspólny przewód do DGND</text>
+<text x="769" y="322" text-anchor="middle" fill="#b02a2a" font-size="14" font-weight="bold">wolny</text>
+<rect x="40" y="350" width="880" height="120" rx="10" fill="#1f2a30" stroke="#1f2a30" />
+<rect x="72" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#2f6d46" stroke-width="2"/>
+<circle cx="93" cy="358" r="11" fill="#c9d3d8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="93" y="400" text-anchor="middle" fill="#90a4ae" font-size="14">PE</text>
+<rect x="118" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#2f6d46" stroke-width="2"/>
+<circle cx="139" cy="358" r="11" fill="#c9d3d8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="139" y="400" text-anchor="middle" fill="#90a4ae" font-size="14">B−</text>
+<rect x="164" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#2f6d46" stroke-width="2"/>
+<circle cx="185" cy="358" r="11" fill="#c9d3d8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="185" y="400" text-anchor="middle" fill="#90a4ae" font-size="14">A+</text>
+<rect x="226" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#2f6d46" stroke-width="2"/>
+<circle cx="247" cy="358" r="11" fill="#c9d3d8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="247" y="400" text-anchor="middle" fill="#90a4ae" font-size="14">−</text>
+<rect x="272" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#2f6d46" stroke-width="2"/>
+<circle cx="293" cy="358" r="11" fill="#c9d3d8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="293" y="400" text-anchor="middle" fill="#90a4ae" font-size="14">+</text>
+<rect x="334" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#2f6d46" stroke-width="2"/>
+<circle cx="355" cy="358" r="11" fill="#c9d3d8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="355" y="400" text-anchor="middle" fill="#90a4ae" font-size="14">DI8</text>
+<rect x="380" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#2f6d46" stroke-width="2"/>
+<circle cx="401" cy="358" r="11" fill="#c9d3d8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="401" y="400" text-anchor="middle" fill="#90a4ae" font-size="14">DI7</text>
+<rect x="426" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#2f6d46" stroke-width="2"/>
+<circle cx="447" cy="358" r="11" fill="#c9d3d8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="447" y="400" text-anchor="middle" fill="#90a4ae" font-size="14">DI6</text>
+<rect x="472" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#2f6d46" stroke-width="2"/>
+<circle cx="493" cy="358" r="11" fill="#c9d3d8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="493" y="400" text-anchor="middle" fill="#90a4ae" font-size="14">DI5</text>
+<rect x="518" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#ffffff" stroke-width="2"/>
+<circle cx="539" cy="358" r="11" fill="#2f7fd6" stroke="#ffffff" stroke-width="1.5"/>
+<text x="539" y="400" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">DI4</text>
+<rect x="564" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#2f6d46" stroke-width="2"/>
+<circle cx="585" cy="358" r="11" fill="#c9d3d8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="585" y="400" text-anchor="middle" fill="#90a4ae" font-size="14">DI3</text>
+<rect x="610" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#ffffff" stroke-width="2"/>
+<circle cx="631" cy="358" r="11" fill="#2e7d4f" stroke="#ffffff" stroke-width="1.5"/>
+<text x="631" y="400" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">DI2</text>
+<rect x="656" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#ffffff" stroke-width="2"/>
+<circle cx="677" cy="358" r="11" fill="#e04545" stroke="#ffffff" stroke-width="1.5"/>
+<text x="677" y="400" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">DI1</text>
+<rect x="702" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#ffffff" stroke-width="2"/>
+<circle cx="723" cy="358" r="11" fill="#37474f" stroke="#ffffff" stroke-width="1.5"/>
+<text x="723" y="400" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">DGND</text>
+<rect x="748" y="336" width="42" height="44" rx="4" fill="#3f8f5b" stroke="#2f6d46" stroke-width="2"/>
+<circle cx="769" cy="358" r="11" fill="#c9d3d8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="769" y="400" text-anchor="middle" fill="#90a4ae" font-size="14">COM</text>
+<text x="139" y="422" text-anchor="middle" fill="#90a4ae" font-size="13">RS485</text>
+<text x="270.0" y="422" text-anchor="middle" fill="#ffffff" font-size="13">7–36 V</text>
+<text x="858" y="374" text-anchor="middle" fill="#90a4ae" font-size="13">USB, LAN,</text>
+<text x="858" y="392" text-anchor="middle" fill="#90a4ae" font-size="13">antena</text>
+<text x="60" y="452" text-anchor="start" fill="#ffffff" font-size="15" font-weight="bold">Każde urządzenie to zwykły styk między wybranym DI a DGND, bez dodatkowego napięcia</text>
+<text x="40" y="506" text-anchor="start" fill="#22313d" font-size="15">Numery wejść są przykładem. Funkcję każdego wejścia wybierasz w panelu: Konfiguracja → Wejścia.</text>
+<text x="40" y="530" text-anchor="start" fill="#22313d" font-size="15">NO: styk zwiera po naciśnięciu. NC: styk rozwiera, w panelu zaznacz „Styk NC (odwróć)”.</text>
+<text x="40" y="554" text-anchor="start" fill="#22313d" font-size="15">Dla STOP lepszy jest NC: przerwany przewód zatrzyma podlewanie. Przy NO przycisk po prostu przestałby działać.</text>
+<text x="40" y="578" text-anchor="start" fill="#22313d" font-size="15">Uzbrojenie musi mieć styk NO i działa po przytrzymaniu przez 1 s.</text>
+<text x="40" y="610" text-anchor="start" fill="#b02a2a" font-size="15" font-weight="bold">Nie podawaj na wejścia 24 V AC z obwodu zaworów. Przycisk STOP nie zastępuje wyłącznika zaworów.</text>
+</svg>

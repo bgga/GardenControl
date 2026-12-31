@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Przebieg programu z trzema sekcjami</title>
+<rect width="960" height="400" fill="#ffffff"/>
+<text x="40" y="71" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">Zawór główny</text>
+<path d="M180 65 L920 65" fill="none" stroke="#d5dee5" stroke-width="2"/>
+<text x="40" y="123" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">Sekcja 1</text>
+<path d="M180 117 L920 117" fill="none" stroke="#d5dee5" stroke-width="2"/>
+<text x="40" y="175" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">Sekcja 2</text>
+<path d="M180 169 L920 169" fill="none" stroke="#d5dee5" stroke-width="2"/>
+<text x="40" y="227" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">Sekcja 3</text>
+<path d="M180 221 L920 221" fill="none" stroke="#d5dee5" stroke-width="2"/>
+<rect x="200" y="50" width="690" height="30" rx="4" fill="#8e44ad" stroke="#8e44ad" />
+<text x="545.0" y="70.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">otwarty przez cały program (jeśli go używasz)</text>
+<rect x="230" y="102" width="190" height="30" rx="4" fill="#2f7fd6" stroke="#2f7fd6" />
+<text x="325.0" y="122.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">10 min</text>
+<rect x="450" y="154" width="180" height="30" rx="4" fill="#2f7fd6" stroke="#2f7fd6" />
+<text x="540.0" y="174.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">10 min</text>
+<rect x="660" y="206" width="200" height="30" rx="4" fill="#2f7fd6" stroke="#2f7fd6" />
+<text x="760.0" y="226.0" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">10 min</text>
+<path d="M200 36 L200 262" fill="none" stroke="#5b7a94" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M230 36 L230 262" fill="none" stroke="#5b7a94" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M420 36 L420 262" fill="none" stroke="#5b7a94" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M450 36 L450 262" fill="none" stroke="#5b7a94" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M630 36 L630 262" fill="none" stroke="#5b7a94" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M660 36 L660 262" fill="none" stroke="#5b7a94" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M860 36 L860 262" fill="none" stroke="#5b7a94" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M890 36 L890 262" fill="none" stroke="#5b7a94" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="215" y="280" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">1 s</text>
+<text x="435" y="280" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">2 s</text>
+<text x="645" y="280" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">2 s</text>
+<text x="875" y="280" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">1 s</text>
+<text x="215" y="298" text-anchor="middle" fill="#22313d" font-size="13">główny wcześniej</text>
+<text x="435" y="298" text-anchor="middle" fill="#22313d" font-size="13">przerwa</text>
+<text x="645" y="298" text-anchor="middle" fill="#22313d" font-size="13">przerwa</text>
+<text x="870" y="298" text-anchor="middle" fill="#22313d" font-size="13">główny później</text>
+<text x="40" y="336" text-anchor="start" fill="#22313d" font-size="15">Zawsze działa najwyżej jedna sekcja. Następna otwiera się dopiero po potwierdzeniu, że poprzednia jest wyłączona.</text>
+<text x="40" y="360" text-anchor="start" fill="#22313d" font-size="15">Program podlewa sekcje po kolei. Czasy sekcji ustawiasz w programie, przerwy w konfiguracji.</text>
+<text x="40" y="386" text-anchor="start" fill="#5b7a94" font-size="14">Rysunek nie zachowuje skali: przerwy są w sekundach, podlewanie w minutach.</text>
+</svg>

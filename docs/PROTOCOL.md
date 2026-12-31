@@ -62,7 +62,7 @@ Temat `B/cmd/<polecenie>`, **retain=false**, QoS1, payload JSON ≤ 256 B:
 | `stop` | `request_id`? | zawsze wykonywane: także w oknie po połączeniu, jako duplikat i bez limitu |
 | `mode` | `mode` (`disarmed`/`manual`/`auto`/`service`), `request_id`, `ts` | `proto` 1; `proto` 0: payload tekstowy `disarmed`. Uzbrojenie przez MQTT tylko przy `mqtt.allow_arm=true` w sterowniku — inaczej serwer uzbraja przez REST |
 | `alarms/ack_all` | `request_id`, `ts` | nie uzbraja |
-| `zone/<id>/start` | `request_id`, `ts`, `duration_s`? | wymaga trybu manual/service |
+| `zone/<id>/start` | `request_id`, `ts`, `duration_s`? | wymaga uzbrojonego sterownika (auto, manual albo service) |
 | `zone/<id>/stop`, `program/<id>/stop` | `request_id`? | |
 | `zone/<id>/duration` | `duration_s`, `request_id`? | domyślny czas ręczny |
 | `program/<id>/start` | `request_id`, `ts` | |
@@ -102,6 +102,7 @@ przestaje działać i trzeba go utworzyć ponownie.
 Maks. 4 tokeny; w NVS tylko SHA-256 tokenu. Zmiana hasła administratora unieważnia wszystkie tokeny (serwer trzeba ponownie sparować). Token nie wygasa przy bezczynności.
 
 ## 6. Cykl życia polecenia (serwer)
+![Polecenie idzie przez serwer do sterownika, a wynik wraca tą samą drogą](images/how/command.svg)
 
 ```
 created → sent → ok | duplicate | rejected:<kod> | device_timeout
@@ -115,6 +116,7 @@ created → failed:device_offline | failed:transport (nic nie wysłano)
 - Każde polecenie jest zapisywane w dzienniku audytu serwera (użytkownik, kanał, `request_id`, wynik, czasy).
 
 ## 7. Synchronizacja konfiguracji
+![Projekt zmian trafia do sterownika tylko z aktualnym numerem wersji](images/how/config-sync.svg)
 
 Model w serwerze dla każdego sterownika: `reported` (`revision` + JSON z `GET config`) i opcjonalny `draft` (`base_revision`, JSON, status).
 
@@ -131,7 +133,7 @@ Zasady projektu (od serwera 0.6.0-rc.4, ADR-060):
 
 - Projekt jest stosowany pojedynczo i w tym czasie nie można go zmienić (`apply_in_progress`).
 - Zapis projektu opartego na starszej rewizji: bez `base_config` → `409 stale_base`, z `base_config` (konfiguracja, od której zaczęto edycję) → projekt w stanie `conflict`, do porównania i decyzji użytkownika.
-- Przeniesienie projektu na nową wersję zostawia zmiany użytkownika, ale sekcje zmieniane tylko w panelu sterownika (`inputs`, `master`, `limits`, `network`, `mqtt`, `power_loss`, `rain`, `rs485`) bierze ze sterownika.
+- Przeniesienie projektu na nową wersję zostawia zmiany użytkownika, ale sekcje zmieniane tylko w panelu sterownika (`inputs`, `master`, `limits`, `network`, `mqtt`, `power_loss`, `rain`, `rs485`, `flow`) bierze ze sterownika.
 
 ## 8. Synchronizacja historii
 

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Podłączenie czujnika 4–20 mA do modułu RS485</title>
+<rect width="960" height="500" fill="#ffffff"/>
+<rect x="30" y="60" width="190" height="120" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="125.0" y="114.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Zasilacz</text>
+<text x="125.0" y="135.9" text-anchor="middle" fill="#22313d" font-size="15">24 V DC</text>
+<text x="208" y="96" text-anchor="end" fill="#22313d" font-size="18" font-weight="bold">+</text>
+<text x="208" y="156" text-anchor="end" fill="#22313d" font-size="18" font-weight="bold">−</text>
+<rect x="620" y="40" width="300" height="300" rx="10" fill="#1f2a30" stroke="#1f2a30" />
+<text x="800" y="184" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="bold">Moduł 8 wejść 4–20 mA</text>
+<text x="800" y="206" text-anchor="middle" fill="#c9d3d8" font-size="14">Waveshare 25821</text>
+<path d="M224 90 L616 90" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M224 90 L616 90" fill="none" stroke="#e04545" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M224 150 L616 150" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M224 150 L616 150" fill="none" stroke="#37474f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M350 90 L350 206" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M350 90 L350 206" fill="none" stroke="#e04545" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="350" cy="90" r="8" fill="#e04545"/>
+<path d="M454 250 L510 250 L510 230 L616 230" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M454 250 L510 250 L510 230 L616 230" fill="none" stroke="#2e7d4f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M616 300 L560 300 L560 150" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M616 300 L560 300 L560 150" fill="none" stroke="#37474f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="560" cy="150" r="8" fill="#37474f"/>
+<rect x="300" y="208" width="152" height="84" rx="8" fill="#d9e2e8" stroke="#5b7a94" />
+<text x="376" y="246" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Czujnik</text>
+<text x="376" y="268" text-anchor="middle" fill="#22313d" font-size="14">dwuprzewodowy</text>
+<text x="336" y="226" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">+</text>
+<text x="440" y="256" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">−</text>
+<rect x="330" y="292" width="92" height="40" rx="0" fill="#b9d8ee" stroke="#5b93b8" />
+<text x="376" y="318" text-anchor="middle" fill="#22313d" font-size="14">rura</text>
+<rect x="612" y="75" width="30" height="30" rx="4" fill="#3f8f5b" stroke="#ffffff" stroke-width="2"/>
+<text x="652" y="96" text-anchor="start" fill="#ffffff" font-size="14" font-weight="bold">7~36V</text>
+<rect x="612" y="135" width="30" height="30" rx="4" fill="#3f8f5b" stroke="#ffffff" stroke-width="2"/>
+<text x="652" y="156" text-anchor="start" fill="#ffffff" font-size="14" font-weight="bold">GND</text>
+<rect x="612" y="215" width="30" height="30" rx="4" fill="#3f8f5b" stroke="#ffffff" stroke-width="2"/>
+<text x="652" y="236" text-anchor="start" fill="#ffffff" font-size="14" font-weight="bold">AI1+</text>
+<rect x="612" y="285" width="30" height="30" rx="4" fill="#3f8f5b" stroke="#ffffff" stroke-width="2"/>
+<text x="652" y="306" text-anchor="start" fill="#ffffff" font-size="14" font-weight="bold">AI1−</text>
+<text x="470" y="80" text-anchor="middle" fill="#b02a2a" font-size="14" font-weight="bold">zasilanie</text>
+<text x="500" y="274" text-anchor="middle" fill="#2e7d4f" font-size="14" font-weight="bold">4–20 mA</text>
+<text x="40" y="376" text-anchor="start" fill="#22313d" font-size="15">Prąd płynie z zasilacza przez czujnik do AI1+ i wraca z AI1− do minusa. Większe ciśnienie to większy prąd.</text>
+<text x="40" y="400" text-anchor="start" fill="#22313d" font-size="15">Poniżej 4 mA sterownik zgłasza przerwany przewód. Zworka wejścia w module: pozycja ON (pomiar prądu).</text>
+<text x="40" y="432" text-anchor="start" fill="#b02a2a" font-size="15" font-weight="bold">Nigdy nie łącz plusa zasilacza wprost z AI1+: zbyt duży prąd może uszkodzić wejście.</text>
+<text x="40" y="464" text-anchor="start" fill="#8a6400" font-size="14" font-weight="bold">Sprawdzone na płytce z czujnikiem ciśnienia 0–16 bar. Czujniki trzy- i czteroprzewodowe łączy się inaczej.</text>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Zmiana ustawień z serwera</title>
+<rect width="960" height="470" fill="#ffffff"/>
+<rect x="30" y="40" width="200" height="90" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="130.0" y="69.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">1. Projekt</text>
+<text x="130.0" y="90.4" text-anchor="middle" fill="#22313d" font-size="15">zmieniasz ustawienia</text>
+<text x="130.0" y="111.4" text-anchor="middle" fill="#22313d" font-size="15">na serwerze</text>
+<rect x="290" y="40" width="200" height="90" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="390.0" y="69.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">2. Zastosuj</text>
+<text x="390.0" y="90.4" text-anchor="middle" fill="#22313d" font-size="15">z numerem wersji,</text>
+<text x="390.0" y="111.4" text-anchor="middle" fill="#22313d" font-size="15">od której zacząłeś</text>
+<rect x="550" y="40" width="380" height="90" rx="8" fill="#1f2a30" stroke="#1f2a30" />
+<text x="740.0" y="69.4" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="bold">3. Sterownik porównuje numer</text>
+<text x="740.0" y="90.4" text-anchor="middle" fill="#ffffff" font-size="15">czy ktoś nie zmienił ustawień</text>
+<text x="740.0" y="111.4" text-anchor="middle" fill="#ffffff" font-size="15">w międzyczasie?</text>
+<path d="M230 85 L272 85" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="281,85 272,92.2 272,77.8" fill="#22313d"/>
+<path d="M490 85 L532 85" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="541,85 532,92.2 532,77.8" fill="#22313d"/>
+<path d="M640 130 L640 170 L170 170 L170 202" fill="none" stroke="#2e7d4f" stroke-width="3"/>
+<polygon points="170,211 162.8,202 177.2,202" fill="#2e7d4f"/>
+<path d="M740 130 L740 190 L480 190 L480 202" fill="none" stroke="#d9731a" stroke-width="3"/>
+<polygon points="480,211 472.8,202 487.2,202" fill="#d9731a"/>
+<path d="M850 130 L850 190 L800 190 L800 202" fill="none" stroke="#b02a2a" stroke-width="3"/>
+<polygon points="800,211 792.8,202 807.2,202" fill="#b02a2a"/>
+<rect x="30" y="220" width="280" height="84" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="170.0" y="246.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Zapisane</text>
+<text x="170.0" y="267.4" text-anchor="middle" fill="#22313d" font-size="15">sterownik ma nowe</text>
+<text x="170.0" y="288.4" text-anchor="middle" fill="#22313d" font-size="15">ustawienia i numer</text>
+<rect x="340" y="220" width="280" height="84" rx="8" fill="#fdf3dc" stroke="#c99a1e" />
+<text x="480.0" y="246.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Trwa podlewanie</text>
+<text x="480.0" y="267.4" text-anchor="middle" fill="#22313d" font-size="15">serwer spróbuje sam,</text>
+<text x="480.0" y="288.4" text-anchor="middle" fill="#22313d" font-size="15">gdy sterownik skończy</text>
+<rect x="650" y="220" width="280" height="84" rx="8" fill="#f8e3e3" stroke="#b02a2a" />
+<text x="790.0" y="246.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">Konflikt</text>
+<text x="790.0" y="267.4" text-anchor="middle" fill="#22313d" font-size="15">serwer pokazuje różnice,</text>
+<text x="790.0" y="288.4" text-anchor="middle" fill="#22313d" font-size="15">decydujesz Ty</text>
+<text x="30" y="346" text-anchor="start" fill="#22313d" font-size="15">Niczyja zmiana nie znika po cichu: serwer nigdy sam nie nadpisze ustawień zmienionych w panelu sterownika.</text>
+<text x="30" y="378" text-anchor="start" fill="#22313d" font-size="15" font-weight="bold">Tylko w panelu sterownika zmienisz:</text>
+<text x="30" y="402" text-anchor="start" fill="#22313d" font-size="15">wejścia (STOP, deszcz, uzbrojenie), zawór główny, limity, sieć, MQTT, zachowanie po deszczu</text>
+<text x="30" y="423" text-anchor="start" fill="#22313d" font-size="15">i zaniku zasilania, moduły RS485 i przepływomierz.</text>
+<text x="30" y="454" text-anchor="start" fill="#2e7d4f" font-size="15" font-weight="bold">Dzięki temu serwer nie może wyłączyć przycisku STOP ani podnieść limitów.</text>
+</svg>

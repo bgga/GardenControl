@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Dodanie sterownika do serwera</title>
+<rect width="960" height="330" fill="#ffffff"/>
+<rect x="20" y="20" width="300" height="200" rx="10" fill="#f8fafc" stroke="#5b7a94" />
+<text x="36" y="46" text-anchor="start" fill="#5b7a94" font-size="15" font-weight="bold">Panel sterownika</text>
+<rect x="40" y="62" width="260" height="62" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="170.0" y="87.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">1. Utwórz token API</text>
+<text x="170.0" y="108.9" text-anchor="middle" fill="#22313d" font-size="15">System → Tokeny API</text>
+<rect x="40" y="142" width="260" height="62" rx="8" fill="#fdf3dc" stroke="#c99a1e" />
+<text x="170.0" y="167.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">2. Skopiuj token</text>
+<text x="170.0" y="188.9" text-anchor="middle" fill="#22313d" font-size="15">widać go tylko raz</text>
+<path d="M170 124 L170 124" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="170,133 162.8,124 177.2,124" fill="#22313d"/>
+<path d="M320 120 L362 120" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="371,120 362,127.2 362,112.8" fill="#22313d"/>
+<rect x="380" y="20" width="560" height="200" rx="10" fill="#f8fafc" stroke="#5b7a94" />
+<text x="396" y="46" text-anchor="start" fill="#5b7a94" font-size="15" font-weight="bold">GardenControl Server</text>
+<rect x="400" y="62" width="250" height="62" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="525.0" y="87.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">3. Sterowniki → Wykryte</text>
+<text x="525.0" y="108.9" text-anchor="middle" fill="#22313d" font-size="15">z MQTT pojawia się sam</text>
+<rect x="400" y="142" width="250" height="62" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="525.0" y="167.9" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">4. Adres i token</text>
+<text x="525.0" y="188.9" text-anchor="middle" fill="#22313d" font-size="15">http://adres-sterownika</text>
+<path d="M525 124 L525 124" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="525,133 517.8,124 532.2,124" fill="#22313d"/>
+<path d="M650 173 L682 173" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="691,173 682,180.2 682,165.8" fill="#22313d"/>
+<rect x="700" y="122" width="220" height="82" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="810.0" y="147.4" text-anchor="middle" fill="#22313d" font-size="15" font-weight="bold">5. Gotowe</text>
+<text x="810.0" y="168.4" text-anchor="middle" fill="#22313d" font-size="15">serwer sprawdza, czy</text>
+<text x="810.0" y="189.4" text-anchor="middle" fill="#22313d" font-size="15">to ten sterownik</text>
+<text x="30" y="256" text-anchor="start" fill="#22313d" font-size="15">Bez MQTT pomiń krok 3 i wpisz identyfikator sterownika ręcznie (gc-…).</text>
+<text x="30" y="280" text-anchor="start" fill="#22313d" font-size="15">Aktualizacje z serwera wymagają tokenu z zaznaczoną zgodą na firmware. Zgody nie da się dodać później.</text>
+<text x="30" y="310" text-anchor="start" fill="#8a6400" font-size="15" font-weight="bold">Zmiana hasła w panelu sterownika unieważnia tokeny: utwórz nowy i dodaj sterownik ponownie.</text>
+</svg>

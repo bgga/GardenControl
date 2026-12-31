@@ -12,6 +12,10 @@ po zaliczeniu testów z [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md).
 > Przekaźnik włączony przed resetem zostaje włączony do startu firmware, a w trybie pobierania (BOOT + RESET, także
 > wywołanym przez esptool) — bez końca (HIL-04, ADR-031). Przed każdym wgrywaniem: STOP i odcięcie zasilania zaworów.
 
+Ta instrukcja obejmuje kroki 1–4 z rysunku. Dalsze opisuje [WIRING.md](WIRING.md).
+
+![Osiem kroków: sama płytka, kopia fabryczna, obraz testowy, obraz sterownika, zasilacz, ustawienia, próba na sucho, jedna sekcja z wodą](images/how/first-start.svg)
+
 ## 1. Co przygotować
 
 - Płytkę i kabel USB-C **do transmisji danych** (kabel tylko do ładowania nie wystarczy).

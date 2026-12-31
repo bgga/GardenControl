@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 736" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Dioda i brzęczyk na płytce</title>
+<rect width="960" height="736" fill="#ffffff"/>
+<text x="30" y="32" text-anchor="start" fill="#22313d" font-size="18" font-weight="bold">Dioda</text>
+<text x="420" y="32" text-anchor="middle" fill="#5b7a94" font-size="13">4 sekundy</text>
+<text x="560" y="32" text-anchor="start" fill="#5b7a94" font-size="15" font-weight="bold">Znaczenie</text>
+<circle cx="44" cy="61" r="11" fill="#f5f5f5" stroke="#22313d" stroke-width="1.5"/>
+<text x="66" y="66" text-anchor="start" fill="#22313d" font-size="15">biała</text>
+<rect x="310" y="50" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310" y="50" width="220" height="22" rx="2" fill="#f5f5f5" stroke="#5b7a94" />
+<text x="560" y="66" text-anchor="start" fill="#22313d" font-size="15">sterownik się uruchamia</text>
+<circle cx="44" cy="97" r="11" fill="#f2c21b" stroke="#22313d" stroke-width="1.5"/>
+<text x="66" y="102" text-anchor="start" fill="#22313d" font-size="15">żółta</text>
+<rect x="310" y="86" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310" y="86" width="220" height="22" rx="2" fill="#f2c21b" stroke="#f2c21b" />
+<text x="560" y="102" text-anchor="start" fill="#22313d" font-size="15">rozbrojony, nic się nie włączy</text>
+<circle cx="44" cy="133" r="11" fill="#2faa4f" stroke="#22313d" stroke-width="1.5"/>
+<text x="66" y="138" text-anchor="start" fill="#22313d" font-size="15">zielona</text>
+<rect x="310" y="122" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310" y="122" width="220" height="22" rx="2" fill="#2faa4f" stroke="#2faa4f" />
+<text x="560" y="138" text-anchor="start" fill="#22313d" font-size="15">automat czeka na następny start</text>
+<circle cx="44" cy="169" r="11" fill="#c23bc2" stroke="#22313d" stroke-width="1.5"/>
+<text x="66" y="174" text-anchor="start" fill="#22313d" font-size="15">fioletowa</text>
+<rect x="310" y="158" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310" y="158" width="220" height="22" rx="2" fill="#c23bc2" stroke="#c23bc2" />
+<text x="560" y="174" text-anchor="start" fill="#22313d" font-size="15">tryb ręczny, nic nie pracuje</text>
+<circle cx="44" cy="205" r="11" fill="#1fb5c4" stroke="#22313d" stroke-width="1.5"/>
+<text x="66" y="210" text-anchor="start" fill="#22313d" font-size="15">turkusowa</text>
+<rect x="310" y="194" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310" y="194" width="220" height="22" rx="2" fill="#1fb5c4" stroke="#1fb5c4" />
+<text x="560" y="210" text-anchor="start" fill="#22313d" font-size="15">tryb serwisowy, nic nie pracuje</text>
+<circle cx="44" cy="241" r="11" fill="#2f7fd6" stroke="#22313d" stroke-width="1.5"/>
+<text x="66" y="246" text-anchor="start" fill="#22313d" font-size="15">niebieska</text>
+<rect x="310" y="230" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310" y="230" width="220" height="22" rx="2" fill="#2f7fd6" stroke="#2f7fd6" />
+<text x="560" y="246" text-anchor="start" fill="#22313d" font-size="15">trwa podlewanie albo wsiąkanie</text>
+<circle cx="44" cy="277" r="11" fill="#e02f2f" stroke="#22313d" stroke-width="1.5"/>
+<text x="66" y="282" text-anchor="start" fill="#22313d" font-size="15">czerwona, miga wolno</text>
+<rect x="310" y="266" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310" y="266" width="55" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<rect x="420" y="266" width="55" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<text x="560" y="282" text-anchor="start" fill="#22313d" font-size="15">ostrzeżenie do potwierdzenia</text>
+<circle cx="44" cy="313" r="11" fill="#e02f2f" stroke="#22313d" stroke-width="1.5"/>
+<text x="66" y="318" text-anchor="start" fill="#22313d" font-size="15">czerwona, miga szybko</text>
+<rect x="310" y="302" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310.0" y="302" width="13.75" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<rect x="337.5" y="302" width="13.75" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<rect x="365.0" y="302" width="13.75" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<rect x="392.5" y="302" width="13.75" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<rect x="420.0" y="302" width="13.75" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<rect x="447.5" y="302" width="13.75" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<rect x="475.0" y="302" width="13.75" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<rect x="502.5" y="302" width="13.75" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<text x="560" y="318" text-anchor="start" fill="#22313d" font-size="15">awaria albo alarm krytyczny</text>
+<circle cx="44" cy="349" r="11" fill="#e02f2f" stroke="#22313d" stroke-width="1.5"/>
+<text x="66" y="354" text-anchor="start" fill="#22313d" font-size="15">czerwona przez 2 s</text>
+<rect x="310" y="338" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310" y="338" width="110" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<text x="560" y="354" text-anchor="start" fill="#22313d" font-size="15">przyjęto STOP</text>
+<circle cx="44" cy="385" r="11" fill="#2faa4f" stroke="#22313d" stroke-width="1.5"/>
+<text x="66" y="390" text-anchor="start" fill="#22313d" font-size="15">zielona, miga przez 2 s</text>
+<rect x="310" y="374" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310.0" y="374" width="13.75" height="22" rx="2" fill="#2faa4f" stroke="#2faa4f" />
+<rect x="337.5" y="374" width="13.75" height="22" rx="2" fill="#2faa4f" stroke="#2faa4f" />
+<rect x="365.0" y="374" width="13.75" height="22" rx="2" fill="#2faa4f" stroke="#2faa4f" />
+<rect x="392.5" y="374" width="13.75" height="22" rx="2" fill="#2faa4f" stroke="#2faa4f" />
+<text x="560" y="390" text-anchor="start" fill="#22313d" font-size="15">uzbrojono przyciskiem</text>
+<circle cx="44" cy="421" r="11" fill="#e02f2f" stroke="#22313d" stroke-width="1.5"/>
+<text x="66" y="426" text-anchor="start" fill="#22313d" font-size="15">czerwona, miga przez 2 s</text>
+<rect x="310" y="410" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310.0" y="410" width="13.75" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<rect x="337.5" y="410" width="13.75" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<rect x="365.0" y="410" width="13.75" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<rect x="392.5" y="410" width="13.75" height="22" rx="2" fill="#e02f2f" stroke="#e02f2f" />
+<text x="560" y="426" text-anchor="start" fill="#22313d" font-size="15">przycisk: odmowa uzbrojenia</text>
+<text x="30" y="486" text-anchor="start" fill="#22313d" font-size="18" font-weight="bold">Brzęczyk</text>
+<text x="420" y="486" text-anchor="middle" fill="#5b7a94" font-size="13">1 sekunda</text>
+<text x="560" y="486" text-anchor="start" fill="#5b7a94" font-size="15" font-weight="bold">Znaczenie</text>
+<text x="66" y="520" text-anchor="start" fill="#22313d" font-size="15">jeden długi</text>
+<rect x="310" y="504" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310.0" y="504" width="88.0" height="22" rx="2" fill="#22313d" stroke="#22313d" />
+<text x="560" y="520" text-anchor="start" fill="#22313d" font-size="15">przyjęto STOP</text>
+<text x="66" y="556" text-anchor="start" fill="#22313d" font-size="15">krótki i długi</text>
+<rect x="310" y="540" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310.0" y="540" width="22.0" height="22" rx="2" fill="#22313d" stroke="#22313d" />
+<rect x="354.0" y="540" width="88.0" height="22" rx="2" fill="#22313d" stroke="#22313d" />
+<text x="560" y="556" text-anchor="start" fill="#22313d" font-size="15">uzbrojono przyciskiem</text>
+<text x="66" y="592" text-anchor="start" fill="#22313d" font-size="15">dwa długie</text>
+<rect x="310" y="576" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310.0" y="576" width="88.0" height="22" rx="2" fill="#22313d" stroke="#22313d" />
+<rect x="442.0" y="576" width="88.0" height="22" rx="2" fill="#22313d" stroke="#22313d" />
+<text x="560" y="592" text-anchor="start" fill="#22313d" font-size="15">przycisk: odmowa uzbrojenia</text>
+<text x="66" y="628" text-anchor="start" fill="#22313d" font-size="15">trzy krótkie</text>
+<rect x="310" y="612" width="220" height="22" rx="3" fill="#dfe5ea" stroke="#dfe5ea" />
+<rect x="310.0" y="612" width="33.0" height="22" rx="2" fill="#22313d" stroke="#22313d" />
+<rect x="369.4" y="612" width="33.0" height="22" rx="2" fill="#22313d" stroke="#22313d" />
+<rect x="428.8" y="612" width="33.0" height="22" rx="2" fill="#22313d" stroke="#22313d" />
+<text x="560" y="628" text-anchor="start" fill="#22313d" font-size="15">alarm krytyczny, co 10 min do potwierdzenia</text>
+<text x="30" y="672" text-anchor="start" fill="#22313d" font-size="15">Dźwięki startu i końca podlewania są domyślnie wyłączone. Cisza nocna (22:00–7:00) przyciemnia diodę i wycisza</text>
+<text x="30" y="694" text-anchor="start" fill="#22313d" font-size="15">alarmy, ale nie potwierdzenie STOP i uzbrojenia. Jasność, dźwięki i ciszę ustawisz w panelu.</text>
+<text x="30" y="724" text-anchor="start" fill="#b02a2a" font-size="15" font-weight="bold">Dioda pokazuje, co wie sterownik. Nie jest dowodem, że woda nie płynie.</text>
+</svg>

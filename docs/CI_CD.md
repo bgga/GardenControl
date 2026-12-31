@@ -95,6 +95,7 @@ setup/test/lint, `tools/ci`, `tools/host`) uruchamia wszystko.
   lub `gh attestation verify oci://ghcr.io/bgga/gardencontrol-server:<wersja> --repo bgga/GardenControl`.
 
 ## 4. Wydania
+![Firmware: PR, tag, pre-release, testy na płytce, stabilne. Serwer: PR, tag, obraz, wydanie](images/how/release.svg)
 
 Firmware i serwer mają osobne wersje, tagi, workflowy i changelogi (ADR-038). Wydania `v0.2.0`…`v0.4.3` są
 łączone (zawierają też paczkę serwera); od wersji serwera 0.5.0 serwer wydaje się osobno.

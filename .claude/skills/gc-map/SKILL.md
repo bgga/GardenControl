@@ -26,7 +26,7 @@ Use this instead of exploring. Open a file only when you are about to change it.
 | `server/frontend/` | React/TS/Tailwind PWA. Rules in `DESIGN.md`. `lib/i18n.ts` has a PL/EN parity test. |
 | `shared/protocol/` | JSON schemas for MQTT messages. |
 | `docs/` | Polish docs. `STATUS.md` is the per-session log, `DECISIONS.md` holds ADR-NNN, `HARDWARE_VALIDATION.md` the HIL checklist (kept in sync with `scripts/ci/check_hil_report.py` `SINCE`). |
-| `scripts/` | `test.sh`, `lint.sh`, `build.sh` (builds, never flashes), `run-server.sh`, `run-simulator.sh`, `mqtt-test-broker.sh`, `setup-dev.sh`. `ci/`: `changed_areas.py`, `check_hil_report.py`, `check_ui_csp.py`, `check_md_links.py`. |
+| `scripts/` | `test.sh`, `lint.sh`, `build.sh` (builds, never flashes), `run-server.sh`, `run-simulator.sh`, `mqtt-test-broker.sh`, `setup-dev.sh`. `svgdraw.py` with `gen_wiring_images.py` and `gen_concept_images.py`: drawings for `docs/WIRING.md`, `docs/FLOW_METER.md`, `docs/HOW_IT_WORKS.md`. `ci/`: `changed_areas.py`, `check_hil_report.py`, `check_ui_csp.py`, `check_md_links.py`. |
 | `.toolchain/esp-idf/` | Pinned ESP-IDF v5.5.6. Grep `components/<comp>/include` and `examples/` to confirm an API before using it. |
 | `dist/<version>/` | Local build artefacts (ignored by git). The manifest records `git_commit` and `git_dirty`. |
 

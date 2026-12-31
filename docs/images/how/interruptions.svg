@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 610" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Co się dzieje, gdy coś przerwie podlewanie</title>
+<rect width="960" height="610" fill="#ffffff"/>
+<text x="44" y="34" text-anchor="start" fill="#5b7a94" font-size="15" font-weight="bold">Zdarzenie</text>
+<text x="304" y="34" text-anchor="start" fill="#5b7a94" font-size="15" font-weight="bold">Trwające podlewanie</text>
+<text x="624" y="34" text-anchor="start" fill="#5b7a94" font-size="15" font-weight="bold">Co dalej</text>
+<rect x="30" y="50" width="250" height="68" rx="8" fill="#f8e3e3" stroke="#b02a2a" />
+<text x="155.0" y="79.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">STOP</text>
+<text x="155.0" y="99.0" text-anchor="middle" fill="#22313d" font-size="14">przycisk, panel, serwer, HA</text>
+<rect x="290" y="50" width="310" height="68" rx="8" fill="#f8fafc" stroke="#d5dee5" />
+<text x="304" y="80" text-anchor="start" fill="#22313d" font-size="15">kończy się od razu,</text>
+<text x="304" y="101" text-anchor="start" fill="#22313d" font-size="15">kolejka znika</text>
+<rect x="610" y="50" width="320" height="68" rx="8" fill="#f8fafc" stroke="#d5dee5" />
+<text x="624" y="80" text-anchor="start" fill="#22313d" font-size="15">sterownik rozbrojony,</text>
+<text x="624" y="101" text-anchor="start" fill="#22313d" font-size="15">uzbrajasz go sam</text>
+<rect x="30" y="132" width="250" height="68" rx="8" fill="#fdf3dc" stroke="#c99a1e" />
+<text x="155.0" y="161.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Deszcz przez 60 s</text>
+<text x="155.0" y="181.0" text-anchor="middle" fill="#22313d" font-size="14">czujnik deszczu</text>
+<rect x="290" y="132" width="310" height="68" rx="8" fill="#f8fafc" stroke="#d5dee5" />
+<text x="304" y="162" text-anchor="start" fill="#22313d" font-size="15">program z planu kończy się,</text>
+<text x="304" y="183" text-anchor="start" fill="#22313d" font-size="15">ręczne trwa dalej</text>
+<rect x="610" y="132" width="320" height="68" rx="8" fill="#f8fafc" stroke="#d5dee5" />
+<text x="624" y="162" text-anchor="start" fill="#22313d" font-size="15">tryb bez zmian, następny</text>
+<text x="624" y="183" text-anchor="start" fill="#22313d" font-size="15">start według planu</text>
+<rect x="30" y="214" width="250" height="68" rx="8" fill="#f8e3e3" stroke="#b02a2a" />
+<text x="155.0" y="243.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Awaria wyjścia</text>
+<text x="155.0" y="263.0" text-anchor="middle" fill="#22313d" font-size="14">brak potwierdzenia przekaźnika</text>
+<rect x="290" y="214" width="310" height="68" rx="8" fill="#f8fafc" stroke="#d5dee5" />
+<text x="304" y="244" text-anchor="start" fill="#22313d" font-size="15">sterownik wyłącza wszystko,</text>
+<text x="304" y="265" text-anchor="start" fill="#22313d" font-size="15">co może wyłączyć</text>
+<rect x="610" y="214" width="320" height="68" rx="8" fill="#f8fafc" stroke="#d5dee5" />
+<text x="624" y="244" text-anchor="start" fill="#22313d" font-size="15">tryb AWARIA do usunięcia</text>
+<text x="624" y="265" text-anchor="start" fill="#22313d" font-size="15">przyczyny i potwierdzenia</text>
+<rect x="30" y="296" width="250" height="68" rx="8" fill="#fdf3dc" stroke="#c99a1e" />
+<text x="155.0" y="325.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Zanik zasilania</text>
+<text x="155.0" y="345.0" text-anchor="middle" fill="#22313d" font-size="14">prąd albo zasilacz</text>
+<rect x="290" y="296" width="310" height="68" rx="8" fill="#f8fafc" stroke="#d5dee5" />
+<text x="304" y="326" text-anchor="start" fill="#22313d" font-size="15">zawory zamykają się</text>
+<text x="304" y="347" text-anchor="start" fill="#22313d" font-size="15">bez prądu (typ NC)</text>
+<rect x="610" y="296" width="320" height="68" rx="8" fill="#f8fafc" stroke="#d5dee5" />
+<text x="624" y="326" text-anchor="start" fill="#22313d" font-size="15">start rozbrojony, opcjonalnie</text>
+<text x="624" y="347" text-anchor="start" fill="#22313d" font-size="15">wraca i dokańcza</text>
+<rect x="30" y="378" width="250" height="68" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="155.0" y="407.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Brak sieci</text>
+<text x="155.0" y="427.0" text-anchor="middle" fill="#22313d" font-size="14">LAN, Wi-Fi, serwer, MQTT, HA</text>
+<rect x="290" y="378" width="310" height="68" rx="8" fill="#f8fafc" stroke="#d5dee5" />
+<text x="304" y="418" text-anchor="start" fill="#22313d" font-size="15">trwa bez zmian</text>
+<rect x="610" y="378" width="320" height="68" rx="8" fill="#f8fafc" stroke="#d5dee5" />
+<text x="624" y="418" text-anchor="start" fill="#22313d" font-size="15">harmonogram działa dalej</text>
+<rect x="30" y="460" width="250" height="68" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="155.0" y="489.0" text-anchor="middle" fill="#22313d" font-size="14" font-weight="bold">Brak pewnego czasu</text>
+<text x="155.0" y="509.0" text-anchor="middle" fill="#22313d" font-size="14">po długim braku zasilania</text>
+<rect x="290" y="460" width="310" height="68" rx="8" fill="#f8fafc" stroke="#d5dee5" />
+<text x="304" y="500" text-anchor="start" fill="#22313d" font-size="15">trwa do końca</text>
+<rect x="610" y="460" width="320" height="68" rx="8" fill="#f8fafc" stroke="#d5dee5" />
+<text x="624" y="490" text-anchor="start" fill="#22313d" font-size="15">starty z planu czekają</text>
+<text x="624" y="511" text-anchor="start" fill="#22313d" font-size="15">na ustawienie zegara</text>
+<text x="30" y="572" text-anchor="start" fill="#22313d" font-size="15">Dokończenie po zaniku zasilania jest domyślnie wyłączone. Działa tylko, gdy przerwa była krótka (60 minut)</text>
+<text x="30" y="594" text-anchor="start" fill="#22313d" font-size="15">i sterownik zna czas. Po STOP nic nie jest wznawiane.</text>
+</svg>

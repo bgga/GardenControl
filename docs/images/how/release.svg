@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" font-family="DejaVu Sans, Arial, sans-serif" font-size="15">
+<title>Droga wydania</title>
+<rect width="960" height="400" fill="#ffffff"/>
+<text x="30" y="32" text-anchor="start" fill="#22313d" font-size="16" font-weight="bold">Firmware sterownika</text>
+<text x="30" y="232" text-anchor="start" fill="#22313d" font-size="16" font-weight="bold">Serwer</text>
+<rect x="30" y="50" width="160" height="70" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="110.0" y="80.2" text-anchor="middle" fill="#22313d" font-size="13" font-weight="bold">PR i testy</text>
+<text x="110.0" y="99.2" text-anchor="middle" fill="#22313d" font-size="13">ci-ok</text>
+<path d="M190 85 L196 85" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="205,85 196,92.2 196,77.8" fill="#22313d"/>
+<rect x="214" y="50" width="160" height="70" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="294.0" y="80.2" text-anchor="middle" fill="#22313d" font-size="13" font-weight="bold">Tag vX.Y.Z</text>
+<text x="294.0" y="99.2" text-anchor="middle" fill="#22313d" font-size="13">build i atestacje</text>
+<path d="M374 85 L380 85" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="389,85 380,92.2 380,77.8" fill="#22313d"/>
+<rect x="398" y="50" width="160" height="70" rx="8" fill="#fdf3dc" stroke="#c99a1e" />
+<text x="478.0" y="80.2" text-anchor="middle" fill="#22313d" font-size="13" font-weight="bold">Pre-release</text>
+<text x="478.0" y="99.2" text-anchor="middle" fill="#22313d" font-size="13">przed testami płytki</text>
+<path d="M558 85 L564 85" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="573,85 564,92.2 564,77.8" fill="#22313d"/>
+<rect x="582" y="50" width="160" height="70" rx="8" fill="#f8e3e3" stroke="#b02a2a" />
+<text x="662.0" y="80.2" text-anchor="middle" fill="#22313d" font-size="13" font-weight="bold">Testy na płytce</text>
+<text x="662.0" y="99.2" text-anchor="middle" fill="#22313d" font-size="13">raport HIL</text>
+<path d="M742 85 L748 85" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="757,85 748,92.2 748,77.8" fill="#22313d"/>
+<rect x="766" y="50" width="160" height="70" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="846.0" y="80.2" text-anchor="middle" fill="#22313d" font-size="13" font-weight="bold">Stabilne</text>
+<text x="846.0" y="99.2" text-anchor="middle" fill="#22313d" font-size="13">Promote, Latest</text>
+<rect x="30" y="250" width="160" height="70" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="110.0" y="280.2" text-anchor="middle" fill="#22313d" font-size="13" font-weight="bold">PR i testy</text>
+<text x="110.0" y="299.2" text-anchor="middle" fill="#22313d" font-size="13">ci-ok</text>
+<path d="M190 285 L196 285" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="205,285 196,292.2 196,277.8" fill="#22313d"/>
+<rect x="214" y="250" width="160" height="70" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="294.0" y="280.2" text-anchor="middle" fill="#22313d" font-size="13" font-weight="bold">Tag server-vX.Y.Z</text>
+<text x="294.0" y="299.2" text-anchor="middle" fill="#22313d" font-size="13">testy E2E</text>
+<path d="M374 285 L380 285" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="389,285 380,292.2 380,277.8" fill="#22313d"/>
+<rect x="398" y="250" width="160" height="70" rx="8" fill="#e3edf5" stroke="#5b7a94" />
+<text x="478.0" y="280.2" text-anchor="middle" fill="#22313d" font-size="13" font-weight="bold">Obraz w GHCR</text>
+<text x="478.0" y="299.2" text-anchor="middle" fill="#22313d" font-size="13">skan podatności</text>
+<path d="M558 285 L564 285" fill="none" stroke="#22313d" stroke-width="3"/>
+<polygon points="573,285 564,292.2 564,277.8" fill="#22313d"/>
+<rect x="582" y="250" width="160" height="70" rx="8" fill="#e6f3ea" stroke="#2e7d4f" />
+<text x="662.0" y="280.2" text-anchor="middle" fill="#22313d" font-size="13" font-weight="bold">Wydanie serwera</text>
+<text x="662.0" y="299.2" text-anchor="middle" fill="#22313d" font-size="13">bez bramki HIL</text>
+<path d="M662 120 L662 160 L110 160 L110 138" fill="none" stroke="#b02a2a" stroke-width="3"/>
+<polygon points="110,129 117.2,138 102.8,138" fill="#b02a2a"/>
+<text x="386" y="152" text-anchor="middle" fill="#b02a2a" font-size="14" font-weight="bold">błąd na płytce: poprawka i nowa wersja</text>
+<text x="30" y="190" text-anchor="start" fill="#22313d" font-size="15">Pre-release ma oznaczenie UNVERIFIED_HARDWARE. Wydanie stabilne wymaga zaliczonego raportu HIL.</text>
+<text x="30" y="360" text-anchor="start" fill="#22313d" font-size="15">Obie części mają osobne wersje i wydania. Zgodność zapewnia wersja protokołu (proto), nie numer wydania.</text>
+</svg>
